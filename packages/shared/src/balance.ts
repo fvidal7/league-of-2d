@@ -358,7 +358,9 @@ export const REGEN = {
   hpPerSecond: 2,
   manaPerSecond: 4,
   /** Dentro da própria base: recupera esta fração do HP máximo por segundo (somada à regeneração normal). */
-  baseHpFractionPerSecond: 0.08,
+  baseHpFractionPerSecond: 0.12,
+  /** Dentro da própria base: recupera esta fração da mana máxima por segundo (somada à regeneração normal). */
+  baseManaFractionPerSecond: 0.08,
 } as const;
 
 export type HeroType = "cavaleiro" | "maga" | "arqueiro" | "monge" | "ninja";

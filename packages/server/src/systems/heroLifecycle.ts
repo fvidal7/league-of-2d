@@ -93,9 +93,11 @@ export function updateRegen(world: World): void {
     hero.gold += GOLD.passivePerSecond;
     if (hero.dead) return;
     const regen = heroRegen(hero);
-    // Na própria base o HP volta bem mais rápido, aos poucos (um pulso por segundo).
-    const baseHp = inShopZone(hero.team, hero.x, hero.y) ? hero.maxHp * REGEN.baseHpFractionPerSecond : 0;
+    // Na própria base HP e mana voltam bem mais rápido, aos poucos (um pulso por segundo).
+    const inBase = inShopZone(hero.team, hero.x, hero.y);
+    const baseHp = inBase ? hero.maxHp * REGEN.baseHpFractionPerSecond : 0;
+    const baseMana = inBase ? hero.maxMana * REGEN.baseManaFractionPerSecond : 0;
     if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + regen.hp + baseHp);
-    if (hero.mana < hero.maxMana) hero.mana = Math.min(hero.maxMana, hero.mana + regen.mana);
+    if (hero.mana < hero.maxMana) hero.mana = Math.min(hero.maxMana, hero.mana + regen.mana + baseMana);
   });
 }

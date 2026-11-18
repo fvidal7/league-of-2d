@@ -158,17 +158,21 @@ describe("regeneração", () => {
     expect(a.mana).toBe(2 * REGEN.manaPerSecond);
   });
 
-  it("na própria base recupera HP mais rápido, um pulso por segundo", () => {
+  it("na própria base recupera HP e mana mais rápido, um pulso por segundo", () => {
     const { world, a } = setup();
     const spawn = getSpawnPoint(laneMap, "blue");
     a.x = spawn.x;
     a.y = spawn.y;
     a.hp = 100;
+    a.mana = 0;
     const pulse = REGEN.hpPerSecond + a.maxHp * REGEN.baseHpFractionPerSecond;
+    const manaPulse = REGEN.manaPerSecond + a.maxMana * REGEN.baseManaFractionPerSecond;
     tick(world);
     expect(a.hp).toBeCloseTo(100 + pulse);
+    expect(a.mana).toBeCloseTo(manaPulse);
     run(world, 1000);
     expect(a.hp).toBeCloseTo(100 + 2 * pulse);
     expect(a.hp).toBeLessThan(a.maxHp);
+    expect(a.mana).toBeCloseTo(2 * manaPulse);
   });
 });
