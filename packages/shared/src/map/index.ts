@@ -26,10 +26,17 @@ export function getLane(map: TiledMap): { blue: { x: number; y: number }; red: {
 }
 
 /** Pontos onde nascem os monstros neutros (o covil do monstro épico). */
-export function getMonsterSpawns(map: TiledMap): { id: string; kind: string; x: number; y: number }[] {
+/** Monstros neutros do mapa. `camp` é o acampamento (vazio no Ciclope). */
+export function getMonsterSpawns(map: TiledMap): { id: string; kind: string; camp: string; x: number; y: number }[] {
   return getObjectLayer(map, "objects")
     .objects.filter((o) => o.type === "monster")
-    .map((o) => ({ id: o.name, kind: String(getProperty(o, "kind") ?? o.name), x: o.x, y: o.y }));
+    .map((o) => ({
+      id: o.name,
+      kind: String(getProperty(o, "kind") ?? o.name),
+      camp: String(getProperty(o, "camp") ?? ""),
+      x: o.x,
+      y: o.y,
+    }));
 }
 
 /** Pontos onde aparecem as runas. */

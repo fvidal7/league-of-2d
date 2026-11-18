@@ -96,7 +96,7 @@ MatchState
   projectiles: MapSchema<Projectile>
   teamSize: number                   // formato da sala: 1 (1v1) a 5 (5v5), padrão 2
   hostId: string                     // sessionId do dono da sala (muda o formato)
-  monsters: MapSchema<Monster>       // monstro épico do covil (chave = "ciclope")
+  monsters: MapSchema<Monster>       // Ciclope (chave = "ciclope") e monstros dos acampamentos (ex.: "urso_baixo_azul_1")
   runes: MapSchema<Rune>             // ponto de runa da ilha do rio de baixo (chave = "runa")
 
 Unit (base): id, team, x, y, hp, maxHp, dead
@@ -106,7 +106,7 @@ Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, g
                    shieldHp, shieldUntil, hidden, epicBuffUntil, speedUntil
 Minion extends Unit: kind ("melee" | "ranged"), lane, targetId, stunUntil, slowUntil
 Tower extends Unit: tier ("outer" | "inner" | "nexus")
-Monster extends Unit: kind ("ciclope"), targetId, respawnAt   // team = "neutral"
+Monster extends Unit: kind ("ciclope" | "cogumelo" | "fera" | "urso"), targetId, respawnAt   // team = "neutral"
 Rune: id, kind ("velocidade" | "cura" | "escudo" | "" = nenhuma agora), x, y, respawnAt
 Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken"),
             x, y, targetId, targetX, targetY, ownerTeam, speed
@@ -125,6 +125,7 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 - **Arbustos** (tile `BUSH`, retângulos em `LAYOUT.bushes` no gerador, espelhados): 7 por lado — beira da lane na zona neutra (acima e abaixo), beira da lane entre as torres, bosques de cima e de baixo, na entrada da passarela do covil e na entrada da passarela da runa. Dá para andar neles.
 - **Covil do monstro épico:** o rio alarga num lago acima da ponte (`LAYOUT.lake`) com uma ilha de terra no meio (`LAYOUT.lair`, tile `LAIR`), ligada a cada margem por uma passarela de madeira (`LAYOUT.walkway`, tile `WALKWAY`). O ponto `ciclope` (tipo `monster`) fica no centro, no eixo do espelho.
 - **Ilha da runa:** o mesmo esquema, menor, no rio abaixo da ponte (`LAYOUT.runePond`, `runeIsland`, `runeWalkway`); é também uma segunda travessia do rio. O ponto `runa` (tipo `rune`) fica no centro.
+- **Acampamentos e trilhas** (`LAYOUT.camps` e `LAYOUT.trails`, espelhados): 2 acampamentos por lado, cada um numa clareira com chão de terra (tile `TRAIL`); os monstros são pontos tipo `monster` com as propriedades `kind` e `camp` (`cima_azul`, `baixo_vermelho`...). Trilhas de terra (também `TRAIL`, andáveis) ligam a lane aos acampamentos, ao covil e à ilha da runa, com um atalho saindo da lane perto de cada torre.
 
 ### Arbustos (esconderijo)
 - Herói dentro de um arbusto fica **invisível para o time inimigo** (`Hero.hidden`, calculado no servidor em `server/src/systems/vision.ts` no começo de cada tick). Os aliados o veem translúcido.
@@ -136,6 +137,12 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 - Lógica em `server/src/systems/runes.ts`, números em `RUNE` no `balance.ts`. A primeira aparece aos **1:00** na ilha do rio de baixo; depois de pega, outra aparece **1 min** depois. O tipo é sorteado e nunca repete o anterior.
 - O primeiro herói vivo que encostar (36 px) pega: **velocidade** (+40% de velocidade de movimento por 8 s, `Hero.speedUntil`, brilho amarelo), **cura** (35% do HP e da mana na hora) ou **escudo** (absorve 180 por 6 s). Morrer tira a velocidade.
 - Evento `rune` (`spawn`/`taken`): aviso para todos quando aparece, aviso com o efeito para quem pegou e linha no feed para os outros. Aparece também no minimapa. Os bots vão buscar a runa a até 900 px se nenhum herói inimigo à vista estiver mais perto dela.
+
+### Acampamentos da jungle
+- Lógica em `server/src/systems/camps.ts`, números em `CAMP` e `CAMP_MONSTERS` no `balance.ts`. Por lado: **acampamento de cima**, perto da base (2 cogumelos: 250 HP, 12 de dano), e **acampamento de baixo**, longe e perto da runa (1 urso: 650 HP, 26 de dano; 2 feras: 300 HP, 14 de dano). Neutros, imunes a atordoar e lentidão. O de cima dá para fazer sozinho no nível 1; o de baixo pede nível mais alto ou dois heróis.
+- Nascem aos **1:00**. Ficam parados até alguém bater: bater em um puxa o acampamento inteiro, que persegue (andando, com A*) quem os feriu nos últimos 4 s enquanto ele estiver a até 300 px de casa. Sem ninguém assim (ou escondido em arbusto), voltam para casa com o HP cheio. Não bloqueiam o grid (diferente do Ciclope) e entram na separação entre unidades.
+- **Último golpe:** ouro para quem matou (cogumelo 25, fera 22, urso 45) e XP dividido entre os heróis do time dele a até 600 px (35 / 30 / 60). Não conta abate. O acampamento volta **75 s** depois que o último monstro dele morre (os já mortos ficam com `respawnAt = 0` até lá).
+- Cliente: `entities/CampMonsterView.ts` (sprites de 16 px do pacote, andando nas 4 direções; o ataque é um bote para a frente), interpolados como os minions; pontinhos roxos no minimapa enquanto estão vivos.
 
 ### Monstro épico (Ciclope)
 - Lógica em `server/src/systems/monsters.ts`, números em `MONSTER` no `balance.ts`. Neutro (`team = "neutral"`), parado no centro do covil (bloqueia o caminho como uma torre), imune a atordoar e lentidão.
@@ -231,7 +238,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - Canto inferior: retrato, nível, HP (+escudo)/mana/XP, ouro, K/D, os 4 espaços de item e Q/W/R com recarga (W e R mostram o nível em que liberam).
 - Loja em HTML por cima do jogo (`hud/ShopPanel.ts`).
 - Topo: placar de kills e relógio da partida.
-- **Minimapa** (`hud/Minimap.ts`, contas em `hud/minimapLayout.ts`): chão do mapa, torres, minions, heróis (inimigo escondido em arbusto não aparece; o próprio com borda amarela), Ciclope (com o tempo até voltar quando está morto), a runa (quadrado da cor do tipo, quando há uma) e o retângulo da câmera. Fica no canto inferior direito, ao lado do painel; no toque (ou se não couber), no canto superior direito, e o feed de abates desce para baixo dele.
+- **Minimapa** (`hud/Minimap.ts`, contas em `hud/minimapLayout.ts`): chão do mapa, torres, minions, heróis (inimigo escondido em arbusto não aparece; o próprio com borda amarela), Ciclope (com o tempo até voltar quando está morto), monstros vivos dos acampamentos (pontinhos roxos), a runa (quadrado da cor do tipo, quando há uma) e o retângulo da câmera. Fica no canto inferior direito, ao lado do painel; no toque (ou se não couber), no canto superior direito, e o feed de abates desce para baixo dele.
 - Overlay de morte com contador de respawn; tela de vitória/derrota.
 
 ## Relatos de problema (testes entre amigos)
@@ -247,7 +254,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - Link para compartilhar: `?sala=K7QF` já abre o menu com o código preenchido.
 - Trocar de time ou de herói desmarca o "Pronto". Depois que a partida começa, a sala é trancada (só quem caiu pode voltar).
 - Reconexão: se a conexão cair, o SDK tenta voltar sozinho; se a página for recarregada, o token salvo em `sessionStorage` leva de volta à mesma sala. O herói espera 20 s parado e depois sai da partida.
-- **Bots** (`server/src/systems/heroBot.ts`): acompanham a onda (esperando escondidos num arbusto quando há um ao lado do ponto de espera), farmam, brigam, usam Q/W/R, pegam runas, fazem o Ciclope com um aliado, empurram torre, recuam quando estão machucados e compram itens na base ou mortos.
+- **Bots** (`server/src/systems/heroBot.ts`): acompanham a onda (esperando escondidos num arbusto quando há um ao lado do ponto de espera), farmam, brigam, usam Q/W/R, pegam runas, fazem o Ciclope com um aliado, limpam acampamentos quando não há minion para farmar (só os que a conta de dano diz que aguentam, sem herói inimigo à vista perto), empurram torre, recuam quando estão machucados e compram itens na base ou mortos.
 - **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), dá para começar com 1 jogador; os bots completam os dois times no formato da sala. `DEV_BOT_HERO` fixa o herói de todos os bots (padrão: sorteado); `DEV_BOT=0` troca os bots por um boneco parado. Os limites de decisão ficam em `BOT` no `balance.ts`. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador. `DEV_MONSTER_SECONDS` faz o Ciclope nascer nesse segundo da partida, em vez de aos 3:00.
 
 ---
@@ -297,4 +304,4 @@ pnpm --filter server start
 Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor), `REPORTS_DIR` (servidor, pasta dos relatos de problema; no deploy, deixar num volume do Docker).
 
 ## Fora do escopo do MVP (não implementar ainda)
-Jungle além do monstro épico (campos de monstros menores), múltiplas lanes, habilidade E, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo/PWA, anti-cheat além da validação básica, predição de movimento no cliente.
+Múltiplas lanes, habilidade E, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo/PWA, anti-cheat além da validação básica, predição de movimento no cliente.

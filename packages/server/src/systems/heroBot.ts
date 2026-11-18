@@ -8,15 +8,18 @@
 //   2. lutar   — herói inimigo por perto, se a vida permitir (e usa R, W e Q nele; o Monge cura a si mesmo);
 //   3. runa    — runa por perto, se nenhum herói inimigo estiver mais perto dela;
 //   4. Ciclope — ajuda o aliado que já está nele ou começa junto com um aliado (nunca sozinho);
-//   5. farmar  — minion inimigo por perto, de preferência o que morre no próximo golpe;
-//   6. empurrar — torre inimiga atacável enquanto os minions aliados apanham dela;
-//   7. acompanhar a onda — logo atrás do minion aliado mais à frente (ou na própria torre),
+//   5. acampamento — termina o acampamento em que já está brigando;
+//   6. farmar  — minion inimigo por perto, de preferência o que morre no próximo golpe;
+//   7. empurrar — torre inimiga atacável enquanto os minions aliados apanham dela;
+//   8. jungle  — sem minion para farmar, limpa um acampamento por perto que dê para aguentar;
+//   9. acompanhar a onda — logo atrás do minion aliado mais à frente (ou na própria torre),
 //      de preferência escondido num arbusto ali do lado.
 // Machucado (abaixo de BOT.cautiousHp) ele não briga nem empurra: só farma de longe.
 // Na base ou morto, compra o próximo item da lista do herói que der para pagar.
 
 import {
   BOT,
+  CAMP_MONSTERS,
   HERO_RADIUS,
   SKILLS,
   TOWER,
@@ -24,6 +27,8 @@ import {
   findPath,
   getSpawnPoint,
   buyBlockedReason,
+  heroAttacksPerSecond,
+  isCampMonsterKind,
   canUseShop,
   isStunned,
   laneMap,
@@ -37,6 +42,7 @@ import {
 import type { Hero, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
 import { gameBushes } from "../grid";
 import { attackDistance, type BotRuntime, type World } from "../world";
+import { campHome, campOf } from "./camps";
 import { isValidTarget } from "./damage";
 import { createHero } from "./heroLifecycle";
 import { heroDamage, heroStats } from "./heroStats";
@@ -133,7 +139,14 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
     return;
   }
 
-  // 5. Farmar: o minion que morre no próximo golpe; senão o mais fraco.
+  // 5. Acampamento: termina o que começou.
+  const campMonster = campFight(world, hero);
+  if (campMonster) {
+    attack(world, hero, rt, campMonster);
+    return;
+  }
+
+  // 6. Farmar: o minion que morre no próximo golpe; senão o mais fraco.
   const minions = [...state.minions.values()].filter(
     (m) =>
       isValidTarget(state, hero, m) &&
@@ -150,7 +163,7 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
     return;
   }
 
-  // 6. Empurrar: torre atacável com minions aliados apanhando dela.
+  // 7. Empurrar: torre atacável com minions aliados apanhando dela.
   const tower = cautious
     ? undefined
     : nearest(hero, state.towers.values(), (t) => isValidTarget(state, hero, t) && alliesTanking(world, team, t) >= BOT.minTankers);
@@ -159,7 +172,14 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
     return;
   }
 
-  // 7. Acompanhar a onda, escondido num arbusto se houver um ali do lado.
+  // 8. Jungle: sem minion para farmar nem torre para empurrar, limpa um acampamento por perto.
+  const camp = cautious ? undefined : campToClear(world, hero);
+  if (camp) {
+    attack(world, hero, rt, camp);
+    return;
+  }
+
+  // 9. Acompanhar a onda, escondido num arbusto se houver um ali do lado.
   const spot = waitingSpot(world, team);
   moveTo(world, hero, rt, bushNear(world, hero, spot) ?? spot);
 }
@@ -192,6 +212,7 @@ function epicTarget(world: World, hero: Hero): Monster | undefined {
   const enemies = visibleEnemies(world, hero);
   const allies = [...state.players.values()].filter((h) => !h.dead && h.team === hero.team && h.id !== hero.id);
   for (const monster of state.monsters.values()) {
+    if (isCampMonsterKind(monster.kind)) continue;
     if (monster.dead || distance(hero, monster) > BOT.epicJoinRadius) continue;
     if (enemies.some((e) => distance(e, monster) <= BOT.epicEnemyRadius)) continue;
     const allyFighting = allies.some((a) => a.targetId === monster.id || monster.targetId === a.id);
@@ -203,6 +224,64 @@ function epicTarget(world: World, hero: Hero): Monster | undefined {
     if (partner) return monster;
   }
   return undefined;
+}
+
+/** Monstro de acampamento que está brigando com o bot (ou que ele está atacando): o mais fraco. */
+function campFight(world: World, hero: Hero): Monster | undefined {
+  let best: Monster | undefined;
+  for (const m of world.state.monsters.values()) {
+    if (m.dead || !isCampMonsterKind(m.kind)) continue;
+    if (m.targetId !== hero.id && hero.targetId !== m.id) continue;
+    if (!best || m.hp < best.hp) best = m;
+  }
+  return best;
+}
+
+/** Acampamento a limpar agora: perto, seguro e que dá para aguentar. Devolve o monstro mais fraco dele. */
+function campToClear(world: World, hero: Hero): Monster | undefined {
+  const { state } = world;
+  if (hpRatio(hero) < BOT.campMinHp) return undefined;
+  const camps = new Map<string, Monster[]>();
+  for (const m of state.monsters.values()) {
+    if (m.dead || !isCampMonsterKind(m.kind)) continue;
+    const id = campOf(m);
+    camps.set(id, [...(camps.get(id) ?? []), m]);
+  }
+  const enemies = visibleEnemies(world, hero);
+  let best: Monster | undefined;
+  let bestDist: number = BOT.campRadius;
+  for (const monsters of camps.values()) {
+    const home = campHome(monsters[0]!);
+    const d = distance(hero, home);
+    if (d > bestDist || isUnsafe(world, hero, home)) continue;
+    if (enemies.some((e) => distance(e, home) <= BOT.campEnemyRadius)) continue;
+    if (!canClearCamp(world, hero, monsters)) continue;
+    bestDist = d;
+    best = [...monsters].sort((a, b) => a.hp - b.hp)[0];
+  }
+  return best;
+}
+
+/**
+ * A conta do acampamento: o tempo para matar tudo (com o dano dele e dos aliados perto) vezes o
+ * dano dos monstros (que vão morrendo, daí o 0,6) precisa deixar o bot acima de BOT.resumeHp.
+ */
+export function canClearCamp(world: World, hero: Hero, monsters: Monster[]): boolean {
+  let dps = 0;
+  for (const h of world.state.players.values()) {
+    if (h.dead || h.team !== hero.team || distance(h, hero) > BOT.campAllyRadius) continue;
+    dps += heroDamage(h) * heroAttacksPerSecond(h);
+  }
+  if (dps <= 0) return false;
+  let hp = 0;
+  let incoming = 0;
+  for (const m of monsters) {
+    const s = CAMP_MONSTERS[m.kind as keyof typeof CAMP_MONSTERS];
+    hp += m.hp;
+    incoming += s.damage * s.attacksPerSecond;
+  }
+  const expected = incoming * (hp / dps) * 0.6;
+  return expected < hero.hp - hero.maxHp * BOT.resumeHp;
 }
 
 /** Ponto dentro do arbusto mais perto de `spot` (a até BOT.bushWaitRadius), fora do alcance de torre inimiga. */

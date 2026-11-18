@@ -1,4 +1,4 @@
-import { MONSTER } from "@moba/shared";
+import { monsterName } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 
 const TIER_NAME: Record<string, string> = { outer: "Torre externa", inner: "Torre interna", nexus: "Nexus" };
@@ -27,7 +27,7 @@ export function unitName(state: MatchState, id: string): { name: string; team: s
   const minion = state.minions.get(id);
   if (minion) return { name: "Minion", team: minion.team };
   const monster = state.monsters?.get(id);
-  if (monster) return { name: MONSTER.name, team: monster.team };
+  if (monster) return { name: monsterName(monster.kind), team: monster.team };
   return { name: "Minion", team: "" };
 }
 

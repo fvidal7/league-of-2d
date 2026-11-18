@@ -3,9 +3,9 @@
 
 import {
   HERO_RADIUS,
-  MONSTER,
   WAVE,
   minionRadius,
+  monsterRadius,
   towerRadius,
   type CollisionGrid,
   type ServerEvents,
@@ -76,10 +76,14 @@ export interface Dash {
 /** Monstro neutro: ritmo de ataque, golpe no chão e quem bateu nele. */
 export interface MonsterRuntime {
   nextAttackAt: number;
-  /** Próximo golpe no chão (0 = ainda não está em combate). */
+  /** Próximo golpe no chão do Ciclope (0 = ainda não está em combate). */
   nextSlamAt: number;
   /** Último MatchState.time em que cada herói o feriu (chave = id do herói). */
   hits: Map<string, number>;
+  /** Acampamento: quando pode recalcular o caminho atrás do alvo. */
+  repathAt: number;
+  /** Acampamento: voltando para casa (sem ninguém para brigar). */
+  returning: boolean;
 }
 
 /** Efeito que acontece depois de um tempo (queda do Meteoro, golpe do Ciclope). */
@@ -160,6 +164,15 @@ export function createWorld(state: MatchState, grid: CollisionGrid): World {
   };
 }
 
+export function monsterRuntime(world: World, id: string): MonsterRuntime {
+  let rt = world.monsters.get(id);
+  if (!rt) {
+    rt = { nextAttackAt: 0, nextSlamAt: 0, hits: new Map(), repathAt: 0, returning: false };
+    world.monsters.set(id, rt);
+  }
+  return rt;
+}
+
 export function nextId(world: World, prefix: string): string {
   world.idCounter += 1;
   return `${prefix}${world.idCounter}`;
@@ -201,7 +214,8 @@ export function attackDistance(state: MatchState, from: Vec2, target: Unit): num
   const d = Math.hypot(target.x - from.x, target.y - from.y);
   const tower = state.towers.get(target.id);
   if (tower === target) return d - towerRadius(tower.tier);
-  return state.monsters.get(target.id) === target ? d - MONSTER.radius : d;
+  const monster = state.monsters.get(target.id);
+  return monster === target ? d - monsterRadius(monster.kind) : d;
 }
 
 /** Inimigos que skills podem atingir (heróis, minions e monstros vivos; estruturas não levam dano de skill). */
@@ -214,7 +228,7 @@ export function skillTargets(state: MatchState, team: string): { unit: Unit; rad
     if (!m.dead && m.team !== team) out.push({ unit: m, radius: minionRadius(m.kind) });
   });
   state.monsters.forEach((m) => {
-    if (!m.dead && m.team !== team) out.push({ unit: m, radius: MONSTER.radius });
+    if (!m.dead && m.team !== team) out.push({ unit: m, radius: monsterRadius(m.kind) });
   });
   return out;
 }

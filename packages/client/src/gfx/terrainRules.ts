@@ -93,11 +93,13 @@ function tileAt(g: Grid, x: number, y: number): number | undefined {
 }
 
 /** Lane de terra: se liga com a base e a ponte (não desenha borda de grama nelas). */
-const PATH_JOINS: ReadonlySet<number> = new Set([Tile.STONE, Tile.BASE_BLUE, Tile.BASE_RED, Tile.BRIDGE]);
+const PATH_JOINS: ReadonlySet<number> = new Set([Tile.STONE, Tile.BASE_BLUE, Tile.BASE_RED, Tile.BRIDGE, Tile.TRAIL]);
 /** Água continua por baixo da ponte e das passarelas do covil. */
 const WATER_JOINS: ReadonlySet<number> = new Set([Tile.WATER, Tile.BRIDGE, Tile.WALKWAY]);
 /** Chão de terra do covil: se liga com as passarelas. */
 const LAIR_JOINS: ReadonlySet<number> = new Set([Tile.LAIR, Tile.WALKWAY]);
+/** Trilhas da jungle: se ligam com a lane, os arbustos que atravessam e as passarelas. */
+const TRAIL_JOINS: ReadonlySet<number> = new Set([Tile.TRAIL, Tile.STONE, Tile.BUSH, Tile.WALKWAY]);
 
 function joins(g: Grid, x: number, y: number, set: ReadonlySet<number>): boolean {
   const t = tileAt(g, x, y);
@@ -116,6 +118,8 @@ export function groundVisual(g: Grid, x: number, y: number): number {
       return edges(WATER, WATER_JOINS);
     case Tile.LAIR:
       return edges(PATH, LAIR_JOINS);
+    case Tile.TRAIL:
+      return edges(PATH, TRAIL_JOINS);
     case Tile.BRIDGE:
     case Tile.WALKWAY: {
       // Tábuas: borda de cima, meio e borda de baixo, conforme os vizinhos do mesmo tipo.

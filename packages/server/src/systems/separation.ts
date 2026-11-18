@@ -2,7 +2,7 @@
 // Não entra no A*; só evita que heróis e minions fiquem empilhados no mesmo ponto.
 // Torres e nexus não se mexem, mas empurram quem estiver em cima deles.
 
-import { HERO_RADIUS, SEPARATION_STRENGTH, minionRadius, towerRadius } from "@moba/shared";
+import { HERO_RADIUS, SEPARATION_STRENGTH, isCampMonsterKind, minionRadius, monsterRadius, towerRadius } from "@moba/shared";
 import type { Unit } from "@moba/shared/schema";
 import type { World } from "../world";
 
@@ -28,6 +28,10 @@ export function updateSeparation(world: World): void {
   });
   state.minions.forEach((m) => {
     if (!m.dead) bodies.push({ unit: m, r: minionRadius(m.kind), dx: 0, dy: 0 });
+  });
+  // Monstros de acampamento andam; o Ciclope não (ele já bloqueia o grid).
+  state.monsters.forEach((m) => {
+    if (!m.dead && isCampMonsterKind(m.kind)) bodies.push({ unit: m, r: monsterRadius(m.kind), dx: 0, dy: 0 });
   });
 
   for (let i = 0; i < bodies.length; i++) {

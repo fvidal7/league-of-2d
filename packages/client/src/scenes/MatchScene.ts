@@ -7,6 +7,7 @@ import {
   SKILL_UNLOCK_LEVEL,
   TOWER,
   getTileLayer,
+  isCampMonsterKind,
   isTowerInvulnerable,
   laneMap,
   shopZone,
@@ -25,6 +26,7 @@ import { showFloatingText } from "../entities/floatingText";
 import { HeroView } from "../entities/HeroView";
 import { bodyHit, type Targetable } from "../entities/hitArea";
 import { MinionView } from "../entities/MinionView";
+import { CampMonsterView } from "../entities/CampMonsterView";
 import { MonsterView } from "../entities/MonsterView";
 import { RuneView } from "../entities/RuneView";
 import { ProjectileView } from "../entities/ProjectileView";
@@ -89,7 +91,10 @@ export class MatchScene extends Phaser.Scene {
   private readonly heroes = new Map<string, Tracked<HeroView>>();
   private readonly minions = new Map<string, Tracked<MinionView>>();
   private readonly towers = new Map<string, TowerView>();
+  /** Monstro épico (parado no covil). */
   private readonly monsters = new Map<string, MonsterView>();
+  /** Monstros dos acampamentos (andam: interpolados como os minions). */
+  private readonly camps = new Map<string, Tracked<CampMonsterView>>();
   private readonly runes = new Map<string, RuneView>();
   private readonly projectiles = new Map<string, Tracked<ProjectileView>>();
   private lastHoldMoveAt = 0;
@@ -114,6 +119,7 @@ export class MatchScene extends Phaser.Scene {
     this.minions.clear();
     this.towers.clear();
     this.monsters.clear();
+    this.camps.clear();
     this.runes.clear();
     this.projectiles.clear();
   }
@@ -203,6 +209,11 @@ export class MatchScene extends Phaser.Scene {
       if (pos) entry.view.setPosition(pos.x, pos.y);
     }
 
+    for (const entry of this.camps.values()) {
+      const pos = entry.buffer.sample(now - REMOTE_DELAY_MS);
+      if (pos) entry.view.setPosition(pos.x, pos.y);
+    }
+
     for (const [id, entry] of this.projectiles) {
       if (entry.removedAt !== undefined && now - REMOTE_DELAY_MS >= entry.removedAt) {
         entry.view.destroy();
@@ -247,6 +258,8 @@ export class MatchScene extends Phaser.Scene {
     if (tower) return state.towers.get(id)?.dead ? undefined : tower;
     const monster = this.monsters.get(id);
     if (monster) return state.monsters.get(id)?.dead ? undefined : monster;
+    const camp = this.camps.get(id);
+    if (camp) return state.monsters.get(id)?.dead ? undefined : camp.view;
     return undefined;
   }
 
@@ -264,6 +277,8 @@ export class MatchScene extends Phaser.Scene {
     if (hero) return { x: hero.view.x, y: hero.view.y };
     const minion = this.minions.get(id);
     if (minion) return { x: minion.view.x, y: minion.view.y };
+    const camp = this.camps.get(id);
+    if (camp) return { x: camp.view.x, y: camp.view.y };
     return undefined;
   }
 
@@ -546,6 +561,9 @@ export class MatchScene extends Phaser.Scene {
     for (const [id, view] of this.monsters) {
       if (state.monsters.get(id)?.dead === false) consider(id, view);
     }
+    for (const [id, entry] of this.camps) {
+      if (state.monsters.get(id)?.dead === false) consider(id, entry.view);
+    }
     if (best) return best;
 
     for (const [id, view] of this.towers) {
@@ -604,8 +622,19 @@ export class MatchScene extends Phaser.Scene {
       view.sync(tower, isTowerInvulnerable(state.towers.values(), tower));
     });
 
-    // Monstros também ficam parados no lugar: sem interpolação.
+    // O Ciclope fica parado no covil (sem interpolação); os dos acampamentos andam.
     state.monsters?.forEach((monster, id) => {
+      if (isCampMonsterKind(monster.kind)) {
+        let entry = this.camps.get(id);
+        if (!entry) {
+          entry = { view: new CampMonsterView(this, monster), buffer: new SnapshotBuffer() };
+          this.camps.set(id, entry);
+        }
+        // Acabou de nascer em casa: esquece onde morreu, para não deslizar até lá.
+        if (entry.view.sync(monster)) entry.buffer = new SnapshotBuffer();
+        entry.buffer.push(now, monster.x, monster.y);
+        return;
+      }
       let view = this.monsters.get(id);
       if (!view) {
         view = new MonsterView(this, monster);
@@ -657,7 +686,8 @@ export class MatchScene extends Phaser.Scene {
       this.heroes.get(hit.targetId)?.view ??
       this.minions.get(hit.targetId)?.view ??
       this.towers.get(hit.targetId) ??
-      this.monsters.get(hit.targetId);
+      this.monsters.get(hit.targetId) ??
+      this.camps.get(hit.targetId)?.view;
     if (!view) return;
     // Inimigo escondido num arbusto levou dano (de uma skillshot): nada aparece onde ele está.
     if (this.heroes.has(hit.targetId) && !this.isDrawn(hit.targetId)) return;
@@ -678,12 +708,17 @@ export class MatchScene extends Phaser.Scene {
   private isMelee(unitId: string): boolean {
     const hero = this.room.state.players?.get(unitId);
     if (hero) return (HEROES[hero.heroType as HeroType]?.range ?? 0) <= MELEE_MAX_RANGE;
-    if (this.monsters.has(unitId)) return true; // o Ciclope acerta na hora, sem projétil
+    if (this.monsters.has(unitId) || this.camps.has(unitId)) return true; // monstros acertam na hora, sem projétil
     return this.minions.get(unitId)?.view.kind === "melee";
   }
 
   private attackPose(unitId: string, toX: number, toY: number): void {
-    (this.heroes.get(unitId)?.view ?? this.minions.get(unitId)?.view ?? this.monsters.get(unitId))?.attack(toX, toY);
+    (
+      this.heroes.get(unitId)?.view ??
+      this.minions.get(unitId)?.view ??
+      this.monsters.get(unitId) ??
+      this.camps.get(unitId)?.view
+    )?.attack(toX, toY);
   }
 
   /** Projétil novo: a unidade do time que está onde ele nasceu faz a pose de ataque. */

@@ -15,11 +15,12 @@ export const Tile = {
   BUSH: 11, // arbusto: dá para andar; herói dentro fica escondido do time inimigo
   LAIR: 12, // chão de terra das ilhas do rio (covil do monstro épico e runa)
   WALKWAY: 13, // passarela de madeira sobre a água, da margem até as ilhas
+  TRAIL: 14, // trilha de terra pela jungle e chão dos acampamentos
 } as const;
 
 export type TileId = (typeof Tile)[keyof typeof Tile];
 
-export const TILE_COUNT = 13;
+export const TILE_COUNT = 14;
 
 /** Tiles que bloqueiam a passagem. Usado pelo gerador para montar a camada de colisão. */
 export const BLOCKING_TILES: ReadonlySet<number> = new Set([Tile.WATER, Tile.ROCK, Tile.TREE]);

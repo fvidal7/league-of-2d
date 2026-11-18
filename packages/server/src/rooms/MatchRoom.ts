@@ -107,7 +107,9 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     createMonstersFromMap(this.state);
     createRunesFromMap(this.state);
     if (Number.isFinite(DEV_MONSTER_SECONDS)) {
-      this.state.monsters.forEach((m) => (m.respawnAt = DEV_MONSTER_SECONDS * 1000));
+      this.state.monsters.forEach((m) => {
+        if (m.kind === "ciclope") m.respawnAt = DEV_MONSTER_SECONDS * 1000;
+      });
     }
     this.setPatchRate(TICK_MS);
     this.setSimulationInterval((dtMs) => this.update(dtMs), TICK_MS);

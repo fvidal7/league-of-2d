@@ -67,4 +67,5 @@ export const MINIMAP_TILE_COLOR: Record<number, number> = {
   [Tile.BUSH]: 0x3a7a2a,
   [Tile.LAIR]: 0x8e6145,
   [Tile.WALKWAY]: 0xc28a52,
+  [Tile.TRAIL]: 0x8e6145,
 };

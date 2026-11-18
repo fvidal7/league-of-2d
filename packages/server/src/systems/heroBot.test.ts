@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { BOT, MINION, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
-import { Minion } from "@moba/shared/schema";
+import { Minion, type Monster } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
 import { gameBushes } from "../grid";
+import { campHome, campOf } from "./camps";
 import { addBot } from "./heroBot";
 import { createHero } from "./heroLifecycle";
+import { levelUp } from "./rewards";
 import { LANE } from "./minionLifecycle";
 
 const LANE_Y = LANE.blue.y;
@@ -190,6 +192,56 @@ describe("bot", () => {
       world.state.players.delete(enemy.id);
       run(world, 300);
       expect(bot.targetId).toBe(monster.id);
+    });
+
+    /** Põe de pé só esse acampamento e o bot ao lado dele, dentro da clareira. */
+    function campSetup(campId: string) {
+      const { world, bot } = mapSetup();
+      const camp: Monster[] = [];
+      world.state.monsters.forEach((m) => {
+        if (campOf(m) !== campId) return;
+        m.dead = false;
+        m.hp = m.maxHp;
+        m.respawnAt = 0;
+        camp.push(m);
+      });
+      const home = campHome(camp[0]!);
+      bot.x = home.x;
+      bot.y = home.y + 64;
+      return { world, bot, camp, home, ids: camp.map((m) => m.id) };
+    }
+
+    it("sem minion para farmar, limpa o acampamento de cima sozinho e termina o que começou", () => {
+      const { world, bot, camp, ids } = campSetup("cima_vermelho");
+      tick(world);
+      expect(ids).toContain(bot.targetId);
+      run(world, 30000);
+      expect(camp.every((m) => m.dead)).toBe(true);
+      expect(bot.dead).toBe(false);
+      expect(bot.gold).toBeGreaterThan(0);
+    });
+
+    it("o acampamento de baixo: sozinho no nível 1 não; com um aliado mais forte, sim", () => {
+      const { world, bot, ids } = campSetup("baixo_vermelho");
+      run(world, 1000);
+      expect(ids).not.toContain(bot.targetId);
+
+      const ally = createHero("a", "A", "red", "arqueiro", bot.x + 60, bot.y);
+      world.state.players.set(ally.id, ally);
+      for (const h of [bot, ally]) {
+        levelUp(h);
+        levelUp(h);
+        h.hp = h.maxHp;
+      }
+      run(world, 500);
+      expect(ids).toContain(bot.targetId);
+    });
+
+    it("não começa acampamento com herói inimigo à vista perto dele", () => {
+      const { world, bot, home, ids } = campSetup("cima_vermelho");
+      world.state.players.set("p", createHero("p", "P", "blue", "maga", home.x - 450, home.y));
+      run(world, 1000);
+      expect(ids).not.toContain(bot.targetId);
     });
 
     it("esperando a onda, fica escondido no arbusto ao lado do ponto de espera", () => {

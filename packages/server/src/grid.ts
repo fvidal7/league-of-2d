@@ -5,12 +5,14 @@
 
 import { BushMap, CollisionGrid, MONSTER, getMonsterSpawns, getObjectLayer, getProperty, laneMap, towerRadius } from "@moba/shared";
 
-/** Torres, nexus e o monstro do covil (que não sai do lugar) bloqueiam o caminho. */
+/** Torres, nexus e o monstro do covil (que não sai do lugar) bloqueiam o caminho. Os dos acampamentos andam. */
 function structureCircles(): { x: number; y: number; r: number }[] {
   const towers = getObjectLayer(laneMap, "objects")
     .objects.filter((o) => o.type === "tower")
     .map((o) => ({ x: o.x, y: o.y, r: towerRadius(String(getProperty(o, "tier") ?? "")) }));
-  const monsters = getMonsterSpawns(laneMap).map((m) => ({ x: m.x, y: m.y, r: MONSTER.radius }));
+  const monsters = getMonsterSpawns(laneMap)
+    .filter((m) => !m.camp)
+    .map((m) => ({ x: m.x, y: m.y, r: MONSTER.radius }));
   return [...towers, ...monsters];
 }
 

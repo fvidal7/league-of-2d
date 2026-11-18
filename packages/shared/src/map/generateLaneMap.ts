@@ -55,6 +55,43 @@ export const LAYOUT = {
   runePond: { left: 46, top: 19, bottom: 26 },
   runeIsland: { left: 48, top: 21, bottom: 24 },
   runeWalkway: { left: 46, right: 47, top: 22, bottom: 23 },
+  /**
+   * Acampamentos da jungle (2 por lado): `clearing` é a clareira (sem árvores nem pedras), `floor`
+   * o chão de terra e `monsters` onde cada um fica (tile). O de cima é perto da base; o de baixo,
+   * mais forte, fica longe, perto da runa.
+   */
+  camps: [
+    {
+      id: "cima",
+      clearing: { left: 17, top: 2, right: 25, bottom: 7 },
+      floor: { left: 19, top: 3, right: 23, bottom: 6 },
+      monsters: [
+        { kind: "cogumelo", col: 20, row: 4 },
+        { kind: "cogumelo", col: 22, row: 5 },
+      ],
+    },
+    {
+      id: "baixo",
+      clearing: { left: 30, top: 22, right: 37, bottom: 28 },
+      floor: { left: 32, top: 23, right: 35, bottom: 26 },
+      monsters: [
+        { kind: "urso", col: 34, row: 25 },
+        { kind: "fera", col: 32, row: 24 },
+        { kind: "fera", col: 32, row: 26 },
+      ],
+    },
+  ],
+  /** Trilhas de terra (retângulos, inclusive) ligando a lane, os acampamentos, o covil e a runa. */
+  trails: [
+    { left: 14, top: 6, right: 15, bottom: 12 }, // da lane para cima
+    { left: 14, top: 5, right: 18, bottom: 6 }, // ... até o acampamento de cima
+    { left: 24, top: 5, right: 39, bottom: 6 }, // acampamento de cima → bosque → covil
+    { left: 26, top: 7, right: 27, bottom: 12 }, // atalho da lane para a trilha de cima
+    { left: 14, top: 17, right: 15, bottom: 22 }, // da lane para baixo
+    { left: 14, top: 23, right: 31, bottom: 24 }, // ... → bosque de baixo → acampamento de baixo
+    { left: 36, top: 23, right: 41, bottom: 24 }, // acampamento de baixo → runa
+    { left: 37, top: 17, right: 38, bottom: 22 }, // atalho da lane para a trilha de baixo
+  ],
 } as const;
 
 /** Linha central da lane em pixels. */
@@ -154,6 +191,18 @@ function buildLeftHalf(seed: number): TileId[][] {
     for (let x = runeWalkway.left; x <= runeWalkway.right; x++) set(x, y, Tile.WALKWAY);
   }
 
+  // Acampamentos: clareira de grama, chão de terra no meio; depois as trilhas.
+  const fill = (r: { left: number; top: number; right: number; bottom: number }, tile: (x: number, y: number) => TileId) => {
+    for (let y = r.top; y <= r.bottom; y++) {
+      for (let x = r.left; x <= r.right; x++) set(x, y, tile(x, y));
+    }
+  };
+  for (const camp of LAYOUT.camps) {
+    fill(camp.clearing, () => (rand() < 0.22 ? Tile.GRASS_DARK : Tile.GRASS));
+    fill(camp.floor, () => Tile.TRAIL);
+  }
+  for (const trail of LAYOUT.trails) fill(trail, () => Tile.TRAIL);
+
   // Arbustos por último, por cima de qualquer árvore que o bosque tenha posto ali.
   for (const b of LAYOUT.bushes) {
     for (let y = b.top; y <= b.bottom; y++) {
@@ -232,6 +281,22 @@ export function generateLaneMap(seed = 7): TiledMap {
   point("ciclope", "monster", HALF * TILE_SIZE, ((LAYOUT.lair.top + LAYOUT.lair.bottom + 1) / 2) * TILE_SIZE, [
     { name: "kind", type: "string", value: "ciclope" },
   ]);
+
+  // Monstros dos acampamentos (cada time tem os seus, espelhados).
+  for (const team of teams) {
+    const side = team === "blue" ? "azul" : "vermelho";
+    const col = (c: number) => (team === "blue" ? c : mirrorCol(c));
+    for (const camp of LAYOUT.camps) {
+      const campId = `${camp.id}_${side}`;
+      camp.monsters.forEach((m, i) => {
+        const pos = tileCenter(col(m.col), m.row);
+        point(`${m.kind}_${campId}_${i + 1}`, "monster", pos.x, pos.y, [
+          { name: "kind", type: "string", value: m.kind },
+          { name: "camp", type: "string", value: campId },
+        ]);
+      });
+    }
+  }
 
   // Runa no centro da ilha de baixo.
   point("runa", "rune", HALF * TILE_SIZE, ((LAYOUT.runeIsland.top + LAYOUT.runeIsland.bottom + 1) / 2) * TILE_SIZE, []);

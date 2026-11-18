@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { getTileLayer, isRuneKind, laneMap, type TiledMap } from "@moba/shared";
+import { getTileLayer, isCampMonsterKind, isRuneKind, laneMap, type TiledMap } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import type { CameraController } from "../camera/CameraController";
 import { sendCommand, type MatchRoom } from "../net/connection";
@@ -29,7 +29,8 @@ function buildTerrain(scene: Phaser.Scene, map: TiledMap): void {
 
 /**
  * Minimapa do HUD: chão, torres, minions, heróis (inimigo escondido em arbusto não aparece),
- * Ciclope (com o tempo até voltar), a runa (quando há uma) e o retângulo da câmera.
+ * Ciclope (com o tempo até voltar), monstros vivos dos acampamentos, a runa (quando há uma) e o
+ * retângulo da câmera.
  * Botão esquerdo (ou toque): leva a câmera até o ponto (arrastando, ela acompanha).
  * Botão direito: manda o herói andar até lá.
  */
@@ -137,6 +138,13 @@ export class Minimap {
     let timer = "";
     state.monsters?.forEach((m) => {
       const p = at(m);
+      if (isCampMonsterKind(m.kind)) {
+        if (!m.dead) {
+          g.fillStyle(NEUTRAL_COLOR).fillCircle(p.x, p.y, 2);
+          g.lineStyle(1, 0x000000, 0.7).strokeCircle(p.x, p.y, 2);
+        }
+        return;
+      }
       if (m.dead) {
         g.lineStyle(1, 0x9a8aa8, 0.9).strokeCircle(p.x, p.y, 4);
         timer = clock(Math.max(0, m.respawnAt - state.time) + 999);

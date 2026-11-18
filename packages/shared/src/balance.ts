@@ -215,6 +215,15 @@ export const BOT = {
   epicEnemyRadius: 700,
   /** Esperando a onda, fica num arbusto a até esta distância do ponto de espera (emboscada). */
   bushWaitRadius: 120,
+  /**
+   * Acampamentos: sem minion para farmar, limpa um acampamento a até `campRadius` se tiver pelo
+   * menos `campMinHp` de vida, nenhum herói inimigo à vista a até `campEnemyRadius` dele e a conta
+   * (dano dele e dos aliados a até `campAllyRadius` × o que os monstros causam) deixar vida de sobra.
+   */
+  campRadius: 900,
+  campMinHp: 0.6,
+  campEnemyRadius: 600,
+  campAllyRadius: 400,
 } as const;
 
 export const RESPAWN = {
@@ -263,6 +272,60 @@ export const MONSTER = {
   /** Bênção do Ciclope, para os heróis vivos desse time: +dano no auto-ataque e nas habilidades. */
   buffSeconds: 90,
   buffDamage: 0.2,
+} as const;
+
+/** Monstros dos acampamentos da jungle (o kind é o mesmo que aparece no mapa). */
+export type CampMonsterKind = "cogumelo" | "fera" | "urso";
+
+export interface CampMonsterStats {
+  name: string;
+  hp: number;
+  damage: number;
+  attacksPerSecond: number;
+  /** Alcance do ataque, de centro a centro (corpo a corpo). */
+  range: number;
+  radius: number;
+  speed: number;
+  /** Para quem deu o último golpe. */
+  gold: number;
+  /** Dividido entre os heróis do time de quem deu o último golpe a até XP.shareRadius dele. */
+  xp: number;
+}
+
+export const CAMP_MONSTERS: Record<CampMonsterKind, CampMonsterStats> = {
+  // Acampamento de cima (2 cogumelos): dá para limpar sozinho no nível 1 perdendo uns 35–55% da vida.
+  cogumelo: { name: "Cogumelo", hp: 250, damage: 12, attacksPerSecond: 0.8, range: 40, radius: 13, speed: 110, gold: 25, xp: 35 },
+  // Acampamento de baixo (urso + 2 feras): pede nível mais alto ou dois heróis.
+  fera: { name: "Fera", hp: 300, damage: 14, attacksPerSecond: 0.9, range: 40, radius: 14, speed: 120, gold: 22, xp: 30 },
+  urso: { name: "Urso", hp: 650, damage: 26, attacksPerSecond: 0.8, range: 48, radius: 20, speed: 110, gold: 45, xp: 60 },
+};
+
+export function isCampMonsterKind(v: unknown): v is CampMonsterKind {
+  return typeof v === "string" && Object.hasOwn(CAMP_MONSTERS, v);
+}
+
+/** Raio do corpo de qualquer monstro neutro (Ciclope ou de acampamento). */
+export function monsterRadius(kind: string): number {
+  return isCampMonsterKind(kind) ? CAMP_MONSTERS[kind].radius : MONSTER.radius;
+}
+
+/** Nome de qualquer monstro neutro. */
+export function monsterName(kind: string): string {
+  return isCampMonsterKind(kind) ? CAMP_MONSTERS[kind].name : MONSTER.name;
+}
+
+/**
+ * Acampamentos da jungle: 2 por lado. Os monstros ficam no acampamento; quem bate num puxa o
+ * acampamento inteiro, e eles perseguem até `leashRadius` de casa. Sem ninguém para brigar,
+ * voltam para casa com o HP cheio. O acampamento volta `respawnSeconds` depois de limpo.
+ */
+export const CAMP = {
+  firstSpawnSeconds: 60,
+  respawnSeconds: 75,
+  /** Distância de casa até onde perseguem (px). */
+  leashRadius: 300,
+  /** Esquecem quem não bate neles há este tempo (s). */
+  forgetSeconds: 4,
 } as const;
 
 /** Tipos de runa (o nome é o mesmo que aparece para o jogador). */

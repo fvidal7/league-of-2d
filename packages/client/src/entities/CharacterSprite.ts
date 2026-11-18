@@ -20,6 +20,8 @@ export interface CharacterOptions {
   /** Cor do contorno do anel (destaque do próprio herói). */
   ringStroke?: number;
   ringWidth: number;
+  /** Folha sem a linha de pose de ataque (monstros): o ataque vira um bote para a frente. */
+  lunge?: boolean;
 }
 
 function directionTo(dx: number, dy: number): Direction {
@@ -89,6 +91,21 @@ export class CharacterSprite {
   /** Vira para o alvo e mostra a pose de ataque por um instante. */
   attack(fromX: number, fromY: number, toX: number, toY: number): void {
     if (toX !== fromX || toY !== fromY) this.facing = directionTo(toX - fromX, toY - fromY);
+    if (this.opts.lunge) {
+      const len = Math.hypot(toX - fromX, toY - fromY) || 1;
+      const baseY = this.opts.feetY + this.opts.scale;
+      this.scene.tweens.add({
+        targets: this.sprite,
+        x: ((toX - fromX) / len) * 8,
+        y: baseY + ((toY - fromY) / len) * 6,
+        duration: 90,
+        yoyo: true,
+        ease: "Quad.easeOut",
+        onComplete: () => this.sprite.setPosition(0, baseY),
+      });
+      this.refresh(this.scene.time.now);
+      return;
+    }
     this.attackUntil = this.scene.time.now + ATTACK_POSE_MS;
     this.refresh(this.scene.time.now);
   }

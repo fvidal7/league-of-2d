@@ -25,6 +25,9 @@ export const CHARACTER_KEYS = {
   melee_red: "minion-melee-red",
   ranged_blue: "minion-ranged-blue",
   ranged_red: "minion-ranged-red",
+  cogumelo: "monster-cogumelo",
+  fera: "monster-fera",
+  urso: "monster-urso",
 } as const;
 
 const CHARACTER_FILES: Record<string, string> = {
@@ -37,6 +40,10 @@ const CHARACTER_FILES: Record<string, string> = {
   [CHARACTER_KEYS.melee_red]: "minions/melee_red.png",
   [CHARACTER_KEYS.ranged_blue]: "minions/ranged_blue.png",
   [CHARACTER_KEYS.ranged_red]: "minions/ranged_red.png",
+  // Monstros dos acampamentos: folha 64×64 (só as 4 linhas de andar).
+  [CHARACTER_KEYS.cogumelo]: "monsters/cogumelo.png",
+  [CHARACTER_KEYS.fera]: "monsters/fera.png",
+  [CHARACTER_KEYS.urso]: "monsters/urso.png",
 };
 
 /** Textura do personagem de um herói (cai no cavaleiro se o tipo for desconhecido). */
@@ -47,6 +54,10 @@ export function heroTexture(heroType: string): string {
 export function minionTexture(kind: string, team: string): string {
   const k = `${kind === "ranged" ? "ranged" : "melee"}_${team === "red" ? "red" : "blue"}` as const;
   return CHARACTER_KEYS[k];
+}
+
+export function campMonsterTexture(kind: string): string {
+  return kind === "urso" || kind === "fera" || kind === "cogumelo" ? CHARACTER_KEYS[kind] : CHARACTER_KEYS.cogumelo;
 }
 
 /** Retrato (38×38) usado no HUD. */

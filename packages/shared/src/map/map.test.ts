@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MAP_HEIGHT_TILES, MAP_WIDTH_TILES, TILE_SIZE, TOWER } from "../balance";
+import { CAMP, MAP_HEIGHT_TILES, MAP_WIDTH_TILES, TILE_SIZE, TOWER, isCampMonsterKind } from "../balance";
 import { CollisionGrid } from "./collision";
 import { formatTiledJson } from "./formatTiledJson";
 import { BushMap } from "./bushes";
@@ -108,7 +108,7 @@ describe("mapa da lane", () => {
   });
 
   it("covil: ilha no centro do rio, com o monstro no meio e passarela dos dois lados", () => {
-    const monsters = getMonsterSpawns(map);
+    const monsters = getMonsterSpawns(map).filter((m) => m.kind === "ciclope");
     expect(monsters).toHaveLength(1);
     const ciclope = monsters[0]!;
     expect(ciclope.x).toBe((MAP_WIDTH_TILES / 2) * TILE_SIZE);
@@ -141,6 +141,43 @@ describe("mapa da lane", () => {
     expect(ground[toTile(runa)[1] * map.width + toTile(runa)[0]]).toBe(Tile.LAIR);
     for (const team of ["blue", "red"] as const) {
       expect(reachable(toTile(getSpawnPoint(map, team)), toTile(runa)), `runa a partir do ${team}`).toBe(true);
+    }
+  });
+
+  it("acampamentos: 2 por lado, espelhados, longe das torres e alcançáveis da base", () => {
+    const camps = getMonsterSpawns(map).filter((m) => m.camp);
+    const ids = [...new Set(camps.map((m) => m.camp))].sort();
+    expect(ids).toEqual(["baixo_azul", "baixo_vermelho", "cima_azul", "cima_vermelho"]);
+    const ground = getTileLayer(map, "ground").data;
+    const towers = getObjectLayer(map, "objects").objects.filter((o) => o.type === "tower");
+    for (const m of camps) {
+      expect(isCampMonsterKind(m.kind), m.id).toBe(true);
+      expect(grid.isBlockedAt(m.x, m.y), m.id).toBe(false);
+      const [c, r] = toTile(m);
+      expect(ground[r * map.width + c], m.id).toBe(Tile.TRAIL);
+      // Nenhuma torre alcança o acampamento.
+      for (const t of towers) {
+        expect(Math.hypot(t.x - m.x, t.y - m.y), `${m.id} × ${t.name}`).toBeGreaterThan(TOWER.range);
+      }
+      for (const team of ["blue", "red"] as const) {
+        expect(reachable(toTile(getSpawnPoint(map, team)), [c, r]), `${m.id} a partir do ${team}`).toBe(true);
+      }
+      // O espelhado existe no outro lado.
+      const mirror = camps.find((o) => o.kind === m.kind && o.x === MAP_WIDTH_TILES * TILE_SIZE - m.x && o.y === m.y);
+      expect(mirror, m.id).toBeDefined();
+    }
+    expect(CAMP.leashRadius).toBeGreaterThan(0);
+  });
+
+  it("trilhas são de terra e andáveis", () => {
+    const ground = getTileLayer(map, "ground").data;
+    for (const t of LAYOUT.trails) {
+      for (let r = t.top; r <= t.bottom; r++) {
+        for (let c = t.left; c <= t.right; c++) {
+          expect([Tile.TRAIL, Tile.BUSH], `trilha em ${c},${r}`).toContain(ground[r * map.width + c]);
+          expect(grid.isBlocked(c, r)).toBe(false);
+        }
+      }
     }
   });
 

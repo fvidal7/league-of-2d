@@ -1,0 +1,178 @@
+// Acampamentos da jungle (2 por lado). Números em CAMP e CAMP_MONSTERS (balance.ts).
+// - Os monstros nascem em CAMP.firstSpawnSeconds, cada um no seu lugar do acampamento.
+// - Quem bate num puxa o acampamento inteiro. Eles perseguem quem os feriu enquanto esse herói
+//   estiver a até CAMP.leashRadius de casa; sem ninguém assim, voltam para casa com o HP cheio.
+// - Último golpe: ouro para quem matou e XP dividido entre os heróis do time dele por perto.
+// - O acampamento volta CAMP.respawnSeconds depois que o último monstro dele morre.
+
+import { CAMP, CAMP_MONSTERS, XP, distance, findPath, getMonsterSpawns, laneMap, type CampMonsterKind, type Vec2 } from "@moba/shared";
+import type { Hero, MatchState, Monster } from "@moba/shared/schema";
+import { monsterRuntime, type MonsterRuntime, type World } from "../world";
+import { applyDamage } from "./damage";
+import { giveGold, grantXp } from "./rewards";
+
+/** De quanto em quanto tempo (ms) recalcula o caminho atrás do alvo. */
+const REPATH_MS = 300;
+/** Perto assim de casa (px), considera que chegou. */
+const HOME_SLOP = 6;
+
+/** Casa e acampamento de cada monstro, pelo id (vêm do mapa). */
+const SPAWNS = new Map(getMonsterSpawns(laneMap).map((s) => [s.id, s]));
+
+export function campOf(monster: Monster): string {
+  return SPAWNS.get(monster.id)?.camp ?? "";
+}
+
+export function campHome(monster: Monster): Vec2 {
+  const spawn = SPAWNS.get(monster.id);
+  return spawn ? { x: spawn.x, y: spawn.y } : { x: monster.x, y: monster.y };
+}
+
+function stats(monster: Monster) {
+  return CAMP_MONSTERS[monster.kind as CampMonsterKind];
+}
+
+/** Todos os monstros do mesmo acampamento (inclusive ele). */
+export function campMates(state: MatchState, monster: Monster): Monster[] {
+  const camp = campOf(monster);
+  const out: Monster[] = [];
+  state.monsters.forEach((m) => {
+    if (m === monster || (camp && campOf(m) === camp)) out.push(m);
+  });
+  return out;
+}
+
+/** Herói feriu um monstro do acampamento: o acampamento inteiro passa a brigar com ele. */
+export function recordCampHit(world: World, monster: Monster, heroId: string): void {
+  for (const m of campMates(world.state, monster)) {
+    if (!m.dead) monsterRuntime(world, m.id).hits.set(heroId, world.state.time);
+  }
+}
+
+/** Heróis que podem ser alvo: feriram o acampamento há pouco, estão vivos, à vista e perto de casa. */
+function aggressors(world: World, rt: MonsterRuntime, home: Vec2): Hero[] {
+  const { state } = world;
+  const out: Hero[] = [];
+  for (const [id, at] of rt.hits) {
+    const hero = state.players.get(id);
+    if (!hero || state.time - at > CAMP.forgetSeconds * 1000) {
+      rt.hits.delete(id);
+      continue;
+    }
+    if (!hero.dead && !hero.hidden && distance(hero, home) <= CAMP.leashRadius) out.push(hero);
+  }
+  return out;
+}
+
+export function updateCampMonster(world: World, monster: Monster): void {
+  const { state } = world;
+  const rt = monsterRuntime(world, monster.id);
+  if (monster.dead) {
+    if (monster.respawnAt > 0 && state.time >= monster.respawnAt) spawn(world, monster, rt);
+    return;
+  }
+
+  const home = campHome(monster);
+  const heroes = aggressors(world, rt, home);
+  if (heroes.length === 0) {
+    goHome(world, monster, rt, home);
+    return;
+  }
+  rt.returning = false;
+
+  // Mantém o alvo enquanto ele puder ser alvo; senão, o mais perto.
+  let target = heroes.find((h) => h.id === monster.targetId);
+  if (!target) {
+    let best = Infinity;
+    for (const h of heroes) {
+      const d = distance(h, monster);
+      if (d < best) {
+        best = d;
+        target = h;
+      }
+    }
+  }
+  if (!target) return;
+  if (monster.targetId !== target.id) monster.targetId = target.id;
+
+  const s = stats(monster);
+  if (distance(monster, target) <= s.range) {
+    world.paths.delete(monster.id);
+    if (state.time < rt.nextAttackAt) return;
+    rt.nextAttackAt = state.time + 1000 / s.attacksPerSecond;
+    applyDamage(world, target, s.damage, monster.id);
+    return;
+  }
+  if (state.time >= rt.repathAt) {
+    rt.repathAt = state.time + REPATH_MS;
+    const path = findPath(world.grid, monster, target);
+    if (path.length > 0) world.paths.set(monster.id, path);
+    else world.paths.delete(monster.id);
+  }
+}
+
+/** Ninguém para brigar: HP cheio, esquece tudo e anda de volta para casa. */
+function goHome(world: World, monster: Monster, rt: MonsterRuntime, home: Vec2): void {
+  if (monster.targetId) monster.targetId = "";
+  if (monster.hp < monster.maxHp) monster.hp = monster.maxHp;
+  rt.hits.clear();
+  if (distance(monster, home) <= HOME_SLOP) {
+    rt.returning = false;
+    world.paths.delete(monster.id);
+    return;
+  }
+  // Calcula o caminho uma vez ao começar a voltar (ou de novo se algo o tirou do caminho).
+  if (rt.returning && world.paths.has(monster.id)) return;
+  rt.returning = true;
+  const path = findPath(world.grid, monster, home);
+  if (path.length > 0) world.paths.set(monster.id, path);
+  else {
+    monster.x = home.x;
+    monster.y = home.y;
+  }
+}
+
+function spawn(world: World, monster: Monster, rt: MonsterRuntime): void {
+  const home = campHome(monster);
+  monster.x = home.x;
+  monster.y = home.y;
+  monster.dead = false;
+  monster.hp = monster.maxHp;
+  monster.targetId = "";
+  monster.respawnAt = 0;
+  rt.hits.clear();
+  rt.nextAttackAt = 0;
+  rt.repathAt = 0;
+  rt.returning = false;
+}
+
+/** Morreu: recompensa quem matou e, se era o último do acampamento, agenda a volta de todos. */
+export function killCampMonster(world: World, monster: Monster, sourceId: string): void {
+  const { state } = world;
+  monster.dead = true;
+  monster.hp = 0;
+  monster.targetId = "";
+  // 0 = esperando o resto do acampamento morrer para marcar a volta.
+  monster.respawnAt = 0;
+  world.paths.delete(monster.id);
+  const rt = monsterRuntime(world, monster.id);
+  rt.hits.clear();
+  rt.returning = false;
+
+  const killer = state.players.get(sourceId);
+  if (killer) {
+    const s = stats(monster);
+    giveGold(world, killer, s.gold, monster);
+    const receivers: Hero[] = [];
+    state.players.forEach((hero) => {
+      if (!hero.dead && hero.team === killer.team && distance(hero, monster) <= XP.shareRadius) receivers.push(hero);
+    });
+    for (const hero of receivers) grantXp(hero, Math.round(s.xp / receivers.length), world);
+  }
+
+  const mates = campMates(state, monster);
+  if (mates.every((m) => m.dead)) {
+    const at = state.time + CAMP.respawnSeconds * 1000;
+    for (const m of mates) m.respawnAt = at;
+  }
+}

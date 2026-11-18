@@ -1,3 +1,4 @@
+// Monstros neutros. Os dos acampamentos da jungle ficam em camps.ts; aqui, o resto é do épico.
 // Monstro épico (Ciclope) no covil do rio. Números em MONSTER (balance.ts).
 // - Nasce aos MONSTER.firstSpawnSeconds e volta MONSTER.respawnSeconds depois de morrer.
 // - Fica parado no covil. Só briga com heróis que o feriram há pouco e que estão perto do covil;
@@ -5,13 +6,27 @@
 // - Ataca o alvo no ritmo dele e, de tempos em tempos, avisa e bate no chão em volta.
 // - Quem dá o último golpe ganha para o time: ouro e XP para todos e a Bênção (+dano) para os vivos.
 
-import { MONSTER, NEUTRAL_TEAM, distance, getMonsterSpawns, laneMap, type Team } from "@moba/shared";
+import {
+  CAMP,
+  CAMP_MONSTERS,
+  MONSTER,
+  NEUTRAL_TEAM,
+  distance,
+  getMonsterSpawns,
+  isCampMonsterKind,
+  laneMap,
+  type Team,
+} from "@moba/shared";
 import { Monster, type Hero, type MatchState } from "@moba/shared/schema";
-import { attackDistance, type MonsterRuntime, type World } from "../world";
+import { attackDistance, monsterRuntime as runtime, type MonsterRuntime, type World } from "../world";
+import { killCampMonster, recordCampHit, updateCampMonster } from "./camps";
 import { applyDamage } from "./damage";
 import { giveGold, grantXp } from "./rewards";
 
-/** Cria os monstros do mapa, ainda sem aparecer (nascem em MONSTER.firstSpawnSeconds). */
+/**
+ * Cria os monstros do mapa, ainda sem aparecer: o Ciclope nasce em MONSTER.firstSpawnSeconds e os
+ * acampamentos em CAMP.firstSpawnSeconds.
+ */
 export function createMonstersFromMap(state: MatchState): void {
   for (const spawn of getMonsterSpawns(laneMap)) {
     const m = new Monster();
@@ -20,26 +35,21 @@ export function createMonstersFromMap(state: MatchState): void {
     m.team = NEUTRAL_TEAM;
     m.x = spawn.x;
     m.y = spawn.y;
-    m.maxHp = MONSTER.hp;
+    m.maxHp = isCampMonsterKind(spawn.kind) ? CAMP_MONSTERS[spawn.kind].hp : MONSTER.hp;
     m.hp = 0;
     m.dead = true;
-    m.respawnAt = MONSTER.firstSpawnSeconds * 1000;
+    m.respawnAt = (isCampMonsterKind(spawn.kind) ? CAMP.firstSpawnSeconds : MONSTER.firstSpawnSeconds) * 1000;
     state.monsters.set(m.id, m);
   }
-}
-
-function runtime(world: World, id: string): MonsterRuntime {
-  let rt = world.monsters.get(id);
-  if (!rt) {
-    rt = { nextAttackAt: 0, nextSlamAt: 0, hits: new Map() };
-    world.monsters.set(id, rt);
-  }
-  return rt;
 }
 
 /** Herói feriu o monstro: passa a ser alvo possível. Chamado pelo applyDamage. */
 export function recordMonsterHit(world: World, monster: Monster, sourceId: string): void {
   if (!world.state.players.has(sourceId)) return;
+  if (isCampMonsterKind(monster.kind)) {
+    recordCampHit(world, monster, sourceId);
+    return;
+  }
   runtime(world, monster.id).hits.set(sourceId, world.state.time);
 }
 
@@ -80,6 +90,10 @@ function cancelSlams(world: World, monster: Monster): void {
 export function updateMonsters(world: World): void {
   const { state } = world;
   state.monsters.forEach((monster) => {
+    if (isCampMonsterKind(monster.kind)) {
+      updateCampMonster(world, monster);
+      return;
+    }
     const rt = runtime(world, monster.id);
     if (monster.dead) {
       if (state.time >= monster.respawnAt) spawn(world, monster, rt);
@@ -150,6 +164,10 @@ function slam(world: World, monster: Monster): void {
 
 /** Morreu: recompensa o time de quem deu o último golpe e agenda a volta. */
 export function killMonster(world: World, monster: Monster, sourceId: string): void {
+  if (isCampMonsterKind(monster.kind)) {
+    killCampMonster(world, monster, sourceId);
+    return;
+  }
   const { state } = world;
   monster.dead = true;
   monster.hp = 0;
