@@ -49,6 +49,7 @@ import { createRunesFromMap } from "../systems/runes";
 import { createTowersFromMap } from "../systems/structures";
 import { gameGrid } from "../grid";
 import { createWorld, findUnit, type World } from "../world";
+import { formatClock, type ReportContext } from "../reports";
 
 const usedCodes = new Set<string>();
 
@@ -69,6 +70,12 @@ const DEV_MONSTER_SECONDS = DEV_SOLO && process.env.DEV_MONSTER_SECONDS ? Number
 const DUMMY_ID = "boneco";
 const RULES: LobbyRules = { devSolo: DEV_SOLO, ignoreIds: new Set([DUMMY_ID]) };
 
+/** Eventos que entram no histórico dos relatos (os de dano e efeito são muitos e pouco úteis). */
+const RECENT_EVENT_TYPES = new Set(["kill", "towerDown", "levelUp", "monster", "rune"]);
+const RECENT_EVENTS_MAX = 40;
+/** Um relato usa o estado de quando o painel abriu se ele tiver no máximo esta idade (ms). */
+const REPORT_MARK_MAX_AGE_MS = 10 * 60 * 1000;
+
 function generateRoomCode(): string {
   for (;;) {
     let code = "";
@@ -87,6 +94,10 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   override state = new MatchState();
   private readonly world: World = createWorld(this.state, grid);
   private endHandled = false;
+  /** Últimos acontecimentos da partida, para os relatos. */
+  private readonly recentEvents: unknown[] = [];
+  /** Partida congelada no momento em que cada jogador abriu o painel de relato. */
+  private readonly reportMarks = new Map<string, { at: number; context: ReportContext }>();
 
   override onCreate(): void {
     // O id da room é o próprio código que os jogadores digitam para entrar.
@@ -224,6 +235,12 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       if (cmd && hero) sellItem(this.world, hero, cmd.slot);
     });
 
+    // Painel de relato aberto: guarda a partida como está agora (o relato chega por HTTP depois).
+    this.onMessage("report:mark", (client) => {
+      const context = this.currentReportContext(client.sessionId);
+      if (context) this.reportMarks.set(client.sessionId, { at: Date.now(), context });
+    });
+
     this.onMessage("stop", (client) => {
       const hero = this.activeHero(client);
       if (!hero) return;
@@ -256,7 +273,13 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     const world = this.world;
     simulate(world, dtMs);
 
-    for (const event of world.events) this.broadcast(event.type, event.payload);
+    for (const event of world.events) {
+      this.broadcast(event.type, event.payload);
+      if (RECENT_EVENT_TYPES.has(event.type)) {
+        this.recentEvents.push({ relogio: formatClock(this.state.time), tipo: event.type, ...event.payload });
+        if (this.recentEvents.length > RECENT_EVENTS_MAX) this.recentEvents.shift();
+      }
+    }
     world.events.length = 0;
 
     // A partida pode acabar dentro do tick ou num handler de mensagem; tratamos aqui, uma vez.
@@ -264,6 +287,37 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       this.endHandled = true;
       console.log(`[sala ${this.roomId}] fim de partida, vitória do time ${this.state.winner}`);
     }
+  }
+
+  /**
+   * Contexto para um relato desse jogador: a partida de quando ele abriu o painel (report:mark) ou,
+   * sem isso, a de agora. Null se ele não está na sala.
+   */
+  reportContext(sessionId: string): ReportContext | null {
+    const mark = this.reportMarks.get(sessionId);
+    this.reportMarks.delete(sessionId);
+    if (mark && Date.now() - mark.at <= REPORT_MARK_MAX_AGE_MS) return mark.context;
+    return this.currentReportContext(sessionId);
+  }
+
+  private currentReportContext(sessionId: string): ReportContext | null {
+    const hero = this.state.players.get(sessionId);
+    if (!hero) return null;
+    return {
+      reporter: {
+        name: hero.name,
+        team: hero.team,
+        heroType: hero.heroType,
+        level: hero.level,
+        dead: hero.dead,
+        x: hero.x,
+        y: hero.y,
+      },
+      clock: formatClock(this.state.time),
+      phase: this.state.phase,
+      recentEvents: [...this.recentEvents],
+      state: this.state.toJSON(),
+    };
   }
 
   /** Herói do cliente, se ele puder mexer no lobby agora. */

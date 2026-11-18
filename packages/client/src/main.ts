@@ -1,9 +1,13 @@
 import Phaser from "phaser";
+import { installErrorLog } from "./debug/errorLog";
 import { BootScene } from "./scenes/BootScene";
 import { HudScene } from "./scenes/HudScene";
 import { LobbyScene } from "./scenes/LobbyScene";
 import { MatchScene } from "./scenes/MatchScene";
 import { MenuScene } from "./scenes/MenuScene";
+
+// Antes de tudo: os erros do console vão junto nos relatos de problema.
+installErrorLog();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,

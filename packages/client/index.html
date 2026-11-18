@@ -348,6 +348,76 @@
         font-size: 12px !important;
         padding: 4px 6px !important;
       }
+      /* Relatar problema (F8 ou botão embaixo do placar). */
+      .panel.report {
+        width: min(560px, calc(100vw - 32px));
+        padding: 14px 18px;
+      }
+      .panel.report[hidden] {
+        display: none;
+      }
+      .report-categories {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 10px 0;
+      }
+      .panel .report-categories button {
+        font-size: 13px;
+        padding: 5px 10px;
+        background: #141c30;
+      }
+      .panel .report-categories button.selected {
+        background: #2d3c63;
+        border-color: var(--gold);
+        color: var(--gold);
+      }
+      .report textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 9px 10px;
+        font: inherit;
+        font-size: 15px;
+        background: #0b1020;
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        resize: vertical;
+      }
+      .panel .report-shot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0 0;
+        cursor: pointer;
+      }
+      .panel .report-shot input {
+        width: auto;
+        margin: 0;
+      }
+      .report-shot span {
+        color: var(--text);
+      }
+      .report-shot img {
+        margin-left: auto;
+        height: 64px;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+      }
+      .report-shot img:not([src]),
+      .report-shot img.off {
+        opacity: 0.25;
+      }
+      .report .row {
+        align-items: center;
+      }
+      .report-status {
+        font-size: 13px;
+        color: var(--ok);
+      }
+      .report-status.error {
+        color: var(--red);
+      }
       @media (max-width: 600px) {
         .teams,
         .heroes {

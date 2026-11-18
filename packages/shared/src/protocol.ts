@@ -86,9 +86,54 @@ export interface Commands {
   "lobby:ready": { ready: boolean };
   /** Só o dono da sala: muda o formato (1 = 1v1 ... 5 = 5v5). */
   "lobby:format": { teamSize: number };
+  /** O jogador abriu o painel de relato: o servidor guarda como a partida está agora. */
+  "report:mark": Record<string, never>;
 }
 
 export type CommandName = keyof Commands;
+
+/**
+ * Relatos de problemas mandados de dentro do jogo. Vão por HTTP (POST em `REPORT.path` no servidor
+ * do jogo), não pelo WebSocket, que só aceita mensagens pequenas e o print não caberia.
+ */
+export const REPORT = {
+  path: "/report",
+  maxTextLength: 1000,
+  /** Tamanho máximo do print (data URL em JPEG, em caracteres). */
+  maxScreenshotChars: 1_500_000,
+  /** Tamanho máximo das informações do navegador (JSON, em caracteres). */
+  maxClientInfoChars: 20_000,
+  /** Intervalo mínimo entre dois relatos do mesmo jogador (s). */
+  cooldownSeconds: 10,
+  /** Máximo de relatos por jogador numa sala. */
+  maxPerPlayer: 30,
+} as const;
+
+export const REPORT_CATEGORIES = {
+  bug: "Bug",
+  balanceamento: "Balanceamento",
+  controles: "Controles",
+  visual: "Visual ou som",
+  outro: "Outro",
+} as const;
+
+export type ReportCategory = keyof typeof REPORT_CATEGORIES;
+
+export function isReportCategory(v: unknown): v is ReportCategory {
+  return typeof v === "string" && Object.hasOwn(REPORT_CATEGORIES, v);
+}
+
+/** Corpo do POST de um relato. */
+export interface ReportRequest {
+  roomId: string;
+  sessionId: string;
+  category: ReportCategory;
+  text: string;
+  /** Print da tela como data URL JPEG (opcional). */
+  screenshot?: string;
+  /** Navegador, tela, câmera, FPS e erros recentes do console. */
+  client: Record<string, unknown>;
+}
 
 /** Caracteres do código da sala, sem os que se confundem (0/O, 1/I/L). */
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";

@@ -12,11 +12,13 @@ import {
 } from "@moba/shared";
 import { sfx } from "../audio/sfx";
 import type { CameraController } from "../camera/CameraController";
+import { recentErrors } from "../debug/errorLog";
 import { KillFeed } from "../hud/KillFeed";
 import { Minimap } from "../hud/Minimap";
 import { minimapRect } from "../hud/minimapLayout";
 import { clock, destroyedWord, towerName, unitName } from "../hud/names";
 import { PlayerPanel } from "../hud/PlayerPanel";
+import { ReportPanel } from "../hud/ReportPanel";
 import { Scoreboard } from "../hud/Scoreboard";
 import { ShopPanel } from "../hud/ShopPanel";
 import { TOUCH_CONTROLS_WIDTH, TouchControls } from "../hud/TouchControls";
@@ -51,6 +53,8 @@ export class HudScene extends Phaser.Scene {
   private minimap!: Minimap;
   private scoreboard!: Scoreboard;
   private shop!: ShopPanel;
+  private report!: ReportPanel;
+  private reportButton!: Phaser.GameObjects.Text;
   private notice!: Phaser.GameObjects.Text;
   private noticeTween?: Phaser.Tweens.Tween;
   private shade!: Phaser.GameObjects.Rectangle;
@@ -112,12 +116,24 @@ export class HudScene extends Phaser.Scene {
 
     this.touch = new TouchControls(this);
     this.shop = new ShopPanel(this, this.room, (msg) => this.showNotice(msg));
+    this.report = new ReportPanel(this, this.room, () => this.clientInfo(), (msg) => this.showNotice(msg, 1200));
+    // Embaixo do placar: discreto, mas sempre à mão (também no fim da partida).
+    this.reportButton = text(12, "#c9d4e8")
+      .setOrigin(0.5, 0)
+      .setStroke("#000000", 0)
+      .setBackgroundColor("#0b1020cc")
+      .setPadding(8, 3)
+      .setInteractive({ useHandCursor: true })
+      .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => this.reportButton.setColor("#ffd84a"))
+      .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => this.reportButton.setColor("#c9d4e8"))
+      .on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => this.report.toggle());
     // Interativo para engolir os toques: com o aviso na tela, nada chega no mapa nem nos botões.
     this.rotateShade = this.add.rectangle(0, 0, 10, 10, 0x05080f, 0.92).setOrigin(0).setVisible(false).setInteractive();
     this.rotateText = text(20).setText("Gire o celular\npara jogar deitado").setOrigin(0.5).setVisible(false);
     const applyTouchMode = () => {
       this.touch.setVisible(isTouchMode());
       this.help.setText(isTouchMode() ? HELP_TOUCH : HELP);
+      this.reportButton.setText(isTouchMode() ? "Relatar problema" : "Relatar problema · F8");
       this.layout();
     };
     applyTouchMode();
@@ -125,7 +141,11 @@ export class HudScene extends Phaser.Scene {
 
     this.tabKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.TAB, true);
     this.input.keyboard?.on("keydown-B", () => this.toggleShop());
-    this.input.keyboard?.on("keydown-ESC", () => this.shop.setOpen(false));
+    this.input.keyboard?.on("keydown-ESC", () => {
+      this.shop.setOpen(false);
+      this.report.setOpen(false);
+    });
+    this.input.keyboard?.on("keydown-F8", () => this.report.toggle());
     this.input.keyboard?.on("keydown-M", () => {
       const muted = sfx.toggleMute();
       this.showNotice(muted ? "Som desligado" : "Som ligado");
@@ -287,6 +307,25 @@ Bênção: +${bonus}% de dano por ${MONSTER.buffSeconds} s`
     sfx.play("levelUp");
   }
 
+  /** Navegador, tela, câmera e erros do console, para o relato de problema. */
+  private clientInfo(): Record<string, unknown> {
+    const view = this.camera.view;
+    return {
+      navegador: navigator.userAgent,
+      tela: `${window.innerWidth}x${window.innerHeight} (dpr ${window.devicePixelRatio})`,
+      toque: isTouchMode(),
+      fps: Math.round(this.game.loop.actualFps),
+      camera: {
+        x: Math.round(view.centerX),
+        y: Math.round(view.centerY),
+        zoom: Number(this.camera.zoom.toFixed(2)),
+        seguindoHeroi: this.camera.following,
+      },
+      lojaAberta: this.shop.open,
+      erros: recentErrors(),
+    };
+  }
+
   private toggleShop(): void {
     if (this.room.state.phase !== "playing") return;
     this.shop.toggle();
@@ -307,6 +346,7 @@ Bênção: +${bonus}% de dano por ${MONSTER.buffSeconds} s`
     this.topBar.lineStyle(2, 0x3a4a6a).strokeRoundedRect(width / 2 - 170, 6, 340, 54, 8);
     this.score.setPosition(width / 2, 10);
     this.clockText.setPosition(width / 2, 38);
+    this.reportButton.setPosition(width / 2, 66);
     this.info.setPosition(12, 10);
     // No toque, o painel encolhe para não encostar nos botões do canto direito.
     const touchWidth = this.touch.visible ? TOUCH_CONTROLS_WIDTH : 0;

@@ -218,6 +218,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - **B:** abre/fecha a loja (Esc fecha).
 - **S:** parar.
 - **Tab (segurar):** placar com todos os jogadores. **M:** liga/desliga o som.
+- **F8** (ou o botão "Relatar problema" embaixo do placar): painel para relatar um problema (ver *Relatos de problema*).
 - **Arrastar com o botão esquerdo ou do meio:** mover a câmera. **Scroll:** zoom (0.5×–2×). **Espaço:** centralizar no herói.
 - **Minimapa:** botão esquerdo (ou toque) leva a câmera até o ponto, e arrastar faz ela acompanhar; botão direito manda o herói andar até lá.
 - Indicador visual de clique no chão.
@@ -232,6 +233,11 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - Topo: placar de kills e relógio da partida.
 - **Minimapa** (`hud/Minimap.ts`, contas em `hud/minimapLayout.ts`): chão do mapa, torres, minions, heróis (inimigo escondido em arbusto não aparece; o próprio com borda amarela), Ciclope (com o tempo até voltar quando está morto), a runa (quadrado da cor do tipo, quando há uma) e o retângulo da câmera. Fica no canto inferior direito, ao lado do painel; no toque (ou se não couber), no canto superior direito, e o feed de abates desce para baixo dele.
 - Overlay de morte com contador de respawn; tela de vitória/derrota.
+
+## Relatos de problema (testes entre amigos)
+- Durante a partida, **F8** ou o botão "Relatar problema" (embaixo do placar, também no toque) abre `hud/ReportPanel.ts`: categoria (Bug, Balanceamento, Controles, Visual ou som, Outro), texto e print da tela (opcional). O jogo continua rodando por trás e as teclas digitadas no painel não chegam ao jogo.
+- Ao abrir, o cliente tira o print e manda `report:mark`; o servidor guarda a partida como está naquele momento. O envio vai por **HTTP** (`POST /report` no servidor do jogo, `server/src/reports.ts`), porque o WebSocket do Colyseus só aceita mensagens de até 4 KB.
+- O servidor só aceita de quem está numa sala aberta, no máximo 1 a cada 10 s e 30 por jogador (`REPORT` em `protocol.ts`), e grava em `REPORTS_DIR` (padrão `packages/server/reports/`, fora do git): `<data>_<sala>_<jogador>.json` com o texto, o resumo (herói, nível, posição, relógio), os últimos acontecimentos da partida (abates, torres, runas, Ciclope, níveis), o estado inteiro da partida e as informações do navegador (tela, FPS, câmera e os últimos erros do console, em `client/src/debug/errorLog.ts`); e `<mesmo nome>.jpg` com o print.
 
 ## Lobby
 - Tela inicial: campo de nome + botões **Criar sala** / **Entrar com código**.
@@ -288,7 +294,7 @@ pnpm --filter server start
 2. O Vite mostra o endereço "Network" (ex.: `http://192.168.15.7:5173`). Os amigos na mesma Wi-Fi abrem esse endereço; o cliente acha o servidor do jogo no mesmo IP, porta 2567.
 3. O Windows precisa deixar o `node.exe` receber conexões no perfil da rede em uso (Pública ou Privada). Se os amigos não conseguirem entrar, é a primeira coisa a conferir.
 
-Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor).
+Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor), `REPORTS_DIR` (servidor, pasta dos relatos de problema; no deploy, deixar num volume do Docker).
 
 ## Fora do escopo do MVP (não implementar ainda)
 Jungle além do monstro épico (campos de monstros menores), múltiplas lanes, habilidade E, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo/PWA, anti-cheat além da validação básica, predição de movimento no cliente.

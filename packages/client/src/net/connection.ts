@@ -1,11 +1,13 @@
 import { Client, type Room } from "@colyseus/sdk";
 import {
   DEFAULT_SERVER_PORT,
+  REPORT,
   ROOM_NAME,
   normalizeRoomCode,
   type CommandName,
   type Commands,
   type JoinOptions,
+  type ReportRequest,
 } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 
@@ -81,6 +83,21 @@ export function describeJoinError(err: unknown): string {
   if (/full|cheia|maxClients/i.test(text)) return "A sala está cheia.";
   if (/fetch|network|ECONNREFUSED/i.test(text)) return "Servidor fora do ar. Ele está rodando?";
   return `Não foi possível entrar: ${text}`;
+}
+
+/** Manda um relato de problema ao servidor do jogo (HTTP: o print não cabe numa mensagem do WebSocket). */
+export async function sendReport(report: ReportRequest): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${serverUrl()}${REPORT.path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(report),
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    return res.ok && data.ok ? { ok: true } : { ok: false, error: data.error ?? `erro ${res.status}` };
+  } catch {
+    return { ok: false, error: "sem conexão com o servidor" };
+  }
 }
 
 /** Envia um comando (intenção) ao servidor, com o formato checado em tempo de compilação. */
