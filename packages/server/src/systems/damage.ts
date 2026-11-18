@@ -51,6 +51,12 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
 }
 
 /** Cura um herói vivo até o HP máximo. Devolve quanto curou de fato (0 = nada, sem evento). */
+/** Monstro sem briga: recupera `fractionPerSecond` do HP máximo por segundo, sem passar do máximo. */
+export function recoverMonsterHp(unit: Unit, fractionPerSecond: number, dt: number): void {
+  if (unit.hp >= unit.maxHp) return;
+  unit.hp = Math.min(unit.maxHp, unit.hp + unit.maxHp * fractionPerSecond * dt);
+}
+
 export function healHero(world: World, hero: Hero, amount: number, sourceId: string): number {
   if (hero.dead || world.state.phase !== "playing") return 0;
   const healed = Math.min(hero.maxHp - hero.hp, Math.round(amount));

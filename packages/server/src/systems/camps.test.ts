@@ -65,7 +65,7 @@ describe("acampamentos da jungle", () => {
     for (const m of camp) expect(distance(m, h), m.id).toBeLessThanOrEqual(stats(m).range + 40);
   });
 
-  it("largam quem foge para longe de casa e voltam com o HP cheio", () => {
+  it("largam quem foge para longe de casa e voltam recuperando o HP aos poucos", () => {
     const { world, state, camp, center } = setup();
     const h = createHero("h", "H", "blue", "arqueiro", center.x - 120, center.y);
     state.players.set(h.id, h);
@@ -74,6 +74,11 @@ describe("acampamentos da jungle", () => {
     run(world, 1000);
     // Foge para bem longe do acampamento.
     h.x = center.x - CAMP.leashRadius - 200;
+    run(world, 200);
+    const recovering = urso.hp;
+    expect(recovering).toBeLessThan(urso.maxHp); // não volta cheio de uma vez
+    run(world, 200);
+    expect(urso.hp).toBeGreaterThan(recovering);
     run(world, 6000);
     for (const m of camp) {
       expect(m.targetId).toBe("");

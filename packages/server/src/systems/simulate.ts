@@ -27,7 +27,7 @@ export function simulate(world: World, dtMs: number): void {
   updateHeroCombat(world);
   updateMinions(world);
   updateTowers(world);
-  updateMonsters(world);
+  updateMonsters(world, dt);
   updateRunes(world);
   updateMovement(world.state, world.paths, dt);
   updateDashes(world, dt);

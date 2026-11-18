@@ -50,7 +50,7 @@ describe("Ciclope (monstro épico)", () => {
     expect(r.hp).toBe(r.maxHp);
   });
 
-  it("revida em quem o feriu e larga quando o herói se afasta, voltando ao HP cheio", () => {
+  it("revida em quem o feriu e larga quando o herói se afasta, recuperando o HP aos poucos", () => {
     const { world, monster, a, r } = setup();
     a.targetId = monster.id;
     run(world, 2000);
@@ -59,12 +59,16 @@ describe("Ciclope (monstro épico)", () => {
     expect(a.hp).toBeLessThan(a.maxHp);
     expect(r.hp).toBe(r.maxHp); // o vermelho não fez nada
 
-    // Foge para longe do covil: o Ciclope esquece e se cura.
+    // Foge para longe do covil: o Ciclope esquece e se cura, rápido mas não de uma vez.
     a.targetId = "";
     a.x = monster.x - MONSTER.leashRadius - 100;
+    monster.hp = MONSTER.hp / 2;
     tick(world);
-    expect(monster.hp).toBe(MONSTER.hp);
     expect(monster.targetId).toBe("");
+    expect(monster.hp).toBeGreaterThan(MONSTER.hp / 2);
+    expect(monster.hp).toBeLessThan(MONSTER.hp);
+    run(world, 1000 / MONSTER.recoverHpFractionPerSecond);
+    expect(monster.hp).toBe(MONSTER.hp);
   });
 
   it("esquece quem parou de bater há MONSTER.forgetSeconds", () => {
@@ -74,6 +78,8 @@ describe("Ciclope (monstro épico)", () => {
     expect(monster.targetId).toBe("a");
     run(world, MONSTER.forgetSeconds * 1000 + 100);
     expect(monster.targetId).toBe("");
+    // Depois de esquecer, recupera aos poucos (100 de dano volta em bem menos de 1 s).
+    run(world, 500);
     expect(monster.hp).toBe(MONSTER.hp);
   });
 

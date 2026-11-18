@@ -1,14 +1,14 @@
 // Acampamentos da jungle (2 por lado). Números em CAMP e CAMP_MONSTERS (balance.ts).
 // - Os monstros nascem em CAMP.firstSpawnSeconds, cada um no seu lugar do acampamento.
 // - Quem bate num puxa o acampamento inteiro. Eles perseguem quem os feriu enquanto esse herói
-//   estiver a até CAMP.leashRadius de casa; sem ninguém assim, voltam para casa com o HP cheio.
+//   estiver a até CAMP.leashRadius de casa; sem ninguém assim, voltam para casa recuperando o HP aos poucos.
 // - Último golpe: ouro para quem matou e XP dividido entre os heróis do time dele por perto.
 // - O acampamento volta CAMP.respawnSeconds depois que o último monstro dele morre.
 
 import { CAMP, CAMP_MONSTERS, XP, distance, findPath, getMonsterSpawns, laneMap, type CampMonsterKind, type Vec2 } from "@moba/shared";
 import type { Hero, MatchState, Monster } from "@moba/shared/schema";
 import { monsterRuntime, type MonsterRuntime, type World } from "../world";
-import { applyDamage } from "./damage";
+import { applyDamage, recoverMonsterHp } from "./damage";
 import { giveGold, grantXp } from "./rewards";
 
 /** De quanto em quanto tempo (ms) recalcula o caminho atrás do alvo. */
@@ -64,7 +64,7 @@ function aggressors(world: World, rt: MonsterRuntime, home: Vec2): Hero[] {
   return out;
 }
 
-export function updateCampMonster(world: World, monster: Monster): void {
+export function updateCampMonster(world: World, monster: Monster, dt: number): void {
   const { state } = world;
   const rt = monsterRuntime(world, monster.id);
   if (monster.dead) {
@@ -75,7 +75,7 @@ export function updateCampMonster(world: World, monster: Monster): void {
   const home = campHome(monster);
   const heroes = aggressors(world, rt, home);
   if (heroes.length === 0) {
-    goHome(world, monster, rt, home);
+    goHome(world, monster, rt, home, dt);
     return;
   }
   rt.returning = false;
@@ -111,10 +111,10 @@ export function updateCampMonster(world: World, monster: Monster): void {
   }
 }
 
-/** Ninguém para brigar: HP cheio, esquece tudo e anda de volta para casa. */
-function goHome(world: World, monster: Monster, rt: MonsterRuntime, home: Vec2): void {
+/** Ninguém para brigar: recupera o HP aos poucos, esquece tudo e anda de volta para casa. */
+function goHome(world: World, monster: Monster, rt: MonsterRuntime, home: Vec2, dt: number): void {
   if (monster.targetId) monster.targetId = "";
-  if (monster.hp < monster.maxHp) monster.hp = monster.maxHp;
+  recoverMonsterHp(monster, CAMP.recoverHpFractionPerSecond, dt);
   rt.hits.clear();
   if (distance(monster, home) <= HOME_SLOP) {
     rt.returning = false;

@@ -2,7 +2,7 @@
 // Monstro épico (Ciclope) no covil do rio. Números em MONSTER (balance.ts).
 // - Nasce aos MONSTER.firstSpawnSeconds e volta MONSTER.respawnSeconds depois de morrer.
 // - Fica parado no covil. Só briga com heróis que o feriram há pouco e que estão perto do covil;
-//   sem ninguém assim, volta ao HP cheio (não dá para "puxar" e matar aos poucos).
+//   sem ninguém assim, recupera o HP rápido, mas aos poucos (não dá para "puxar" e matar aos poucos).
 // - Ataca o alvo no ritmo dele e, de tempos em tempos, avisa e bate no chão em volta.
 // - Quem dá o último golpe ganha para o time: ouro e XP para todos e a Bênção (+dano) para os vivos.
 
@@ -20,7 +20,7 @@ import {
 import { Monster, type Hero, type MatchState } from "@moba/shared/schema";
 import { attackDistance, monsterRuntime as runtime, type MonsterRuntime, type World } from "../world";
 import { killCampMonster, recordCampHit, updateCampMonster } from "./camps";
-import { applyDamage } from "./damage";
+import { applyDamage, recoverMonsterHp } from "./damage";
 import { giveGold, grantXp } from "./rewards";
 
 /**
@@ -72,9 +72,9 @@ function inReach(state: MatchState, monster: Monster, hero: Hero): boolean {
   return attackDistance(state, hero, monster) <= MONSTER.range;
 }
 
-/** Ninguém brigando: volta ao HP cheio e esquece tudo. */
-function reset(world: World, monster: Monster, rt: MonsterRuntime): void {
-  if (monster.hp < monster.maxHp) monster.hp = monster.maxHp;
+/** Ninguém brigando: recupera o HP aos poucos e esquece tudo. */
+function reset(world: World, monster: Monster, rt: MonsterRuntime, dt: number): void {
+  recoverMonsterHp(monster, MONSTER.recoverHpFractionPerSecond, dt);
   if (monster.targetId) monster.targetId = "";
   rt.hits.clear();
   rt.nextSlamAt = 0;
@@ -87,11 +87,11 @@ function cancelSlams(world: World, monster: Monster): void {
   }
 }
 
-export function updateMonsters(world: World): void {
+export function updateMonsters(world: World, dt: number): void {
   const { state } = world;
   state.monsters.forEach((monster) => {
     if (isCampMonsterKind(monster.kind)) {
-      updateCampMonster(world, monster);
+      updateCampMonster(world, monster, dt);
       return;
     }
     const rt = runtime(world, monster.id);
@@ -102,7 +102,7 @@ export function updateMonsters(world: World): void {
 
     const heroes = aggressors(world, monster, rt);
     if (heroes.length === 0) {
-      reset(world, monster, rt);
+      reset(world, monster, rt, dt);
       return;
     }
 

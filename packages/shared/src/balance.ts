@@ -259,6 +259,8 @@ export const MONSTER = {
   radius: 30,
   forgetSeconds: 6,
   leashRadius: 320,
+  /** Sem ninguém brigando, recupera esta fração do HP máximo por segundo (aos poucos, não de uma vez). */
+  recoverHpFractionPerSecond: 0.2,
   /** Golpe no chão: avisa e, `slamDelaySeconds` depois, fere em volta dele. */
   slamEverySeconds: 7,
   slamDelaySeconds: 1,
@@ -326,6 +328,8 @@ export const CAMP = {
   leashRadius: 300,
   /** Esquecem quem não bate neles há este tempo (s). */
   forgetSeconds: 4,
+  /** Sem ninguém brigando, recuperam esta fração do HP máximo por segundo (enquanto voltam e em casa). */
+  recoverHpFractionPerSecond: 0.25,
 } as const;
 
 /** Tipos de runa (o nome é o mesmo que aparece para o jogador). */
