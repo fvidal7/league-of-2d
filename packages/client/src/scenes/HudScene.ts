@@ -1,5 +1,15 @@
 import Phaser from "phaser";
-import { MONSTER, SKILL_SLOTS, SKILL_UNLOCK_LEVEL, laneMap, skillName, type ServerEvents } from "@moba/shared";
+import {
+  MONSTER,
+  RUNE,
+  SKILL_SLOTS,
+  SKILL_UNLOCK_LEVEL,
+  isRuneKind,
+  laneMap,
+  skillName,
+  type RuneKind,
+  type ServerEvents,
+} from "@moba/shared";
 import { sfx } from "../audio/sfx";
 import type { CameraController } from "../camera/CameraController";
 import { KillFeed } from "../hud/KillFeed";
@@ -16,6 +26,13 @@ import { UI_FONT } from "../theme";
 
 /** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). Args: texto, ms visível (0 = fixo). */
 export const HUD_NOTICE = "hud:notice";
+
+/** O que cada runa faz, para o aviso de quem pegou. */
+const RUNE_EFFECT: Record<RuneKind, string> = {
+  velocidade: `+${Math.round(RUNE.speedBonus * 100)}% de velocidade por ${RUNE.speedSeconds} s`,
+  cura: `+${Math.round(RUNE.healFraction * 100)}% de HP e mana`,
+  escudo: `escudo de ${RUNE.shieldAmount} por ${RUNE.shieldSeconds} s`,
+};
 
 const HELP = "Botão direito: mover/atacar · Q/W/R: habilidades · B: loja · S: parar · Espaço: centralizar · Tab: placar · M: som";
 const HELP_TOUCH = "Toque: andar/atacar · Arrastar: câmera · Pinça: zoom · Q/W/R: toque no botão e depois no alvo";
@@ -126,6 +143,7 @@ export class HudScene extends Phaser.Scene {
       this.room.onMessage("towerDown", (e: ServerEvents["towerDown"]) => this.onTowerDown(e)),
       this.room.onMessage("levelUp", (e: ServerEvents["levelUp"]) => this.onLevelUp(e)),
       this.room.onMessage("monster", (e: ServerEvents["monster"]) => this.onMonster(e)),
+      this.room.onMessage("rune", (e: ServerEvents["rune"]) => this.onRune(e)),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
 
@@ -213,6 +231,25 @@ export class HudScene extends Phaser.Scene {
     // O nexus encerra a partida: a tela de fim já diz tudo.
     if (e.tier !== "nexus") this.showNotice(mine ? "Uma torre aliada caiu!" : "Torre inimiga destruída!", 1500);
     sfx.play("towerDown");
+  }
+
+  /** Runa apareceu no rio de baixo ou alguém a pegou. */
+  private onRune(e: ServerEvents["rune"]): void {
+    if (!isRuneKind(e.kind)) return;
+    if (e.action === "spawn") {
+      this.showNotice(`Runa de ${e.kind} no rio de baixo`, 1500);
+      return;
+    }
+    if (e.heroId === this.room.sessionId) {
+      this.showNotice(`Runa de ${e.kind}: ${RUNE_EFFECT[e.kind]}`, 2000);
+      sfx.play(e.kind === "cura" ? "heal" : "ready");
+      return;
+    }
+    const who = unitName(this.room.state, e.heroId);
+    this.feed.push([
+      [who.name, who.team],
+      [` pegou a runa de ${e.kind}`, ""],
+    ]);
   }
 
   /** Ciclope apareceu no covil ou caiu. */

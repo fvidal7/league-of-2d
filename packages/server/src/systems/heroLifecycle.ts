@@ -46,6 +46,7 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.slowUntil = 0;
   hero.shieldHp = 0;
   hero.epicBuffUntil = 0;
+  hero.speedUntil = 0;
   world.paths.delete(hero.id);
   world.dashes.delete(hero.id);
 

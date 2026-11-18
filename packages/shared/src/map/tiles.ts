@@ -13,8 +13,8 @@ export const Tile = {
   BRIDGE: 9,
   COLLISION: 10, // marcador usado só na camada "collision"
   BUSH: 11, // arbusto: dá para andar; herói dentro fica escondido do time inimigo
-  LAIR: 12, // chão do covil do monstro épico (ilha no rio)
-  WALKWAY: 13, // passarela de madeira sobre a água, da margem até o covil
+  LAIR: 12, // chão de terra das ilhas do rio (covil do monstro épico e runa)
+  WALKWAY: 13, // passarela de madeira sobre a água, da margem até as ilhas
 } as const;
 
 export type TileId = (typeof Tile)[keyof typeof Tile];

@@ -26,6 +26,7 @@ import { HeroView } from "../entities/HeroView";
 import { bodyHit, type Targetable } from "../entities/hitArea";
 import { MinionView } from "../entities/MinionView";
 import { MonsterView } from "../entities/MonsterView";
+import { RuneView } from "../entities/RuneView";
 import { ProjectileView } from "../entities/ProjectileView";
 import {
   showBlessing,
@@ -89,6 +90,7 @@ export class MatchScene extends Phaser.Scene {
   private readonly minions = new Map<string, Tracked<MinionView>>();
   private readonly towers = new Map<string, TowerView>();
   private readonly monsters = new Map<string, MonsterView>();
+  private readonly runes = new Map<string, RuneView>();
   private readonly projectiles = new Map<string, Tracked<ProjectileView>>();
   private lastHoldMoveAt = 0;
   /**
@@ -112,6 +114,7 @@ export class MatchScene extends Phaser.Scene {
     this.minions.clear();
     this.towers.clear();
     this.monsters.clear();
+    this.runes.clear();
     this.projectiles.clear();
   }
 
@@ -609,6 +612,15 @@ export class MatchScene extends Phaser.Scene {
         this.monsters.set(id, view);
       }
       view.sync(monster, state.time);
+    });
+
+    state.runes?.forEach((rune, id) => {
+      let view = this.runes.get(id);
+      if (!view) {
+        view = new RuneView(this, rune);
+        this.runes.set(id, view);
+      }
+      view.sync(rune);
     });
 
     state.projectiles.forEach((p, id) => {

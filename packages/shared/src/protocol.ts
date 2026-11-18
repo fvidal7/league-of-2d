@@ -65,6 +65,8 @@ export interface ServerEvents {
   towerDown: { towerId: string; team: Team; tier: string };
   /** Herói subiu de nível. */
   levelUp: { heroId: string; level: number };
+  /** Runa apareceu na ilha do rio de baixo ou um herói a pegou (heroId vazio quando apareceu). */
+  rune: { action: "spawn" | "taken"; kind: string; heroId: string; x: number; y: number };
   /** Monstro épico apareceu no covil ou foi derrotado (team = time de quem deu o último golpe). */
   monster: { kind: "spawn" | "slain"; monsterId: string; team: Team | ""; killerId: string };
 }

@@ -5,7 +5,7 @@ import { CollisionGrid } from "./collision";
 import { formatTiledJson } from "./formatTiledJson";
 import { BushMap } from "./bushes";
 import { LANE_CENTER_Y, LAYOUT, generateLaneMap, mirrorCol } from "./generateLaneMap";
-import { getMonsterSpawns, getObjectLayer, getProperty, getSpawnPoint, getTileLayer, laneMap } from "./index";
+import { getMonsterSpawns, getObjectLayer, getProperty, getRuneSpawns, getSpawnPoint, getTileLayer, laneMap } from "./index";
 import { Tile } from "./tiles";
 
 const map = generateLaneMap();
@@ -128,6 +128,19 @@ describe("mapa da lane", () => {
       for (const c of [l.left - 1, mirrorCol(l.left - 1)]) {
         expect([Tile.WATER, Tile.WALKWAY]).toContain(at([c, r]));
       }
+    }
+  });
+
+  it("runa: ilha no rio de baixo, no centro, alcançável pelos dois lados", () => {
+    const runes = getRuneSpawns(map);
+    expect(runes).toHaveLength(1);
+    const runa = runes[0]!;
+    expect(runa.x).toBe((MAP_WIDTH_TILES / 2) * TILE_SIZE);
+    expect(runa.y).toBeGreaterThan(LANE_CENTER_Y);
+    const ground = getTileLayer(map, "ground").data;
+    expect(ground[toTile(runa)[1] * map.width + toTile(runa)[0]]).toBe(Tile.LAIR);
+    for (const team of ["blue", "red"] as const) {
+      expect(reachable(toTile(getSpawnPoint(map, team)), toTile(runa)), `runa a partir do ${team}`).toBe(true);
     }
   });
 

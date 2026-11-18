@@ -251,6 +251,32 @@ export const MONSTER = {
   buffDamage: 0.2,
 } as const;
 
+/** Tipos de runa (o nome é o mesmo que aparece para o jogador). */
+export type RuneKind = "velocidade" | "cura" | "escudo";
+export const RUNE_KINDS: readonly RuneKind[] = ["velocidade", "cura", "escudo"];
+
+export function isRuneKind(v: unknown): v is RuneKind {
+  return typeof v === "string" && (RUNE_KINDS as readonly string[]).includes(v);
+}
+
+/**
+ * Runas: aparecem na ilha do rio de baixo, sorteadas (nunca a mesma duas vezes seguidas).
+ * O primeiro herói vivo que encostar pega. Voltam `respawnSeconds` depois de pegas.
+ */
+export const RUNE = {
+  firstSpawnSeconds: 60,
+  respawnSeconds: 60,
+  pickupRadius: 36,
+  /** Velocidade: +40% de velocidade de movimento. */
+  speedBonus: 0.4,
+  speedSeconds: 8,
+  /** Cura: devolve esta fração do HP e da mana máximos na hora. */
+  healFraction: 0.35,
+  /** Escudo: absorve este dano. */
+  shieldAmount: 180,
+  shieldSeconds: 6,
+} as const;
+
 export const REGEN = {
   hpPerSecond: 2,
   manaPerSecond: 4,

@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import type { HeroType } from "@moba/shared";
+import { RUNE_KINDS, type HeroType, type RuneKind } from "@moba/shared";
 import { SOUND_NAMES, soundKey } from "../audio/sfx";
 
 // Sprites do Ninja Adventure Asset Pack (CC0), em public/assets/ninja.
@@ -73,6 +73,11 @@ export function walkAnimKey(texture: string, dir: Direction): string {
   return `${texture}:walk-${dir}`;
 }
 
+/** Pergaminho de cada runa (16×16). */
+export function runeTexture(kind: RuneKind): string {
+  return `rune-${kind}`;
+}
+
 /** Monstros neutros (quadros de 50×50). */
 export const MONSTER_KEYS = {
   ciclopeIdle: "monster-ciclope-idle",
@@ -123,6 +128,7 @@ export function preloadAssets(scene: Phaser.Scene): void {
   load.image(TILES.nature, "tiles/nature.png");
   load.spritesheet(TILES.towers, "tiles/towers.png", { frameWidth: 32, frameHeight: 32 });
   load.image(FX.shadow, "fx/shadow.png");
+  for (const kind of RUNE_KINDS) load.image(runeTexture(kind), `runes/${kind}.png`);
   load.spritesheet(MONSTER_KEYS.ciclopeIdle, "monsters/ciclope_idle.png", { frameWidth: 50, frameHeight: 50 });
   for (const name of SOUND_NAMES) load.audio(soundKey(name), `sfx/${name}.wav`);
   load.image(FX.arrow, "fx/arrow.png");

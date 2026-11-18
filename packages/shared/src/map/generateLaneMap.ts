@@ -42,7 +42,7 @@ export const LAYOUT = {
     { left: 31, top: 5, right: 34, bottom: 7 }, // bosque de cima
     { left: 40, top: 4, right: 43, bottom: 7 }, // entrada da passarela do covil
     { left: 25, top: 22, right: 28, bottom: 24 }, // bosque de baixo
-    { left: 44, top: 21, right: 47, bottom: 23 }, // margem do rio, embaixo
+    { left: 42, top: 21, right: 45, bottom: 24 }, // entrada da passarela da runa
   ],
   /**
    * Covil do monstro épico: o rio alarga num lago acima da ponte e o covil é uma ilha no meio,
@@ -51,6 +51,10 @@ export const LAYOUT = {
   lake: { left: 44, top: 1, bottom: 10 },
   lair: { left: 46, top: 3, bottom: 8 },
   walkway: { left: 44, right: 45, top: 5, bottom: 6 },
+  /** Runa: laguinho no rio abaixo da ponte, com uma ilha pequena e passarelas dos dois lados. */
+  runePond: { left: 46, top: 19, bottom: 26 },
+  runeIsland: { left: 48, top: 21, bottom: 24 },
+  runeWalkway: { left: 46, right: 47, top: 22, bottom: 23 },
 } as const;
 
 /** Linha central da lane em pixels. */
@@ -138,6 +142,18 @@ function buildLeftHalf(seed: number): TileId[][] {
     for (let x = walkway.left; x <= walkway.right; x++) set(x, y, Tile.WALKWAY);
   }
 
+  // Ilha da runa, no mesmo esquema do covil, só que menor.
+  const { runePond, runeIsland, runeWalkway } = LAYOUT;
+  for (let y = runePond.top; y <= runePond.bottom; y++) {
+    for (let x = runePond.left; x < HALF; x++) set(x, y, Tile.WATER);
+  }
+  for (let y = runeIsland.top; y <= runeIsland.bottom; y++) {
+    for (let x = runeIsland.left; x < HALF; x++) set(x, y, Tile.LAIR);
+  }
+  for (let y = runeWalkway.top; y <= runeWalkway.bottom; y++) {
+    for (let x = runeWalkway.left; x <= runeWalkway.right; x++) set(x, y, Tile.WALKWAY);
+  }
+
   // Arbustos por último, por cima de qualquer árvore que o bosque tenha posto ali.
   for (const b of LAYOUT.bushes) {
     for (let y = b.top; y <= b.bottom; y++) {
@@ -216,6 +232,9 @@ export function generateLaneMap(seed = 7): TiledMap {
   point("ciclope", "monster", HALF * TILE_SIZE, ((LAYOUT.lair.top + LAYOUT.lair.bottom + 1) / 2) * TILE_SIZE, [
     { name: "kind", type: "string", value: "ciclope" },
   ]);
+
+  // Runa no centro da ilha de baixo.
+  point("runa", "rune", HALF * TILE_SIZE, ((LAYOUT.runeIsland.top + LAYOUT.runeIsland.bottom + 1) / 2) * TILE_SIZE, []);
 
   // Caminho dos minions azuis (os vermelhos percorrem ao contrário).
   const laneStartX = tileCenter(LAYOUT.base.right, 0).x;

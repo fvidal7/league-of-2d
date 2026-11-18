@@ -3,7 +3,7 @@ import { HERO_RADIUS, isSlowed, isStunned } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { heroTexture } from "../gfx/assets";
 import { PIXEL_SCALE } from "../gfx/terrain";
-import { NEUTRAL_COLOR, teamColor, UI_FONT } from "../theme";
+import { NEUTRAL_COLOR, RUNE_COLOR, teamColor, UI_FONT } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
 import { StatusFx } from "./StatusFx";
@@ -21,7 +21,7 @@ export class HeroView implements Targetable {
   private readonly label: Phaser.GameObjects.Text;
   private readonly hpBar: Phaser.GameObjects.Graphics;
   private readonly status: StatusFx;
-  /** Brilho roxo no chão enquanto vale a Bênção do Ciclope. */
+  /** Brilho no chão: roxo com a Bênção do Ciclope, amarelo com a runa de velocidade. */
   private readonly buffAura: Phaser.GameObjects.Ellipse;
   private readonly baseColor: number;
   private readonly barY: number;
@@ -94,7 +94,13 @@ export class HeroView implements Targetable {
     this.container.setAlpha(!hero.connected ? 0.45 : hero.hidden ? 0.55 : 1);
     const label = hero.connected ? hero.name : `${hero.name} (caiu)`;
     if (this.label.text !== label) this.label.setText(label);
-    this.buffAura.setVisible(time < hero.epicBuffUntil);
+    const epic = time < hero.epicBuffUntil;
+    const fast = time < hero.speedUntil;
+    if (epic || fast) {
+      const color = epic ? NEUTRAL_COLOR : RUNE_COLOR.velocidade;
+      this.buffAura.setFillStyle(color, 0.35).setStrokeStyle(2, color, 0.9);
+    }
+    this.buffAura.setVisible(epic || fast);
     const shielded = hero.shieldHp > 0 && time < hero.shieldUntil;
     this.status.update({ stunned: isStunned(hero, time), slowed: isSlowed(hero, time), shielded });
     const hp = hero.maxHp > 0 ? Phaser.Math.Clamp(hero.hp / hero.maxHp, 0, 1) : 0;

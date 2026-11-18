@@ -97,15 +97,17 @@ MatchState
   teamSize: number                   // formato da sala: 1 (1v1) a 5 (5v5), padrão 2
   hostId: string                     // sessionId do dono da sala (muda o formato)
   monsters: MapSchema<Monster>       // monstro épico do covil (chave = "ciclope")
+  runes: MapSchema<Rune>             // ponto de runa da ilha do rio de baixo (chave = "runa")
 
 Unit (base): id, team, x, y, hp, maxHp, dead
 Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, gold,
                    kills, deaths, qReadyAt, respawnAt, targetId,
                    wReadyAt, rReadyAt, items (ArraySchema<string>), stunUntil, slowUntil,
-                   shieldHp, shieldUntil, hidden, epicBuffUntil
+                   shieldHp, shieldUntil, hidden, epicBuffUntil, speedUntil
 Minion extends Unit: kind ("melee" | "ranged"), lane, targetId, stunUntil, slowUntil
 Tower extends Unit: tier ("outer" | "inner" | "nexus")
 Monster extends Unit: kind ("ciclope"), targetId, respawnAt   // team = "neutral"
+Rune: id, kind ("velocidade" | "cura" | "escudo" | "" = nenhuma agora), x, y, respawnAt
 Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken"),
             x, y, targetId, targetX, targetY, ownerTeam, speed
 ```
@@ -120,14 +122,20 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 - Posições aproximadas (coluna do tile): nexus 5, inner 20, outer 38; o lado vermelho é espelhado (61, 79, 94). Isso deixa uns 300 px de zona neutra entre as torres externas.
 - Camada de colisão (`collision`) usada pelo servidor para gerar o grid do A*.
 - Água e paredes bloqueiam a passagem; a lane de pedra é o caminho dos minions.
-- **Arbustos** (tile `BUSH`, retângulos em `LAYOUT.bushes` no gerador, espelhados): 7 por lado — beira da lane na zona neutra (acima e abaixo), beira da lane entre as torres, bosques de cima e de baixo, na entrada da passarela do covil e na margem do rio embaixo. Dá para andar neles.
+- **Arbustos** (tile `BUSH`, retângulos em `LAYOUT.bushes` no gerador, espelhados): 7 por lado — beira da lane na zona neutra (acima e abaixo), beira da lane entre as torres, bosques de cima e de baixo, na entrada da passarela do covil e na entrada da passarela da runa. Dá para andar neles.
 - **Covil do monstro épico:** o rio alarga num lago acima da ponte (`LAYOUT.lake`) com uma ilha de terra no meio (`LAYOUT.lair`, tile `LAIR`), ligada a cada margem por uma passarela de madeira (`LAYOUT.walkway`, tile `WALKWAY`). O ponto `ciclope` (tipo `monster`) fica no centro, no eixo do espelho.
+- **Ilha da runa:** o mesmo esquema, menor, no rio abaixo da ponte (`LAYOUT.runePond`, `runeIsland`, `runeWalkway`); é também uma segunda travessia do rio. O ponto `runa` (tipo `rune`) fica no centro.
 
 ### Arbustos (esconderijo)
 - Herói dentro de um arbusto fica **invisível para o time inimigo** (`Hero.hidden`, calculado no servidor em `server/src/systems/vision.ts` no começo de cada tick). Os aliados o veem translúcido.
 - Escondido, ele não pode ser alvo de clique, auto-ataque, torre, minion, bot nem da Marca da morte. Skillshots e áreas ainda acertam. Quem o perseguia perde o alvo.
 - Ele aparece quando ataca ou usa habilidade (por `BUSH.revealMs`), quando um herói inimigo entra no mesmo arbusto (`BushMap` em `shared/src/map/bushes.ts` agrupa os tiles em arbustos), quando um herói ou minion inimigo chega a `BUSH.revealRadius` px ou quando está no alcance de uma torre inimiga.
 - A posição do escondido continua indo para todos os clientes (o cliente só não desenha). Entre amigos tudo bem; esconder de verdade seria filtrar por time com `StateView` do Colyseus.
+
+### Runas
+- Lógica em `server/src/systems/runes.ts`, números em `RUNE` no `balance.ts`. A primeira aparece aos **1:00** na ilha do rio de baixo; depois de pega, outra aparece **1 min** depois. O tipo é sorteado e nunca repete o anterior.
+- O primeiro herói vivo que encostar (36 px) pega: **velocidade** (+40% de velocidade de movimento por 8 s, `Hero.speedUntil`, brilho amarelo), **cura** (35% do HP e da mana na hora) ou **escudo** (absorve 180 por 6 s). Morrer tira a velocidade.
+- Evento `rune` (`spawn`/`taken`): aviso para todos quando aparece, aviso com o efeito para quem pegou e linha no feed para os outros. Aparece também no minimapa. Os bots ainda ignoram as runas.
 
 ### Monstro épico (Ciclope)
 - Lógica em `server/src/systems/monsters.ts`, números em `MONSTER` no `balance.ts`. Neutro (`team = "neutral"`), parado no centro do covil (bloqueia o caminho como uma torre), imune a atordoar e lentidão.
@@ -186,7 +194,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 
 - Regeneração: 2 HP/s e 4 mana/s para todos (mais o que os itens derem). Dentro da própria base o herói recupera também 8% do HP máximo por segundo (`REGEN.baseHpFractionPerSecond`).
 - Skills ferem heróis e minions inimigos, não estruturas. Dano, cura e escudo das habilidades ganham +8% por nível. Cura de habilidade aparece como "+N" verde (evento `heal`).
-- Efeitos de status (`server/src/systems/status.ts`): **atordoado** não anda, não ataca e não usa habilidade (as ordens continuam valendo quando passa); **lento** anda 40% mais devagar; **escudo** absorve dano antes do HP. Morrer limpa todos.
+- Efeitos de status (`server/src/systems/status.ts`): **atordoado** não anda, não ataca e não usa habilidade (as ordens continuam valendo quando passa); **lento** anda 40% mais devagar (com a runa de velocidade junto, os dois se multiplicam); **escudo** absorve dano antes do HP. Morrer limpa todos.
 
 ### Loja e itens
 - Só dá para comprar e vender dentro da própria base (o retângulo atrás do muro, contornado em dourado no mapa) ou morto. Tecla **B** (ou botão "Loja" no toque).
@@ -222,7 +230,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - Canto inferior: retrato, nível, HP (+escudo)/mana/XP, ouro, K/D, os 4 espaços de item e Q/W/R com recarga (W e R mostram o nível em que liberam).
 - Loja em HTML por cima do jogo (`hud/ShopPanel.ts`).
 - Topo: placar de kills e relógio da partida.
-- **Minimapa** (`hud/Minimap.ts`, contas em `hud/minimapLayout.ts`): chão do mapa, torres, minions, heróis (inimigo escondido em arbusto não aparece; o próprio com borda amarela), Ciclope (com o tempo até voltar quando está morto) e o retângulo da câmera. Fica no canto inferior direito, ao lado do painel; no toque (ou se não couber), no canto superior direito, e o feed de abates desce para baixo dele.
+- **Minimapa** (`hud/Minimap.ts`, contas em `hud/minimapLayout.ts`): chão do mapa, torres, minions, heróis (inimigo escondido em arbusto não aparece; o próprio com borda amarela), Ciclope (com o tempo até voltar quando está morto), a runa (quadrado da cor do tipo, quando há uma) e o retângulo da câmera. Fica no canto inferior direito, ao lado do painel; no toque (ou se não couber), no canto superior direito, e o feed de abates desce para baixo dele.
 - Overlay de morte com contador de respawn; tela de vitória/derrota.
 
 ## Lobby

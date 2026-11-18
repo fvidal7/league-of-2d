@@ -32,6 +32,13 @@ export function getMonsterSpawns(map: TiledMap): { id: string; kind: string; x: 
     .map((o) => ({ id: o.name, kind: String(getProperty(o, "kind") ?? o.name), x: o.x, y: o.y }));
 }
 
+/** Pontos onde aparecem as runas. */
+export function getRuneSpawns(map: TiledMap): { id: string; x: number; y: number }[] {
+  return getObjectLayer(map, "objects")
+    .objects.filter((o) => o.type === "rune")
+    .map((o) => ({ id: o.name, x: o.x, y: o.y }));
+}
+
 export function getSpawnPoint(map: TiledMap, team: Team): { x: number; y: number } {
   const spawn = getObjectLayer(map, "objects").objects.find(
     (o) => o.type === "spawn" && getProperty(o, "team") === team,

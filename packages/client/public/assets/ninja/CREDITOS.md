@@ -14,6 +14,7 @@ Origem de cada arquivo (pasta do pacote → arquivo aqui):
 - `Actor/Character/GladiatorBlue`, `RedGladiator` → `minions/melee_*.png`
 - `Actor/Character/NinjaBlue`, `NinjaRed` → `minions/ranged_*.png`
 - `Actor/Boss/DemonCyclop/Idle.png` → `monsters/ciclope_idle.png`
+- `Items/Scroll/ScrollThunder|ScrollPlant|ScrollIce` → `runes/velocidade|cura|escudo.png`
 - `Backgrounds/Tilesets/TilesetFloor|Water|Nature|Towers` → `tiles/*.png`
 - `Backgrounds/Animated/Flag`, `FX/Projectile`, `FX/Elemental/Explosion`, `FX/Smoke/Smoke`, `FX/Projectile/Shuriken`, `Actor/Character/Shadow.png` → `fx/*.png`
 

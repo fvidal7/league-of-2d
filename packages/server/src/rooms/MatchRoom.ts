@@ -45,6 +45,7 @@ import { simulate } from "../systems/simulate";
 import { buyItem, sellItem } from "../systems/shop";
 import { castSkill } from "../systems/skills";
 import { createMonstersFromMap } from "../systems/monsters";
+import { createRunesFromMap } from "../systems/runes";
 import { createTowersFromMap } from "../systems/structures";
 import { gameGrid } from "../grid";
 import { createWorld, findUnit, type World } from "../world";
@@ -93,6 +94,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     this.state.phase = "lobby";
     createTowersFromMap(this.state);
     createMonstersFromMap(this.state);
+    createRunesFromMap(this.state);
     if (Number.isFinite(DEV_MONSTER_SECONDS)) {
       this.state.monsters.forEach((m) => (m.respawnAt = DEV_MONSTER_SECONDS * 1000));
     }

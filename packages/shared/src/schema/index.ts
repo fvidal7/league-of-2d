@@ -41,6 +41,7 @@ export const Hero = Unit.extend(
     shieldUntil: t.number().default(0),
     hidden: t.boolean().default(false), // num arbusto, invisível para o time inimigo (BUSH)
     epicBuffUntil: t.number().default(0), // Bênção do Ciclope (MONSTER.buffDamage) até este MatchState.time
+    speedUntil: t.number().default(0), // runa de velocidade (RUNE.speedBonus) até este MatchState.time
   },
   "Hero",
 );
@@ -94,6 +95,19 @@ export const Monster = Unit.extend(
 );
 export type Monster = SchemaType<typeof Monster>;
 
+/** Ponto de runa. kind vazio = nenhuma runa agora; ela aparece em respawnAt. */
+export const Rune = schema(
+  {
+    id: t.string().default(""),
+    kind: t.string().default(""), // RuneKind | ""
+    x: t.number().default(0),
+    y: t.number().default(0),
+    respawnAt: t.number().default(0),
+  },
+  "Rune",
+);
+export type Rune = SchemaType<typeof Rune>;
+
 export const MatchState = schema(
   {
     phase: t.string().default("lobby"), // Phase
@@ -108,6 +122,7 @@ export const MatchState = schema(
     teamSize: t.uint8().default(2), // formato da sala: jogadores por time (LOBBY.defaultTeamSize)
     hostId: t.string().default(""), // sessionId de quem manda na sala (muda o formato)
     monsters: t.map(Monster),
+    runes: t.map(Rune),
   },
   "MatchState",
 );

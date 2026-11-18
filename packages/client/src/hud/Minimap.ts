@@ -1,9 +1,9 @@
 import Phaser from "phaser";
-import { getTileLayer, laneMap, type TiledMap } from "@moba/shared";
+import { getTileLayer, isRuneKind, laneMap, type TiledMap } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import type { CameraController } from "../camera/CameraController";
 import { sendCommand, type MatchRoom } from "../net/connection";
-import { NEUTRAL_COLOR, TEAM_COLOR, UI_FONT } from "../theme";
+import { NEUTRAL_COLOR, RUNE_COLOR, TEAM_COLOR, UI_FONT } from "../theme";
 import { MINIMAP_TILE_COLOR, minimapToWorld, worldToMinimap, type Rect } from "./minimapLayout";
 import { clock } from "./names";
 
@@ -29,7 +29,7 @@ function buildTerrain(scene: Phaser.Scene, map: TiledMap): void {
 
 /**
  * Minimapa do HUD: chão, torres, minions, heróis (inimigo escondido em arbusto não aparece),
- * Ciclope (com o tempo até voltar) e o retângulo da câmera.
+ * Ciclope (com o tempo até voltar), a runa (quando há uma) e o retângulo da câmera.
  * Botão esquerdo (ou toque): leva a câmera até o ponto (arrastando, ela acompanha).
  * Botão direito: manda o herói andar até lá.
  */
@@ -148,6 +148,13 @@ export class Minimap {
       }
     });
     this.monsterTimer.setText(timer);
+
+    state.runes?.forEach((r) => {
+      if (!isRuneKind(r.kind)) return;
+      const p = at(r);
+      g.fillStyle(RUNE_COLOR[r.kind]).fillRect(p.x - 3, p.y - 3, 6, 6);
+      g.lineStyle(1, 0x000000, 0.8).strokeRect(p.x - 3, p.y - 3, 6, 6);
+    });
 
     // Heróis por último, por cima de tudo; o próprio herói com borda amarela.
     state.players.forEach((h) => {
