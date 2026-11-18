@@ -1,0 +1,88 @@
+// Estado sincronizado da partida. Usado pelo servidor (classes) e pelo cliente (tipos).
+// A ordem dos campos faz parte do protocolo: só acrescentar campos no fim.
+import { schema, t, type SchemaType } from "@colyseus/schema";
+
+export const Unit = schema(
+  {
+    id: t.string().default(""),
+    team: t.string().default(""), // Team
+    x: t.number().default(0),
+    y: t.number().default(0),
+    hp: t.number().default(0),
+    maxHp: t.number().default(0),
+    dead: t.boolean().default(false),
+  },
+  "Unit",
+);
+export type Unit = SchemaType<typeof Unit>;
+
+export const Hero = Unit.extend(
+  {
+    name: t.string().default(""),
+    heroType: t.string().default(""), // HeroType
+    ready: t.boolean().default(false),
+    connected: t.boolean().default(true),
+    mana: t.number().default(0),
+    maxMana: t.number().default(0),
+    level: t.uint8().default(1),
+    xp: t.number().default(0),
+    gold: t.number().default(0),
+    kills: t.uint16().default(0),
+    deaths: t.uint16().default(0),
+    qReadyAt: t.number().default(0), // MatchState.time em que a Q volta
+    respawnAt: t.number().default(0), // MatchState.time do respawn
+    targetId: t.string().default(""),
+  },
+  "Hero",
+);
+export type Hero = SchemaType<typeof Hero>;
+
+export const Minion = Unit.extend(
+  {
+    kind: t.string().default("melee"), // "melee" | "ranged"
+    lane: t.string().default("mid"),
+    targetId: t.string().default(""),
+  },
+  "Minion",
+);
+export type Minion = SchemaType<typeof Minion>;
+
+export const Tower = Unit.extend(
+  {
+    tier: t.string().default("outer"), // "outer" | "inner" | "nexus"
+  },
+  "Tower",
+);
+export type Tower = SchemaType<typeof Tower>;
+
+export const Projectile = schema(
+  {
+    id: t.string().default(""),
+    kind: t.string().default("tower"), // "tower" | "ranged" | "fireball" | "arrow"
+    x: t.number().default(0),
+    y: t.number().default(0),
+    targetId: t.string().default(""),
+    targetX: t.number().default(0),
+    targetY: t.number().default(0),
+    ownerTeam: t.string().default(""),
+    speed: t.number().default(0),
+  },
+  "Projectile",
+);
+export type Projectile = SchemaType<typeof Projectile>;
+
+export const MatchState = schema(
+  {
+    phase: t.string().default("lobby"), // Phase
+    winner: t.string().default(""), // Team | ""
+    time: t.number().default(0), // ms desde o início da partida
+    killsBlue: t.uint16().default(0),
+    killsRed: t.uint16().default(0),
+    players: t.map(Hero), // chave = sessionId
+    minions: t.map(Minion),
+    towers: t.map(Tower),
+    projectiles: t.map(Projectile),
+  },
+  "MatchState",
+);
+export type MatchState = SchemaType<typeof MatchState>;

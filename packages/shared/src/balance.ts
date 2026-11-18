@@ -1,0 +1,116 @@
+// Todos os números de balanceamento do jogo ficam aqui e só aqui.
+// Distâncias em pixels, tempos em segundos, velocidades em px/s.
+
+export const TICK_RATE = 20; // simulação e patch do servidor (Hz)
+export const TICK_MS = 1000 / TICK_RATE;
+
+export const TILE_SIZE = 32;
+export const MAP_WIDTH_TILES = 100;
+export const MAP_HEIGHT_TILES = 30;
+
+export const TOWER = {
+  hp: 2000,
+  damage: 120,
+  range: 220,
+  attacksPerSecond: 1.0,
+} as const;
+
+export const NEXUS = {
+  hp: 3000,
+} as const;
+
+export const MINION = {
+  melee: { hp: 300, damage: 15, range: 40, attacksPerSecond: 1.0, speed: 90 },
+  ranged: { hp: 200, damage: 20, range: 160, attacksPerSecond: 0.8, speed: 90 },
+  aggroRadius: 200,
+} as const;
+
+export const WAVE = {
+  intervalSeconds: 30,
+  melee: 3,
+  ranged: 2,
+} as const;
+
+export const GOLD = {
+  minionLastHit: 20,
+  heroKill: 300,
+  towerPerTeamMember: 150,
+} as const;
+
+export const XP = {
+  perLevel: 100,
+  maxLevel: 6,
+  minionMelee: 30,
+  minionRanged: 25,
+  shareRadius: 600,
+  heroKillBase: 60,
+  heroKillPerVictimLevel: 20,
+} as const;
+
+export const LEVEL_SCALING = 0.08; // +8% de HP e dano por nível
+
+export const RESPAWN = {
+  baseSeconds: 5,
+  perLevelSeconds: 2,
+} as const;
+
+export const REGEN = {
+  hpPerSecond: 2,
+  manaPerSecond: 4,
+} as const;
+
+export type HeroType = "cavaleiro" | "maga" | "arqueiro";
+
+export interface HeroStats {
+  displayName: string;
+  hp: number;
+  mana: number;
+  damage: number;
+  attacksPerSecond: number;
+  range: number;
+  speed: number;
+  q: {
+    cooldownSeconds: number;
+    manaCost: number;
+    damage: number;
+  };
+}
+
+export const HEROES: Record<HeroType, HeroStats> = {
+  cavaleiro: {
+    displayName: "Cavaleiro",
+    hp: 650,
+    mana: 200,
+    damage: 45,
+    attacksPerSecond: 0.9,
+    range: 50,
+    speed: 140,
+    q: { cooldownSeconds: 8, manaCost: 40, damage: 80 }, // Investida: 150 px
+  },
+  maga: {
+    displayName: "Maga",
+    hp: 450,
+    mana: 400,
+    damage: 35,
+    attacksPerSecond: 0.8,
+    range: 180,
+    speed: 135,
+    q: { cooldownSeconds: 6, manaCost: 80, damage: 120 }, // Bola de fogo: raio 60
+  },
+  arqueiro: {
+    displayName: "Arqueiro",
+    hp: 480,
+    mana: 300,
+    damage: 40,
+    attacksPerSecond: 1.0,
+    range: 200,
+    speed: 145,
+    q: { cooldownSeconds: 7, manaCost: 60, damage: 90 }, // Flecha perfurante: 300 px
+  },
+};
+
+export const SKILLS = {
+  investidaDistance: 150,
+  fireballRadius: 60,
+  arrowLength: 300,
+} as const;

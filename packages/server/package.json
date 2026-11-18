@@ -1,0 +1,19 @@
+{
+  "name": "server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@colyseus/schema": "^5.0.49",
+    "@moba/shared": "workspace:*",
+    "colyseus": "^0.18.12"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

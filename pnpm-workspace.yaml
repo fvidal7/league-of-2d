@@ -1,0 +1,6 @@
+packages:
+  - packages/*
+
+# Pacotes que podem rodar script de instalação (binário nativo do esbuild, usado por Vite e tsx)
+onlyBuiltDependencies:
+  - esbuild

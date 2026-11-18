@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Código que roda no navegador e no Node: sem tipos de nenhum dos dois ambientes.
+    "types": []
+  },
+  "include": ["src"]
+}
