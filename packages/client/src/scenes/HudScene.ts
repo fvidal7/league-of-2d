@@ -1,8 +1,13 @@
 import Phaser from "phaser";
-import { XP } from "@moba/shared";
+import { HEROES, Q_NAME, XP, qBlockedReason, type HeroType } from "@moba/shared";
 import type { CameraController } from "../camera/CameraController";
 import type { MatchRoom } from "../net/connection";
 import { UI_FONT } from "../theme";
+
+/** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). */
+export const HUD_NOTICE = "hud:notice";
+
+const Q_SIZE = 52;
 
 /** HUD numa cena própria, com câmera sem zoom, por cima da partida. Provisório até o marco 9. */
 export class HudScene extends Phaser.Scene {
@@ -15,6 +20,12 @@ export class HudScene extends Phaser.Scene {
   private help!: Phaser.GameObjects.Text;
   private endTitle!: Phaser.GameObjects.Text;
   private endButton!: Phaser.GameObjects.Text;
+  private qBox!: Phaser.GameObjects.Container;
+  private qGfx!: Phaser.GameObjects.Graphics;
+  private qTimer!: Phaser.GameObjects.Text;
+  private qLabel!: Phaser.GameObjects.Text;
+  private notice!: Phaser.GameObjects.Text;
+  private noticeTween?: Phaser.Tweens.Tween;
 
   constructor() {
     super("Hud");
@@ -41,7 +52,7 @@ export class HudScene extends Phaser.Scene {
       .text(
         12,
         0,
-        "Botão direito: mover/atacar   S: parar   Arrastar: câmera   Scroll: zoom   Espaço: centralizar",
+        "Botão direito: mover/atacar   Q: skill no cursor   S: parar   Arrastar: câmera   Scroll: zoom   Espaço: centralizar",
         style,
       )
       .setStroke("#000000", 3)
@@ -62,6 +73,16 @@ export class HudScene extends Phaser.Scene {
         // Sair da sala faz a cena da partida voltar ao Boot, que entra numa sala nova.
         void this.room.leave();
       });
+
+    this.createQIcon(style);
+    this.notice = this.add
+      .text(0, 0, "", { ...style, fontSize: "18px", color: "#ffd84a" })
+      .setStroke("#000000", 4)
+      .setOrigin(0.5)
+      .setAlpha(0);
+    const onNotice = (text: string) => this.showNotice(text);
+    this.game.events.on(HUD_NOTICE, onNotice);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(HUD_NOTICE, onNotice));
 
     this.layout();
     this.scale.on(Phaser.Scale.Events.RESIZE, () => this.layout());
@@ -85,6 +106,7 @@ export class HudScene extends Phaser.Scene {
         `   Nível ${me.level}${me.level < XP.maxLevel ? ` (XP ${Math.floor(me.xp)}/${XP.perLevel})` : " (máx.)"}` +
         `   Ouro ${me.gold}   K/D ${me.kills}/${me.deaths}`,
     );
+    this.updateQIcon(me, state.time);
     if (state.phase === "ended") {
       const won = state.winner === me.team;
       this.endTitle.setText(won ? "Vitória!" : "Derrota").setColor(won ? "#7dff7d" : "#ff6b6b").setVisible(true);
@@ -100,6 +122,48 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
+  private createQIcon(style: Phaser.Types.GameObjects.Text.TextStyle): void {
+    this.qGfx = this.add.graphics();
+    const letter = this.add.text(0, -6, "Q", { ...style, fontSize: "22px" }).setOrigin(0.5).setStroke("#000000", 4);
+    this.qTimer = this.add
+      .text(0, 12, "", { ...style, fontSize: "13px", color: "#ffd84a" })
+      .setOrigin(0.5)
+      .setStroke("#000000", 3);
+    this.qLabel = this.add
+      .text(0, -Q_SIZE / 2 - 4, "", { ...style, fontSize: "12px" })
+      .setOrigin(0.5, 1)
+      .setStroke("#000000", 3);
+    this.qBox = this.add.container(0, 0, [this.qGfx, letter, this.qTimer, this.qLabel]);
+  }
+
+  /** Ícone da Q: escurece de cima para baixo conforme a recarga e fica avermelhado sem mana. */
+  private updateQIcon(
+    me: { heroType: string; dead: boolean; mana: number; qReadyAt: number },
+    time: number,
+  ): void {
+    const q = HEROES[me.heroType as HeroType]?.q;
+    if (!q) return;
+    const blocked = qBlockedReason(me, time);
+    const left = Math.max(0, me.qReadyAt - time);
+    const half = Q_SIZE / 2;
+    const g = this.qGfx;
+    g.clear();
+    g.fillStyle(blocked === "mana" ? 0x5a2430 : 0x2d3c63).fillRect(-half, -half, Q_SIZE, Q_SIZE);
+    if (left > 0) {
+      const frac = Math.min(1, left / (q.cooldownSeconds * 1000));
+      g.fillStyle(0x000000, 0.6).fillRect(-half, -half, Q_SIZE, Q_SIZE * frac);
+    }
+    g.lineStyle(2, blocked ? 0x666666 : 0xffe066).strokeRect(-half, -half, Q_SIZE, Q_SIZE);
+    this.qTimer.setText(left > 0 ? (left / 1000).toFixed(1) : `${q.manaCost} mana`);
+    this.qLabel.setText(Q_NAME[me.heroType as HeroType] ?? "");
+  }
+
+  private showNotice(text: string): void {
+    this.noticeTween?.stop();
+    this.notice.setText(text).setAlpha(1);
+    this.noticeTween = this.tweens.add({ targets: this.notice, alpha: 0, delay: 600, duration: 400 });
+  }
+
   private layout(): void {
     const { width, height } = this.scale;
     this.score.setX(width / 2);
@@ -107,6 +171,8 @@ export class HudScene extends Phaser.Scene {
     this.endTitle.setPosition(width / 2, height / 2 - 40);
     this.endButton.setPosition(width / 2, height / 2 + 40);
     this.self.setY(height - 32);
+    this.qBox.setPosition(width / 2, height - 90);
+    this.notice.setPosition(width / 2, height - 150);
     this.help.setY(height - 10);
   }
 }

@@ -25,6 +25,8 @@ export interface ServerEvents {
   hit: { targetId: string; sourceId: string; amount: number };
   /** Um herói ganhou ouro por last hit, abate ou torre (mostrado como "+20" no lugar). */
   reward: { heroId: string; gold: number; x: number; y: number };
+  /** Efeito visual de skill (explosão da bola de fogo, investida). */
+  skill: { kind: "fireball" | "investida"; heroId: string; x: number; y: number; radius: number };
 }
 
 /** Comandos (intenções) que o cliente pode enviar. O servidor valida tudo. */

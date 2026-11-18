@@ -18,3 +18,8 @@ export function parseAttack(msg: unknown): Commands["attack"] | null {
   if (!isObject(msg) || typeof msg.targetId !== "string" || msg.targetId.length > 64) return null;
   return { targetId: msg.targetId };
 }
+
+export function parseCast(msg: unknown): (Commands["cast"] & { x: number; y: number }) | null {
+  if (!isObject(msg) || msg.slot !== "Q" || !isFiniteNumber(msg.x) || !isFiniteNumber(msg.y)) return null;
+  return { slot: "Q", x: msg.x, y: msg.y };
+}

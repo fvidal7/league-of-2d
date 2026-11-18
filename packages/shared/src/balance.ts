@@ -150,7 +150,17 @@ export const HEROES: Record<HeroType, HeroStats> = {
 };
 
 export const SKILLS = {
+  /** Cavaleiro: avança na direção do cursor, para ao bater em obstáculo. */
   investidaDistance: 150,
+  investidaSpeed: 900,
+  /** Folga somada aos raios para contar quem foi atropelado. */
+  investidaHitPadding: 6,
+  /** Maga: projétil até o ponto (no máximo castRange) e explode em área. */
   fireballRadius: 60,
+  fireballCastRange: 600,
+  fireballSpeed: 650,
+  /** Arqueiro: linha reta que atravessa todos no caminho. */
   arrowLength: 300,
+  arrowSpeed: 1000,
+  arrowWidth: 16,
 } as const;

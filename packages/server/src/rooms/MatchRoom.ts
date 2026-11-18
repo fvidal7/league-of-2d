@@ -16,7 +16,8 @@ import {
   type Team,
 } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
-import { parseAttack, parseMove } from "../commands";
+import { parseAttack, parseCast, parseMove } from "../commands";
+import { castQ } from "../systems/skills";
 import { applyDamage, isValidTarget } from "../systems/damage";
 import { createHero } from "../systems/heroLifecycle";
 import { simulate } from "../systems/simulate";
@@ -93,6 +94,13 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       this.world.paths.delete(hero.id);
     });
 
+    this.onMessage("cast", (client, msg: unknown) => {
+      const cmd = parseCast(msg);
+      const hero = this.activeHero(client);
+      if (!cmd || !hero) return;
+      castQ(this.world, hero, { x: cmd.x, y: cmd.y });
+    });
+
     this.onMessage("stop", (client) => {
       const hero = this.activeHero(client);
       if (!hero) return;
@@ -156,10 +164,10 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     }
   }
 
-  /** Herói do cliente, se ele puder agir agora. */
+  /** Herói do cliente, se ele puder agir agora (vivo, partida rolando e não no meio de uma investida). */
   private activeHero(client: Client) {
     const hero = this.state.players.get(client.sessionId);
-    if (!hero || hero.dead || this.state.phase !== "playing") return undefined;
+    if (!hero || hero.dead || this.state.phase !== "playing" || this.world.dashes.has(hero.id)) return undefined;
     return hero;
   }
 

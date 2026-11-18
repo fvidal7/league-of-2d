@@ -1,8 +1,10 @@
 // Projéteis teleguiados: seguem o alvo e aplicam o dano ao chegar.
 
+import { SKILLS } from "@moba/shared";
 import { Projectile, type Unit } from "@moba/shared/schema";
-import { findUnit, nextId, type World } from "../world";
+import { findUnit, nextId, type ProjectileRuntime, type World } from "../world";
 import { applyDamage } from "./damage";
+import { explodeFireball, hitAlongSegment } from "./skills";
 
 export type ProjectileKind = "tower" | "ranged" | "fireball" | "arrow";
 
@@ -30,6 +32,10 @@ export function updateProjectiles(world: World, dt: number): void {
   const { state } = world;
   for (const [id, p] of state.projectiles) {
     const rt = world.projectiles.get(id);
+    if (rt && !p.targetId) {
+      if (updateSkillshot(world, p, rt, dt)) removeProjectile(world, id);
+      continue;
+    }
     const target = findUnit(state, p.targetId);
     if (!rt || !target || target.dead) {
       removeProjectile(world, id);
@@ -47,6 +53,29 @@ export function updateProjectiles(world: World, dt: number): void {
       p.y += (dy / dist) * step;
     }
   }
+}
+
+/**
+ * Skillshot: anda em linha reta até (targetX, targetY). A flecha fere quem atravessa no caminho;
+ * a bola de fogo explode ao chegar. Devolve true quando acabou.
+ */
+function updateSkillshot(world: World, p: Projectile, rt: ProjectileRuntime, dt: number): boolean {
+  const from = { x: p.x, y: p.y };
+  const end = { x: p.targetX, y: p.targetY };
+  const dx = end.x - from.x;
+  const dy = end.y - from.y;
+  const dist = Math.hypot(dx, dy);
+  const step = p.speed * dt;
+  const arrived = dist <= step;
+  const to = arrived ? end : { x: from.x + (dx / dist) * step, y: from.y + (dy / dist) * step };
+  p.x = to.x;
+  p.y = to.y;
+
+  if (p.kind === "arrow" && rt.hitIds) {
+    hitAlongSegment(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.arrowWidth, rt.damage, rt.hitIds);
+  }
+  if (arrived && p.kind === "fireball") explodeFireball(world, rt.sourceId, p.ownerTeam, end, rt.damage);
+  return arrived;
 }
 
 function removeProjectile(world: World, id: string): void {

@@ -1,5 +1,13 @@
 import Phaser from "phaser";
-import { HERO_RADIUS, TILESET_NAME, TOWER, isTowerInvulnerable, laneMap, type ServerEvents } from "@moba/shared";
+import {
+  HERO_RADIUS,
+  TILESET_NAME,
+  TOWER,
+  isTowerInvulnerable,
+  laneMap,
+  qBlockedReason,
+  type ServerEvents,
+} from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import { CameraController } from "../camera/CameraController";
 import { showClickMarker } from "../entities/clickMarker";
@@ -7,6 +15,8 @@ import { showFloatingText } from "../entities/floatingText";
 import { HeroView } from "../entities/HeroView";
 import { MinionView } from "../entities/MinionView";
 import { ProjectileView } from "../entities/ProjectileView";
+import { showDashTrail, showExplosion } from "../entities/skillEffects";
+import { HUD_NOTICE } from "./HudScene";
 import { TowerView } from "../entities/TowerView";
 import { sendCommand, type MatchRoom } from "../net/connection";
 import { SnapshotBuffer } from "../net/SnapshotBuffer";
@@ -90,6 +100,15 @@ export class MatchScene extends Phaser.Scene {
       this.time.delayedCall(REMOTE_DELAY_MS, () =>
         showFloatingText(this, reward.x, reward.y - 10, `+${reward.gold}`, "#ffd84a"),
       );
+    });
+    this.room.onMessage("skill", (skill: ServerEvents["skill"]) => {
+      if (skill.kind === "investida") {
+        // O rastro sai de onde o herói está sendo desenhado agora até o fim da investida.
+        const from = this.drawnPosition(skill.heroId);
+        if (from) showDashTrail(this, from.x, from.y, skill.x, skill.y);
+      } else {
+        this.time.delayedCall(REMOTE_DELAY_MS, () => showExplosion(this, skill.x, skill.y, skill.radius));
+      }
     });
     this.room.onLeave(() => {
       this.scene.stop("Hud");
@@ -194,8 +213,21 @@ export class MatchScene extends Phaser.Scene {
       this.lastHoldMoveAt = this.time.now;
     });
 
+    this.input.keyboard?.on("keydown-Q", () => this.castQ());
     this.input.keyboard?.on("keydown-S", () => sendCommand(this.room, "stop", {}));
     this.input.keyboard?.on("keydown-SPACE", () => this.centerOnLocalHero());
+  }
+
+  /** Q mira no cursor. Se o servidor certamente vai recusar, avisa já e nem envia. */
+  private castQ(): void {
+    const state = this.room.state;
+    const me = state.players?.get(this.room.sessionId);
+    if (!me || state.phase !== "playing") return;
+    const blocked = qBlockedReason(me, state.time);
+    if (blocked === "cooldown") this.game.events.emit(HUD_NOTICE, "Q em recarga");
+    else if (blocked === "mana") this.game.events.emit(HUD_NOTICE, "Sem mana");
+    if (blocked) return;
+    sendCommand(this.room, "cast", { slot: "Q", ...this.toWorld(this.input.activePointer) });
   }
 
   private toWorld(p: Phaser.Input.Pointer): { x: number; y: number } {

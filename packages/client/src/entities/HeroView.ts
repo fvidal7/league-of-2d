@@ -5,6 +5,7 @@ import { teamColor, UI_FONT } from "../theme";
 
 const BAR_W = 44;
 const BAR_H = 5;
+const MANA_H = 3;
 
 /** Letra no centro do círculo, até termos sprites. */
 const HERO_LETTER: Record<string, string> = { cavaleiro: "C", maga: "M", arqueiro: "A" };
@@ -24,7 +25,7 @@ export class HeroView {
   constructor(
     private readonly scene: Phaser.Scene,
     hero: Hero,
-    isLocal: boolean,
+    private readonly isLocal: boolean,
   ) {
     this.baseColor = teamColor(hero.team);
     this.targetRing = scene.add.circle(0, 0, HERO_RADIUS + 6).setStrokeStyle(2, 0xff3030).setVisible(false);
@@ -64,18 +65,23 @@ export class HeroView {
     this.container.setDepth(10 + y / 10000);
   }
 
-  /** Atualiza nome, HP e se está vivo (a posição vem da interpolação). */
+  /** Atualiza nome, HP, mana (só do próprio herói) e se está vivo (a posição vem da interpolação). */
   syncStats(hero: Hero): void {
     this.container.setVisible(!hero.dead);
     if (this.label.text !== hero.name) this.label.setText(hero.name);
-    const ratio = hero.maxHp > 0 ? Phaser.Math.Clamp(hero.hp / hero.maxHp, 0, 1) : 0;
-    if (ratio === this.lastHpRatio) return;
-    this.lastHpRatio = ratio;
+    const hp = hero.maxHp > 0 ? Phaser.Math.Clamp(hero.hp / hero.maxHp, 0, 1) : 0;
+    const mana = hero.maxMana > 0 ? Phaser.Math.Clamp(hero.mana / hero.maxMana, 0, 1) : 0;
+    const key = this.isLocal ? hp * 1000 + mana : hp;
+    if (key === this.lastHpRatio) return;
+    this.lastHpRatio = key;
     const x = -BAR_W / 2;
     const y = -HERO_RADIUS - 14;
-    this.hpBar.clear();
-    this.hpBar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, BAR_W + 2, BAR_H + 2);
-    this.hpBar.fillStyle(this.baseColor).fillRect(x, y, BAR_W * ratio, BAR_H);
+    const g = this.hpBar;
+    g.clear();
+    const height = this.isLocal ? BAR_H + MANA_H + 1 : BAR_H;
+    g.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, BAR_W + 2, height + 2);
+    g.fillStyle(this.baseColor).fillRect(x, y, BAR_W * hp, BAR_H);
+    if (this.isLocal) g.fillStyle(0x6fa8ff).fillRect(x, y + BAR_H + 1, BAR_W * mana, MANA_H);
   }
 
   setTargeted(targeted: boolean): void {

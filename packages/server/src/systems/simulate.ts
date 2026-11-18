@@ -8,6 +8,7 @@ import { updateWaves } from "./minionLifecycle";
 import { updateMovement } from "./movement";
 import { updateProjectiles } from "./projectiles";
 import { updateSeparation } from "./separation";
+import { updateDashes } from "./skills";
 import { updateTowers } from "./towerAI";
 
 export function simulate(world: World, dtMs: number): void {
@@ -20,6 +21,7 @@ export function simulate(world: World, dtMs: number): void {
   updateMinions(world);
   updateTowers(world);
   updateMovement(world.state, world.paths, dt);
+  updateDashes(world, dt);
   updateSeparation(world);
   updateProjectiles(world, dt);
   updateRegen(world);

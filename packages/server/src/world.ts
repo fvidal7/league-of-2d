@@ -1,7 +1,7 @@
 // Tudo o que a simulação precisa: o estado sincronizado e os dados que ficam só no servidor.
 // Os sistemas recebem o World e o tick; a room só liga os sistemas na ordem certa.
 
-import { WAVE, towerRadius, type CollisionGrid, type ServerEvents, type Vec2 } from "@moba/shared";
+import { HERO_RADIUS, WAVE, minionRadius, towerRadius, type CollisionGrid, type ServerEvents, type Vec2 } from "@moba/shared";
 import type { Hero, MatchState, Minion, Tower, Unit } from "@moba/shared/schema";
 
 /** Dados de combate de cada herói que o cliente não precisa ver. */
@@ -32,6 +32,15 @@ export interface HeroAggression {
 export interface ProjectileRuntime {
   damage: number;
   sourceId: string;
+  /** Skillshots que atravessam: quem já foi atingido não leva dano de novo. */
+  hitIds?: Set<string>;
+}
+
+/** Investida do Cavaleiro em andamento. */
+export interface Dash {
+  end: Vec2;
+  damage: number;
+  hitIds: Set<string>;
 }
 
 export type GameEvent = { [K in keyof ServerEvents]: { type: K; payload: ServerEvents[K] } }[keyof ServerEvents];
@@ -47,6 +56,8 @@ export interface World {
   /** Chave = id do herói agressor. */
   aggression: Map<string, HeroAggression>;
   projectiles: Map<string, ProjectileRuntime>;
+  /** Chave = id do herói que está avançando. */
+  dashes: Map<string, Dash>;
   /** Eventos gerados neste tick, enviados aos clientes no fim dele. */
   events: GameEvent[];
   nextRegenAt: number;
@@ -64,6 +75,7 @@ export function createWorld(state: MatchState, grid: CollisionGrid): World {
     towers: new Map(),
     aggression: new Map(),
     projectiles: new Map(),
+    dashes: new Map(),
     events: [],
     nextRegenAt: 0,
     nextWaveAt: WAVE.firstWaveSeconds * 1000,
@@ -108,4 +120,16 @@ export function attackDistance(state: MatchState, from: Vec2, target: Unit): num
   const d = Math.hypot(target.x - from.x, target.y - from.y);
   const tower = state.towers.get(target.id);
   return tower === target ? d - towerRadius(tower.tier) : d;
+}
+
+/** Inimigos que skills podem atingir (heróis e minions vivos; estruturas não levam dano de skill). */
+export function skillTargets(state: MatchState, team: string): { unit: Unit; radius: number }[] {
+  const out: { unit: Unit; radius: number }[] = [];
+  state.players.forEach((h) => {
+    if (!h.dead && h.team !== team) out.push({ unit: h, radius: HERO_RADIUS });
+  });
+  state.minions.forEach((m) => {
+    if (!m.dead && m.team !== team) out.push({ unit: m, radius: minionRadius(m.kind) });
+  });
+  return out;
 }

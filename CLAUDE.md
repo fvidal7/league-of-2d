@@ -145,10 +145,11 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 | Herói | Função | HP | Mana | Dano | Vel. ataque | Alcance | Vel. | Skill Q |
 |---|---|---|---|---|---|---|---|---|
 | **Cavaleiro** | melee/tank | 650 | 200 | 45 | 0.9/s | 50 | 140 | *Investida*: avança 150 px na direção e causa 80 de dano a quem atingir. CD 8 s, 40 mana |
-| **Maga** | ranged/burst | 450 | 400 | 35 | 0.8/s | 180 | 135 | *Bola de fogo*: projétil até um ponto, 120 de dano em área (raio 60). CD 6 s, 80 mana |
+| **Maga** | ranged/burst | 450 | 400 | 35 | 0.8/s | 180 | 135 | *Bola de fogo*: projétil até um ponto (alcance 600), 120 de dano em área (raio 60). CD 6 s, 80 mana |
 | **Arqueiro** | ranged/dps | 480 | 300 | 40 | 1.0/s | 200 | 145 | *Flecha perfurante*: linha de 300 px, 90 de dano em todos atingidos. CD 7 s, 60 mana |
 
 - Regeneração: 2 HP/s e 4 mana/s para todos.
+- Skills ferem heróis e minions inimigos, não estruturas. O dano da Q também ganha +8% por nível.
 - Nível: +1 a cada 100 de XP, +8% de HP e dano por nível, nível máximo 6 no MVP.
 
 ### IA dos minions
