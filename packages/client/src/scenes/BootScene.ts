@@ -1,11 +1,12 @@
 import Phaser from "phaser";
+import { sfx } from "../audio/sfx";
 import { createAnimations, preloadAssets } from "../gfx/assets";
 import { buildTerrainTexture } from "../gfx/terrain";
 import { reconnectSaved } from "../net/connection";
 import { UI_FONT } from "../theme";
 import { enterRoom } from "./routing";
 
-/** Carrega sprites e tilesets e decide a primeira tela: volta para a sala desta aba ou abre o menu. */
+/** Carrega sprites, tilesets e sons e decide a primeira tela: volta para a sala desta aba ou abre o menu. */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super("Boot");
@@ -20,6 +21,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     createAnimations(this);
     buildTerrainTexture(this);
+    sfx.attach(this.sound);
 
     void reconnectSaved().then((room) => {
       if (room) {

@@ -1,5 +1,7 @@
-// Efeitos sonoros sintetizados com Web Audio: nada de arquivo de áudio para carregar.
-// Cada som é uma receita curta de osciladores e ruído com envelope de volume.
+import type Phaser from "phaser";
+
+// Efeitos sonoros do pacote Ninja Adventure (public/assets/ninja/sfx), tocados pelo Phaser.
+// Os arquivos já vêm com volume parecido (normalizados na conversão); aqui só o ajuste fino.
 
 export type SoundName =
   | "click"
@@ -21,15 +23,42 @@ export type SoundName =
   | "victory"
   | "defeat";
 
+/** Volume de cada som (0 a 1) antes do volume geral. Golpes repetidos ficam mais baixos. */
+const VOLUME: Record<SoundName, number> = {
+  click: 0.6,
+  ready: 0.7,
+  hit: 0.55,
+  hurt: 0.7,
+  shoot: 0.45,
+  tower: 0.7,
+  fireball: 0.8,
+  arrow: 0.8,
+  dash: 0.8,
+  explosion: 0.8,
+  gold: 0.5,
+  levelUp: 0.8,
+  kill: 0.8,
+  death: 0.8,
+  towerDown: 0.9,
+  error: 0.5,
+  victory: 0.9,
+  defeat: 0.9,
+};
+
+export const SOUND_NAMES = Object.keys(VOLUME) as SoundName[];
+
+/** Chave do som no cache de áudio do Phaser. */
+export function soundKey(name: SoundName): string {
+  return `sfx-${name}`;
+}
+
 const MUTE_KEY = "moba:mudo";
-const MASTER_VOLUME = 0.22;
+const MASTER_VOLUME = 0.6;
 /** Intervalo mínimo entre dois sons iguais, para não virar barulho com muitos golpes ao mesmo tempo. */
 const MIN_GAP_MS: Partial<Record<SoundName, number>> = { hit: 60, hurt: 90, shoot: 60, tower: 120, gold: 50 };
 
 class Sfx {
-  private ctx?: AudioContext;
-  private master?: GainNode;
-  private noise?: AudioBuffer;
+  private manager?: Phaser.Sound.BaseSoundManager;
   private readonly lastPlayed = new Map<SoundName, number>();
   private mutedValue: boolean;
 
@@ -41,13 +70,11 @@ class Sfx {
       // sem storage: começa com som
     }
     this.mutedValue = muted;
-    // O navegador só libera áudio depois de um gesto do jogador.
-    const unlock = () => {
-      this.ensureContext();
-      void this.ctx?.resume();
-    };
-    window.addEventListener("pointerdown", unlock);
-    window.addEventListener("keydown", unlock);
+  }
+
+  /** Liga ao gerenciador de som do jogo (chamado no Boot, depois de carregar os arquivos). */
+  attach(manager: Phaser.Sound.BaseSoundManager): void {
+    this.manager = manager;
   }
 
   get muted(): boolean {
@@ -64,127 +91,19 @@ class Sfx {
     return this.mutedValue;
   }
 
-  /** `volume` de 0 a 1, multiplicado pelo volume geral. */
+  /** `volume` de 0 a 1, multiplicado pelo volume do som e pelo geral. */
   play(name: SoundName, volume = 1): void {
-    if (this.mutedValue) return;
-    const ctx = this.ensureContext();
-    if (!ctx || ctx.state !== "running" || !this.master) return;
+    const manager = this.manager;
+    // Antes do primeiro clique/tecla o navegador bloqueia o áudio: descarta em vez de acumular.
+    if (this.mutedValue || !manager || manager.locked) return;
     const nowMs = performance.now();
     const gap = MIN_GAP_MS[name];
     if (gap !== undefined && nowMs - (this.lastPlayed.get(name) ?? -Infinity) < gap) return;
     this.lastPlayed.set(name, nowMs);
-    RECIPES[name](this, ctx.currentTime, Math.max(0, Math.min(1, volume)));
-  }
-
-  private ensureContext(): AudioContext | undefined {
-    if (this.ctx) return this.ctx;
-    const Ctor = window.AudioContext;
-    if (!Ctor) return undefined;
-    this.ctx = new Ctor();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = MASTER_VOLUME;
-    this.master.connect(this.ctx.destination);
-    // 1 s de ruído branco reaproveitado em golpes e explosões.
-    const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    this.noise = buffer;
-    return this.ctx;
-  }
-
-  /** Nota com frequência deslizando de `from` para `to`. */
-  tone(t: number, from: number, to: number, dur: number, vol: number, type: OscillatorType = "square"): void {
-    const ctx = this.ctx!;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(from, t);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + dur);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(gain).connect(this.master!);
-    osc.start(t);
-    osc.stop(t + dur + 0.02);
-  }
-
-  /** Rajada de ruído filtrado (golpes, explosões). */
-  burst(t: number, dur: number, vol: number, filterFreq: number, filterType: BiquadFilterType = "lowpass"): void {
-    const ctx = this.ctx!;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise!;
-    const filter = ctx.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.value = filterFreq;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(vol, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(filter).connect(gain).connect(this.master!);
-    src.start(t);
-    src.stop(t + dur + 0.02);
+    const v = Math.max(0, Math.min(1, volume));
+    manager.play(soundKey(name), { volume: MASTER_VOLUME * VOLUME[name] * v });
   }
 }
-
-type Recipe = (s: Sfx, t: number, v: number) => void;
-
-const RECIPES: Record<SoundName, Recipe> = {
-  click: (s, t, v) => s.tone(t, 900, 700, 0.05, 0.25 * v),
-  ready: (s, t, v) => {
-    s.tone(t, 523, 523, 0.08, 0.3 * v);
-    s.tone(t + 0.08, 784, 784, 0.12, 0.3 * v);
-  },
-  hit: (s, t, v) => {
-    s.burst(t, 0.07, 0.5 * v, 1800);
-    s.tone(t, 220, 110, 0.06, 0.25 * v);
-  },
-  hurt: (s, t, v) => {
-    s.burst(t, 0.1, 0.45 * v, 900);
-    s.tone(t, 160, 70, 0.12, 0.35 * v, "sawtooth");
-  },
-  shoot: (s, t, v) => s.tone(t, 1200, 500, 0.08, 0.18 * v, "triangle"),
-  tower: (s, t, v) => {
-    s.tone(t, 140, 60, 0.18, 0.4 * v, "sawtooth");
-    s.burst(t, 0.12, 0.3 * v, 500);
-  },
-  fireball: (s, t, v) => s.burst(t, 0.35, 0.35 * v, 1200, "bandpass"),
-  arrow: (s, t, v) => {
-    s.tone(t, 1600, 900, 0.12, 0.25 * v, "triangle");
-    s.burst(t, 0.08, 0.2 * v, 4000, "highpass");
-  },
-  dash: (s, t, v) => {
-    s.burst(t, 0.22, 0.4 * v, 700, "bandpass");
-    s.tone(t, 300, 120, 0.2, 0.2 * v, "sawtooth");
-  },
-  explosion: (s, t, v) => {
-    s.burst(t, 0.55, 0.8 * v, 600);
-    s.tone(t, 110, 40, 0.4, 0.5 * v, "sine");
-  },
-  gold: (s, t, v) => {
-    s.tone(t, 1319, 1319, 0.06, 0.2 * v, "triangle");
-    s.tone(t + 0.06, 1760, 1760, 0.12, 0.2 * v, "triangle");
-  },
-  levelUp: (s, t, v) => {
-    [523, 659, 784, 1047].forEach((f, i) => s.tone(t + i * 0.08, f, f, 0.14, 0.28 * v, "triangle"));
-  },
-  kill: (s, t, v) => {
-    s.tone(t, 392, 392, 0.1, 0.3 * v);
-    s.tone(t + 0.1, 587, 587, 0.18, 0.3 * v);
-  },
-  death: (s, t, v) => {
-    [392, 330, 262, 196].forEach((f, i) => s.tone(t + i * 0.12, f, f * 0.97, 0.16, 0.3 * v, "sawtooth"));
-  },
-  towerDown: (s, t, v) => {
-    s.burst(t, 0.9, 0.7 * v, 300);
-    s.tone(t, 90, 30, 0.8, 0.5 * v, "sine");
-  },
-  error: (s, t, v) => s.tone(t, 180, 160, 0.12, 0.25 * v, "square"),
-  victory: (s, t, v) => {
-    [523, 659, 784, 1047, 1319].forEach((f, i) => s.tone(t + i * 0.12, f, f, 0.25, 0.3 * v, "triangle"));
-  },
-  defeat: (s, t, v) => {
-    [440, 392, 349, 262].forEach((f, i) => s.tone(t + i * 0.18, f, f * 0.98, 0.3, 0.3 * v, "sawtooth"));
-  },
-};
 
 /** Instância única de sons do jogo. */
 export const sfx = new Sfx();

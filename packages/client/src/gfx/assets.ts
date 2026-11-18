@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { SOUND_NAMES, soundKey } from "../audio/sfx";
 
 // Sprites do Ninja Adventure Asset Pack (CC0), em public/assets/ninja.
 // Personagens: folha 64×112 com quadros de 16×16, 4 colunas (direções) × 7 linhas:
@@ -108,6 +109,7 @@ export function preloadAssets(scene: Phaser.Scene): void {
   load.image(TILES.nature, "tiles/nature.png");
   load.spritesheet(TILES.towers, "tiles/towers.png", { frameWidth: 32, frameHeight: 32 });
   load.image(FX.shadow, "fx/shadow.png");
+  for (const name of SOUND_NAMES) load.audio(soundKey(name), `sfx/${name}.wav`);
   load.image(FX.arrow, "fx/arrow.png");
   for (const fx of FX_SHEETS) load.spritesheet(fx.key, fx.file, { frameWidth: fx.w, frameHeight: fx.h });
   load.setPath();

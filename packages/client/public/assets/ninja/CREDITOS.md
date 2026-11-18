@@ -1,6 +1,6 @@
 # Ninja Adventure Asset Pack
 
-Sprites, tilesets e efeitos desta pasta vêm do **Ninja Adventure Asset Pack**,
+Sprites, tilesets, efeitos e sons desta pasta vêm do **Ninja Adventure Asset Pack**,
 de [Pixel-boy](https://pixel-boy.itch.io/) e AAA, licença **CC0** (domínio público; ver `LICENSE.txt`).
 
 Página do pacote: https://pixel-boy.itch.io/ninja-adventure-asset-pack
@@ -13,3 +13,11 @@ Origem de cada arquivo (pasta do pacote → arquivo aqui):
 - `Actor/Character/NinjaBlue`, `NinjaRed` → `minions/ranged_*.png`
 - `Backgrounds/Tilesets/TilesetFloor|Water|Nature|Towers` → `tiles/*.png`
 - `Backgrounds/Animated/Flag`, `FX/Projectile`, `FX/Elemental/Explosion`, `FX/Smoke/Smoke`, `Actor/Character/Shadow.png` → `fx/*.png`
+
+Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.wav`:
+- `Sounds/Menu/Accept4`, `Accept2`, `Cancel2` → `click`, `ready`, `error`
+- `Sounds/Hit & Impact/Hit5`, `Impact`, `Impact3` → `hit`, `hurt`, `tower`
+- `Sounds/Whoosh & Slash/Whoosh2`, `Slash3`, `Slash2` → `shoot`, `arrow`, `dash`
+- `Sounds/Elemental/Fireball`, `Explosion`, `Explosion4` → `fireball`, `explosion`, `towerDown`
+- `Sounds/Bonus/Coin` → `gold`
+- `Jingles/LevelUp1`, `Success1`, `GameOver2`, `Success4`, `GameOver4` → `levelUp`, `kill`, `death`, `victory`, `defeat`
