@@ -1,21 +1,40 @@
 import Phaser from "phaser";
 import { towerRadius } from "@moba/shared";
 import type { Tower } from "@moba/shared/schema";
-import { teamColor, UI_FONT } from "../theme";
-
+import { FX, TILES } from "../gfx/assets";
+import { PIXEL_SCALE } from "../gfx/terrain";
+import { teamColor } from "../theme";
 
 const BAR_W = 56;
 const BAR_H = 6;
+/** Pé da torre em relação ao centro da unidade. */
+const FEET_Y = 16;
+/** Altura do sprite da torre (32 px ampliado). */
+const SPRITE_H = 32 * PIXEL_SCALE;
+/** Abaixo desta fração de HP a torre aparece rachada. */
+const DAMAGED_RATIO = 0.5;
 
-/** Visual provisório de torre/nexus: bloco na cor do time, barra de HP e escudo quando invulnerável. */
+/**
+ * Quadro inicial (inteira) de cada torre no tileset de torres (12 colunas de 32 px);
+ * o quadro seguinte é a versão danificada e o outro, os escombros.
+ */
+const FRAMES = {
+  blue: 12, // torre de pedra
+  red: 21, // torre vermelha
+  nexus: 33, // cristal
+} as const;
+
+/** Visual de torre/nexus: sprite com estados de dano, bandeira do time, barra de HP e escudo. */
 export class TowerView {
   readonly container: Phaser.GameObjects.Container;
-  private readonly body: Phaser.GameObjects.Graphics;
+  private readonly sprite: Phaser.GameObjects.Sprite;
+  private readonly ring: Phaser.GameObjects.Ellipse;
+  private readonly flag: Phaser.GameObjects.Sprite;
   private readonly shield: Phaser.GameObjects.Arc;
   private readonly hpBar: Phaser.GameObjects.Graphics;
-  private readonly label: Phaser.GameObjects.Text;
   private readonly color: number;
   private readonly radius: number;
+  private readonly firstFrame: number;
   private lastKey = "";
   private flashTimer?: Phaser.Time.TimerEvent;
 
@@ -25,19 +44,25 @@ export class TowerView {
   ) {
     this.color = teamColor(tower.team);
     this.radius = towerRadius(tower.tier);
-    this.body = scene.add.graphics();
-    this.shield = scene.add.circle(0, 0, this.radius + 8).setStrokeStyle(2, 0xbfe6ff, 0.9).setFillStyle(0xbfe6ff, 0.12);
+    this.firstFrame = tower.tier === "nexus" ? FRAMES.nexus : tower.team === "red" ? FRAMES.red : FRAMES.blue;
+
+    this.ring = scene.add.ellipse(0, FEET_Y - 4, this.radius * 2 + 16, this.radius + 6, this.color, 0.3);
+    this.ring.setStrokeStyle(2, this.color, 0.9);
+    this.sprite = scene.add
+      .sprite(0, FEET_Y, TILES.towers, this.firstFrame)
+      .setOrigin(0.5, 1)
+      .setScale(PIXEL_SCALE);
+    const flagKey = tower.team === "red" ? FX.flagRed : FX.flagBlue;
+    // Bandeira fincada no chão, ao lado da torre.
+    this.flag = scene.add.sprite(SPRITE_H / 2 - 6, FEET_Y, flagKey).setOrigin(0, 1).setScale(PIXEL_SCALE * 0.75);
+    this.flag.play(flagKey);
+    this.shield = scene.add
+      .circle(0, FEET_Y - SPRITE_H / 2, SPRITE_H / 2 + 6)
+      .setStrokeStyle(2, 0xbfe6ff, 0.9)
+      .setFillStyle(0xbfe6ff, 0.12);
     this.hpBar = scene.add.graphics();
-    this.label = scene.add
-      .text(0, 0, tower.tier === "nexus" ? "N" : tower.tier === "inner" ? "2" : "1", {
-        fontFamily: UI_FONT,
-        fontSize: "14px",
-        color: "#ffffff",
-      })
-      .setOrigin(0.5)
-      .setStroke("#000000", 3);
-    this.container = scene.add.container(tower.x, tower.y, [this.shield, this.body, this.label, this.hpBar]);
-    this.container.setDepth(10 + tower.y / 10000);
+    this.container = scene.add.container(tower.x, tower.y, [this.ring, this.sprite, this.flag, this.shield, this.hpBar]);
+    this.container.setDepth(10 + (tower.y + FEET_Y) / 10000);
   }
 
   get x(): number {
@@ -58,35 +83,24 @@ export class TowerView {
     if (key === this.lastKey) return;
     this.lastKey = key;
     this.shield.setVisible(invulnerable && !tower.dead);
-    this.label.setVisible(!tower.dead);
-    this.drawBody(tower.dead, this.color);
+    this.flag.setVisible(!tower.dead);
+    this.ring.setVisible(!tower.dead);
+    const state = tower.dead ? 2 : ratio < DAMAGED_RATIO ? 1 : 0;
+    this.sprite.setFrame(this.firstFrame + state);
     this.hpBar.clear();
     if (tower.dead) return;
     const x = -BAR_W / 2;
-    const y = -this.radius - 16;
+    const y = FEET_Y - SPRITE_H - 10;
     this.hpBar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, BAR_W + 2, BAR_H + 2);
     this.hpBar.fillStyle(this.color).fillRect(x, y, BAR_W * ratio, BAR_H);
   }
 
   flash(): void {
-    this.drawBody(false, 0xffffff);
+    this.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     this.flashTimer?.remove();
-    this.flashTimer = this.scene.time.delayedCall(80, () => this.drawBody(this.tower.dead, this.color));
-  }
-
-  private drawBody(dead: boolean, color: number): void {
-    const r = this.radius;
-    const g = this.body;
-    g.clear();
-    if (dead) {
-      // Escombros.
-      g.fillStyle(0x4a4a44).fillRect(-r, -r / 3, r * 2, r);
-      g.fillStyle(0x6a6a62).fillRect(-r + 4, -r / 3 + 3, r - 6, r / 2);
-      return;
-    }
-    g.fillStyle(0x222222).fillRect(-r - 2, -r - 2, r * 2 + 4, r * 2 + 4);
-    g.fillStyle(0x8d8b80).fillRect(-r, -r, r * 2, r * 2);
-    g.fillStyle(color).fillRect(-r + 5, -r + 5, r * 2 - 10, r * 2 - 10);
+    this.flashTimer = this.scene.time.delayedCall(80, () =>
+      this.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY),
+    );
   }
 
   destroy(): void {

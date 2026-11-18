@@ -1,0 +1,135 @@
+import type Phaser from "phaser";
+
+// Sprites do Ninja Adventure Asset Pack (CC0), em public/assets/ninja.
+// Personagens: folha 64×112 com quadros de 16×16, 4 colunas (direções) × 7 linhas:
+//   linhas 0–3 = andar (a linha 0 também serve de parado), 4 = ataque, 5 = pulo, 6 = extras.
+
+const BASE = "assets/ninja";
+
+/** Direções na ordem das colunas da folha de personagem. */
+export const DIRECTIONS = ["down", "up", "left", "right"] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+
+const CHAR_COLS = 4;
+const ATTACK_ROW = 4;
+
+export const CHARACTER_KEYS = {
+  cavaleiro: "hero-cavaleiro",
+  maga: "hero-maga",
+  arqueiro: "hero-arqueiro",
+  melee_blue: "minion-melee-blue",
+  melee_red: "minion-melee-red",
+  ranged_blue: "minion-ranged-blue",
+  ranged_red: "minion-ranged-red",
+} as const;
+
+const CHARACTER_FILES: Record<string, string> = {
+  [CHARACTER_KEYS.cavaleiro]: "heroes/cavaleiro.png",
+  [CHARACTER_KEYS.maga]: "heroes/maga.png",
+  [CHARACTER_KEYS.arqueiro]: "heroes/arqueiro.png",
+  [CHARACTER_KEYS.melee_blue]: "minions/melee_blue.png",
+  [CHARACTER_KEYS.melee_red]: "minions/melee_red.png",
+  [CHARACTER_KEYS.ranged_blue]: "minions/ranged_blue.png",
+  [CHARACTER_KEYS.ranged_red]: "minions/ranged_red.png",
+};
+
+/** Textura do personagem de um herói (cai no cavaleiro se o tipo for desconhecido). */
+export function heroTexture(heroType: string): string {
+  return CHARACTER_KEYS[heroType as "cavaleiro" | "maga" | "arqueiro"] ?? CHARACTER_KEYS.cavaleiro;
+}
+
+export function minionTexture(kind: string, team: string): string {
+  const k = `${kind === "ranged" ? "ranged" : "melee"}_${team === "red" ? "red" : "blue"}` as const;
+  return CHARACTER_KEYS[k];
+}
+
+/** Retrato (38×38) usado no HUD. */
+export function heroFaceTexture(heroType: string): string {
+  return `face-${heroType in FACE_FILES ? heroType : "cavaleiro"}`;
+}
+const FACE_FILES: Record<string, string> = {
+  cavaleiro: "heroes/cavaleiro_face.png",
+  maga: "heroes/maga_face.png",
+  arqueiro: "heroes/arqueiro_face.png",
+};
+
+export function idleFrame(dir: Direction): number {
+  return DIRECTIONS.indexOf(dir);
+}
+
+export function attackFrame(dir: Direction): number {
+  return ATTACK_ROW * CHAR_COLS + DIRECTIONS.indexOf(dir);
+}
+
+export function walkAnimKey(texture: string, dir: Direction): string {
+  return `${texture}:walk-${dir}`;
+}
+
+/** Tilesets (quadros de 16×16, exceto as torres, de 32×32). */
+export const TILES = {
+  floor: "ts-floor",
+  water: "ts-water",
+  nature: "ts-nature",
+  towers: "ts-towers",
+} as const;
+
+export const FX = {
+  shadow: "fx-shadow",
+  flagBlue: "fx-flag-blue",
+  flagRed: "fx-flag-red",
+  fireball: "fx-fireball",
+  energyball: "fx-energyball",
+  canonball: "fx-canonball",
+  arrow: "fx-arrow",
+  explosion: "fx-explosion",
+  smoke: "fx-smoke",
+} as const;
+
+/** Animações de efeitos com o mesmo nome da textura. */
+const FX_SHEETS: { key: string; file: string; w: number; h: number; fps: number; repeat: number }[] = [
+  { key: FX.flagBlue, file: "fx/flag_blue.png", w: 16, h: 16, fps: 8, repeat: -1 },
+  { key: FX.flagRed, file: "fx/flag_red.png", w: 16, h: 16, fps: 8, repeat: -1 },
+  { key: FX.fireball, file: "fx/fireball.png", w: 16, h: 16, fps: 12, repeat: -1 },
+  { key: FX.energyball, file: "fx/energyball.png", w: 16, h: 16, fps: 12, repeat: -1 },
+  { key: FX.canonball, file: "fx/canonball.png", w: 16, h: 16, fps: 12, repeat: -1 },
+  { key: FX.explosion, file: "fx/explosion.png", w: 40, h: 40, fps: 20, repeat: 0 },
+  { key: FX.smoke, file: "fx/smoke.png", w: 32, h: 32, fps: 16, repeat: 0 },
+];
+
+export function preloadAssets(scene: Phaser.Scene): void {
+  const load = scene.load;
+  load.setPath(BASE);
+  for (const [key, file] of Object.entries(CHARACTER_FILES)) {
+    load.spritesheet(key, file, { frameWidth: 16, frameHeight: 16 });
+  }
+  for (const [type, file] of Object.entries(FACE_FILES)) load.image(`face-${type}`, file);
+  load.image(TILES.floor, "tiles/floor.png");
+  load.image(TILES.water, "tiles/water.png");
+  load.image(TILES.nature, "tiles/nature.png");
+  load.spritesheet(TILES.towers, "tiles/towers.png", { frameWidth: 32, frameHeight: 32 });
+  load.image(FX.shadow, "fx/shadow.png");
+  load.image(FX.arrow, "fx/arrow.png");
+  for (const fx of FX_SHEETS) load.spritesheet(fx.key, fx.file, { frameWidth: fx.w, frameHeight: fx.h });
+  load.setPath();
+}
+
+/** Cria as animações globais (andar em 4 direções de cada personagem e os efeitos). */
+export function createAnimations(scene: Phaser.Scene): void {
+  const anims = scene.anims;
+  for (const texture of Object.values(CHARACTER_KEYS)) {
+    DIRECTIONS.forEach((dir, col) => {
+      const key = walkAnimKey(texture, dir);
+      if (anims.exists(key)) return;
+      anims.create({
+        key,
+        frames: [0, 1, 2, 3].map((row) => ({ key: texture, frame: row * CHAR_COLS + col })),
+        frameRate: 8,
+        repeat: -1,
+      });
+    });
+  }
+  for (const fx of FX_SHEETS) {
+    if (anims.exists(fx.key)) continue;
+    anims.create({ key: fx.key, frames: anims.generateFrameNumbers(fx.key), frameRate: fx.fps, repeat: fx.repeat });
+  }
+}

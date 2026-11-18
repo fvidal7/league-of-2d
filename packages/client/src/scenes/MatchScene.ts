@@ -1,11 +1,13 @@
 import Phaser from "phaser";
 import {
+  HEROES,
   HERO_RADIUS,
-  TILESET_NAME,
   TOWER,
+  getTileLayer,
   isTowerInvulnerable,
   laneMap,
   qBlockedReason,
+  type HeroType,
   type ServerEvents,
 } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
@@ -21,9 +23,12 @@ import { HUD_NOTICE } from "./HudScene";
 import { TowerView } from "../entities/TowerView";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { SnapshotBuffer } from "../net/SnapshotBuffer";
-import { TILESET_TEXTURE } from "./BootScene";
+import { drawTerrain } from "../gfx/terrain";
 
-const MAP_KEY = "lane";
+/** Ataques com alcance até aqui são corpo a corpo (o golpe aparece no "hit", sem projétil). */
+const MELEE_MAX_RANGE = 80;
+/** Distância máxima entre quem atirou e o ponto onde o projétil nasceu. */
+const SHOOTER_SLOP = 40;
 
 /** Atraso de renderização das outras entidades (ms): ~2 snapshots de folga. */
 const REMOTE_DELAY_MS = 100;
@@ -72,16 +77,10 @@ export class MatchScene extends Phaser.Scene {
     this.projectiles.clear();
   }
 
-  preload(): void {
-    // O mapa já vem embutido no bundle (vem do pacote shared); só registramos no cache.
-    this.load.tilemapTiledJSON(MAP_KEY, laneMap);
-  }
-
   create(): void {
-    const map = this.make.tilemap({ key: MAP_KEY });
-    const tileset = map.addTilesetImage(TILESET_NAME, TILESET_TEXTURE);
-    if (!tileset) throw new Error("Tileset do mapa não encontrado");
-    map.createLayer("ground", tileset, 0, 0);
+    // O mapa vem embutido no bundle (pacote shared); o visual é escolhido a partir dos tiles lógicos.
+    const ground = getTileLayer(laneMap, "ground");
+    const map = drawTerrain(this, { width: ground.width, height: ground.height, data: ground.data });
     // Linhas de mira e círculos de alcance, redesenhados a cada quadro.
     this.overlay = this.add.graphics().setDepth(9);
 
@@ -356,6 +355,11 @@ export class MatchScene extends Phaser.Scene {
         entry = { view: new ProjectileView(this, p), buffer: new SnapshotBuffer() };
         this.projectiles.set(id, entry);
         this.projectileSound(p.kind, p.targetId, p.x, p.y);
+        if (p.kind !== "tower") {
+          const { x, y, ownerTeam, targetId, targetX, targetY } = p;
+          // No mesmo atraso em que as unidades estão sendo desenhadas.
+          this.time.delayedCall(REMOTE_DELAY_MS, () => this.shooterPose(x, y, ownerTeam, targetId, targetX, targetY));
+        }
       }
       entry.buffer.push(now, p.x, p.y);
     });
@@ -367,6 +371,8 @@ export class MatchScene extends Phaser.Scene {
   private showHit(hit: ServerEvents["hit"]): void {
     const view = this.heroes.get(hit.targetId)?.view ?? this.minions.get(hit.targetId)?.view ?? this.towers.get(hit.targetId);
     if (!view) return;
+    // Golpe corpo a corpo: quem bateu faz a pose de ataque agora (à distância, foi no disparo).
+    if (this.isMelee(hit.sourceId)) this.attackPose(hit.sourceId, view.x, view.y);
     view.flash();
     const mine = hit.sourceId === this.room.sessionId;
     const onMe = hit.targetId === this.room.sessionId;
@@ -377,6 +383,35 @@ export class MatchScene extends Phaser.Scene {
     // Golpe de herói que eu levo ou dou fica maior e mais visível.
     const onHero = this.heroes.has(hit.targetId);
     showFloatingText(this, view.x, view.y, `-${hit.amount}`, onMe ? "#ff6b6b" : mine ? "#fff3b0" : "#ffffff", onHero ? 18 : 14);
+  }
+
+  private isMelee(unitId: string): boolean {
+    const hero = this.room.state.players?.get(unitId);
+    if (hero) return (HEROES[hero.heroType as HeroType]?.range ?? 0) <= MELEE_MAX_RANGE;
+    return this.minions.get(unitId)?.view.kind === "melee";
+  }
+
+  private attackPose(unitId: string, toX: number, toY: number): void {
+    (this.heroes.get(unitId)?.view ?? this.minions.get(unitId)?.view)?.attack(toX, toY);
+  }
+
+  /** Projétil novo: a unidade do time que está onde ele nasceu faz a pose de ataque. */
+  private shooterPose(x: number, y: number, team: string, targetId: string, targetX: number, targetY: number): void {
+    const state = this.room.state;
+    let shooter: string | undefined;
+    let best = SHOOTER_SLOP;
+    const consider = (id: string, vx: number, vy: number) => {
+      const d = Math.hypot(vx - x, vy - y);
+      if (d < best) {
+        best = d;
+        shooter = id;
+      }
+    };
+    for (const [id, e] of this.heroes) if (state.players.get(id)?.team === team) consider(id, e.view.x, e.view.y);
+    for (const [id, e] of this.minions) if (state.minions.get(id)?.team === team) consider(id, e.view.x, e.view.y);
+    if (!shooter) return;
+    const target = this.drawnPosition(targetId) ?? { x: targetX, y: targetY };
+    this.attackPose(shooter, target.x, target.y);
   }
 
   /** Som de um projétil novo: os meus e os que vêm em mim sempre; os outros só se aparecerem na tela. */

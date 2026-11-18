@@ -1,32 +1,42 @@
 import Phaser from "phaser";
 import { minionRadius } from "@moba/shared";
 import type { Minion } from "@moba/shared/schema";
+import { minionTexture } from "../gfx/assets";
 import { teamColor } from "../theme";
+import { CharacterSprite } from "./CharacterSprite";
 
 const BAR_W = 22;
 const BAR_H = 3;
+/** Minions um pouco menores que os heróis. */
+const MINION_SCALE = 1.5;
 
-/** Visual provisório de minion: corpo a corpo é um círculo, à distância é um losango. */
+/** Visual do minion: gladiador (corpo a corpo) ou ninja (à distância) na cor do time. */
 export class MinionView {
   readonly container: Phaser.GameObjects.Container;
-  private readonly body: Phaser.GameObjects.Graphics;
+  private readonly character: CharacterSprite;
   private readonly hpBar: Phaser.GameObjects.Graphics;
   private readonly color: number;
+  private readonly barY: number;
   readonly radius: number;
   private lastRatio = -1;
-  private flashTimer?: Phaser.Time.TimerEvent;
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly kind: string,
+    readonly kind: string,
     minion: Minion,
   ) {
     this.color = teamColor(minion.team);
     this.radius = minionRadius(kind);
-    this.body = scene.add.graphics();
+    this.character = new CharacterSprite(scene, {
+      texture: minionTexture(kind, minion.team),
+      scale: MINION_SCALE,
+      feetY: this.radius - 1,
+      ringColor: this.color,
+      ringWidth: this.radius * 2,
+    });
+    this.barY = this.character.top - 5;
     this.hpBar = scene.add.graphics();
-    this.container = scene.add.container(minion.x, minion.y, [this.body, this.hpBar]);
-    this.drawBody(this.color);
+    this.container = scene.add.container(minion.x, minion.y, [...this.character.objects, this.hpBar]);
     this.sync(minion);
   }
 
@@ -41,6 +51,11 @@ export class MinionView {
   setPosition(x: number, y: number): void {
     this.container.setPosition(x, y);
     this.container.setDepth(10 + y / 10000);
+    this.character.track(x, y);
+  }
+
+  attack(toX: number, toY: number): void {
+    this.character.attack(this.x, this.y, toX, toY);
   }
 
   sync(minion: Minion): void {
@@ -48,16 +63,14 @@ export class MinionView {
     if (ratio === this.lastRatio) return;
     this.lastRatio = ratio;
     const x = -BAR_W / 2;
-    const y = -this.radius - 7;
+    const y = this.barY;
     this.hpBar.clear();
     this.hpBar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, BAR_W + 2, BAR_H + 2);
     this.hpBar.fillStyle(this.color).fillRect(x, y, BAR_W * ratio, BAR_H);
   }
 
   flash(): void {
-    this.drawBody(0xffffff);
-    this.flashTimer?.remove();
-    this.flashTimer = this.scene.time.delayedCall(80, () => this.drawBody(this.color));
+    this.character.flash();
   }
 
   /** Some aos poucos depois de morrer. */
@@ -65,21 +78,8 @@ export class MinionView {
     this.scene.tweens.add({ targets: this.container, alpha: 0, scale: 0.6, duration: 250, onComplete: () => this.destroy() });
   }
 
-  private drawBody(color: number): void {
-    const r = this.radius;
-    const g = this.body;
-    g.clear();
-    g.fillStyle(color).lineStyle(2, 0x111111);
-    if (this.kind === "ranged") {
-      const points = [new Phaser.Math.Vector2(0, -r), new Phaser.Math.Vector2(r, 0), new Phaser.Math.Vector2(0, r), new Phaser.Math.Vector2(-r, 0)];
-      g.fillPoints(points, true).strokePoints(points, true);
-    } else {
-      g.fillCircle(0, 0, r).strokeCircle(0, 0, r);
-    }
-  }
-
   destroy(): void {
-    this.flashTimer?.remove();
+    this.character.destroy();
     this.container.destroy();
   }
 }

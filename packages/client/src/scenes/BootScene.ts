@@ -1,20 +1,25 @@
 import Phaser from "phaser";
-import { createPlaceholderTileset } from "../gfx/placeholderTileset";
+import { createAnimations, preloadAssets } from "../gfx/assets";
+import { buildTerrainTexture } from "../gfx/terrain";
 import { reconnectSaved } from "../net/connection";
 import { UI_FONT } from "../theme";
 import { enterRoom } from "./routing";
 
-export const TILESET_TEXTURE = "tiles";
-
-/** Prepara as texturas e decide a primeira tela: volta para a sala desta aba ou abre o menu. */
+/** Carrega sprites e tilesets e decide a primeira tela: volta para a sala desta aba ou abre o menu. */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super("Boot");
   }
 
+  preload(): void {
+    const text = this.add.text(16, 16, "Carregando...", { fontFamily: UI_FONT, fontSize: "18px", color: "#ffffff" });
+    this.load.on(Phaser.Loader.Events.PROGRESS, (p: number) => text.setText(`Carregando... ${Math.round(p * 100)}%`));
+    preloadAssets(this);
+  }
+
   create(): void {
-    createPlaceholderTileset(this, TILESET_TEXTURE);
-    this.add.text(16, 16, "Carregando...", { fontFamily: UI_FONT, fontSize: "18px", color: "#ffffff" });
+    createAnimations(this);
+    buildTerrainTexture(this);
 
     void reconnectSaved().then((room) => {
       if (room) {

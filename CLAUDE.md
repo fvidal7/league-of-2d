@@ -19,7 +19,7 @@ Protótipo jogável: **1 lane, 2 times, torres, minions, 3 heróis, lobby por c�
 | Schemas | Estilo `schema({...}, "Nome")` com `t.*`, **sem decorators** (evita `experimentalDecorators`/`useDefineForClassFields`). |
 | Pathfinding | A* próprio em `shared/`, com suavização de caminho (linha de visão) |
 | Mapas | JSON no formato do Tiled, **gerado por script em `shared/`** no MVP; editável no Tiled depois |
-| Assets | Pixel art de Kenney.nl / itch.io (16×16 ou 32×32); placeholders gerados no MVP |
+| Assets | Ninja Adventure Asset Pack (CC0, 16×16, ampliado 2×) em `client/public/assets/ninja` (origem de cada arquivo em `CREDITOS.md`). O mapa continua com tiles lógicos; o visual (autotile, árvores, pedras) é escolhido no cliente em `client/src/gfx/` |
 | Testes | Vitest nos sistemas do servidor e no `shared` |
 | Gerenciador | pnpm workspaces |
 | Deploy | Uma VPS com Docker: o Node serve o cliente estático e o WebSocket no mesmo domínio, atrás do Caddy (HTTPS/WSS). Sem Vercel. |

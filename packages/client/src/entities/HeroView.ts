@@ -1,49 +1,55 @@
 import Phaser from "phaser";
 import { HERO_RADIUS } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
+import { heroTexture } from "../gfx/assets";
+import { PIXEL_SCALE } from "../gfx/terrain";
 import { teamColor, UI_FONT } from "../theme";
+import { CharacterSprite } from "./CharacterSprite";
 
 const BAR_W = 44;
 const BAR_H = 5;
 const MANA_H = 3;
+/** Pés do herói um pouco abaixo do centro do círculo de colisão. */
+const FEET_Y = 10;
 
-/** Letra no centro do círculo, até termos sprites. */
-const HERO_LETTER: Record<string, string> = { cavaleiro: "C", maga: "M", arqueiro: "A" };
-
-/** Visual provisório do herói: círculo do time, nome e barra de HP acima da cabeça. */
+/** Visual do herói: sprite animado, anel do time no chão, nome e barra de HP acima da cabeça. */
 export class HeroView {
   readonly container: Phaser.GameObjects.Container;
-  private readonly body: Phaser.GameObjects.Arc;
-  private readonly letter: Phaser.GameObjects.Text;
-  private readonly targetRing: Phaser.GameObjects.Arc;
+  private readonly character: CharacterSprite;
+  private readonly targetRing: Phaser.GameObjects.Ellipse;
   private readonly label: Phaser.GameObjects.Text;
   private readonly hpBar: Phaser.GameObjects.Graphics;
   private readonly baseColor: number;
+  private readonly barY: number;
   private lastHpRatio = -1;
-  private flashTimer?: Phaser.Time.TimerEvent;
 
   constructor(
-    private readonly scene: Phaser.Scene,
+    scene: Phaser.Scene,
     hero: Hero,
     private readonly isLocal: boolean,
   ) {
     this.baseColor = teamColor(hero.team);
-    this.targetRing = scene.add.circle(0, 0, HERO_RADIUS + 6).setStrokeStyle(2, 0xff3030).setVisible(false);
-    this.body = scene.add.circle(0, 0, HERO_RADIUS, this.baseColor);
-    this.body.setStrokeStyle(isLocal ? 3 : 2, isLocal ? 0xffe066 : 0x111111);
-    this.letter = scene.add
-      .text(0, 0, HERO_LETTER[hero.heroType] ?? "?", { fontFamily: UI_FONT, fontSize: "14px", color: "#ffffff" })
-      .setOrigin(0.5)
-      .setStroke("#000000", 3);
+    this.character = new CharacterSprite(scene, {
+      texture: heroTexture(hero.heroType),
+      scale: PIXEL_SCALE,
+      feetY: FEET_Y,
+      ringColor: this.baseColor,
+      ringStroke: isLocal ? 0xffe066 : undefined,
+      ringWidth: HERO_RADIUS * 2 + 4,
+    });
+    this.targetRing = scene.add
+      .ellipse(0, FEET_Y, HERO_RADIUS * 2 + 14, (HERO_RADIUS * 2 + 14) * 0.5)
+      .setStrokeStyle(2, 0xff3030)
+      .setVisible(false);
+    this.barY = this.character.top - 8;
     this.label = scene.add
-      .text(0, -HERO_RADIUS - 18, hero.name, { fontFamily: UI_FONT, fontSize: "12px", color: "#ffffff" })
+      .text(0, this.barY - 3, hero.name, { fontFamily: UI_FONT, fontSize: "12px", color: "#ffffff" })
       .setOrigin(0.5, 1)
       .setStroke("#000000", 3);
     this.hpBar = scene.add.graphics();
     this.container = scene.add.container(hero.x, hero.y, [
       this.targetRing,
-      this.body,
-      this.letter,
+      ...this.character.objects,
       this.hpBar,
       this.label,
     ]);
@@ -63,6 +69,12 @@ export class HeroView {
     this.container.setPosition(x, y);
     // Quem está mais abaixo na tela fica na frente.
     this.container.setDepth(10 + y / 10000);
+    this.character.track(x, y);
+  }
+
+  /** Pose de ataque virada para o ponto (posição desenhada do alvo). */
+  attack(toX: number, toY: number): void {
+    this.character.attack(this.x, this.y, toX, toY);
   }
 
   /** Atualiza nome, HP, mana (só do próprio herói) e se está vivo (a posição vem da interpolação). */
@@ -78,7 +90,7 @@ export class HeroView {
     if (key === this.lastHpRatio) return;
     this.lastHpRatio = key;
     const x = -BAR_W / 2;
-    const y = -HERO_RADIUS - 14;
+    const y = this.barY;
     const g = this.hpBar;
     g.clear();
     const height = this.isLocal ? BAR_H + MANA_H + 1 : BAR_H;
@@ -93,13 +105,11 @@ export class HeroView {
 
   /** Pisca em branco ao levar dano. */
   flash(): void {
-    this.body.setFillStyle(0xffffff);
-    this.flashTimer?.remove();
-    this.flashTimer = this.scene.time.delayedCall(80, () => this.body.setFillStyle(this.baseColor));
+    this.character.flash();
   }
 
   destroy(): void {
-    this.flashTimer?.remove();
+    this.character.destroy();
     this.container.destroy();
   }
 }

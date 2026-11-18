@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { HEROES, Q_NAME, XP, qBlockedReason, type HeroType } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
+import { heroFaceTexture } from "../gfx/assets";
 import { teamColor, UI_FONT } from "../theme";
 
 const WIDTH = 420;
@@ -9,14 +10,13 @@ const PORTRAIT = 34; // raio
 const BAR_W = 200;
 const Q_SIZE = 56;
 
-const LETTER: Record<string, string> = { cavaleiro: "C", maga: "M", arqueiro: "A" };
 
 /** Painel do canto inferior esquerdo: retrato, HP, mana, XP, ouro, K/D e a Q com recarga. */
 export class PlayerPanel {
   readonly container: Phaser.GameObjects.Container;
   private readonly gfx: Phaser.GameObjects.Graphics;
   private readonly portrait: Phaser.GameObjects.Arc;
-  private readonly letter: Phaser.GameObjects.Text;
+  private readonly face: Phaser.GameObjects.Image;
   private readonly level: Phaser.GameObjects.Text;
   private readonly name: Phaser.GameObjects.Text;
   private readonly hpText: Phaser.GameObjects.Text;
@@ -33,7 +33,8 @@ export class PlayerPanel {
 
     this.gfx = scene.add.graphics();
     this.portrait = scene.add.circle(50, HEIGHT / 2, PORTRAIT, 0x3d8bff).setStrokeStyle(3, 0xffe066);
-    this.letter = text(50, HEIGHT / 2, 30).setOrigin(0.5);
+    // Retrato do pacote (38×38) ampliado dentro do círculo do time.
+    this.face = scene.add.image(50, HEIGHT / 2, heroFaceTexture("cavaleiro")).setScale(1.5);
     this.level = text(78, HEIGHT - 20, 14, "#ffe066").setOrigin(0.5);
     this.name = text(98, 8, 14);
     this.hpText = text(98 + BAR_W / 2, 31, 12).setOrigin(0.5, 0);
@@ -49,7 +50,7 @@ export class PlayerPanel {
     this.container = scene.add.container(0, 0, [
       this.gfx,
       this.portrait,
-      this.letter,
+      this.face,
       this.level,
       this.name,
       this.hpText,
@@ -85,7 +86,7 @@ export class PlayerPanel {
     g.lineStyle(2, 0x3a4a6a).strokeRoundedRect(0, 0, WIDTH, HEIGHT, 8);
 
     this.portrait.setFillStyle(teamColor(me.team)).setAlpha(me.dead ? 0.4 : 1);
-    this.letter.setText(LETTER[me.heroType] ?? "?");
+    this.face.setTexture(heroFaceTexture(me.heroType)).setAlpha(me.dead ? 0.4 : 1);
     // Selo do nível no canto do retrato.
     g.fillStyle(0x000000, 0.9).fillCircle(78, HEIGHT - 20, 12);
     g.lineStyle(2, 0xffe066).strokeCircle(78, HEIGHT - 20, 12);

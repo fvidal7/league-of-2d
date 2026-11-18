@@ -1,0 +1,114 @@
+import Phaser from "phaser";
+import { attackFrame, FX, idleFrame, walkAnimKey, type Direction } from "../gfx/assets";
+
+/** Depois de quanto tempo sem se mexer o personagem volta para o quadro parado. */
+const IDLE_AFTER_MS = 120;
+/** Quanto tempo a pose de ataque fica na tela. */
+const ATTACK_POSE_MS = 220;
+/** Movimento mínimo (px) entre quadros para trocar a direção (evita tremer). */
+const TURN_THRESHOLD = 0.5;
+
+export interface CharacterOptions {
+  texture: string;
+  /** Ampliação do sprite de 16 px. */
+  scale: number;
+  /** Onde ficam os pés em relação ao centro da unidade. */
+  feetY: number;
+  /** Cor do anel no chão (time). */
+  ringColor: number;
+  /** Cor do contorno do anel (destaque do próprio herói). */
+  ringStroke?: number;
+  ringWidth: number;
+}
+
+function directionTo(dx: number, dy: number): Direction {
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "right" : "left";
+  return dy > 0 ? "down" : "up";
+}
+
+/**
+ * Visual animado de personagem (herói ou minion): anel do time e sombra no chão,
+ * sprite andando nas 4 direções, pose de ataque e piscada branca ao levar dano.
+ * Os objetos ficam dentro do container da view; a posição vem de `track`.
+ */
+export class CharacterSprite {
+  readonly objects: Phaser.GameObjects.GameObject[];
+  private readonly sprite: Phaser.GameObjects.Sprite;
+  private facing: Direction = "down";
+  private lastX?: number;
+  private lastY?: number;
+  private lastMovedAt = -Infinity;
+  private attackUntil = -Infinity;
+  private flashTimer?: Phaser.Time.TimerEvent;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly opts: CharacterOptions,
+  ) {
+    const ringW = opts.ringWidth;
+    const ring = scene.add.ellipse(0, opts.feetY, ringW, ringW * 0.42, opts.ringColor, 0.35);
+    ring.setStrokeStyle(2, opts.ringStroke ?? opts.ringColor, 0.95);
+    const shadow = scene.add.image(0, opts.feetY, FX.shadow).setScale(opts.scale).setAlpha(0.6);
+    this.sprite = scene.add.sprite(0, opts.feetY + opts.scale, opts.texture, idleFrame("down"));
+    this.sprite.setOrigin(0.5, 1).setScale(opts.scale);
+    this.objects = [ring, shadow, this.sprite];
+  }
+
+  /** Topo do sprite em relação ao centro da unidade (para posicionar nome e barras). */
+  get top(): number {
+    return this.opts.feetY + this.opts.scale - 16 * this.opts.scale;
+  }
+
+  /** Chamado a cada quadro com a posição desenhada: decide direção e animação. */
+  track(x: number, y: number): void {
+    const now = this.scene.time.now;
+    if (this.lastX !== undefined && this.lastY !== undefined) {
+      const dx = x - this.lastX;
+      const dy = y - this.lastY;
+      if (Math.hypot(dx, dy) > TURN_THRESHOLD) {
+        this.lastMovedAt = now;
+        if (now >= this.attackUntil) this.facing = directionTo(dx, dy);
+      }
+    }
+    this.lastX = x;
+    this.lastY = y;
+    this.refresh(now);
+  }
+
+  /** Vira para o alvo e mostra a pose de ataque por um instante. */
+  attack(fromX: number, fromY: number, toX: number, toY: number): void {
+    if (toX !== fromX || toY !== fromY) this.facing = directionTo(toX - fromX, toY - fromY);
+    this.attackUntil = this.scene.time.now + ATTACK_POSE_MS;
+    this.refresh(this.scene.time.now);
+  }
+
+  private refresh(now: number): void {
+    const s = this.sprite;
+    if (now < this.attackUntil) {
+      s.anims.stop();
+      s.setFrame(attackFrame(this.facing));
+      return;
+    }
+    if (now - this.lastMovedAt < IDLE_AFTER_MS) {
+      s.anims.play(walkAnimKey(this.opts.texture, this.facing), true);
+      return;
+    }
+    s.anims.stop();
+    s.setFrame(idleFrame(this.facing));
+  }
+
+  /** Pisca em branco ao levar dano. */
+  flash(): void {
+    this.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    this.flashTimer?.remove();
+    this.flashTimer = this.scene.time.delayedCall(80, () => this.clearFlash());
+  }
+
+  private clearFlash(): void {
+    this.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+  }
+
+  destroy(): void {
+    this.flashTimer?.remove();
+  }
+}
