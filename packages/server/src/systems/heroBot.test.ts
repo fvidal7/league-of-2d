@@ -3,6 +3,7 @@ import { BOT, MINION, TOWER, distance, getSpawnPoint, laneMap, type HeroType } f
 import { Minion } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
+import { gameBushes } from "../grid";
 import { addBot } from "./heroBot";
 import { createHero } from "./heroLifecycle";
 import { LANE } from "./minionLifecycle";
@@ -125,5 +126,80 @@ describe("bot", () => {
     world.minions.delete("aliado"); // fica parado: sem IA
     run(world, 4000);
     expect(Math.abs(bot.x - (front.x + BOT.followBehind))).toBeLessThan(40);
+  });
+
+  describe("usa o mapa", () => {
+    /** Bot vermelho com a runa e o Ciclope no mapa (o Ciclope já de pé). */
+    function mapSetup(botX = MID_X) {
+      const world = newWorld({ runes: true, monsters: true });
+      world.nextRegenAt = Infinity;
+      const bot = addBot(world, "bot", "Bot", "red", "cavaleiro");
+      bot.x = botX;
+      bot.y = LANE_Y;
+      const monster = world.state.monsters.get("ciclope")!;
+      monster.dead = false;
+      monster.hp = monster.maxHp;
+      monster.respawnAt = Infinity;
+      const rune = world.state.runes.get("runa")!;
+      rune.respawnAt = Infinity; // só aparece quando o teste mandar
+      return { world, bot, monster, rune };
+    }
+
+    it("vai buscar a runa por perto e pega", () => {
+      const { world, bot, rune } = mapSetup();
+      rune.kind = "cura";
+      tick(world);
+      expect(distance(world.bots.get("bot")!.moveTo!, rune)).toBeLessThan(5);
+      run(world, 6000);
+      expect(rune.kind).toBe("");
+    });
+
+    it("não disputa a runa com um herói inimigo que está mais perto dela", () => {
+      const { world, rune } = mapSetup(1000);
+      rune.kind = "velocidade";
+      world.state.players.set("p", createHero("p", "P", "blue", "maga", rune.x + 40, rune.y));
+      tick(world);
+      const target = world.bots.get("bot")!.moveTo;
+      expect(!target || distance(target, rune) > 100).toBe(true);
+    });
+
+    it("ajuda o aliado que já está batendo no Ciclope, mesmo em nível baixo", () => {
+      const { world, bot, monster } = mapSetup();
+      const ally = createHero("a", "A", "red", "arqueiro", monster.x + 100, monster.y);
+      ally.targetId = monster.id;
+      world.state.players.set(ally.id, ally);
+      tick(world);
+      expect(bot.targetId).toBe(monster.id);
+    });
+
+    it("só começa o Ciclope junto com um aliado forte e sem inimigo à vista perto do covil", () => {
+      const { world, bot, monster } = mapSetup();
+      bot.level = BOT.epicMinLevel;
+      tick(world);
+      expect(bot.targetId).not.toBe(monster.id); // sozinho, não
+
+      const ally = createHero("a", "A", "red", "monge", bot.x + 100, bot.y);
+      ally.level = BOT.epicMinLevel;
+      world.state.players.set(ally.id, ally);
+      const enemy = createHero("p", "P", "blue", "maga", monster.x - 400, monster.y + 100);
+      world.state.players.set(enemy.id, enemy);
+      tick(world);
+      run(world, 300);
+      expect(bot.targetId).not.toBe(monster.id); // inimigo perto do covil
+
+      world.state.players.delete(enemy.id);
+      run(world, 300);
+      expect(bot.targetId).toBe(monster.id);
+    });
+
+    it("esperando a onda, fica escondido no arbusto ao lado do ponto de espera", () => {
+      const { world, bot } = mapSetup();
+      // Minion aliado parado: o ponto de espera fica logo atrás dele, colado num arbusto da lane.
+      addMinion(world, "aliado", "red", 1350);
+      world.minions.delete("aliado");
+      run(world, 4000);
+      expect(gameBushes.regionAt(bot.x, bot.y)).toBeGreaterThanOrEqual(0);
+      expect(bot.hidden).toBe(true);
+    });
   });
 });

@@ -52,6 +52,23 @@ export class BushMap {
     return new BushMap(width, height, map.tilewidth, regions);
   }
 
+  private centers?: { x: number; y: number; region: number }[];
+
+  /** Centro (em px) de cada tile de arbusto, com o arbusto a que pertence. */
+  tileCenters(): readonly { x: number; y: number; region: number }[] {
+    if (!this.centers) {
+      this.centers = [];
+      for (let i = 0; i < this.regions.length; i++) {
+        const region = this.regions[i]!;
+        if (region < 0) continue;
+        const col = i % this.width;
+        const row = (i - col) / this.width;
+        this.centers.push({ x: (col + 0.5) * this.tileSize, y: (row + 0.5) * this.tileSize, region });
+      }
+    }
+    return this.centers;
+  }
+
   /** Arbusto no tile (col, row), ou -1. */
   regionAtTile(col: number, row: number): number {
     if (col < 0 || row < 0 || col >= this.width || row >= this.height) return -1;

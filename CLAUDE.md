@@ -135,7 +135,7 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 ### Runas
 - Lógica em `server/src/systems/runes.ts`, números em `RUNE` no `balance.ts`. A primeira aparece aos **1:00** na ilha do rio de baixo; depois de pega, outra aparece **1 min** depois. O tipo é sorteado e nunca repete o anterior.
 - O primeiro herói vivo que encostar (36 px) pega: **velocidade** (+40% de velocidade de movimento por 8 s, `Hero.speedUntil`, brilho amarelo), **cura** (35% do HP e da mana na hora) ou **escudo** (absorve 180 por 6 s). Morrer tira a velocidade.
-- Evento `rune` (`spawn`/`taken`): aviso para todos quando aparece, aviso com o efeito para quem pegou e linha no feed para os outros. Aparece também no minimapa. Os bots ainda ignoram as runas.
+- Evento `rune` (`spawn`/`taken`): aviso para todos quando aparece, aviso com o efeito para quem pegou e linha no feed para os outros. Aparece também no minimapa. Os bots vão buscar a runa a até 900 px se nenhum herói inimigo à vista estiver mais perto dela.
 
 ### Monstro épico (Ciclope)
 - Lógica em `server/src/systems/monsters.ts`, números em `MONSTER` no `balance.ts`. Neutro (`team = "neutral"`), parado no centro do covil (bloqueia o caminho como uma torre), imune a atordoar e lentidão.
@@ -143,7 +143,7 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 - Só briga com heróis que o feriram nos últimos 6 s e estão a até 320 px dele; sem ninguém assim, volta ao HP cheio (não dá para puxar nem bater de fora do covil). 2500 HP, 45 de dano a 0,8/s com alcance de 210 px da borda dele (mais que qualquer herói) e, a cada 7 s de briga, um **golpe no chão**: aviso no chão e, 1 s depois, 110 de dano num raio de 150.
 - Auto-ataque e habilidades acertam ele; morrer para ele não dá ponto ao outro time.
 - **Último golpe:** 150 de ouro e 150 de XP para cada herói do time (vivo ou morto) e a **Bênção do Ciclope** para os vivos: +20% de dano (auto-ataque e habilidades) por 90 s (`Hero.epicBuffUntil`, aura roxa no chão; morrer tira). Evento `monster` (`spawn`/`slain`) vira aviso e linha no feed.
-- Os bots ainda ignoram o Ciclope.
+- Os bots ajudam um aliado (humano ou bot) que já está brigando com o Ciclope e começam junto com um aliado próximo quando os dois estão no nível 5+ com 70%+ de HP; nunca sozinhos, nem com herói inimigo à vista a até 700 px do covil (`BOT.epic*`).
 
 ### Movimento e colisão
 - A* no grid de tiles, com suavização do caminho por linha de visão.
@@ -241,7 +241,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - Link para compartilhar: `?sala=K7QF` já abre o menu com o código preenchido.
 - Trocar de time ou de herói desmarca o "Pronto". Depois que a partida começa, a sala é trancada (só quem caiu pode voltar).
 - Reconexão: se a conexão cair, o SDK tenta voltar sozinho; se a página for recarregada, o token salvo em `sessionStorage` leva de volta à mesma sala. O herói espera 20 s parado e depois sai da partida.
-- **Bots** (`server/src/systems/heroBot.ts`): acompanham a onda, farmam, brigam, usam Q/W/R, empurram torre, recuam quando estão machucados e compram itens na base ou mortos.
+- **Bots** (`server/src/systems/heroBot.ts`): acompanham a onda (esperando escondidos num arbusto quando há um ao lado do ponto de espera), farmam, brigam, usam Q/W/R, pegam runas, fazem o Ciclope com um aliado, empurram torre, recuam quando estão machucados e compram itens na base ou mortos.
 - **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), dá para começar com 1 jogador; os bots completam os dois times no formato da sala. `DEV_BOT_HERO` fixa o herói de todos os bots (padrão: sorteado); `DEV_BOT=0` troca os bots por um boneco parado. Os limites de decisão ficam em `BOT` no `balance.ts`. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador. `DEV_MONSTER_SECONDS` faz o Ciclope nascer nesse segundo da partida, em vez de aos 3:00.
 
 ---

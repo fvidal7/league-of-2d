@@ -201,6 +201,20 @@ export const BOT = {
   healBelowHp: 0.6,
   /** Ninja usa a Marca da morte quando o alvo está abaixo desta fração de HP. */
   markBelowHp: 0.6,
+  /** Vai buscar a runa a até esta distância, se nenhum herói inimigo estiver mais perto dela. */
+  runeRadius: 900,
+  /**
+   * Ciclope: ajuda um aliado que já está nele (a até `epicJoinRadius`) ou começa junto com um
+   * aliado a até `epicAllyRadius`, os dois com nível e HP suficientes. Nunca sozinho, nem com
+   * herói inimigo à vista a até `epicEnemyRadius` do covil.
+   */
+  epicMinLevel: 5,
+  epicMinHp: 0.7,
+  epicAllyRadius: 600,
+  epicJoinRadius: 1100,
+  epicEnemyRadius: 700,
+  /** Esperando a onda, fica num arbusto a até esta distância do ponto de espera (emboscada). */
+  bushWaitRadius: 120,
 } as const;
 
 export const RESPAWN = {

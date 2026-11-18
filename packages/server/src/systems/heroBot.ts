@@ -6,9 +6,12 @@
 //                inimiga sem minions aliados na frente, apanhando de minions inimigos, ou
 //                machucado e perto do herói inimigo;
 //   2. lutar   — herói inimigo por perto, se a vida permitir (e usa R, W e Q nele; o Monge cura a si mesmo);
-//   3. farmar  — minion inimigo por perto, de preferência o que morre no próximo golpe;
-//   4. empurrar — torre inimiga atacável enquanto os minions aliados apanham dela;
-//   5. acompanhar a onda — logo atrás do minion aliado mais à frente (ou na própria torre).
+//   3. runa    — runa por perto, se nenhum herói inimigo estiver mais perto dela;
+//   4. Ciclope — ajuda o aliado que já está nele ou começa junto com um aliado (nunca sozinho);
+//   5. farmar  — minion inimigo por perto, de preferência o que morre no próximo golpe;
+//   6. empurrar — torre inimiga atacável enquanto os minions aliados apanham dela;
+//   7. acompanhar a onda — logo atrás do minion aliado mais à frente (ou na própria torre),
+//      de preferência escondido num arbusto ali do lado.
 // Machucado (abaixo de BOT.cautiousHp) ele não briga nem empurra: só farma de longe.
 // Na base ou morto, compra o próximo item da lista do herói que der para pagar.
 
@@ -31,7 +34,8 @@ import {
   type Team,
   type Vec2,
 } from "@moba/shared";
-import type { Hero, Minion, Tower, Unit } from "@moba/shared/schema";
+import type { Hero, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
+import { gameBushes } from "../grid";
 import { attackDistance, type BotRuntime, type World } from "../world";
 import { isValidTarget } from "./damage";
 import { createHero } from "./heroLifecycle";
@@ -115,7 +119,21 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
     return;
   }
 
-  // 3. Farmar: o minion que morre no próximo golpe; senão o mais fraco.
+  // 3. Runa.
+  const rune = runeToTake(world, hero);
+  if (rune) {
+    moveTo(world, hero, rt, rune);
+    return;
+  }
+
+  // 4. Ciclope.
+  const monster = cautious ? undefined : epicTarget(world, hero);
+  if (monster) {
+    attack(world, hero, rt, monster);
+    return;
+  }
+
+  // 5. Farmar: o minion que morre no próximo golpe; senão o mais fraco.
   const minions = [...state.minions.values()].filter(
     (m) =>
       isValidTarget(state, hero, m) &&
@@ -132,7 +150,7 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
     return;
   }
 
-  // 4. Empurrar: torre atacável com minions aliados apanhando dela.
+  // 6. Empurrar: torre atacável com minions aliados apanhando dela.
   const tower = cautious
     ? undefined
     : nearest(hero, state.towers.values(), (t) => isValidTarget(state, hero, t) && alliesTanking(world, team, t) >= BOT.minTankers);
@@ -141,8 +159,63 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
     return;
   }
 
-  // 5. Acompanhar a onda.
-  moveTo(world, hero, rt, waitingSpot(world, team));
+  // 7. Acompanhar a onda, escondido num arbusto se houver um ali do lado.
+  const spot = waitingSpot(world, team);
+  moveTo(world, hero, rt, bushNear(world, hero, spot) ?? spot);
+}
+
+/** Herói inimigo vivo e visível (o escondido em arbusto o bot não vê). */
+function visibleEnemies(world: World, hero: Hero): Hero[] {
+  return [...world.state.players.values()].filter((h) => !h.dead && !h.hidden && h.team !== hero.team);
+}
+
+/** Runa a até BOT.runeRadius, segura e sem herói inimigo mais perto dela. */
+function runeToTake(world: World, hero: Hero): Vec2 | undefined {
+  const enemies = visibleEnemies(world, hero);
+  for (const rune of world.state.runes.values()) {
+    if (!rune.kind) continue;
+    const d = distance(hero, rune);
+    if (d > BOT.runeRadius || isUnsafe(world, hero, rune)) continue;
+    if (enemies.some((e) => distance(e, rune) < d)) continue;
+    return { x: rune.x, y: rune.y };
+  }
+  return undefined;
+}
+
+/**
+ * Ciclope a enfrentar agora: um aliado já está brigando com ele, ou o bot e um aliado por perto
+ * têm nível e vida para começar. Nunca sozinho, nem com herói inimigo à vista perto do covil.
+ */
+function epicTarget(world: World, hero: Hero): Monster | undefined {
+  const { state } = world;
+  if (hpRatio(hero) < BOT.epicMinHp) return undefined;
+  const enemies = visibleEnemies(world, hero);
+  const allies = [...state.players.values()].filter((h) => !h.dead && h.team === hero.team && h.id !== hero.id);
+  for (const monster of state.monsters.values()) {
+    if (monster.dead || distance(hero, monster) > BOT.epicJoinRadius) continue;
+    if (enemies.some((e) => distance(e, monster) <= BOT.epicEnemyRadius)) continue;
+    const allyFighting = allies.some((a) => a.targetId === monster.id || monster.targetId === a.id);
+    if (allyFighting) return monster;
+    if (hero.level < BOT.epicMinLevel) continue;
+    const partner = allies.some(
+      (a) => a.level >= BOT.epicMinLevel && hpRatio(a) >= BOT.epicMinHp && distance(a, hero) <= BOT.epicAllyRadius,
+    );
+    if (partner) return monster;
+  }
+  return undefined;
+}
+
+/** Ponto dentro do arbusto mais perto de `spot` (a até BOT.bushWaitRadius), fora do alcance de torre inimiga. */
+function bushNear(world: World, hero: Hero, spot: Vec2): Vec2 | undefined {
+  let best: Vec2 | undefined;
+  let bestDist: number = BOT.bushWaitRadius;
+  for (const c of gameBushes.tileCenters()) {
+    const d = distance(c, spot);
+    if (d > bestDist || isUnsafe(world, hero, c)) continue;
+    bestDist = d;
+    best = { x: c.x, y: c.y };
+  }
+  return best;
 }
 
 /** Minions inimigos mirando no bot agora. */
