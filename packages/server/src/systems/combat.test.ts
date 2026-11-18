@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import { CollisionGrid, GOLD, HEROES, REGEN, getSpawnPoint, laneMap } from "@moba/shared";
+import { MatchState } from "@moba/shared/schema";
+import { createWorld, type World } from "../world";
+import { isValidTarget, updateHeroCombat } from "./combat";
+import { createHero, respawnSeconds, updateRegen, updateRespawn } from "./heroLifecycle";
+import { updateMovement } from "./movement";
+import { updateProjectiles } from "./projectiles";
+
+const grid = CollisionGrid.fromMap(laneMap);
+const LANE_Y = getSpawnPoint(laneMap, "blue").y;
+const TICK = 50;
+
+function setup(attackerType: "cavaleiro" | "maga" = "cavaleiro", gap = 40) {
+  const state = new MatchState();
+  const world = createWorld(state, grid);
+  const a = createHero("a", "A", "blue", attackerType, 800, LANE_Y);
+  const b = createHero("b", "B", "red", "cavaleiro", 800 + gap, LANE_Y);
+  state.players.set("a", a);
+  state.players.set("b", b);
+  return { state, world, a, b };
+}
+
+/** Roda os sistemas na mesma ordem da room. */
+function tick(world: World, ms = TICK): void {
+  world.state.time += ms;
+  updateRespawn(world);
+  updateHeroCombat(world);
+  updateMovement(world.state, world.paths, ms / 1000);
+  updateProjectiles(world, ms / 1000);
+  updateRegen(world);
+}
+
+function run(world: World, ms: number): void {
+  for (let t = 0; t < ms; t += TICK) tick(world);
+}
+
+describe("auto-ataque", () => {
+  it("corpo a corpo no alcance: dano na hora e respeita a velocidade de ataque", () => {
+    const { world, a, b } = setup();
+    world.nextRegenAt = Infinity; // isola o teste da regeneração
+    a.targetId = "b";
+    tick(world);
+    expect(b.hp).toBe(b.maxHp - HEROES.cavaleiro.damage);
+    // 0.9 ataques/s: o segundo golpe só sai ~1111 ms depois do primeiro.
+    run(world, 1000);
+    expect(b.hp).toBe(b.maxHp - HEROES.cavaleiro.damage);
+    run(world, 150);
+    expect(b.hp).toBe(b.maxHp - 2 * HEROES.cavaleiro.damage);
+    expect(world.events.filter((e) => e.type === "hit")).toHaveLength(2);
+  });
+
+  it("fora de alcance: persegue até alcançar e então ataca", () => {
+    const { world, a, b } = setup("cavaleiro", 300);
+    a.targetId = "b";
+    tick(world);
+    expect(b.hp).toBe(b.maxHp);
+    expect(world.paths.has("a")).toBe(true);
+    run(world, 2000);
+    expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThanOrEqual(HEROES.cavaleiro.range);
+    expect(b.hp).toBeLessThan(b.maxHp);
+  });
+
+  it("à distância: solta projétil e o dano só entra quando ele chega", () => {
+    const { state, world, a, b } = setup("maga", 170);
+    a.targetId = "b";
+    tick(world);
+    expect(state.projectiles.size).toBe(1);
+    expect(b.hp).toBe(b.maxHp);
+    run(world, 400);
+    expect(state.projectiles.size).toBe(0);
+    expect(b.hp).toBe(b.maxHp - HEROES.maga.damage);
+  });
+
+  it("não ataca aliado nem alvo morto", () => {
+    const { a, b } = setup();
+    b.team = "blue";
+    expect(isValidTarget(a, b)).toBe(false);
+    b.team = "red";
+    b.dead = true;
+    expect(isValidTarget(a, b)).toBe(false);
+  });
+});
+
+describe("morte e respawn", () => {
+  it("abate: conta kill, dá ouro, agenda respawn e para o atacante", () => {
+    const { state, world, a, b } = setup();
+    b.hp = 10;
+    a.targetId = "b";
+    tick(world);
+    expect(b.dead).toBe(true);
+    expect(b.hp).toBe(0);
+    expect(b.deaths).toBe(1);
+    expect(a.kills).toBe(1);
+    expect(a.gold).toBe(GOLD.heroKill);
+    expect(state.killsBlue).toBe(1);
+    expect(b.respawnAt).toBe(state.time + respawnSeconds(b.level) * 1000);
+    tick(world);
+    expect(a.targetId).toBe("");
+  });
+
+  it("projétil some se o alvo morrer antes de chegar", () => {
+    const { state, world, a, b } = setup("maga", 170);
+    a.targetId = "b";
+    tick(world);
+    b.dead = true;
+    b.respawnAt = Infinity;
+    tick(world);
+    expect(state.projectiles.size).toBe(0);
+    expect(world.projectiles.size).toBe(0);
+  });
+
+  it("renasce na base com vida cheia depois do tempo", () => {
+    const { state, world, a, b } = setup();
+    b.hp = 1;
+    a.targetId = "b";
+    tick(world);
+    run(world, respawnSeconds(1) * 1000 - TICK);
+    expect(b.dead).toBe(true);
+    run(world, TICK * 2);
+    expect(b.dead).toBe(false);
+    expect(b.hp).toBe(b.maxHp);
+    const spawn = getSpawnPoint(laneMap, "red");
+    expect([b.x, b.y]).toEqual([spawn.x, spawn.y]);
+    expect(state.players.get("b")).toBe(b);
+  });
+});
+
+describe("regeneração", () => {
+  it("recupera HP e mana uma vez por segundo, sem passar do máximo", () => {
+    const { world, a } = setup();
+    a.hp = a.maxHp - 3;
+    a.mana = 0;
+    tick(world); // primeiro pulso
+    expect(a.hp).toBe(a.maxHp - 3 + REGEN.hpPerSecond);
+    expect(a.mana).toBe(REGEN.manaPerSecond);
+    run(world, 500);
+    expect(a.mana).toBe(REGEN.manaPerSecond);
+    run(world, 600);
+    expect(a.hp).toBe(a.maxHp);
+    expect(a.mana).toBe(2 * REGEN.manaPerSecond);
+  });
+});

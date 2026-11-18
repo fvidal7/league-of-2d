@@ -9,6 +9,20 @@ export type Phase = "lobby" | "playing" | "ended";
 /** Opções enviadas pelo cliente ao entrar na sala. */
 export interface JoinOptions {
   name: string;
+  /** Provisório até o lobby (marco 8): herói escolhido pela URL (?heroi=maga). */
+  heroType?: string;
+  /** Provisório até o lobby (marco 8): time escolhido pela URL (?time=azul). */
+  team?: string;
+}
+
+export function isTeam(v: unknown): v is Team {
+  return v === "blue" || v === "red";
+}
+
+/** Eventos que o servidor manda para todos (efeitos visuais; o estado continua no schema). */
+export interface ServerEvents {
+  /** Uma unidade levou dano. */
+  hit: { targetId: string; sourceId: string; amount: number };
 }
 
 /** Comandos (intenções) que o cliente pode enviar. O servidor valida tudo. */

@@ -49,6 +49,24 @@ export const XP = {
 
 export const LEVEL_SCALING = 0.08; // +8% de HP e dano por nível
 
+/** Multiplicador de HP e dano para um nível (nível 1 = 1.0). */
+export function levelMultiplier(level: number): number {
+  return 1 + LEVEL_SCALING * (Math.max(1, level) - 1);
+}
+
+/** Velocidade dos projéteis de auto-ataque (px/s). */
+export const PROJECTILE_SPEED = {
+  hero: 700,
+  minion: 600,
+  tower: 800,
+} as const;
+
+/** Alcance mínimo para o ataque virar projétil (abaixo disso o dano é instantâneo, corpo a corpo). */
+export const RANGED_THRESHOLD = 100;
+
+/** Com o alvo fora de alcance, o caminho até ele é recalculado no máximo a cada X ms. */
+export const CHASE_REPATH_MS = 250;
+
 export const RESPAWN = {
   baseSeconds: 5,
   perLevelSeconds: 2,
@@ -60,6 +78,12 @@ export const REGEN = {
 } as const;
 
 export type HeroType = "cavaleiro" | "maga" | "arqueiro";
+
+export const HERO_TYPES: readonly HeroType[] = ["cavaleiro", "maga", "arqueiro"];
+
+export function isHeroType(v: unknown): v is HeroType {
+  return typeof v === "string" && (HERO_TYPES as readonly string[]).includes(v);
+}
 
 export interface HeroStats {
   displayName: string;
