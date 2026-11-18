@@ -59,7 +59,7 @@ export type Tower = SchemaType<typeof Tower>;
 export const Projectile = schema(
   {
     id: t.string().default(""),
-    kind: t.string().default("tower"), // "tower" | "ranged" | "fireball" | "arrow"
+    kind: t.string().default("tower"), // "tower" | "ranged" | "basicArrow" | "fireball" | "arrow"
     x: t.number().default(0),
     y: t.number().default(0),
     targetId: t.string().default(""),

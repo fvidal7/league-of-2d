@@ -4,6 +4,7 @@ import type { Minion } from "@moba/shared/schema";
 import { minionTexture } from "../gfx/assets";
 import { teamColor } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
+import type { BodyRect, Targetable } from "./hitArea";
 
 const BAR_W = 22;
 const BAR_H = 3;
@@ -11,7 +12,7 @@ const BAR_H = 3;
 const MINION_SCALE = 1.5;
 
 /** Visual do minion: gladiador (corpo a corpo) ou ninja (à distância) na cor do time. */
-export class MinionView {
+export class MinionView implements Targetable {
   readonly container: Phaser.GameObjects.Container;
   private readonly character: CharacterSprite;
   private readonly hpBar: Phaser.GameObjects.Graphics;
@@ -46,6 +47,10 @@ export class MinionView {
 
   get y(): number {
     return this.container.y;
+  }
+
+  get body(): BodyRect {
+    return this.character.body;
   }
 
   setPosition(x: number, y: number): void {

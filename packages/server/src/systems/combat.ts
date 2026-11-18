@@ -1,13 +1,18 @@
 // Auto-ataque dos heróis: perseguir o alvo, atacar no ritmo certo e soltar o golpe.
 
 import { CHASE_REPATH_MS, PROJECTILE_SPEED, RANGED_THRESHOLD, findPath } from "@moba/shared";
-import type { Unit } from "@moba/shared/schema";
+import type { Hero, Unit } from "@moba/shared/schema";
 import { attackDistance, findUnit, heroRuntime, type World } from "../world";
 import { applyDamage, isValidTarget } from "./damage";
 import { heroDamage, heroStats } from "./heroStats";
-import { spawnProjectile } from "./projectiles";
+import { spawnProjectile, type ProjectileKind } from "./projectiles";
 
 export { heroDamage } from "./heroStats";
+
+/** Projétil do ataque básico de cada herói à distância (só muda o desenho no cliente). */
+function basicProjectile(hero: Hero): ProjectileKind {
+  return hero.heroType === "arqueiro" ? "basicArrow" : "ranged";
+}
 
 /** Um golpe: corpo a corpo aplica na hora; à distância solta um projétil teleguiado. */
 export function performAttack(
@@ -17,8 +22,9 @@ export function performAttack(
   damage: number,
   range: number,
   projectileSpeed: number = PROJECTILE_SPEED.hero,
+  projectileKind: ProjectileKind = "ranged",
 ): void {
-  if (range >= RANGED_THRESHOLD) spawnProjectile(world, attacker, target, damage, projectileSpeed, "ranged");
+  if (range >= RANGED_THRESHOLD) spawnProjectile(world, attacker, target, damage, projectileSpeed, projectileKind);
   else applyDamage(world, target, damage, attacker.id);
 }
 
@@ -39,7 +45,7 @@ export function updateHeroCombat(world: World): void {
       world.paths.delete(hero.id);
       if (state.time >= rt.nextAttackAt) {
         rt.nextAttackAt = state.time + 1000 / stats.attacksPerSecond;
-        performAttack(world, hero, target, heroDamage(hero), stats.range);
+        performAttack(world, hero, target, heroDamage(hero), stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero));
       }
       return;
     }

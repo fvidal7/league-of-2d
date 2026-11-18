@@ -1,7 +1,6 @@
 import Phaser from "phaser";
 import {
   HEROES,
-  HERO_RADIUS,
   TOWER,
   getTileLayer,
   isTowerInvulnerable,
@@ -16,10 +15,12 @@ import { CameraController } from "../camera/CameraController";
 import { showClickMarker } from "../entities/clickMarker";
 import { showFloatingText } from "../entities/floatingText";
 import { HeroView } from "../entities/HeroView";
+import { bodyHit, type Targetable } from "../entities/hitArea";
 import { MinionView } from "../entities/MinionView";
 import { ProjectileView } from "../entities/ProjectileView";
 import { showDashTrail, showExplosion } from "../entities/skillEffects";
 import { HUD_NOTICE } from "./HudScene";
+import { TargetMarker } from "../entities/TargetMarker";
 import { TowerView } from "../entities/TowerView";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { SnapshotBuffer } from "../net/SnapshotBuffer";
@@ -38,6 +39,8 @@ const LOCAL_DELAY_MS = 70;
 const HOLD_MOVE_INTERVAL_MS = 120;
 /** Folga do clique em volta da unidade para contar como "clicou nela". */
 const CLICK_SLOP = 8;
+/** Anel do clique de ataque (o de andar é verde). */
+const ATTACK_MARKER_COLOR = 0xff5050;
 /** O alcance da torre inimiga aparece quando o herói chega a esta distância da borda dele. */
 const SHOW_TOWER_RANGE_MARGIN = 150;
 
@@ -64,6 +67,14 @@ export class MatchScene extends Phaser.Scene {
   private readonly towers = new Map<string, TowerView>();
   private readonly projectiles = new Map<string, Tracked<ProjectileView>>();
   private lastHoldMoveAt = 0;
+  /**
+   * O botão direito foi apertado no chão (andar). Só então segurar o botão faz o herói seguir o
+   * cursor; um clique de ataque segurado não pode virar "andar", senão cancela o ataque.
+   */
+  private holdFollows = false;
+  private targetMarker!: TargetMarker;
+  /** Último cursor aplicado, para não trocar o cursor do navegador a cada quadro. */
+  private cursor = "";
 
   constructor() {
     super("Match");
@@ -83,6 +94,7 @@ export class MatchScene extends Phaser.Scene {
     const map = drawTerrain(this, { width: ground.width, height: ground.height, data: ground.data });
     // Linhas de mira e círculos de alcance, redesenhados a cada quadro.
     this.overlay = this.add.graphics().setDepth(9);
+    this.targetMarker = new TargetMarker(this);
 
     this.camera = new CameraController(this, map.widthInPixels, map.heightInPixels);
     this.setupInput();
@@ -157,7 +169,6 @@ export class MatchScene extends Phaser.Scene {
       const delay = id === this.room.sessionId ? LOCAL_DELAY_MS : REMOTE_DELAY_MS;
       const pos = entry.buffer.sample(now - delay);
       if (pos) entry.view.setPosition(pos.x, pos.y);
-      entry.view.setTargeted(!!me && me.targetId === id);
     }
 
     for (const [id, entry] of this.minions) {
@@ -181,6 +192,36 @@ export class MatchScene extends Phaser.Scene {
     }
 
     this.drawOverlay();
+    this.drawTargets(me?.targetId ?? "");
+  }
+
+  /**
+   * Cursor e marcadores, a cada quadro: as unidades andam mesmo com o mouse parado, então o
+   * cursor de mira tem que acompanhar o que um clique faria agora.
+   */
+  private drawTargets(targetId: string): void {
+    const pointer = this.input.activePointer;
+    const world = this.toWorld(pointer);
+    const hover = this.input.isOver ? this.enemyAt(world.x, world.y) : undefined;
+    const cursor = !hover ? "default" : hover.blocked ? "not-allowed" : "crosshair";
+    if (cursor !== this.cursor) {
+      this.cursor = cursor;
+      this.input.setDefaultCursor(cursor);
+    }
+    const hoverView = hover && !hover.blocked && hover.id !== targetId ? this.targetable(hover.id) : undefined;
+    this.targetMarker.draw(targetId ? this.targetable(targetId) : undefined, hoverView);
+  }
+
+  /** View visível (viva) de qualquer unidade, para marcar e clicar. */
+  private targetable(id: string): Targetable | undefined {
+    const state = this.room.state;
+    const hero = this.heroes.get(id);
+    if (hero) return state.players.get(id)?.dead ? undefined : hero.view;
+    const minion = this.minions.get(id);
+    if (minion) return minion.removedAt === undefined ? minion.view : undefined;
+    const tower = this.towers.get(id);
+    if (tower) return state.towers.get(id)?.dead ? undefined : tower;
+    return undefined;
   }
 
   /** Posição desenhada de qualquer unidade móvel (herói ou minion). */
@@ -226,8 +267,10 @@ export class MatchScene extends Phaser.Scene {
       if (!p.rightButtonDown()) return;
       const world = this.toWorld(p);
       const target = this.enemyAt(world.x, world.y);
+      this.holdFollows = !(target && !target.blocked);
       if (target && !target.blocked) {
         sendCommand(this.room, "attack", { targetId: target.id });
+        showClickMarker(this, world.x, world.y, ATTACK_MARKER_COLOR);
         return;
       }
       showClickMarker(this, world.x, world.y);
@@ -236,13 +279,10 @@ export class MatchScene extends Phaser.Scene {
     });
 
     this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
-      const world = this.toWorld(p);
-      // Cursor de mira em cima de inimigo atacável; "proibido" em torre protegida.
-      const target = this.enemyAt(world.x, world.y);
-      this.input.setDefaultCursor(!target ? "default" : target.blocked ? "not-allowed" : "crosshair");
-      // Segurar o botão direito: o herói segue o cursor.
-      if (!p.rightButtonDown() || this.time.now - this.lastHoldMoveAt < HOLD_MOVE_INTERVAL_MS) return;
-      sendCommand(this.room, "move", world);
+      // Segurar o botão direito: o herói segue o cursor. (O cursor de mira é atualizado no update.)
+      if (!p.rightButtonDown() || !this.holdFollows) return;
+      if (this.time.now - this.lastHoldMoveAt < HOLD_MOVE_INTERVAL_MS) return;
+      sendCommand(this.room, "move", this.toWorld(p));
       this.lastHoldMoveAt = this.time.now;
     });
 
@@ -269,35 +309,38 @@ export class MatchScene extends Phaser.Scene {
     return { x: Math.round(world.x), y: Math.round(world.y) };
   }
 
-  /** Inimigo vivo sob o ponto (posição desenhada, que é o que o jogador vê). O mais próximo do clique vence. */
+  /**
+   * Inimigo vivo sob o ponto, pelo corpo desenhado (o que o jogador vê, da cabeça aos pés).
+   * Heróis e minions têm prioridade sobre torres; entre eles, o mais perto do centro do corpo vence.
+   */
   private enemyAt(x: number, y: number): PointerTarget | undefined {
     const state = this.room.state;
     const me = state.players?.get(this.room.sessionId);
     if (!me) return undefined;
 
     let best: PointerTarget | undefined;
-    let bestDist = Infinity;
-    const consider = (id: string, vx: number, vy: number, radius: number) => {
-      const d = Math.hypot(vx - x, vy - y);
-      if (d <= radius + CLICK_SLOP && d < bestDist) {
-        bestDist = d;
+    let bestScore = Infinity;
+    const consider = (id: string, unit: Targetable) => {
+      const score = bodyHit(unit, x, y, CLICK_SLOP);
+      if (score !== undefined && score < bestScore) {
+        bestScore = score;
         best = { id, blocked: false };
       }
     };
     for (const [id, entry] of this.heroes) {
       const hero = state.players.get(id);
-      if (hero && !hero.dead && hero.team !== me.team) consider(id, entry.view.x, entry.view.y, HERO_RADIUS);
+      if (hero && !hero.dead && hero.team !== me.team) consider(id, entry.view);
     }
     for (const [id, entry] of this.minions) {
       const minion = state.minions.get(id);
-      if (minion && minion.team !== me.team) consider(id, entry.view.x, entry.view.y, entry.view.radius);
+      if (minion && minion.team !== me.team) consider(id, entry.view);
     }
     if (best) return best;
 
     for (const [id, view] of this.towers) {
       const tower = state.towers.get(id);
       if (!tower || tower.dead || tower.team === me.team) continue;
-      if (Math.hypot(view.x - x, view.y - y) <= view.hitRadius + CLICK_SLOP) {
+      if (bodyHit(view, x, y, CLICK_SLOP) !== undefined) {
         return { id, blocked: isTowerInvulnerable(state.towers.values(), tower) };
       }
     }
@@ -352,7 +395,9 @@ export class MatchScene extends Phaser.Scene {
     state.projectiles.forEach((p, id) => {
       let entry = this.projectiles.get(id);
       if (!entry) {
-        entry = { view: new ProjectileView(this, p), buffer: new SnapshotBuffer() };
+        // Teleguiado mira na unidade; skillshot, no ponto final.
+        const aim = p.targetId ? this.drawnPosition(p.targetId) : { x: p.targetX, y: p.targetY };
+        entry = { view: new ProjectileView(this, p, aim), buffer: new SnapshotBuffer() };
         this.projectiles.set(id, entry);
         this.projectileSound(p.kind, p.targetId, p.x, p.y);
         if (p.kind !== "tower") {

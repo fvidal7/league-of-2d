@@ -4,6 +4,7 @@ import type { Tower } from "@moba/shared/schema";
 import { FX, TILES } from "../gfx/assets";
 import { PIXEL_SCALE } from "../gfx/terrain";
 import { teamColor } from "../theme";
+import type { BodyRect, Targetable } from "./hitArea";
 
 const BAR_W = 56;
 const BAR_H = 6;
@@ -13,6 +14,8 @@ const FEET_Y = 16;
 const SPRITE_H = 32 * PIXEL_SCALE;
 /** Abaixo desta fração de HP a torre aparece rachada. */
 const DAMAGED_RATIO = 0.5;
+/** Corpo desenhado da torre (a arte ocupa uns 22 dos 32 px de largura do quadro). */
+const BODY: BodyRect = { left: -22, right: 22, top: FEET_Y - SPRITE_H + 6, bottom: FEET_Y };
 
 /**
  * Quadro inicial (inteira) de cada torre no tileset de torres (12 colunas de 32 px);
@@ -25,7 +28,7 @@ const FRAMES = {
 } as const;
 
 /** Visual de torre/nexus: sprite com estados de dano, bandeira do time, barra de HP e escudo. */
-export class TowerView {
+export class TowerView implements Targetable {
   readonly container: Phaser.GameObjects.Container;
   private readonly sprite: Phaser.GameObjects.Sprite;
   private readonly ring: Phaser.GameObjects.Ellipse;
@@ -73,8 +76,8 @@ export class TowerView {
     return this.tower.y;
   }
 
-  get hitRadius(): number {
-    return this.radius;
+  get body(): BodyRect {
+    return BODY;
   }
 
   sync(tower: Tower, invulnerable: boolean): void {

@@ -5,6 +5,7 @@ import { heroTexture } from "../gfx/assets";
 import { PIXEL_SCALE } from "../gfx/terrain";
 import { teamColor, UI_FONT } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
+import type { BodyRect, Targetable } from "./hitArea";
 
 const BAR_W = 44;
 const BAR_H = 5;
@@ -13,10 +14,9 @@ const MANA_H = 3;
 const FEET_Y = 10;
 
 /** Visual do herói: sprite animado, anel do time no chão, nome e barra de HP acima da cabeça. */
-export class HeroView {
+export class HeroView implements Targetable {
   readonly container: Phaser.GameObjects.Container;
   private readonly character: CharacterSprite;
-  private readonly targetRing: Phaser.GameObjects.Ellipse;
   private readonly label: Phaser.GameObjects.Text;
   private readonly hpBar: Phaser.GameObjects.Graphics;
   private readonly baseColor: number;
@@ -37,22 +37,13 @@ export class HeroView {
       ringStroke: isLocal ? 0xffe066 : undefined,
       ringWidth: HERO_RADIUS * 2 + 4,
     });
-    this.targetRing = scene.add
-      .ellipse(0, FEET_Y, HERO_RADIUS * 2 + 14, (HERO_RADIUS * 2 + 14) * 0.5)
-      .setStrokeStyle(2, 0xff3030)
-      .setVisible(false);
     this.barY = this.character.top - 8;
     this.label = scene.add
       .text(0, this.barY - 3, hero.name, { fontFamily: UI_FONT, fontSize: "12px", color: "#ffffff" })
       .setOrigin(0.5, 1)
       .setStroke("#000000", 3);
     this.hpBar = scene.add.graphics();
-    this.container = scene.add.container(hero.x, hero.y, [
-      this.targetRing,
-      ...this.character.objects,
-      this.hpBar,
-      this.label,
-    ]);
+    this.container = scene.add.container(hero.x, hero.y, [...this.character.objects, this.hpBar, this.label]);
     this.container.setDepth(10);
     this.syncStats(hero);
   }
@@ -63,6 +54,10 @@ export class HeroView {
 
   get y(): number {
     return this.container.y;
+  }
+
+  get body(): BodyRect {
+    return this.character.body;
   }
 
   setPosition(x: number, y: number): void {
@@ -97,10 +92,6 @@ export class HeroView {
     g.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, BAR_W + 2, height + 2);
     g.fillStyle(this.baseColor).fillRect(x, y, BAR_W * hp, BAR_H);
     if (this.isLocal) g.fillStyle(0x6fa8ff).fillRect(x, y + BAR_H + 1, BAR_W * mana, MANA_H);
-  }
-
-  setTargeted(targeted: boolean): void {
-    this.targetRing.setVisible(targeted);
   }
 
   /** Pisca em branco ao levar dano. */

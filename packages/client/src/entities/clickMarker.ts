@@ -1,9 +1,9 @@
 import type Phaser from "phaser";
 
 /** Indicador de clique no chão: um anel que encolhe e some. */
-export function showClickMarker(scene: Phaser.Scene, x: number, y: number): void {
+export function showClickMarker(scene: Phaser.Scene, x: number, y: number, color = 0x7dff7d): void {
   const ring = scene.add.circle(x, y, 14);
-  ring.setStrokeStyle(2, 0x7dff7d);
+  ring.setStrokeStyle(2, color);
   ring.setDepth(5);
   scene.tweens.add({
     targets: ring,

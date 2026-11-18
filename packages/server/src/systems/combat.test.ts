@@ -7,7 +7,7 @@ import { createHero, respawnSeconds } from "./heroLifecycle";
 const LANE_Y = getSpawnPoint(laneMap, "blue").y;
 
 /** Dois heróis no meio da lane, sem torres por perto. */
-function setup(attackerType: "cavaleiro" | "maga" = "cavaleiro", gap = 40) {
+function setup(attackerType: "cavaleiro" | "maga" | "arqueiro" = "cavaleiro", gap = 40) {
   const world = newWorld();
   const { state } = world;
   const a = createHero("a", "A", "blue", attackerType, 1500, LANE_Y);
@@ -52,6 +52,40 @@ describe("auto-ataque", () => {
     run(world, 400);
     expect(state.projectiles.size).toBe(0);
     expect(b.hp).toBe(b.maxHp - HEROES.maga.damage);
+  });
+
+  it("à distância no alcance: fica parado e continua atacando, sem chegar perto", () => {
+    const { world, a, b } = setup("arqueiro", 150);
+    world.nextRegenAt = Infinity;
+    b.hp = b.maxHp = 100000; // não morre durante o teste
+    a.targetId = "b";
+    const startX = a.x;
+    run(world, 3000);
+    expect(a.x).toBe(startX);
+    expect(a.targetId).toBe("b");
+    expect(world.events.filter((e) => e.type === "hit").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("à distância fora do alcance: anda só até o alcance e para lá", () => {
+    const { world, a, b } = setup("arqueiro", 400);
+    b.hp = b.maxHp = 100000;
+    a.targetId = "b";
+    run(world, 3000);
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    expect(d).toBeLessThanOrEqual(HEROES.arqueiro.range + 20);
+    expect(d).toBeGreaterThan(HEROES.arqueiro.range - 40);
+    expect(world.events.some((e) => e.type === "hit")).toBe(true);
+  });
+
+  it("o ataque básico do Arqueiro é uma flecha; o da Maga, o projétil comum", () => {
+    const kindOf = (type: "maga" | "arqueiro") => {
+      const { state, world, a } = setup(type, 170);
+      a.targetId = "b";
+      tick(world);
+      return [...state.projectiles.values()][0]?.kind;
+    };
+    expect(kindOf("arqueiro")).toBe("basicArrow");
+    expect(kindOf("maga")).toBe("ranged");
   });
 
   it("não ataca aliado nem alvo morto", () => {

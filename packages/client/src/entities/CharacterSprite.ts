@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { attackFrame, FX, idleFrame, walkAnimKey, type Direction } from "../gfx/assets";
+import type { BodyRect } from "./hitArea";
 
 /** Depois de quanto tempo sem se mexer o personagem volta para o quadro parado. */
 const IDLE_AFTER_MS = 120;
@@ -57,6 +58,16 @@ export class CharacterSprite {
   /** Topo do sprite em relação ao centro da unidade (para posicionar nome e barras). */
   get top(): number {
     return this.opts.feetY + this.opts.scale - 16 * this.opts.scale;
+  }
+
+  /**
+   * Corpo desenhado em relação ao centro da unidade (área de clique e marcador de alvo).
+   * O boneco ocupa uns 12 dos 16 px de largura do quadro.
+   */
+  get body(): BodyRect {
+    const { scale, feetY } = this.opts;
+    const half = 6 * scale;
+    return { left: -half, right: half, top: this.top + scale, bottom: feetY + scale };
   }
 
   /** Chamado a cada quadro com a posição desenhada: decide direção e animação. */

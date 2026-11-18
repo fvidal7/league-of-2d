@@ -13,7 +13,8 @@ export class ProjectileView {
   private lastX: number;
   private lastY: number;
 
-  constructor(scene: Phaser.Scene, projectile: Projectile) {
+  /** `aim`: para onde o projétil aponta ao nascer (antes de começar a andar). */
+  constructor(scene: Phaser.Scene, projectile: Projectile, aim?: { x: number; y: number }) {
     const { x, y } = projectile;
     this.lastX = x;
     this.lastY = y;
@@ -30,7 +31,13 @@ export class ProjectileView {
         this.angleOffset = POINTS_UP;
         break;
       case "arrow":
+        // Flecha perfurante (Q): maior que a do ataque básico.
         this.sprite = scene.add.sprite(x, y, FX.arrow).setScale(2.5);
+        this.angleOffset = 0;
+        break;
+      case "basicArrow":
+        // Ataque básico do Arqueiro.
+        this.sprite = scene.add.sprite(x, y, FX.arrow).setScale(1.75);
         this.angleOffset = 0;
         break;
       default:
@@ -39,9 +46,7 @@ export class ProjectileView {
         if (projectile.ownerTeam === "red") this.sprite.setTint(0xff9a9a);
         this.angleOffset = POINTS_UP;
     }
-    if (!this.spins) {
-      this.sprite.setRotation(Math.atan2(projectile.targetY - y, projectile.targetX - x) + this.angleOffset);
-    }
+    if (!this.spins && aim) this.sprite.setRotation(Math.atan2(aim.y - y, aim.x - x) + this.angleOffset);
     this.sprite.setDepth(50);
   }
 

@@ -6,7 +6,8 @@ import { findUnit, nextId, type ProjectileRuntime, type World } from "../world";
 import { applyDamage } from "./damage";
 import { explodeFireball, hitAlongSegment } from "./skills";
 
-export type ProjectileKind = "tower" | "ranged" | "fireball" | "arrow";
+/** "basicArrow" é o ataque básico do Arqueiro; "arrow" é a Flecha perfurante (Q). */
+export type ProjectileKind = "tower" | "ranged" | "basicArrow" | "fireball" | "arrow";
 
 export function spawnProjectile(
   world: World,
