@@ -101,7 +101,7 @@ Unit (base): id, team, x, y, hp, maxHp, dead
 Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, gold,
                    kills, deaths, qReadyAt, respawnAt, targetId,
                    wReadyAt, rReadyAt, items (ArraySchema<string>), stunUntil, slowUntil,
-                   shieldHp, shieldUntil
+                   shieldHp, shieldUntil, hidden
 Minion extends Unit: kind ("melee" | "ranged"), lane, targetId, stunUntil, slowUntil
 Tower extends Unit: tier ("outer" | "inner" | "nexus")
 Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken"),
@@ -118,6 +118,13 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 - Posições aproximadas (coluna do tile): nexus 5, inner 20, outer 38; o lado vermelho é espelhado (61, 79, 94). Isso deixa uns 300 px de zona neutra entre as torres externas.
 - Camada de colisão (`collision`) usada pelo servidor para gerar o grid do A*.
 - Água e paredes bloqueiam a passagem; a lane de pedra é o caminho dos minions.
+- **Arbustos** (tile `BUSH`, retângulos em `LAYOUT.bushes` no gerador, espelhados): 7 por lado — beira da lane na zona neutra (acima e abaixo), beira da lane entre as torres, bosques de cima e de baixo e as margens do rio. Dá para andar neles.
+
+### Arbustos (esconderijo)
+- Herói dentro de um arbusto fica **invisível para o time inimigo** (`Hero.hidden`, calculado no servidor em `server/src/systems/vision.ts` no começo de cada tick). Os aliados o veem translúcido.
+- Escondido, ele não pode ser alvo de clique, auto-ataque, torre, minion, bot nem da Marca da morte. Skillshots e áreas ainda acertam. Quem o perseguia perde o alvo.
+- Ele aparece quando ataca ou usa habilidade (por `BUSH.revealMs`), quando um herói inimigo entra no mesmo arbusto (`BushMap` em `shared/src/map/bushes.ts` agrupa os tiles em arbustos), quando um herói ou minion inimigo chega a `BUSH.revealRadius` px ou quando está no alcance de uma torre inimiga.
+- A posição do escondido continua indo para todos os clientes (o cliente só não desenha). Entre amigos tudo bem; esconder de verdade seria filtrar por time com `StateView` do Colyseus.
 
 ### Movimento e colisão
 - A* no grid de tiles, com suavização do caminho por linha de visão.
@@ -263,4 +270,4 @@ pnpm --filter server start
 Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor).
 
 ## Fora do escopo do MVP (não implementar ainda)
-Jungle, múltiplas lanes, habilidade E, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo/PWA, anti-cheat além da validação básica, predição de movimento no cliente.
+Jungle além do monstro épico (planejado: covil no rio acima da ponte), múltiplas lanes, habilidade E, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo/PWA, anti-cheat além da validação básica, predição de movimento no cliente.

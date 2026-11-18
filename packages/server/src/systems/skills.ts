@@ -23,6 +23,7 @@ import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type World } f
 import { applyDamage, healHero } from "./damage";
 import { heroStats } from "./heroStats";
 import { shield, slow, stun } from "./status";
+import { revealHero } from "./vision";
 
 /** Folga lateral do deslocamento contra paredes (um pouco menor que o corpo do herói). */
 const DASH_CLEARANCE = HERO_RADIUS - 6;
@@ -41,6 +42,7 @@ export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2):
   const power = skillPower(hero, slot);
   const cast = SKILL_IMPL[`${hero.heroType}:${slot}`]?.(world, hero, aim, power) ?? false;
   if (!cast) return false;
+  revealHero(world, hero.id);
   hero.mana -= heroStats(hero).skills[slot].manaCost;
   const readyAt = state.time + skillCooldownMs(hero, slot);
   if (slot === "Q") hero.qReadyAt = readyAt;
@@ -181,7 +183,7 @@ export function markTarget(world: World, hero: Hero, aim: Vec2): Hero | undefine
   let best: Hero | undefined;
   let bestDist = Infinity;
   world.state.players.forEach((h) => {
-    if (h.dead || h.team === hero.team) return;
+    if (h.dead || h.hidden || h.team === hero.team) return;
     if (Math.hypot(h.x - hero.x, h.y - hero.y) > SKILLS.marcaCastRange + HERO_RADIUS) return;
     const d = Math.hypot(h.x - aim.x, h.y - aim.y);
     if (d <= SKILLS.marcaSearchRadius && d < bestDist) {

@@ -48,7 +48,7 @@ export class HeroView implements Targetable {
     this.status = new StatusFx(scene, this.barY - 22, FEET_Y, HERO_RADIUS);
     this.container = scene.add.container(hero.x, hero.y, [...this.status.objects.slice(0, 1), ...this.character.objects, ...this.status.objects.slice(1), this.hpBar, this.label]);
     this.container.setDepth(10);
-    this.syncStats(hero, 0);
+    this.syncStats(hero, 0, hero.team);
   }
 
   get x(): number {
@@ -78,11 +78,13 @@ export class HeroView implements Targetable {
   /**
    * Atualiza nome, HP, escudo, mana (só do próprio herói), efeitos e se está vivo (a posição vem da
    * interpolação). `time` é MatchState.time, para saber quais efeitos ainda valem.
+   * `viewerTeam` é o time de quem está jogando: inimigo escondido num arbusto não aparece.
    */
-  syncStats(hero: Hero, time: number): void {
-    this.container.setVisible(!hero.dead);
-    // Jogador com a conexão caída: herói apagado até ele voltar.
-    this.container.setAlpha(hero.connected ? 1 : 0.45);
+  syncStats(hero: Hero, time: number, viewerTeam: string): void {
+    const enemyHidden = hero.hidden && hero.team !== viewerTeam;
+    this.container.setVisible(!hero.dead && !enemyHidden);
+    // Conexão caída: herói apagado até ele voltar. Escondido no arbusto: os aliados o veem translúcido.
+    this.container.setAlpha(!hero.connected ? 0.45 : hero.hidden ? 0.55 : 1);
     const label = hero.connected ? hero.name : `${hero.name} (caiu)`;
     if (this.label.text !== label) this.label.setText(label);
     const shielded = hero.shieldHp > 0 && time < hero.shieldUntil;

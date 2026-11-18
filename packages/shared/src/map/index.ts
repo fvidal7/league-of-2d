@@ -5,6 +5,9 @@ import { getObjectLayer, getProperty, type TiledMap } from "./tiled";
 export * from "./tiled";
 export * from "./tiles";
 export * from "./collision";
+export * from "./bushes";
+/** Layout do gerador (posições de torres, arbustos...), útil em testes. */
+export { LAYOUT, mirrorCol } from "./generateLaneMap";
 
 /** Mapa da partida (gerado por `pnpm gen:map`, editável no Tiled). */
 export const laneMap = laneJson as unknown as TiledMap;

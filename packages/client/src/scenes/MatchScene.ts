@@ -233,12 +233,20 @@ export class MatchScene extends Phaser.Scene {
   private targetable(id: string): Targetable | undefined {
     const state = this.room.state;
     const hero = this.heroes.get(id);
-    if (hero) return state.players.get(id)?.dead ? undefined : hero.view;
+    if (hero) return this.isDrawn(id) ? hero.view : undefined;
     const minion = this.minions.get(id);
     if (minion) return minion.removedAt === undefined ? minion.view : undefined;
     const tower = this.towers.get(id);
     if (tower) return state.towers.get(id)?.dead ? undefined : tower;
     return undefined;
+  }
+
+  /** Herói vivo e visível para mim (inimigo escondido num arbusto não conta). */
+  private isDrawn(heroId: string): boolean {
+    const state = this.room.state;
+    const hero = state.players?.get(heroId);
+    if (!hero || hero.dead) return false;
+    return !hero.hidden || hero.team === state.players.get(this.room.sessionId)?.team;
   }
 
   /** Posição desenhada de qualquer unidade móvel (herói ou minion). */
@@ -514,7 +522,7 @@ export class MatchScene extends Phaser.Scene {
     };
     for (const [id, entry] of this.heroes) {
       const hero = state.players.get(id);
-      if (hero && !hero.dead && hero.team !== me.team) consider(id, entry.view);
+      if (hero && hero.team !== me.team && this.isDrawn(id)) consider(id, entry.view);
     }
     for (const [id, entry] of this.minions) {
       const minion = state.minions.get(id);
@@ -535,6 +543,7 @@ export class MatchScene extends Phaser.Scene {
   private recordSnapshots(state: MatchState): void {
     const now = performance.now();
 
+    const viewerTeam = state.players.get(this.room.sessionId)?.team ?? "";
     state.players.forEach((hero, id) => {
       let entry = this.heroes.get(id);
       if (!entry) {
@@ -545,7 +554,7 @@ export class MatchScene extends Phaser.Scene {
         if (isLocal) this.camera.centerOn(hero.x, hero.y);
       }
       entry.buffer.push(now, hero.x, hero.y);
-      entry.view.syncStats(hero, state.time);
+      entry.view.syncStats(hero, state.time, viewerTeam);
     });
     for (const [id, entry] of this.heroes) {
       if (!state.players.has(id)) {
@@ -601,7 +610,7 @@ export class MatchScene extends Phaser.Scene {
   /** Cura de habilidade: "+N" verde em cima do herói. */
   private showHeal(heal: ServerEvents["heal"]): void {
     const view = this.heroes.get(heal.targetId)?.view;
-    if (!view) return;
+    if (!view || !this.isDrawn(heal.targetId)) return;
     if (heal.targetId === this.room.sessionId) sfx.play("heal");
     showFloatingText(this, view.x, view.y, `+${heal.amount}`, "#6dff8a", 16);
   }
@@ -609,6 +618,8 @@ export class MatchScene extends Phaser.Scene {
   private showHit(hit: ServerEvents["hit"]): void {
     const view = this.heroes.get(hit.targetId)?.view ?? this.minions.get(hit.targetId)?.view ?? this.towers.get(hit.targetId);
     if (!view) return;
+    // Inimigo escondido num arbusto levou dano (de uma skillshot): nada aparece onde ele está.
+    if (this.heroes.has(hit.targetId) && !this.isDrawn(hit.targetId)) return;
     // Golpe corpo a corpo: quem bateu faz a pose de ataque agora (à distância, foi no disparo).
     if (this.isMelee(hit.sourceId)) this.attackPose(hit.sourceId, view.x, view.y);
     view.flash();

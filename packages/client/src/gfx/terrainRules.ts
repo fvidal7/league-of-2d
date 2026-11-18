@@ -130,7 +130,7 @@ export function groundVisual(g: Grid, x: number, y: number): number {
 
 /** Enfeite desenhado por cima do chão: quadro do tileset de natureza (em tiles de 16 px). */
 export interface Decoration {
-  kind: "tree" | "rock" | "plant";
+  kind: "tree" | "rock" | "plant" | "bush";
   col: number;
   row: number;
   /** Largura/altura em tiles de 16 px. */
@@ -146,18 +146,25 @@ const TREES: Decoration[] = [
 const ROCKS: Decoration[] = [
   { kind: "rock", col: 18, row: 9, w: 1, h: 1 },
 ];
+/** Tufos e flores soltos na grama (as moitas redondas ficam só para os arbustos, para não confundir). */
 const PLANTS: Decoration[] = [
-  { kind: "plant", col: 0, row: 10, w: 1, h: 1 },
-  { kind: "plant", col: 1, row: 10, w: 1, h: 1 },
   { kind: "plant", col: 3, row: 10, w: 1, h: 1 },
+  { kind: "plant", col: 4, row: 10, w: 1, h: 1 },
   { kind: "plant", col: 0, row: 11, w: 1, h: 1 },
   { kind: "plant", col: 1, row: 11, w: 1, h: 1 },
   { kind: "plant", col: 2, row: 11, w: 1, h: 1 },
 ];
+/** Moitas redondas, uma por tile de arbusto (onde o herói se esconde). */
+const BUSHES: Decoration[] = [
+  { kind: "bush", col: 0, row: 10, w: 1, h: 1 },
+  { kind: "bush", col: 1, row: 10, w: 1, h: 1 },
+  { kind: "bush", col: 2, row: 10, w: 1, h: 1 },
+  { kind: "bush", col: 6, row: 10, w: 1, h: 1 },
+];
 /** Chance de um tufo/flor numa célula de grama livre. */
 const PLANT_CHANCE = 0.035;
 
-export const ALL_DECORATIONS: readonly Decoration[] = [...TREES, ...ROCKS, ...PLANTS];
+export const ALL_DECORATIONS: readonly Decoration[] = [...TREES, ...ROCKS, ...PLANTS, ...BUSHES];
 
 export function decorationFrameName(d: Decoration): string {
   return `${d.kind}-${d.col}-${d.row}`;
@@ -170,6 +177,7 @@ export function decorationAt(g: Grid, x: number, y: number): Decoration | undefi
   const border = x === 0 || y === 0 || x === g.width - 1 || y === g.height - 1;
   if (t === Tile.TREE || (t === Tile.ROCK && border)) return pick(TREES, 2);
   if (t === Tile.ROCK) return pick(ROCKS, 3);
+  if (t === Tile.BUSH) return pick(BUSHES, 6);
   if ((t === Tile.GRASS || t === Tile.GRASS_DARK) && cellNoise(x, y, 4) < PLANT_CHANCE) return pick(PLANTS, 5);
   return undefined;
 }

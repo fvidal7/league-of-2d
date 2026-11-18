@@ -30,6 +30,20 @@ export const LAYOUT = {
   riverLeft: 48, // rio de 4 tiles no centro (48–51)
   spawnCol: 3,
   towers: { nexus: 5, inner: 20, outer: 38 },
+  /**
+   * Arbustos (retângulos de tiles, inclusive) do lado azul; o vermelho é espelhado.
+   * Os da beira da lane na zona neutra ficam com o centro fora do alcance da torre externa
+   * (220 px ≈ 7 tiles), que revela inimigos escondidos perto dela.
+   */
+  bushes: [
+    { left: 45, top: 11, right: 47, bottom: 12 }, // beira da lane, acima, zona neutra
+    { left: 44, top: 17, right: 47, bottom: 18 }, // beira da lane, abaixo, zona neutra
+    { left: 28, top: 11, right: 30, bottom: 12 }, // beira da lane, acima, entre as torres
+    { left: 31, top: 5, right: 34, bottom: 7 }, // bosque de cima
+    { left: 44, top: 6, right: 47, bottom: 8 }, // margem do rio, em cima
+    { left: 25, top: 22, right: 28, bottom: 24 }, // bosque de baixo
+    { left: 44, top: 21, right: 47, bottom: 23 }, // margem do rio, embaixo
+  ],
 } as const;
 
 /** Linha central da lane em pixels. */
@@ -102,6 +116,13 @@ function buildLeftHalf(seed: number): TileId[][] {
         if (inLaneRows(y, 2)) continue;
         if ((x - cx) ** 2 + (y - cy) ** 2 <= radius * radius) set(x, y, tile);
       }
+    }
+  }
+
+  // Arbustos por último, por cima de qualquer árvore que o bosque tenha posto ali.
+  for (const b of LAYOUT.bushes) {
+    for (let y = b.top; y <= b.bottom; y++) {
+      for (let x = b.left; x <= b.right; x++) set(x, y, Tile.BUSH);
     }
   }
 

@@ -39,6 +39,7 @@ export const Hero = Unit.extend(
     slowUntil: t.number().default(0), // lento até este MatchState.time
     shieldHp: t.number().default(0), // escudo restante (vale até shieldUntil)
     shieldUntil: t.number().default(0),
+    hidden: t.boolean().default(false), // num arbusto, invisível para o time inimigo (BUSH)
   },
   "Hero",
 );

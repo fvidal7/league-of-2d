@@ -101,6 +101,8 @@ export interface World {
   bots: Map<string, BotRuntime>;
   /** Chave = id do herói agressor. */
   aggression: Map<string, HeroAggression>;
+  /** Até quando (MatchState.time) o herói fica visível mesmo num arbusto, por ter atacado ou usado habilidade. */
+  revealedUntil: Map<string, number>;
   projectiles: Map<string, ProjectileRuntime>;
   /** Chave = id do herói que está avançando. */
   dashes: Map<string, Dash>;
@@ -123,6 +125,7 @@ export function createWorld(state: MatchState, grid: CollisionGrid): World {
     towers: new Map(),
     bots: new Map(),
     aggression: new Map(),
+    revealedUntil: new Map(),
     projectiles: new Map(),
     dashes: new Map(),
     delayed: [],

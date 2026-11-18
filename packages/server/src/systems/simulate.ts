@@ -11,12 +11,15 @@ import { updateProjectiles } from "./projectiles";
 import { updateSeparation } from "./separation";
 import { updateDashes, updateDelayed, updateZones } from "./skills";
 import { updateTowers } from "./towerAI";
+import { updateVision } from "./vision";
 
 export function simulate(world: World, dtMs: number): void {
   if (world.state.phase !== "playing") return;
   const dt = dtMs / 1000;
   world.state.time += dtMs;
   updateRespawn(world);
+  // Quem está escondido é decidido antes de todo mundo escolher alvo.
+  updateVision(world);
   updateWaves(world);
   updateBots(world);
   updateHeroCombat(world);

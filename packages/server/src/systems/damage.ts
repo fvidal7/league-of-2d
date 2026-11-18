@@ -13,13 +13,14 @@ export function isInvulnerable(state: MatchState, unit: Unit): boolean {
   return isTower(state, unit) && isTowerInvulnerable(state.towers.values(), unit);
 }
 
-/** Pode mirar nessa unidade? (existe, está viva, é inimiga e pode levar dano) */
+/** Pode mirar nessa unidade? (existe, está viva, é inimiga, não está escondida num arbusto e pode levar dano) */
 export function isValidTarget(state: MatchState, attacker: Unit, target: Unit | undefined): target is Unit {
   return (
     !!target &&
     !target.dead &&
     target.team !== attacker.team &&
     target.id !== attacker.id &&
+    !(isHero(state, target) && target.hidden) &&
     !isInvulnerable(state, target)
   );
 }

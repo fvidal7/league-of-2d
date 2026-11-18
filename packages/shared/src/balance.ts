@@ -208,6 +208,19 @@ export const RESPAWN = {
   perLevelSeconds: 2,
 } as const;
 
+/**
+ * Arbustos: herói dentro de um fica invisível para o time inimigo (não pode ser alvo de clique,
+ * torre, minion nem bot; skillshot e área ainda acertam). Ele aparece quando:
+ * - ataca ou usa habilidade (por `revealMs`);
+ * - um herói inimigo entra no mesmo arbusto;
+ * - um herói ou minion inimigo chega a até `revealRadius` px;
+ * - está no alcance de uma torre inimiga.
+ */
+export const BUSH = {
+  revealMs: 1500,
+  revealRadius: 80,
+} as const;
+
 export const REGEN = {
   hpPerSecond: 2,
   manaPerSecond: 4,

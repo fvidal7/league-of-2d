@@ -119,8 +119,9 @@ describe("combate dos minions", () => {
 
   it("persegue um herói só por uma distância curta e depois volta para a lane", () => {
     const world = newWorld();
-    const m = addMinion(world, "b1", "blue", 1500);
-    const hero = createHero("h", "H", "red", "cavaleiro", 1600, LANE_Y + 60);
+    // Trecho da lane sem arbusto por perto (num arbusto o herói sumiria e o minion largaria antes).
+    const m = addMinion(world, "b1", "blue", 1150);
+    const hero = createHero("h", "H", "red", "cavaleiro", 1250, LANE_Y + 60);
     world.state.players.set("h", hero);
     tick(world);
     expect(m.targetId).toBe("h");
@@ -132,6 +133,7 @@ describe("combate dos minions", () => {
       hero.y = m.y - 60;
       tick(world);
       ticks++;
+      expect(hero.hidden).toBe(false);
     }
     expect(m.targetId).toBe("");
     expect(Math.hypot(m.x - start.x, m.y - start.y)).toBeLessThanOrEqual(MINION.heroChaseDistance + 10);

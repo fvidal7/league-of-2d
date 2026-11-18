@@ -1,0 +1,42 @@
+// Arbustos: herói dentro de um fica invisível para o time inimigo (regras em BUSH, no balance.ts).
+// Como só há dois times, "visível para o inimigo" é um campo só no herói (`hidden`), calculado aqui
+// a cada tick. Quem respeita o campo: alvos válidos (clique, combate, minions, bots) e o cliente,
+// que deixa de desenhar o inimigo escondido. Torres revelam quem está no alcance delas.
+
+import { BUSH, TOWER, distance } from "@moba/shared";
+import type { Hero } from "@moba/shared/schema";
+import { gameBushes } from "../grid";
+import type { World } from "../world";
+
+/** Atacou ou usou habilidade: aparece por BUSH.revealMs, mesmo no arbusto. */
+export function revealHero(world: World, heroId: string): void {
+  world.revealedUntil.set(heroId, world.state.time + BUSH.revealMs);
+}
+
+/** O herói está escondido do time inimigo agora? */
+export function isConcealed(world: World, hero: Hero): boolean {
+  const { state } = world;
+  if (hero.dead) return false;
+  const bush = gameBushes.regionAt(hero.x, hero.y);
+  if (bush < 0) return false;
+  if ((world.revealedUntil.get(hero.id) ?? 0) > state.time) return false;
+
+  for (const enemy of state.players.values()) {
+    if (enemy.dead || enemy.team === hero.team) continue;
+    if (gameBushes.regionAt(enemy.x, enemy.y) === bush || distance(enemy, hero) <= BUSH.revealRadius) return false;
+  }
+  for (const minion of state.minions.values()) {
+    if (!minion.dead && minion.team !== hero.team && distance(minion, hero) <= BUSH.revealRadius) return false;
+  }
+  for (const tower of state.towers.values()) {
+    if (!tower.dead && tower.team !== hero.team && distance(tower, hero) <= TOWER.range) return false;
+  }
+  return true;
+}
+
+export function updateVision(world: World): void {
+  world.state.players.forEach((hero) => {
+    const hidden = isConcealed(world, hero);
+    if (hero.hidden !== hidden) hero.hidden = hidden;
+  });
+}

@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MAP_HEIGHT_TILES, MAP_WIDTH_TILES, TILE_SIZE } from "../balance";
+import { MAP_HEIGHT_TILES, MAP_WIDTH_TILES, TILE_SIZE, TOWER } from "../balance";
 import { CollisionGrid } from "./collision";
 import { formatTiledJson } from "./formatTiledJson";
-import { generateLaneMap, mirrorCol } from "./generateLaneMap";
+import { BushMap } from "./bushes";
+import { LAYOUT, generateLaneMap, mirrorCol } from "./generateLaneMap";
 import { getObjectLayer, getProperty, getSpawnPoint, getTileLayer, laneMap } from "./index";
+import { Tile } from "./tiles";
 
 const map = generateLaneMap();
 const grid = CollisionGrid.fromMap(map);
@@ -74,6 +76,33 @@ describe("mapa da lane", () => {
 
   it("dá para andar do spawn azul ao vermelho", () => {
     expect(reachable(toTile(getSpawnPoint(map, "blue")), toTile(getSpawnPoint(map, "red")))).toBe(true);
+  });
+
+  it("arbustos: um por retângulo do layout em cada lado, todos alcançáveis do spawn", () => {
+    const bushes = BushMap.fromMap(map);
+    expect(bushes.count).toBe(LAYOUT.bushes.length * 2);
+    const spawn = toTile(getSpawnPoint(map, "blue"));
+    const ground = getTileLayer(map, "ground").data;
+    for (const b of LAYOUT.bushes) {
+      // Cada retângulo é um arbusto só, e o espelhado é outro.
+      const region = bushes.regionAtTile(b.left, b.top);
+      expect(region).toBeGreaterThanOrEqual(0);
+      expect(bushes.regionAtTile(b.right, b.bottom)).toBe(region);
+      expect(bushes.regionAtTile(mirrorCol(b.left), b.top)).not.toBe(region);
+      expect(ground[b.top * map.width + b.left]).toBe(Tile.BUSH);
+      expect(grid.isBlocked(b.left, b.top)).toBe(false);
+      expect(reachable(spawn, [b.left, b.top]), `arbusto em ${b.left},${b.top}`).toBe(true);
+    }
+    expect(bushes.regionAt(0, 0)).toBe(-1);
+  });
+
+  it("arbustos da zona neutra têm o centro fora do alcance da torre externa", () => {
+    // A torre externa azul revela os vermelhos escondidos perto dela; o arbusto ainda precisa servir.
+    const outer = LAYOUT.towers.outer;
+    for (const b of LAYOUT.bushes.filter((b) => b.left > outer)) {
+      const centerCol = (b.left + b.right + 1) / 2;
+      expect((centerCol - (outer + 0.5)) * TILE_SIZE, `arbusto em ${b.left},${b.top}`).toBeGreaterThan(TOWER.range);
+    }
   });
 
   it("a borda do mapa é bloqueada", () => {

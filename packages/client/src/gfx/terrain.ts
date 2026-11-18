@@ -21,6 +21,8 @@ const MARGIN = 1;
 const SPACING = 2;
 /** Ampliação dos sprites de 16 px do pacote para o grid de 32 px. */
 export const PIXEL_SCALE = S / SRC;
+/** Quanto a moita do arbusto passa do tamanho do tile. */
+const BUSH_OVERLAP = 1.4;
 
 const SHEET_KEY: Record<TileSource["sheet"], string> = { floor: TILES.floor, water: TILES.water };
 
@@ -91,9 +93,11 @@ export function drawTerrain(scene: Phaser.Scene, grid: Grid): Phaser.Tilemaps.Ti
       const img = scene.add
         .image(x * S + S / 2, baseY, TILES.nature, decorationFrameName(deco))
         .setOrigin(0.5, 1)
-        .setScale(PIXEL_SCALE);
-      // Plantas ficam sempre no chão; árvores e pedras entram na ordenação por y.
-      img.setDepth(deco.kind === "plant" ? 1 : 10 + baseY / 10000);
+        // Moitas do arbusto um pouco maiores que o tile: encostam umas nas outras e formam uma touceira.
+        .setScale(deco.kind === "bush" ? PIXEL_SCALE * BUSH_OVERLAP : PIXEL_SCALE);
+      // Plantas e arbustos ficam sempre por baixo das unidades (o aliado escondido continua com
+      // nome e barra à mostra, só translúcido); árvores e pedras entram na ordenação por y.
+      img.setDepth(deco.kind === "plant" ? 1 : deco.kind === "bush" ? 2 : 10 + baseY / 10000);
     }
   }
   return map;

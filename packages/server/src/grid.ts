@@ -3,7 +3,7 @@
 // a cada tick (o herói ficava preso no próprio nexus ao sair da base).
 // Torre destruída continua bloqueando: os escombros ficam no lugar.
 
-import { CollisionGrid, getObjectLayer, getProperty, laneMap, towerRadius } from "@moba/shared";
+import { BushMap, CollisionGrid, getObjectLayer, getProperty, laneMap, towerRadius } from "@moba/shared";
 
 function structureCircles(): { x: number; y: number; r: number }[] {
   return getObjectLayer(laneMap, "objects")
@@ -12,3 +12,6 @@ function structureCircles(): { x: number; y: number; r: number }[] {
 }
 
 export const gameGrid = CollisionGrid.fromMap(laneMap).withBlockedCircles(structureCircles());
+
+/** Arbustos do mapa (onde os heróis se escondem). */
+export const gameBushes = BushMap.fromMap(laneMap);
