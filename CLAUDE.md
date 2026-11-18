@@ -160,7 +160,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 | **Maga** | *Bola de fogo*: projétil até um ponto (alcance 600), 120 em área (raio 60). CD 6 s, 80 mana | *Geada*: área no ponto (alcance 500, raio 90), 60 de dano e 40% de lentidão por 2 s. CD 10 s, 70 mana | *Meteoro*: marca o chão (alcance 700, raio 140) e cai 1 s depois com 320 de dano. CD 45 s, 120 mana |
 | **Arqueiro** | *Flecha perfurante*: linha de 300 px, 90 em todos atingidos. CD 7 s, 60 mana | *Passo ágil*: salto de 130 px (sem dano) e +40% de vel. de ataque por 3 s. CD 10 s, 40 mana | *Flecha do caçador*: flecha de 1600 px que atravessa minions e para no primeiro herói: 250 de dano e atordoa 1 s. CD 45 s, 100 mana |
 
-- Regeneração: 2 HP/s e 4 mana/s para todos (mais o que os itens derem).
+- Regeneração: 2 HP/s e 4 mana/s para todos (mais o que os itens derem). Dentro da própria base o herói recupera também 8% do HP máximo por segundo (`REGEN.baseHpFractionPerSecond`).
 - Skills ferem heróis e minions inimigos, não estruturas. Dano e escudo das habilidades ganham +8% por nível.
 - Efeitos de status (`server/src/systems/status.ts`): **atordoado** não anda, não ataca e não usa habilidade (as ordens continuam valendo quando passa); **lento** anda 40% mais devagar; **escudo** absorve dano antes do HP. Morrer limpa todos.
 

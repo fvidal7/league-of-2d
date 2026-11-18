@@ -1,6 +1,16 @@
 // Criação, morte, respawn e regeneração dos heróis.
 
-import { GOLD, RESPAWN, getSpawnPoint, heroRegen, laneMap, type HeroType, type Team } from "@moba/shared";
+import {
+  GOLD,
+  REGEN,
+  RESPAWN,
+  getSpawnPoint,
+  heroRegen,
+  inShopZone,
+  laneMap,
+  type HeroType,
+  type Team,
+} from "@moba/shared";
 import { Hero } from "@moba/shared/schema";
 import type { World } from "../world";
 import { applyHeroStats } from "./heroStats";
@@ -78,7 +88,9 @@ export function updateRegen(world: World): void {
     hero.gold += GOLD.passivePerSecond;
     if (hero.dead) return;
     const regen = heroRegen(hero);
-    if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + regen.hp);
+    // Na própria base o HP volta bem mais rápido, aos poucos (um pulso por segundo).
+    const baseHp = inShopZone(hero.team, hero.x, hero.y) ? hero.maxHp * REGEN.baseHpFractionPerSecond : 0;
+    if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + regen.hp + baseHp);
     if (hero.mana < hero.maxMana) hero.mana = Math.min(hero.maxMana, hero.mana + regen.mana);
   });
 }

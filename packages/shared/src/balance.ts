@@ -207,6 +207,8 @@ export const RESPAWN = {
 export const REGEN = {
   hpPerSecond: 2,
   manaPerSecond: 4,
+  /** Dentro da própria base: recupera esta fração do HP máximo por segundo (somada à regeneração normal). */
+  baseHpFractionPerSecond: 0.08,
 } as const;
 
 export type HeroType = "cavaleiro" | "maga" | "arqueiro";
