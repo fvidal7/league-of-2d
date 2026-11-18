@@ -80,6 +80,11 @@ export class CameraController {
     return this.cam.zoom;
   }
 
+  /** Pedaço do mundo que aparece na tela agora. */
+  get view(): Phaser.Geom.Rectangle {
+    return this.cam.worldView;
+  }
+
   /** A câmera está presa no alvo (herói)? */
   get following(): boolean {
     return !!this.target;

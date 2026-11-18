@@ -97,6 +97,11 @@ export class PlayerPanel {
     this.container = scene.add.container(0, 0, objects);
   }
 
+  /** Largura na tela, já com a escala. */
+  get width(): number {
+    return WIDTH * this.container.scale;
+  }
+
   /** Altura na tela, já com a escala. */
   get height(): number {
     return HEIGHT * this.container.scale;

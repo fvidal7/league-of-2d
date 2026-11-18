@@ -1,8 +1,10 @@
 import Phaser from "phaser";
-import { MONSTER, SKILL_SLOTS, SKILL_UNLOCK_LEVEL, skillName, type ServerEvents } from "@moba/shared";
+import { MONSTER, SKILL_SLOTS, SKILL_UNLOCK_LEVEL, laneMap, skillName, type ServerEvents } from "@moba/shared";
 import { sfx } from "../audio/sfx";
 import type { CameraController } from "../camera/CameraController";
 import { KillFeed } from "../hud/KillFeed";
+import { Minimap } from "../hud/Minimap";
+import { minimapRect } from "../hud/minimapLayout";
 import { clock, destroyedWord, towerName, unitName } from "../hud/names";
 import { PlayerPanel } from "../hud/PlayerPanel";
 import { Scoreboard } from "../hud/Scoreboard";
@@ -29,6 +31,7 @@ export class HudScene extends Phaser.Scene {
   private help!: Phaser.GameObjects.Text;
   private panel!: PlayerPanel;
   private feed!: KillFeed;
+  private minimap!: Minimap;
   private scoreboard!: Scoreboard;
   private shop!: ShopPanel;
   private notice!: Phaser.GameObjects.Text;
@@ -69,6 +72,7 @@ export class HudScene extends Phaser.Scene {
 
     this.panel = new PlayerPanel(this);
     this.feed = new KillFeed(this);
+    this.minimap = new Minimap(this, this.room, this.camera);
     this.notice = text(18, "#ffd84a").setOrigin(0.5).setAlpha(0);
 
     // Sobreposições: morte e fim de partida escurecem a tela.
@@ -140,6 +144,7 @@ export class HudScene extends Phaser.Scene {
     // Em tela estreita a linha de informações quebra; a ajuda vem logo abaixo dela.
     this.help.setY(this.info.y + this.info.height + 2);
     this.feed.update(time);
+    this.minimap.update(time);
 
     const me = state.players.get(this.room.sessionId);
     if (!me) return;
@@ -161,6 +166,7 @@ export class HudScene extends Phaser.Scene {
       this.endTitle.setText(won ? "Vitória!" : "Derrota").setColor(won ? "#7dff7d" : "#ff6b6b").setVisible(true);
       this.endButton.setVisible(true);
       this.touch.setVisible(false);
+      this.minimap.setVisible(false);
       this.shop.setOpen(false);
       this.scoreboard.setVisible(true);
       this.scoreboard.update(state, this.room.sessionId, width / 2, height / 2 + 10);
@@ -265,11 +271,15 @@ Bênção: +${bonus}% de dano por ${MONSTER.buffSeconds} s`
     this.score.setPosition(width / 2, 10);
     this.clockText.setPosition(width / 2, 38);
     this.info.setPosition(12, 10);
-    this.feed.setPosition(width - 12, 10);
     // No toque, o painel encolhe para não encostar nos botões do canto direito.
     const touchWidth = this.touch.visible ? TOUCH_CONTROLS_WIDTH : 0;
     this.panel.fitWidth(width - 24 - touchWidth);
     this.panel.setPosition(12, height - this.panel.height - 12);
+    // Minimapa embaixo à direita (ao lado do painel) ou, no toque, em cima à direita; aí o feed desce.
+    const world = { width: laneMap.width * laneMap.tilewidth, height: laneMap.height * laneMap.tileheight };
+    const mini = minimapRect({ width, height }, world, { touch: this.touch.visible, panelWidth: this.panel.width });
+    this.minimap.layout(mini);
+    this.feed.setPosition(width - 12, mini.corner === "top" ? mini.y + mini.height + 10 : 10);
     this.touch.layout(width, height);
     // Ajuda no canto superior esquerdo, embaixo da linha de informações, para não brigar com o painel.
     const leftWidth = Math.max(120, width / 2 - 190);

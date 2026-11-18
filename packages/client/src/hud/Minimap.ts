@@ -1,0 +1,171 @@
+import Phaser from "phaser";
+import { getTileLayer, laneMap, type TiledMap } from "@moba/shared";
+import type { MatchState } from "@moba/shared/schema";
+import type { CameraController } from "../camera/CameraController";
+import { sendCommand, type MatchRoom } from "../net/connection";
+import { NEUTRAL_COLOR, TEAM_COLOR, UI_FONT } from "../theme";
+import { MINIMAP_TILE_COLOR, minimapToWorld, worldToMinimap, type Rect } from "./minimapLayout";
+import { clock } from "./names";
+
+const TEXTURE = "minimap-terrain";
+/** As unidades são redesenhadas neste intervalo (ms), não a cada quadro. */
+const REDRAW_MS = 100;
+
+/** Desenha o chão do mapa uma vez, 1 px por tile (ampliado sem suavizar). */
+function buildTerrain(scene: Phaser.Scene, map: TiledMap): void {
+  if (scene.textures.exists(TEXTURE)) return;
+  const ground = getTileLayer(map, "ground");
+  const texture = scene.textures.createCanvas(TEXTURE, ground.width, ground.height);
+  if (!texture) throw new Error("Não foi possível criar a textura do minimapa");
+  const ctx = texture.getContext();
+  ground.data.forEach((tile, i) => {
+    const color = MINIMAP_TILE_COLOR[tile] ?? 0x000000;
+    ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
+    ctx.fillRect(i % ground.width, Math.floor(i / ground.width), 1, 1);
+  });
+  texture.refresh();
+  texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+}
+
+/**
+ * Minimapa do HUD: chão, torres, minions, heróis (inimigo escondido em arbusto não aparece),
+ * Ciclope (com o tempo até voltar) e o retângulo da câmera.
+ * Botão esquerdo (ou toque): leva a câmera até o ponto (arrastando, ela acompanha).
+ * Botão direito: manda o herói andar até lá.
+ */
+export class Minimap {
+  private readonly frame: Phaser.GameObjects.Graphics;
+  private readonly terrain: Phaser.GameObjects.Image;
+  private readonly units: Phaser.GameObjects.Graphics;
+  private readonly monsterTimer: Phaser.GameObjects.Text;
+  private readonly zone: Phaser.GameObjects.Zone;
+  private readonly world: { width: number; height: number };
+  private rect: Rect = { x: 0, y: 0, width: 1, height: 1 };
+  private dragging = false;
+  private nextDrawAt = 0;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly room: MatchRoom,
+    private readonly camera: CameraController,
+  ) {
+    buildTerrain(scene, laneMap);
+    this.world = { width: laneMap.width * laneMap.tilewidth, height: laneMap.height * laneMap.tileheight };
+    this.frame = scene.add.graphics();
+    this.terrain = scene.add.image(0, 0, TEXTURE).setOrigin(0);
+    this.units = scene.add.graphics();
+    this.monsterTimer = scene.add
+      .text(0, 0, "", { fontFamily: UI_FONT, fontSize: "11px", color: "#e9c8ff" })
+      .setOrigin(0.5, 0)
+      .setStroke("#000000", 3);
+
+    // A área interativa segura o clique: ele não chega ao mapa por baixo do HUD.
+    this.zone = scene.add.zone(0, 0, 1, 1).setOrigin(0).setInteractive({ useHandCursor: true });
+    this.zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (p: Phaser.Input.Pointer) => {
+      const at = minimapToWorld(p, this.rect, this.world);
+      if (p.rightButtonDown()) {
+        sendCommand(this.room, "move", at);
+        return;
+      }
+      this.dragging = true;
+      this.lookAt(at);
+    });
+    scene.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
+      if (this.dragging && p.isDown) this.lookAt(minimapToWorld(p, this.rect, this.world));
+    });
+    const stop = () => (this.dragging = false);
+    scene.input.on(Phaser.Input.Events.POINTER_UP, stop);
+    scene.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, stop);
+  }
+
+  get bounds(): Rect {
+    return this.rect;
+  }
+
+  layout(rect: Rect): void {
+    this.rect = rect;
+    this.terrain.setPosition(rect.x, rect.y).setDisplaySize(rect.width, rect.height);
+    this.zone.setPosition(rect.x, rect.y).setSize(rect.width, rect.height);
+    (this.zone.input?.hitArea as Phaser.Geom.Rectangle | undefined)?.setSize(rect.width, rect.height);
+    this.frame.clear();
+    this.frame.fillStyle(0x0b1020, 0.85).fillRect(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6);
+    this.frame.lineStyle(2, 0x3a4a6a).strokeRect(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6);
+    this.nextDrawAt = 0;
+  }
+
+  setVisible(visible: boolean): void {
+    for (const obj of [this.frame, this.terrain, this.units, this.monsterTimer, this.zone]) obj.setVisible(visible);
+  }
+
+  update(now: number): void {
+    if (now < this.nextDrawAt) return;
+    this.nextDrawAt = now + REDRAW_MS;
+    const state = this.room.state;
+    if (!state.players) return;
+    this.draw(state);
+  }
+
+  /** Leva a câmera até o ponto e para de seguir o herói (o botão "Herói" ou o Espaço voltam). */
+  private lookAt(at: { x: number; y: number }): void {
+    this.camera.follow(undefined);
+    this.camera.centerOn(at.x, at.y);
+    this.nextDrawAt = 0;
+  }
+
+  private draw(state: MatchState): void {
+    const g = this.units;
+    g.clear();
+    const at = (p: { x: number; y: number }) => worldToMinimap(p, this.rect, this.world);
+    const me = state.players.get(this.room.sessionId);
+    const myTeam = me?.team ?? "";
+    const color = (team: string) => (team === "red" ? TEAM_COLOR.red : TEAM_COLOR.blue);
+
+    state.towers.forEach((t) => {
+      if (t.dead) return;
+      const p = at(t);
+      const size = t.tier === "nexus" ? 8 : 6;
+      g.fillStyle(color(t.team)).fillRect(p.x - size / 2, p.y - size / 2, size, size);
+      g.lineStyle(1, 0x000000, 0.8).strokeRect(p.x - size / 2, p.y - size / 2, size, size);
+    });
+
+    state.minions.forEach((m) => {
+      if (m.dead) return;
+      const p = at(m);
+      g.fillStyle(color(m.team), 0.9).fillRect(p.x - 1, p.y - 1, 2, 2);
+    });
+
+    let timer = "";
+    state.monsters?.forEach((m) => {
+      const p = at(m);
+      if (m.dead) {
+        g.lineStyle(1, 0x9a8aa8, 0.9).strokeCircle(p.x, p.y, 4);
+        timer = clock(Math.max(0, m.respawnAt - state.time) + 999);
+        // Embaixo do ícone: o covil fica perto da borda de cima do mapa.
+        this.monsterTimer.setPosition(p.x, p.y + 5);
+      } else {
+        g.fillStyle(NEUTRAL_COLOR).fillCircle(p.x, p.y, 5);
+        g.lineStyle(1, 0x000000, 0.8).strokeCircle(p.x, p.y, 5);
+      }
+    });
+    this.monsterTimer.setText(timer);
+
+    // Heróis por último, por cima de tudo; o próprio herói com borda amarela.
+    state.players.forEach((h) => {
+      if (h.dead || (h.hidden && h.team !== myTeam)) return;
+      const p = at(h);
+      const mine = h.id === this.room.sessionId;
+      g.fillStyle(color(h.team), h.hidden ? 0.5 : 1).fillCircle(p.x, p.y, mine ? 5 : 4);
+      g.lineStyle(mine ? 2 : 1, mine ? 0xffe066 : 0xffffff, 0.95).strokeCircle(p.x, p.y, mine ? 5 : 4);
+    });
+
+    // O que a câmera está mostrando.
+    const view = this.camera.view;
+    const a = at({ x: view.x, y: view.y });
+    const b = at({ x: view.right, y: view.bottom });
+    const x1 = Math.max(this.rect.x, a.x);
+    const y1 = Math.max(this.rect.y, a.y);
+    const x2 = Math.min(this.rect.x + this.rect.width, b.x);
+    const y2 = Math.min(this.rect.y + this.rect.height, b.y);
+    g.lineStyle(1, 0xffffff, 0.85).strokeRect(x1, y1, x2 - x1, y2 - y1);
+  }
+}
