@@ -156,6 +156,41 @@
         letter-spacing: 6px;
         color: var(--gold);
       }
+      .format {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 12px 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .format-options {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .panel .format-options button {
+        padding: 6px 10px;
+        font-size: 14px;
+      }
+      .panel .format-options button.selected {
+        border-color: var(--gold);
+        color: var(--gold);
+        opacity: 1;
+      }
+      .team h4 span {
+        color: var(--muted);
+        font-weight: normal;
+        font-size: 13px;
+      }
+      .team li.slot {
+        color: var(--muted);
+        font-style: italic;
+      }
+      .team li .host {
+        color: var(--gold);
+      }
       .teams {
         display: grid;
         grid-template-columns: 1fr 1fr;

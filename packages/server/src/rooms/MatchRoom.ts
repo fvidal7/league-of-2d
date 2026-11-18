@@ -1,7 +1,6 @@
 import { Room, type Client } from "colyseus";
 import {
   CollisionGrid,
-  HERO_TYPES,
   LOBBY,
   MAP_WIDTH_TILES,
   ROOM_CODE_ALPHABET,
@@ -13,7 +12,6 @@ import {
   getSpawnPoint,
   isHeroType,
   laneMap,
-  type HeroType,
   type JoinOptions,
   type Team,
 } from "@moba/shared";
@@ -23,15 +21,26 @@ import {
   parseBuy,
   parseCast,
   parseSell,
+  parseLobbyFormat,
   parseLobbyHero,
   parseLobbyReady,
   parseLobbyTeam,
   parseMove,
 } from "../commands";
 import { applyDamage, isValidTarget } from "../systems/damage";
-import { addBot } from "../systems/heroBot";
 import { createHero } from "../systems/heroLifecycle";
-import { balancedTeam, canStart, setHeroType, setTeam, startMatch, type LobbyRules } from "../systems/lobby";
+import {
+  balancedTeam,
+  canStart,
+  fillWithBots,
+  hasRoom,
+  reassignHost,
+  setHeroType,
+  setTeam,
+  setTeamSizeFormat,
+  startMatch,
+  type LobbyRules,
+} from "../systems/lobby";
 import { simulate } from "../systems/simulate";
 import { buyItem, sellItem } from "../systems/shop";
 import { castSkill } from "../systems/skills";
@@ -45,16 +54,16 @@ const usedCodes = new Set<string>();
 const grid = gameGrid;
 
 /**
- * Com DEV_SOLO=1, dá para começar sozinho e a partida ganha um oponente no outro time:
- * um bot que joga (padrão) ou, com DEV_BOT=0, um boneco parado no meio do mapa.
- * DEV_BOT_HERO escolhe o herói do bot (cavaleiro, maga, arqueiro, monge ou ninja); sem ele, é sorteado.
+ * Vagas que sobram no formato da sala (ex.: 3 pessoas num 2v2) viram bots quando a partida começa.
+ * Com DEV_SOLO=1, dá para começar sozinho (os bots completam os dois times); com DEV_BOT=0,
+ * no lugar dos bots entra um boneco parado no meio do mapa.
+ * DEV_BOT_HERO fixa o herói dos bots (cavaleiro, maga, arqueiro, monge ou ninja); sem ele, é sorteado.
  */
 const DEV_SOLO = process.env.DEV_SOLO === "1";
 const DEV_BOT = process.env.DEV_BOT !== "0";
-const DEV_BOT_HERO = process.env.DEV_BOT_HERO;
+const DEV_BOT_HERO = isHeroType(process.env.DEV_BOT_HERO) ? process.env.DEV_BOT_HERO : undefined;
 const DUMMY_ID = "boneco";
-const BOT_ID = "bot";
-const RULES: LobbyRules = { devSolo: DEV_SOLO, ignoreIds: new Set([DUMMY_ID, BOT_ID]) };
+const RULES: LobbyRules = { devSolo: DEV_SOLO, ignoreIds: new Set([DUMMY_ID]) };
 
 function generateRoomCode(): string {
   for (;;) {
@@ -89,9 +98,11 @@ export class MatchRoom extends Room<{ state: MatchState }> {
 
   override onJoin(client: Client, options?: Partial<JoinOptions>): void {
     if (this.state.phase !== "lobby") throw new Error("A partida já começou");
+    if (!hasRoom(this.state, RULES)) throw new Error("A sala está cheia (full)");
     const name = sanitizeName(options?.name) || `Jogador ${this.clients.length}`;
     const hero = createHero(client.sessionId, name, balancedTeam(this.state, RULES), "cavaleiro", 0, 0);
     this.state.players.set(client.sessionId, hero);
+    if (!this.state.hostId) this.state.hostId = client.sessionId;
     console.log(`[sala ${this.roomId}] ${name} entrou (${client.sessionId}, time ${hero.team})`);
   }
 
@@ -124,6 +135,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     this.world.heroes.delete(client.sessionId);
     this.world.dashes.delete(client.sessionId);
     console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} saiu`);
+    reassignHost(this.state, RULES);
     // Quem saiu podia ser o único que faltava ficar pronto.
     this.tryStart();
   }
@@ -143,6 +155,11 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       const cmd = parseLobbyHero(msg);
       const hero = this.lobbyHero(client);
       if (cmd && hero) setHeroType(hero, cmd.heroType);
+    });
+    this.onMessage("lobby:format", (client, msg: unknown) => {
+      const cmd = parseLobbyFormat(msg);
+      const hero = this.lobbyHero(client);
+      if (cmd && hero) setTeamSizeFormat(this.state, hero, cmd.teamSize, RULES);
     });
     this.onMessage("lobby:ready", (client, msg: unknown) => {
       const cmd = parseLobbyReady(msg);
@@ -217,8 +234,10 @@ export class MatchRoom extends Room<{ state: MatchState }> {
 
   private tryStart(): void {
     if (!canStart(this.state, RULES)) return;
+    const dummy = DEV_SOLO && !DEV_BOT;
+    if (!dummy) this.addBots();
     startMatch(this.world);
-    if (DEV_SOLO) this.addSoloOpponent();
+    if (dummy) this.addDummy();
     // Partida em andamento: ninguém novo entra (quem caiu ainda pode reconectar).
     void this.lock();
     console.log(`[sala ${this.roomId}] partida começou com ${this.state.players.size} herói(s)`);
@@ -257,21 +276,21 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     return hero;
   }
 
-  /** Oponente do modo solo, no time com menos jogadores (o outro time, quando se joga sozinho). */
-  private addSoloOpponent(): void {
+  /** DEV_SOLO com DEV_BOT=0: um boneco parado na ponte, no meio do mapa, fora do alcance das torres. */
+  private addDummy(): void {
     const team: Team = balancedTeam(this.state, RULES);
-    if (DEV_BOT) {
-      const heroType: HeroType = isHeroType(DEV_BOT_HERO)
-        ? DEV_BOT_HERO
-        : HERO_TYPES[Math.floor(Math.random() * HERO_TYPES.length)]!;
-      addBot(this.world, BOT_ID, "Bot", team, heroType);
-      console.log(`[sala ${this.roomId}] bot ${heroType} no time ${team === "blue" ? "azul" : "vermelho"}`);
-      return;
-    }
-    // Parado na ponte, no meio do mapa, fora do alcance das torres dos dois times.
     const spawn = getSpawnPoint(laneMap, team);
     const dummy = createHero(DUMMY_ID, "Boneco", team, "cavaleiro", (MAP_WIDTH_TILES / 2) * TILE_SIZE, spawn.y);
     this.state.players.set(DUMMY_ID, dummy);
+  }
+
+  /** Vagas vazias do formato da sala viram bots. */
+  private addBots(): void {
+    const bots = fillWithBots(this.world, RULES, DEV_BOT_HERO);
+    if (bots.length > 0) {
+      const list = bots.map((b) => `${b.heroType} (${b.team === "blue" ? "azul" : "vermelho"})`).join(", ");
+      console.log(`[sala ${this.roomId}] bots: ${list}`);
+    }
   }
 }
 

@@ -92,6 +92,8 @@ export const MatchState = schema(
     minions: t.map(Minion),
     towers: t.map(Tower),
     projectiles: t.map(Projectile),
+    teamSize: t.uint8().default(2), // formato da sala: jogadores por time (LOBBY.defaultTeamSize)
+    hostId: t.string().default(""), // sessionId de quem manda na sala (muda o formato)
   },
   "MatchState",
 );

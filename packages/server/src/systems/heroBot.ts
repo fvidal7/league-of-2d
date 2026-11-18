@@ -1,4 +1,5 @@
-// Bot de desenvolvimento: um herói controlado pelo servidor, para testar sozinho (DEV_SOLO).
+// Bot: herói controlado pelo servidor. Ocupa as vagas vazias do formato da sala (ex.: o 4º lugar
+// de um 2v2) e serve para testar sozinho (DEV_SOLO).
 // Ele usa as mesmas ações de um jogador (andar, atacar, Q/W/R, loja) e decide a cada BOT.thinkMs,
 // nesta ordem de prioridade:
 //   1. recuar  — vida muito baixa (vai para a base até recuperar um pouco), debaixo da torre

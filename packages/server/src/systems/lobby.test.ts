@@ -4,16 +4,29 @@ import { MatchState } from "@moba/shared/schema";
 import { createWorld } from "../world";
 import { gameGrid } from "../grid";
 import { createHero } from "./heroLifecycle";
-import { balancedTeam, canStart, setHeroType, setTeam, startMatch, type LobbyRules } from "./lobby";
+import {
+  balancedTeam,
+  canStart,
+  fillWithBots,
+  hasRoom,
+  reassignHost,
+  setHeroType,
+  setTeam,
+  setTeamSizeFormat,
+  startMatch,
+  type LobbyRules,
+} from "./lobby";
 
 const RULES: LobbyRules = { devSolo: false, ignoreIds: new Set(["boneco"]) };
 const grid = gameGrid;
 
-function lobby() {
+function lobby(teamSize: number = LOBBY.defaultTeamSize) {
   const state = new MatchState(); // nasce em "lobby"
+  state.teamSize = teamSize;
   const join = (id: string) => {
     const hero = createHero(id, id, balancedTeam(state, RULES), "cavaleiro", 0, 0);
     state.players.set(id, hero);
+    if (!state.hostId) state.hostId = id;
     return hero;
   };
   return { state, join };
@@ -25,8 +38,17 @@ describe("lobby", () => {
     expect([join("a").team, join("b").team, join("c").team, join("d").team]).toEqual(["blue", "red", "blue", "red"]);
   });
 
-  it("trocar de time respeita o limite e desmarca o pronto", () => {
+  it("a sala nasce 2v2 e só cabe o dobro do formato", () => {
     const { state, join } = lobby();
+    expect(state.teamSize).toBe(2);
+    for (const id of ["a", "b", "c"]) join(id);
+    expect(hasRoom(state, RULES)).toBe(true);
+    join("d");
+    expect(hasRoom(state, RULES)).toBe(false);
+  });
+
+  it("trocar de time respeita o limite do formato e desmarca o pronto", () => {
+    const { state, join } = lobby(LOBBY.maxPerTeam);
     const players = Array.from({ length: LOBBY.maxPerTeam * 2 }, (_, i) => join(`p${i}`));
     const blue = players.find((p) => p.team === "blue")!;
     blue.ready = true;
@@ -39,6 +61,69 @@ describe("lobby", () => {
     x.ready = true;
     expect(setTeam(s2, x, "red", RULES)).toBe(true);
     expect(x.ready).toBe(false);
+  });
+
+  it("time cheio no 2v2 não aceita mais ninguém", () => {
+    const { state, join } = lobby(2);
+    join("a");
+    join("b");
+    const c = join("c"); // azul: a, c
+    join("d"); // vermelho: b, d
+    state.players.delete("d");
+    expect(setTeam(state, c, "red", RULES)).toBe(true); // vermelho tinha 1
+    const a = state.players.get("a")!;
+    expect(setTeam(state, a, "red", RULES)).toBe(false); // vermelho agora tem 2
+  });
+
+  it("só o dono muda o formato, sem deixar time acima do limite, e todos perdem o pronto", () => {
+    const { state, join } = lobby(3);
+    const a = join("a");
+    const b = join("b");
+    join("c");
+    join("e"); // azul: a, c — vermelho: b, e
+    b.ready = true;
+    expect(setTeamSizeFormat(state, b, 4, RULES)).toBe(false); // b não é o dono
+    expect(setTeamSizeFormat(state, a, 1, RULES)).toBe(false); // cada time já tem 2
+    expect(setTeamSizeFormat(state, a, 6, RULES)).toBe(false); // acima de 5v5
+    expect(setTeamSizeFormat(state, a, 2, RULES)).toBe(true);
+    expect(state.teamSize).toBe(2);
+    expect(b.ready).toBe(false);
+  });
+
+  it("se o dono sai, outro jogador vira dono", () => {
+    const { state, join } = lobby();
+    join("a");
+    join("b");
+    state.players.delete("a");
+    reassignHost(state, RULES);
+    expect(state.hostId).toBe("b");
+    state.players.delete("b");
+    reassignHost(state, RULES);
+    expect(state.hostId).toBe("");
+  });
+
+  it("bots completam os times até o formato, com heróis diferentes dos aliados", () => {
+    const { state, join } = lobby(2);
+    const a = join("a"); // azul
+    join("b"); // vermelho
+    join("c"); // azul
+    setHeroType(a, "maga");
+    const world = createWorld(state, grid);
+    const bots = fillWithBots(world, RULES);
+    expect(bots).toHaveLength(1);
+    expect(bots[0]!.team).toBe("red");
+    expect(bots[0]!.heroType).not.toBe("cavaleiro"); // b já é cavaleiro
+    expect(world.bots.has(bots[0]!.id)).toBe(true);
+    expect([...state.players.values()].filter((h) => h.team === "red")).toHaveLength(2);
+    expect(fillWithBots(world, RULES)).toHaveLength(0); // já está cheio
+
+    const { state: s2, join: j2 } = lobby(3);
+    j2("x");
+    const w2 = createWorld(s2, grid);
+    const all = fillWithBots(w2, RULES, "ninja");
+    expect(all).toHaveLength(5);
+    expect(all.every((h) => h.heroType === "ninja")).toBe(true);
+    expect(new Set(all.map((h) => h.id)).size).toBe(5);
   });
 
   it("trocar de herói atualiza HP e mana e desmarca o pronto", () => {

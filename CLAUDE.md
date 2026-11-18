@@ -94,6 +94,8 @@ MatchState
   minions: MapSchema<Minion>
   towers:  MapSchema<Tower>
   projectiles: MapSchema<Projectile>
+  teamSize: number                   // formato da sala: 1 (1v1) a 5 (5v5), padrão 2
+  hostId: string                     // sessionId do dono da sala (muda o formato)
 
 Unit (base): id, team, x, y, hp, maxHp, dead
 Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, gold,
@@ -205,12 +207,14 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 
 ## Lobby
 - Tela inicial: campo de nome + botões **Criar sala** / **Entrar com código**.
-- Sala com código curto (ex.: `K7QF`), escolha de time e herói e botão "Pronto".
-- A partida começa quando todos marcam pronto (mínimo 2 jogadores, 1 por time). Times podem ficar desbalanceados no MVP.
+- Sala com código curto (ex.: `K7QF`), escolha de formato, time e herói e botão "Pronto".
+- **Formato:** a sala nasce **2v2**; o dono (quem criou, marcado com ★; se ele sair, passa para outro) escolhe de 1v1 a 5v5 (`lobby:format { teamSize }`). Cada time aceita no máximo esse número e a sala recusa quem entrar além de `2 × formato`. Mudar o formato desmarca o "Pronto" de todos e não pode deixar um time acima do limite.
+- A partida começa quando todos marcam pronto (mínimo 2 jogadores, 1 por time). **As vagas que sobrarem viram bots** (`fillWithBots` em `server/src/systems/lobby.ts`, mesma IA de `heroBot.ts`), cada um com um herói que ninguém do time dele escolheu. Ex.: 3 amigos num 2v2 → 2 contra 1 + bot.
 - Link para compartilhar: `?sala=K7QF` já abre o menu com o código preenchido.
 - Trocar de time ou de herói desmarca o "Pronto". Depois que a partida começa, a sala é trancada (só quem caiu pode voltar).
 - Reconexão: se a conexão cair, o SDK tenta voltar sozinho; se a página for recarregada, o token salvo em `sessionStorage` leva de volta à mesma sala. O herói espera 20 s parado e depois sai da partida.
-- **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), dá para começar com 1 jogador e entra um **bot** no outro time (`server/src/systems/heroBot.ts`): acompanha a onda, farma, briga, usa Q/W/R, empurra torre, recua quando está machucado e compra itens na base ou morto. `DEV_BOT_HERO` escolhe o herói dele (padrão: sorteado); `DEV_BOT=0` troca o bot por um boneco parado. Os limites de decisão ficam em `BOT` no `balance.ts`. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador.
+- **Bots** (`server/src/systems/heroBot.ts`): acompanham a onda, farmam, brigam, usam Q/W/R, empurram torre, recuam quando estão machucados e compram itens na base ou mortos.
+- **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), dá para começar com 1 jogador; os bots completam os dois times no formato da sala. `DEV_BOT_HERO` fixa o herói de todos os bots (padrão: sorteado); `DEV_BOT=0` troca os bots por um boneco parado. Os limites de decisão ficam em `BOT` no `balance.ts`. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador.
 
 ---
 

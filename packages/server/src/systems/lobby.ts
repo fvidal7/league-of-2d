@@ -1,8 +1,9 @@
-// Lobby: times, escolha de herói, pronto e início da partida.
+// Lobby: formato da sala (1v1 a 5v5), times, escolha de herói, pronto e início da partida.
 
-import { LOBBY, WAVE, getSpawnPoint, laneMap, type HeroType, type Team } from "@moba/shared";
+import { HERO_TYPES, LOBBY, WAVE, getSpawnPoint, laneMap, type HeroType, type Team } from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
 import type { World } from "../world";
+import { addBot } from "./heroBot";
 import { applyHeroStats } from "./heroStats";
 
 /** Deslocamento de cada herói do time em relação ao ponto de spawn (até 5 por time). */
@@ -34,10 +35,15 @@ export function balancedTeam(state: MatchState, rules: LobbyRules): Team {
   return teamSize(state, "blue", rules) <= teamSize(state, "red", rules) ? "blue" : "red";
 }
 
+/** Ainda cabe mais um jogador na sala, pelo formato escolhido. */
+export function hasRoom(state: MatchState, rules: LobbyRules): boolean {
+  return players(state, rules).length < state.teamSize * 2;
+}
+
 /** Troca de time se houver vaga. Trocar desmarca o "pronto". */
 export function setTeam(state: MatchState, hero: Hero, team: Team, rules: LobbyRules): boolean {
   if (hero.team === team) return true;
-  if (teamSize(state, team, rules) >= LOBBY.maxPerTeam) return false;
+  if (teamSize(state, team, rules) >= state.teamSize) return false;
   hero.team = team;
   hero.ready = false;
   return true;
@@ -49,6 +55,50 @@ export function setHeroType(hero: Hero, heroType: HeroType): void {
   hero.heroType = heroType;
   hero.ready = false;
   applyHeroStats(hero, true);
+}
+
+/**
+ * Muda o formato da sala (jogadores por time). Só o dono, e só se nenhum time já tiver mais
+ * gente que o novo formato. Mudar desmarca o "pronto" de todos.
+ */
+export function setTeamSizeFormat(state: MatchState, hero: Hero, size: number, rules: LobbyRules): boolean {
+  if (state.phase !== "lobby" || hero.id !== state.hostId) return false;
+  if (!Number.isInteger(size) || size < 1 || size > LOBBY.maxPerTeam) return false;
+  if (size === state.teamSize) return true;
+  if (teamSize(state, "blue", rules) > size || teamSize(state, "red", rules) > size) return false;
+  state.teamSize = size;
+  players(state, rules).forEach((h) => (h.ready = false));
+  return true;
+}
+
+/** Passa o comando da sala para outro jogador quando o dono sai (vazio se não sobrou ninguém). */
+export function reassignHost(state: MatchState, rules: LobbyRules): void {
+  if (state.players.has(state.hostId)) return;
+  state.hostId = players(state, rules)[0]?.id ?? "";
+}
+
+/**
+ * Completa os dois times até o formato da sala com bots. Cada bot pega, se der, um herói que
+ * ninguém do time dele escolheu. `forcedHero` (DEV_BOT_HERO) vale para todos. Devolve os bots criados.
+ */
+export function fillWithBots(world: World, rules: LobbyRules, forcedHero?: HeroType, rng = Math.random): Hero[] {
+  const { state } = world;
+  const created: Hero[] = [];
+  let n = 0;
+  for (const team of ["blue", "red"] as const) {
+    const missing = state.teamSize - teamSize(state, team, rules);
+    for (let i = 0; i < missing; i++) {
+      const taken = new Set([...state.players.values()].filter((h) => h.team === team).map((h) => h.heroType));
+      const free = HERO_TYPES.filter((t) => !taken.has(t));
+      const pool = free.length > 0 ? free : HERO_TYPES;
+      const heroType = forcedHero ?? pool[Math.floor(rng() * pool.length)]!;
+      let id: string;
+      do id = `bot${++n}`;
+      while (state.players.has(id));
+      created.push(addBot(world, id, `Bot ${n}`, team, heroType));
+    }
+  }
+  return created;
 }
 
 /** Todos prontos, gente suficiente e (fora do modo solo) pelo menos um em cada time. */

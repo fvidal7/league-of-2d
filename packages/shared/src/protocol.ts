@@ -17,7 +17,10 @@ export function isTeam(v: unknown): v is Team {
 
 /** Regras do lobby. */
 export const LOBBY = {
+  /** Maior formato possível (5v5). O formato da sala (`MatchState.teamSize`) vai de 1 a isto. */
   maxPerTeam: 5,
+  /** Formato com que a sala nasce (2 = 2v2). Quem criou a sala pode mudar no lobby. */
+  defaultTeamSize: 2,
   /** Mínimo para começar (o modo DEV_SOLO permite 1). Também precisa de 1 por time. */
   minPlayers: 2,
   /** Quanto tempo (s) o herói espera o jogador voltar depois de cair a conexão. */
@@ -73,6 +76,8 @@ export interface Commands {
   "lobby:team": { team: Team };
   "lobby:hero": { heroType: string };
   "lobby:ready": { ready: boolean };
+  /** Só o dono da sala: muda o formato (1 = 1v1 ... 5 = 5v5). */
+  "lobby:format": { teamSize: number };
 }
 
 export type CommandName = keyof Commands;

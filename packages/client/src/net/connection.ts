@@ -78,7 +78,7 @@ export function describeJoinError(err: unknown): string {
   const text = err instanceof Error ? err.message : String(err);
   if (/locked|already started|já começou/i.test(text)) return "Essa partida já começou.";
   if (/not found|no rooms|invalid/i.test(text)) return "Sala não encontrada. Confira o código.";
-  if (/full|maxClients/i.test(text)) return "A sala está cheia.";
+  if (/full|cheia|maxClients/i.test(text)) return "A sala está cheia.";
   if (/fetch|network|ECONNREFUSED/i.test(text)) return "Servidor fora do ar. Ele está rodando?";
   return `Não foi possível entrar: ${text}`;
 }

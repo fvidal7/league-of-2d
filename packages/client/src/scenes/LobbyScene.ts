@@ -17,6 +17,8 @@ import { sfx } from "../audio/sfx";
 import { $, copyText, escapeHtml, mountHtml } from "../ui/dom";
 
 const TEAM_LABEL: Record<Team, string> = { blue: "Azul", red: "Vermelho" };
+/** Formatos que dá para escolher: 1v1 até 5v5. */
+const FORMATS = Array.from({ length: LOBBY.maxPerTeam }, (_, i) => i + 1);
 
 /** Textos da tela de escolha: função e descrição das habilidades de cada herói. */
 const HERO_INFO: Record<HeroType, { role: string } & Record<SkillSlot, string>> = {
@@ -89,9 +91,13 @@ export class LobbyScene extends Phaser.Scene {
           <div>Sala <span class="code-value">${escapeHtml(room.roomId)}</span></div>
           <button data-copy>Copiar link</button>
         </div>
+        <div class="format">
+          <span>Formato</span>
+          <div class="format-options">${FORMATS.map((n) => `<button data-format="${n}">${n}v${n}</button>`).join("")}</div>
+        </div>
         <div class="teams">
-          <div class="team blue"><h4>${TEAM_LABEL.blue}</h4><ul data-list="blue"></ul><button data-team="blue">Entrar no azul</button></div>
-          <div class="team red"><h4>${TEAM_LABEL.red}</h4><ul data-list="red"></ul><button data-team="red">Entrar no vermelho</button></div>
+          <div class="team blue"><h4>${TEAM_LABEL.blue} <span data-count="blue"></span></h4><ul data-list="blue"></ul><button data-team="blue">Entrar no azul</button></div>
+          <div class="team red"><h4>${TEAM_LABEL.red} <span data-count="red"></span></h4><ul data-list="red"></ul><button data-team="red">Entrar no vermelho</button></div>
         </div>
         <h3>Escolha seu herói</h3>
         <div class="heroes">${HERO_TYPES.map(heroCard).join("")}</div>
@@ -114,6 +120,12 @@ export class LobbyScene extends Phaser.Scene {
       btn.addEventListener("click", () => {
         sfx.play("click");
         sendCommand(room, "lobby:team", { team: btn.dataset.team as Team });
+      }),
+    );
+    root.querySelectorAll<HTMLButtonElement>("[data-format]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        sfx.play("click");
+        sendCommand(room, "lobby:format", { teamSize: Number(btn.dataset.format) });
       }),
     );
     root.querySelectorAll<HTMLButtonElement>("[data-hero]").forEach((btn) =>
@@ -158,6 +170,8 @@ export class LobbyScene extends Phaser.Scene {
     const myId = this.room.sessionId;
     const me = state.players.get(myId);
     const count: Record<Team, number> = { blue: 0, red: 0 };
+    const size = state.teamSize;
+    const isHost = state.hostId === myId;
 
     for (const team of ["blue", "red"] as const) {
       const items: string[] = [];
@@ -171,16 +185,27 @@ export class LobbyScene extends Phaser.Scene {
           : hero.ready
             ? `<span class="ok">✔ pronto</span>`
             : `<span class="off">escolhendo</span>`;
+        const host = hero.id === state.hostId ? ` <span class="host" title="Dono da sala">★</span>` : "";
         items.push(
-          `<li>${hero.id === myId ? `<span class="me">${name} (você)</span>` : name} — ${heroName} ${status}</li>`,
+          `<li>${hero.id === myId ? `<span class="me">${name} (você)</span>` : name}${host} — ${heroName} ${status}</li>`,
         );
       });
-      $(root, `[data-list="${team}"]`).innerHTML = items.join("") || `<li class="off">ninguém ainda</li>`;
+      // Vagas que ninguém ocupou viram bots quando a partida começar.
+      for (let i = count[team]; i < size; i++) items.push(`<li class="slot">vaga livre · bot</li>`);
+      $(root, `[data-list="${team}"]`).innerHTML = items.join("");
+      $(root, `[data-count="${team}"]`).textContent = `${count[team]}/${size}`;
     }
+
+    root.querySelectorAll<HTMLButtonElement>("[data-format]").forEach((btn) => {
+      const n = Number(btn.dataset.format);
+      btn.classList.toggle("selected", n === size);
+      // Só o dono muda, e não dá para encolher abaixo de quem já está num time.
+      btn.disabled = !isHost || n < Math.max(count.blue, count.red);
+    });
 
     root.querySelectorAll<HTMLButtonElement>("[data-team]").forEach((btn) => {
       const team = btn.dataset.team as Team;
-      btn.disabled = !me || me.team === team || count[team] >= LOBBY.maxPerTeam;
+      btn.disabled = !me || me.team === team || count[team] >= size;
     });
     root.querySelectorAll<HTMLButtonElement>("[data-hero]").forEach((btn) => {
       btn.classList.toggle("selected", btn.dataset.hero === me?.heroType);
@@ -193,12 +218,15 @@ export class LobbyScene extends Phaser.Scene {
 
     const total = count.blue + count.red;
     const waiting = [...state.players.values()].filter((h) => !h.ready).length;
+    const free = size * 2 - total;
     let hint = "A partida começa quando todos estiverem prontos.";
+    if (free > 0) hint += ` As ${free} vaga(s) livre(s) viram bots.`;
     if (count.blue === 0 || count.red === 0) hint = "Precisa de pelo menos 1 jogador em cada time.";
     if (total < LOBBY.minPlayers) hint = "Mande o código para seus amigos: precisa de pelo menos 2 jogadores.";
     if (total >= LOBBY.minPlayers && count.blue > 0 && count.red > 0 && waiting > 0) {
       hint = `Esperando ${waiting} jogador(es) ficar(em) pronto(s).`;
     }
+    if (!isHost) hint += " Só o dono da sala (★) muda o formato.";
     $(root, "[data-hint]").textContent = hint;
   }
 }
