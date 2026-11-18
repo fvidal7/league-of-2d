@@ -35,12 +35,19 @@ export type SkillEffect =
   | "geada" // área de gelo da Maga
   | "meteoroAviso" // marca no chão onde o meteoro vai cair
   | "meteoro" // queda do meteoro
-  | "cacador"; // Flecha do caçador acertou um herói
+  | "cacador" // Flecha do caçador acertou um herói
+  | "palma" // Palma curativa do Monge (área no ponto)
+  | "bencao" // Bênção do Monge (em volta dele; radius = alcance)
+  | "santuario" // Santuário do Monge começou (fica no chão SKILLS.santuarioSeconds)
+  | "fumaca" // Bomba de fumaça do Ninja (x, y = onde ele aparece)
+  | "marca"; // Marca da morte: o Ninja apareceu atrás do alvo (x, y = alvo)
 
 /** Eventos que o servidor manda para todos (efeitos visuais; o estado continua no schema). */
 export interface ServerEvents {
   /** Uma unidade levou dano. */
   hit: { targetId: string; sourceId: string; amount: number };
+  /** Herói recuperou HP por habilidade (mostrado como "+N" verde). */
+  heal: { targetId: string; sourceId: string; amount: number };
   /** Um herói ganhou ouro por last hit, abate ou torre (mostrado como "+20" no lugar). */
   reward: { heroId: string; gold: number; x: number; y: number };
   /** Efeito visual de habilidade (explosão, investida, aviso do meteoro...). */

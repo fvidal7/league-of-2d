@@ -197,6 +197,10 @@ export const BOT = {
   kiteDistance: 140,
   /** Distância máxima em que o Arqueiro arrisca a Flecha do caçador. */
   hunterArrowRange: 900,
+  /** Monge cura a si mesmo com a Palma abaixo desta fração de HP. */
+  healBelowHp: 0.6,
+  /** Ninja usa a Marca da morte quando o alvo está abaixo desta fração de HP. */
+  markBelowHp: 0.6,
 } as const;
 
 export const RESPAWN = {
@@ -211,9 +215,9 @@ export const REGEN = {
   baseHpFractionPerSecond: 0.08,
 } as const;
 
-export type HeroType = "cavaleiro" | "maga" | "arqueiro";
+export type HeroType = "cavaleiro" | "maga" | "arqueiro" | "monge" | "ninja";
 
-export const HERO_TYPES: readonly HeroType[] = ["cavaleiro", "maga", "arqueiro"];
+export const HERO_TYPES: readonly HeroType[] = ["cavaleiro", "maga", "arqueiro", "monge", "ninja"];
 
 export function isHeroType(v: unknown): v is HeroType {
   return typeof v === "string" && (HERO_TYPES as readonly string[]).includes(v);
@@ -222,7 +226,11 @@ export function isHeroType(v: unknown): v is HeroType {
 export interface SkillStats {
   cooldownSeconds: number;
   manaCost: number;
-  /** Dano no nível 1 (o Escudo usa como quantidade absorvida; o Passo ágil não causa dano). */
+  /**
+   * Dano no nível 1. Algumas usam como outra coisa: Escudo e Bênção, quantidade absorvida;
+   * Palma curativa, cura; Santuário, cura por segundo; Bomba de fumaça, dano extra do próximo ataque.
+   * O Passo ágil não causa dano.
+   */
   damage: number;
 }
 
@@ -280,6 +288,34 @@ export const HEROES: Record<HeroType, HeroStats> = {
       R: { cooldownSeconds: 45, manaCost: 100, damage: 250 }, // Flecha do caçador: atordoa
     },
   },
+  monge: {
+    displayName: "Monge",
+    hp: 520,
+    mana: 350,
+    damage: 30,
+    attacksPerSecond: 0.9,
+    range: 170,
+    speed: 135,
+    skills: {
+      Q: { cooldownSeconds: 7, manaCost: 60, damage: 100 }, // Palma curativa: cura aliados e fere inimigos na área
+      W: { cooldownSeconds: 14, manaCost: 70, damage: 100 }, // Bênção: escudo nele e nos aliados próximos
+      R: { cooldownSeconds: 45, manaCost: 120, damage: 50 }, // Santuário: área que cura por segundo e deixa lento
+    },
+  },
+  ninja: {
+    displayName: "Ninja sombrio",
+    hp: 500,
+    mana: 250,
+    damage: 50,
+    attacksPerSecond: 1.1,
+    range: 50,
+    speed: 150,
+    skills: {
+      Q: { cooldownSeconds: 6, manaCost: 50, damage: 90 }, // Shuriken: para no primeiro inimigo
+      W: { cooldownSeconds: 12, manaCost: 50, damage: 60 }, // Bomba de fumaça: teleporte + próximo ataque mais forte
+      R: { cooldownSeconds: 50, manaCost: 100, damage: 150 }, // Marca da morte: aparece atrás do herói alvo
+    },
+  },
 };
 
 export const SKILLS = {
@@ -321,4 +357,36 @@ export const SKILLS = {
   cacadorSpeed: 1400,
   cacadorWidth: 20,
   cacadorStunSeconds: 1,
+
+  /** Monge Q: área no ponto que cura heróis aliados (ele incluso) e fere inimigos. */
+  palmaCastRange: 450,
+  palmaRadius: 90,
+  /** Dano nos inimigos como fração da cura. */
+  palmaDamageFraction: 0.6,
+  /** Monge W: escudo nele e nos heróis aliados até esta distância (quantidade em HEROES.monge.skills.W.damage). */
+  bencaoRadius: 250,
+  bencaoSeconds: 3,
+  /** Monge R: área no chão que, a cada pulso, cura aliados e deixa inimigos lentos. */
+  santuarioCastRange: 500,
+  santuarioRadius: 170,
+  santuarioSeconds: 4,
+  santuarioPulseMs: 500,
+  /** Lentidão de cada pulso (renovada enquanto o inimigo estiver dentro). */
+  santuarioSlowSeconds: 0.7,
+
+  /** Ninja Q: shuriken em linha reta que para no primeiro inimigo (herói ou minion). */
+  shurikenLength: 550,
+  shurikenSpeed: 1100,
+  shurikenWidth: 14,
+  /** Ninja W: teleporte até o ponto (no máximo esta distância; para em obstáculo). */
+  fumacaDistance: 220,
+  /** Por quanto tempo o próximo ataque básico fica mais forte depois da fumaça. */
+  fumacaEmpowerSeconds: 3,
+  /** Ninja R: herói inimigo mais perto do ponto mirado (até `marcaSearchRadius` dele), a até `marcaCastRange` do Ninja. */
+  marcaCastRange: 450,
+  marcaSearchRadius: 150,
+  /** Dano extra: esta fração do HP que falta ao alvo. */
+  marcaMissingHpFraction: 0.25,
+  /** Distância atrás do alvo onde o Ninja aparece. */
+  marcaBehind: 36,
 } as const;

@@ -21,7 +21,10 @@ export type SoundName =
   | "towerDown"
   | "error"
   | "victory"
-  | "defeat";
+  | "defeat"
+  | "heal"
+  | "magic"
+  | "smoke";
 
 /** Volume de cada som (0 a 1) antes do volume geral. Golpes repetidos ficam mais baixos. */
 const VOLUME: Record<SoundName, number> = {
@@ -43,6 +46,9 @@ const VOLUME: Record<SoundName, number> = {
   error: 0.5,
   victory: 0.9,
   defeat: 0.9,
+  heal: 0.6,
+  magic: 0.7,
+  smoke: 0.7,
 };
 
 export const SOUND_NAMES = Object.keys(VOLUME) as SoundName[];
@@ -55,7 +61,7 @@ export function soundKey(name: SoundName): string {
 const MUTE_KEY = "moba:mudo";
 const MASTER_VOLUME = 0.6;
 /** Intervalo mínimo entre dois sons iguais, para não virar barulho com muitos golpes ao mesmo tempo. */
-const MIN_GAP_MS: Partial<Record<SoundName, number>> = { hit: 60, hurt: 90, shoot: 60, tower: 120, gold: 50 };
+const MIN_GAP_MS: Partial<Record<SoundName, number>> = { hit: 60, hurt: 90, shoot: 60, tower: 120, gold: 50, heal: 400 };
 
 class Sfx {
   private manager?: Phaser.Sound.BaseSoundManager;

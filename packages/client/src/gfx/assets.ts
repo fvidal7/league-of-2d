@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import type { HeroType } from "@moba/shared";
 import { SOUND_NAMES, soundKey } from "../audio/sfx";
 
 // Sprites do Ninja Adventure Asset Pack (CC0), em public/assets/ninja.
@@ -18,6 +19,8 @@ export const CHARACTER_KEYS = {
   cavaleiro: "hero-cavaleiro",
   maga: "hero-maga",
   arqueiro: "hero-arqueiro",
+  monge: "hero-monge",
+  ninja: "hero-ninja",
   melee_blue: "minion-melee-blue",
   melee_red: "minion-melee-red",
   ranged_blue: "minion-ranged-blue",
@@ -28,6 +31,8 @@ const CHARACTER_FILES: Record<string, string> = {
   [CHARACTER_KEYS.cavaleiro]: "heroes/cavaleiro.png",
   [CHARACTER_KEYS.maga]: "heroes/maga.png",
   [CHARACTER_KEYS.arqueiro]: "heroes/arqueiro.png",
+  [CHARACTER_KEYS.monge]: "heroes/monge.png",
+  [CHARACTER_KEYS.ninja]: "heroes/ninja.png",
   [CHARACTER_KEYS.melee_blue]: "minions/melee_blue.png",
   [CHARACTER_KEYS.melee_red]: "minions/melee_red.png",
   [CHARACTER_KEYS.ranged_blue]: "minions/ranged_blue.png",
@@ -36,7 +41,7 @@ const CHARACTER_FILES: Record<string, string> = {
 
 /** Textura do personagem de um herói (cai no cavaleiro se o tipo for desconhecido). */
 export function heroTexture(heroType: string): string {
-  return CHARACTER_KEYS[heroType as "cavaleiro" | "maga" | "arqueiro"] ?? CHARACTER_KEYS.cavaleiro;
+  return CHARACTER_KEYS[heroType as HeroType] ?? CHARACTER_KEYS.cavaleiro;
 }
 
 export function minionTexture(kind: string, team: string): string {
@@ -52,6 +57,8 @@ const FACE_FILES: Record<string, string> = {
   cavaleiro: "heroes/cavaleiro_face.png",
   maga: "heroes/maga_face.png",
   arqueiro: "heroes/arqueiro_face.png",
+  monge: "heroes/monge_face.png",
+  ninja: "heroes/ninja_face.png",
 };
 
 export function idleFrame(dir: Direction): number {
@@ -82,6 +89,7 @@ export const FX = {
   energyball: "fx-energyball",
   canonball: "fx-canonball",
   arrow: "fx-arrow",
+  shuriken: "fx-shuriken",
   explosion: "fx-explosion",
   smoke: "fx-smoke",
 } as const;
@@ -93,6 +101,7 @@ const FX_SHEETS: { key: string; file: string; w: number; h: number; fps: number;
   { key: FX.fireball, file: "fx/fireball.png", w: 16, h: 16, fps: 12, repeat: -1 },
   { key: FX.energyball, file: "fx/energyball.png", w: 16, h: 16, fps: 12, repeat: -1 },
   { key: FX.canonball, file: "fx/canonball.png", w: 16, h: 16, fps: 12, repeat: -1 },
+  { key: FX.shuriken, file: "fx/shuriken.png", w: 16, h: 16, fps: 16, repeat: -1 },
   { key: FX.explosion, file: "fx/explosion.png", w: 40, h: 40, fps: 20, repeat: 0 },
   { key: FX.smoke, file: "fx/smoke.png", w: 32, h: 32, fps: 16, repeat: 0 },
 ];

@@ -1,7 +1,7 @@
 // Dano e alvos válidos, para qualquer unidade (herói, minion, torre).
 
 import { isTowerInvulnerable } from "@moba/shared";
-import type { MatchState, Unit } from "@moba/shared/schema";
+import type { Hero, MatchState, Unit } from "@moba/shared/schema";
 import { isHero, isMinion, isTower, type World } from "../world";
 import { killHero } from "./heroLifecycle";
 import { killMinion } from "./minionLifecycle";
@@ -43,4 +43,14 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   if (isHero(state, target)) killHero(world, target, sourceId);
   else if (isTower(state, target)) destroyTower(world, target);
   else if (isMinion(state, target)) killMinion(world, target, sourceId);
+}
+
+/** Cura um herói vivo até o HP máximo. Devolve quanto curou de fato (0 = nada, sem evento). */
+export function healHero(world: World, hero: Hero, amount: number, sourceId: string): number {
+  if (hero.dead || world.state.phase !== "playing") return 0;
+  const healed = Math.min(hero.maxHp - hero.hp, Math.round(amount));
+  if (healed <= 0) return 0;
+  hero.hp += healed;
+  world.events.push({ type: "heal", payload: { targetId: hero.id, sourceId, amount: healed } });
+  return healed;
 }

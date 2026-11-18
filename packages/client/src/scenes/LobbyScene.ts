@@ -38,6 +38,18 @@ const HERO_INFO: Record<HeroType, { role: string } & Record<SkillSlot, string>> 
     W: `salto curto e ataque mais rápido por ${SKILLS.passoHasteSeconds} s`,
     R: `flecha longa que para no primeiro herói e o atordoa`,
   },
+  monge: {
+    role: "À distância, suporte e cura",
+    Q: `cura aliados numa área e fere inimigos nela`,
+    W: `escudo de ${HEROES.monge.skills.W.damage} nele e nos aliados próximos por ${SKILLS.bencaoSeconds} s`,
+    R: `área por ${SKILLS.santuarioSeconds} s que cura aliados e deixa inimigos lentos`,
+  },
+  ninja: {
+    role: "Corpo a corpo, assassino",
+    Q: `shuriken que para no primeiro inimigo`,
+    W: `teleporte curto; o próximo ataque causa +${HEROES.ninja.skills.W.damage}`,
+    R: `aparece atrás de um herói e fere mais quanto menos vida ele tiver`,
+  },
 };
 
 function heroCard(type: HeroType): string {

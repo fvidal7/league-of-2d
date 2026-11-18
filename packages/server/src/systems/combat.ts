@@ -22,6 +22,14 @@ function basicProjectile(hero: Hero): ProjectileKind {
   return hero.heroType === "arqueiro" ? "basicArrow" : "ranged";
 }
 
+/** Dano extra guardado pela Bomba de fumaça do Ninja; é gasto neste ataque. */
+function takeEmpowered(world: World, hero: Hero): number {
+  const rt = heroRuntime(world, hero.id);
+  if (world.state.time >= rt.empoweredUntil) return 0;
+  rt.empoweredUntil = 0;
+  return rt.empoweredDamage;
+}
+
 /** Um golpe: corpo a corpo aplica na hora; à distância solta um projétil teleguiado. */
 export function performAttack(
   world: World,
@@ -54,7 +62,7 @@ export function updateHeroCombat(world: World): void {
       if (state.time >= rt.nextAttackAt) {
         const haste = state.time < rt.hasteUntil ? SKILLS.passoAttackSpeed : 0;
         rt.nextAttackAt = state.time + 1000 / heroAttacksPerSecond(hero, haste);
-        performAttack(world, hero, target, heroDamage(hero), stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero));
+        performAttack(world, hero, target, heroDamage(hero) + takeEmpowered(world, hero), stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero));
       }
       return;
     }

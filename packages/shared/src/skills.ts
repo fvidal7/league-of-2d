@@ -47,6 +47,8 @@ export const SKILL_NAME: Record<HeroType, Record<SkillSlot, string>> = {
   cavaleiro: { Q: "Investida", W: "Escudo", R: "Golpe sísmico" },
   maga: { Q: "Bola de fogo", W: "Geada", R: "Meteoro" },
   arqueiro: { Q: "Flecha perfurante", W: "Passo ágil", R: "Flecha do caçador" },
+  monge: { Q: "Palma curativa", W: "Bênção", R: "Santuário" },
+  ninja: { Q: "Shuriken", W: "Bomba de fumaça", R: "Marca da morte" },
 };
 
 /** "self": usa na hora, sem mira; "point"/"direction": mira no cursor (ou no próximo toque). */
@@ -56,6 +58,8 @@ export const SKILL_TARGETING: Record<HeroType, Record<SkillSlot, SkillTargeting>
   cavaleiro: { Q: "direction", W: "self", R: "self" },
   maga: { Q: "point", W: "point", R: "point" },
   arqueiro: { Q: "direction", W: "direction", R: "direction" },
+  monge: { Q: "point", W: "self", R: "point" },
+  ninja: { Q: "direction", W: "point", R: "point" },
 };
 
 /** Até onde a habilidade chega (círculo da mira por toque). Habilidades em volta de si: o raio. */
@@ -63,6 +67,8 @@ export const SKILL_RANGE: Record<HeroType, Record<SkillSlot, number>> = {
   cavaleiro: { Q: SKILLS.investidaDistance, W: 0, R: SKILLS.sismoRadius },
   maga: { Q: SKILLS.fireballCastRange, W: SKILLS.geadaCastRange, R: SKILLS.meteoroCastRange },
   arqueiro: { Q: SKILLS.arrowLength, W: SKILLS.passoDistance, R: SKILLS.cacadorLength },
+  monge: { Q: SKILLS.palmaCastRange, W: SKILLS.bencaoRadius, R: SKILLS.santuarioCastRange },
+  ninja: { Q: SKILLS.shurikenLength, W: SKILLS.fumacaDistance, R: SKILLS.marcaCastRange },
 };
 
 export function skillTargeting(heroType: string, slot: SkillSlot): SkillTargeting {

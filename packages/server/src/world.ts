@@ -10,6 +10,9 @@ export interface HeroRuntime {
   repathAt: number; // MatchState.time em que pode recalcular o caminho até o alvo
   /** Bônus de velocidade de ataque do Passo ágil até este MatchState.time. */
   hasteUntil: number;
+  /** Bomba de fumaça: o próximo ataque básico até este MatchState.time causa `empoweredDamage` a mais. */
+  empoweredUntil: number;
+  empoweredDamage: number;
 }
 
 export interface MinionRuntime {
@@ -71,6 +74,19 @@ export interface DelayedBlast {
   damage: number;
 }
 
+/** Área que fica no chão e age em pulsos (Santuário do Monge). */
+export interface Zone {
+  sourceId: string;
+  team: string;
+  x: number;
+  y: number;
+  radius: number;
+  until: number; // MatchState.time
+  nextPulseAt: number;
+  /** Cura em cada pulso nos heróis aliados dentro da área. */
+  healPerPulse: number;
+}
+
 export type GameEvent = { [K in keyof ServerEvents]: { type: K; payload: ServerEvents[K] } }[keyof ServerEvents];
 
 export interface World {
@@ -89,6 +105,7 @@ export interface World {
   /** Chave = id do herói que está avançando. */
   dashes: Map<string, Dash>;
   delayed: DelayedBlast[];
+  zones: Zone[];
   /** Eventos gerados neste tick, enviados aos clientes no fim dele. */
   events: GameEvent[];
   nextRegenAt: number;
@@ -109,6 +126,7 @@ export function createWorld(state: MatchState, grid: CollisionGrid): World {
     projectiles: new Map(),
     dashes: new Map(),
     delayed: [],
+    zones: [],
     events: [],
     nextRegenAt: 0,
     nextWaveAt: WAVE.firstWaveSeconds * 1000,
@@ -124,7 +142,7 @@ export function nextId(world: World, prefix: string): string {
 export function heroRuntime(world: World, id: string): HeroRuntime {
   let rt = world.heroes.get(id);
   if (!rt) {
-    rt = { nextAttackAt: 0, repathAt: 0, hasteUntil: 0 };
+    rt = { nextAttackAt: 0, repathAt: 0, hasteUntil: 0, empoweredUntil: 0, empoweredDamage: 0 };
     world.heroes.set(id, rt);
   }
   return rt;
@@ -163,6 +181,15 @@ export function skillTargets(state: MatchState, team: string): { unit: Unit; rad
   });
   state.minions.forEach((m) => {
     if (!m.dead && m.team !== team) out.push({ unit: m, radius: minionRadius(m.kind) });
+  });
+  return out;
+}
+
+/** Heróis aliados vivos (inclusive quem usou) com o corpo dentro do círculo. */
+export function alliedHeroes(state: MatchState, team: string, at: Vec2, radius: number): Hero[] {
+  const out: Hero[] = [];
+  state.players.forEach((h) => {
+    if (!h.dead && h.team === team && Math.hypot(h.x - at.x, h.y - at.y) <= radius + HERO_RADIUS) out.push(h);
   });
   return out;
 }

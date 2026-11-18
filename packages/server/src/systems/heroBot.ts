@@ -4,7 +4,7 @@
 //   1. recuar  — vida muito baixa (vai para a base até recuperar um pouco), debaixo da torre
 //                inimiga sem minions aliados na frente, apanhando de minions inimigos, ou
 //                machucado e perto do herói inimigo;
-//   2. lutar   — herói inimigo por perto, se a vida permitir (e usa R, W e Q nele);
+//   2. lutar   — herói inimigo por perto, se a vida permitir (e usa R, W e Q nele; o Monge cura a si mesmo);
 //   3. farmar  — minion inimigo por perto, de preferência o que morre no próximo golpe;
 //   4. empurrar — torre inimiga atacável enquanto os minions aliados apanham dela;
 //   5. acompanhar a onda — logo atrás do minion aliado mais à frente (ou na própria torre).
@@ -51,6 +51,8 @@ const BUILD: Record<HeroType, ItemId[]> = {
   cavaleiro: ["botas", "cota", "espada", "armadura"],
   maga: ["botas", "cristal", "amuleto", "espada"],
   arqueiro: ["botas", "luvas", "espada", "lamina"],
+  monge: ["botas", "cristal", "amuleto", "cota"],
+  ninja: ["botas", "espada", "luvas", "lamina"],
 };
 
 /** Cria o herói do bot e passa a controlá-lo. */
@@ -259,6 +261,10 @@ function qReach(hero: Hero): number {
       return Math.min(SKILLS.fireballCastRange, heroStats(hero).range + 150);
     case "arqueiro":
       return SKILLS.arrowLength;
+    case "monge":
+      return SKILLS.palmaCastRange;
+    case "ninja":
+      return SKILLS.shurikenLength;
     default:
       return 0;
   }
@@ -288,17 +294,45 @@ function trySkillsOnHero(world: World, hero: Hero, enemy: Hero): boolean {
       // Inimigo colado: salta para trás (e ganha velocidade de ataque).
       if (d <= BOT.kiteDistance && cast("W", stepTowardBase(hero, hero.team as Team, SKILLS.passoDistance))) return true;
       break;
+    case "monge": {
+      // Santuário entre ele e o inimigo: cura um e deixa o outro lento.
+      const middle = { x: (hero.x + enemy.x) / 2, y: (hero.y + enemy.y) / 2 };
+      if (d <= SKILLS.santuarioRadius * 1.5 && cast("R", middle)) return true;
+      if (hpRatio(hero) < BOT.shieldBelowHp && cast("W", hero)) return true;
+      // Machucado: a Palma vai nele mesmo.
+      if (hpRatio(hero) < BOT.healBelowHp && cast("Q", hero)) return true;
+      break;
+    }
+    case "ninja":
+      if (d <= SKILLS.marcaCastRange && hpRatio(enemy) < BOT.markBelowHp && cast("R")) return true;
+      // Longe demais para bater: some na fumaça e aparece do lado dele.
+      if (d > heroStats(hero).range + HERO_RADIUS && d <= SKILLS.fumacaDistance && cast("W")) return true;
+      break;
   }
   return d <= qReach(hero) && cast("Q");
 }
 
-/** Fugindo: Escudo (Cavaleiro) ou Passo ágil na direção da base (Arqueiro) se o inimigo estiver perto. */
+/**
+ * Fugindo com o inimigo perto: Escudo (Cavaleiro), Bênção (Monge) ou salto na direção da base
+ * (Passo ágil do Arqueiro, Bomba de fumaça do Ninja).
+ */
 function escape(world: World, hero: Hero): void {
   const state = world.state;
   const threat = nearest(hero, state.players.values(), (h) => isValidTarget(state, hero, h) && distance(hero, h) <= BOT.fightRadius);
   if (!threat || !ready(world, hero, "W")) return;
-  if (hero.heroType === "cavaleiro") castSkill(world, hero, "W", hero);
-  else if (hero.heroType === "arqueiro") castSkill(world, hero, "W", stepTowardBase(hero, hero.team as Team, SKILLS.passoDistance));
+  const team = hero.team as Team;
+  switch (hero.heroType) {
+    case "cavaleiro":
+    case "monge":
+      castSkill(world, hero, "W", hero);
+      break;
+    case "arqueiro":
+      castSkill(world, hero, "W", stepTowardBase(hero, team, SKILLS.passoDistance));
+      break;
+    case "ninja":
+      castSkill(world, hero, "W", stepTowardBase(hero, team, SKILLS.fumacaDistance));
+      break;
+  }
 }
 
 /** Maga: bola de fogo no meio de um bolo de minions, se sobrar mana. */

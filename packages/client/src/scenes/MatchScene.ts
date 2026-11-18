@@ -26,13 +26,18 @@ import { bodyHit, type Targetable } from "../entities/hitArea";
 import { MinionView } from "../entities/MinionView";
 import { ProjectileView } from "../entities/ProjectileView";
 import {
+  showBlessing,
   showDashTrail,
+  showDeathMark,
   showExplosion,
   showFrost,
+  showHealBurst,
   showHunterHit,
   showMeteorWarning,
+  showSanctuary,
   showShield,
   showShockwave,
+  showSmokeBomb,
 } from "../entities/skillEffects";
 import { HUD_NOTICE } from "./HudScene";
 import { TargetMarker } from "../entities/TargetMarker";
@@ -146,6 +151,9 @@ export class MatchScene extends Phaser.Scene {
         });
       }),
       room.onMessage("skill", (skill: ServerEvents["skill"]) => this.showSkill(skill)),
+      room.onMessage("heal", (heal: ServerEvents["heal"]) => {
+        this.time.delayedCall(REMOTE_DELAY_MS, () => this.showHeal(heal));
+      }),
     );
 
     // Conexão caiu: o SDK tenta voltar sozinho; o servidor segura o herói por alguns segundos.
@@ -412,6 +420,26 @@ export class MatchScene extends Phaser.Scene {
         showMeteorWarning(this, x, y, radius, SKILLS.meteoroDelaySeconds * 1000);
         this.playAt("fireball", x, y);
         return;
+      case "fumaca": {
+        // Fumaça onde o Ninja está sendo desenhado agora e onde ele aparece.
+        const from = this.drawnPosition(skill.heroId);
+        if (from) showSmokeBomb(this, from.x, from.y);
+        showSmokeBomb(this, x, y);
+        this.playAt("smoke", x, y);
+        return;
+      }
+      case "marca": {
+        const from = this.drawnPosition(skill.heroId);
+        if (from) showSmokeBomb(this, from.x, from.y);
+        showDeathMark(this, x, y);
+        this.playAt("smoke", x, y);
+        return;
+      }
+      case "santuario":
+        // Fica no chão o tempo todo em que cura; aparece na hora para os dois times verem.
+        showSanctuary(this, x, y, radius, SKILLS.santuarioSeconds * 1000);
+        this.playAt("magic", x, y);
+        return;
     }
     // Os outros acontecem no mesmo atraso em que as unidades estão sendo desenhadas.
     this.time.delayedCall(REMOTE_DELAY_MS, () => {
@@ -440,6 +468,16 @@ export class MatchScene extends Phaser.Scene {
           showHunterHit(this, x, y);
           this.playAt("hit", x, y);
           break;
+        case "palma":
+          showHealBurst(this, x, y, radius);
+          this.playAt("heal", x, y);
+          break;
+        case "bencao": {
+          const at = this.drawnPosition(skill.heroId) ?? { x, y };
+          showBlessing(this, at.x, at.y, radius);
+          this.playAt("magic", at.x, at.y);
+          break;
+        }
         default:
           showExplosion(this, x, y, radius);
           this.playAt("explosion", x, y);
@@ -560,6 +598,14 @@ export class MatchScene extends Phaser.Scene {
     }
   }
 
+  /** Cura de habilidade: "+N" verde em cima do herói. */
+  private showHeal(heal: ServerEvents["heal"]): void {
+    const view = this.heroes.get(heal.targetId)?.view;
+    if (!view) return;
+    if (heal.targetId === this.room.sessionId) sfx.play("heal");
+    showFloatingText(this, view.x, view.y, `+${heal.amount}`, "#6dff8a", 16);
+  }
+
   private showHit(hit: ServerEvents["hit"]): void {
     const view = this.heroes.get(hit.targetId)?.view ?? this.minions.get(hit.targetId)?.view ?? this.towers.get(hit.targetId);
     if (!view) return;
@@ -616,7 +662,7 @@ export class MatchScene extends Phaser.Scene {
       return;
     }
     if (kind === "fireball") this.playAt("fireball", x, y);
-    else if (kind === "arrow" || kind === "cacador") this.playAt("arrow", x, y);
+    else if (kind === "arrow" || kind === "cacador" || kind === "shuriken") this.playAt("arrow", x, y);
     else if (fromMe) sfx.play("shoot");
   }
 

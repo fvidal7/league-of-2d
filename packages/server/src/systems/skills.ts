@@ -1,7 +1,9 @@
-// Habilidades dos três heróis.
+// Habilidades dos heróis.
 //   Cavaleiro: Q Investida · W Escudo · R Golpe sísmico
 //   Maga:      Q Bola de fogo · W Geada · R Meteoro
 //   Arqueiro:  Q Flecha perfurante · W Passo ágil · R Flecha do caçador
+//   Monge:     Q Palma curativa · W Bênção · R Santuário
+//   Ninja:     Q Shuriken · W Bomba de fumaça · R Marca da morte
 
 import {
   HERO_RADIUS,
@@ -16,9 +18,9 @@ import {
   type SkillEffect,
   type Vec2,
 } from "@moba/shared";
-import { Projectile, type Hero } from "@moba/shared/schema";
-import { heroRuntime, isHero, nextId, skillTargets, type World } from "../world";
-import { applyDamage } from "./damage";
+import { Projectile, type Hero, type Unit } from "@moba/shared/schema";
+import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type World } from "../world";
+import { applyDamage, healHero } from "./damage";
 import { heroStats } from "./heroStats";
 import { shield, slow, stun } from "./status";
 
@@ -28,7 +30,7 @@ const DASH_STEP = 4;
 /** Deslocamento mais curto que isso (encostado em obstáculo) não acontece e não gasta nada. */
 const MIN_DASH = 16;
 
-export type SkillshotKind = "fireball" | "arrow" | "cacador";
+export type SkillshotKind = "fireball" | "arrow" | "cacador" | "shuriken";
 
 /** Tenta usar a habilidade mirando em `aim`. Devolve false se não pôde (e nada é gasto). */
 export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2): boolean {
@@ -106,7 +108,96 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     spawnSkillshot(world, hero, "cacador", target, SKILLS.cacadorSpeed, power, true);
     return true;
   },
+
+  "monge:Q": (world, hero, aim, power) => {
+    const at = clampToRange(hero, aim, SKILLS.palmaCastRange);
+    for (const ally of alliedHeroes(world.state, hero.team, at, SKILLS.palmaRadius)) healHero(world, ally, power, hero.id);
+    areaBlast(world, hero.id, hero.team, at, SKILLS.palmaRadius, power * SKILLS.palmaDamageFraction);
+    effect(world, "palma", hero, at, SKILLS.palmaRadius);
+    return true;
+  },
+  "monge:W": (world, hero, _aim, power) => {
+    for (const ally of alliedHeroes(world.state, hero.team, hero, SKILLS.bencaoRadius)) {
+      shield(world, ally, power, SKILLS.bencaoSeconds);
+    }
+    effect(world, "bencao", hero, hero, SKILLS.bencaoRadius);
+    return true;
+  },
+  "monge:R": (world, hero, aim, power) => {
+    const at = clampToRange(hero, aim, SKILLS.santuarioCastRange);
+    const now = world.state.time;
+    world.zones.push({
+      sourceId: hero.id,
+      team: hero.team,
+      x: at.x,
+      y: at.y,
+      radius: SKILLS.santuarioRadius,
+      until: now + SKILLS.santuarioSeconds * 1000,
+      nextPulseAt: now,
+      healPerPulse: (power * SKILLS.santuarioPulseMs) / 1000,
+    });
+    effect(world, "santuario", hero, at, SKILLS.santuarioRadius);
+    return true;
+  },
+
+  "ninja:Q": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    const target = { x: hero.x + dir.x * SKILLS.shurikenLength, y: hero.y + dir.y * SKILLS.shurikenLength };
+    spawnSkillshot(world, hero, "shuriken", target, SKILLS.shurikenSpeed, power, false);
+    return true;
+  },
+  "ninja:W": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    const wanted = Math.min(SKILLS.fumacaDistance, Math.hypot(aim.x - hero.x, aim.y - hero.y));
+    const end = dashEnd(world, hero, dir, wanted);
+    if (Math.hypot(end.x - hero.x, end.y - hero.y) < MIN_DASH) return false;
+    effect(world, "fumaca", hero, end, 0);
+    teleport(world, hero, end);
+    // Igual aos deslocamentos: a ordem anterior acaba (senão voltaria correndo atrás do alvo).
+    hero.targetId = "";
+    const rt = heroRuntime(world, hero.id);
+    rt.empoweredUntil = world.state.time + SKILLS.fumacaEmpowerSeconds * 1000;
+    rt.empoweredDamage = power;
+    return true;
+  },
+  "ninja:R": (world, hero, aim, power) => {
+    const target = markTarget(world, hero, aim);
+    if (!target) return false;
+    // Aparece do outro lado do alvo (ou colado nele, se atrás tiver parede).
+    const dir = direction(hero, target) ?? { x: 1, y: 0 };
+    effect(world, "marca", hero, target, 0);
+    teleport(world, hero, dashEnd(world, target, dir, SKILLS.marcaBehind));
+    applyDamage(world, target, power + (target.maxHp - target.hp) * SKILLS.marcaMissingHpFraction, hero.id);
+    // Continua batendo nele, se sobreviveu.
+    hero.targetId = target.dead ? "" : target.id;
+    return true;
+  },
 };
+
+/** Marca da morte: herói inimigo vivo mais perto do ponto mirado, ao alcance do Ninja. */
+export function markTarget(world: World, hero: Hero, aim: Vec2): Hero | undefined {
+  let best: Hero | undefined;
+  let bestDist = Infinity;
+  world.state.players.forEach((h) => {
+    if (h.dead || h.team === hero.team) return;
+    if (Math.hypot(h.x - hero.x, h.y - hero.y) > SKILLS.marcaCastRange + HERO_RADIUS) return;
+    const d = Math.hypot(h.x - aim.x, h.y - aim.y);
+    if (d <= SKILLS.marcaSearchRadius && d < bestDist) {
+      bestDist = d;
+      best = h;
+    }
+  });
+  return best;
+}
+
+/** Muda o herói de lugar na hora (sem deslocamento), cancelando o caminho que fazia. */
+function teleport(world: World, hero: Hero, to: Vec2): void {
+  hero.x = to.x;
+  hero.y = to.y;
+  world.paths.delete(hero.id);
+}
 
 function effect(world: World, kind: SkillEffect, hero: Hero, at: Vec2, radius: number): void {
   world.events.push({ type: "skill", payload: { kind, heroId: hero.id, x: at.x, y: at.y, radius } });
@@ -192,6 +283,45 @@ export function hitAlongSegment(
   }
 }
 
+/** Primeiro inimigo do trecho (o mais perto de `from`) que passa no filtro. */
+function firstAlongSegment(
+  world: World,
+  team: string,
+  from: Vec2,
+  to: Vec2,
+  padding: number,
+  accept: (unit: Unit) => boolean,
+): Unit | undefined {
+  let best: Unit | undefined;
+  let bestDist = Infinity;
+  for (const { unit, radius } of skillTargets(world.state, team)) {
+    if (!accept(unit)) continue;
+    if (distanceToSegment(unit, from, to) > radius + padding) continue;
+    const d = Math.hypot(unit.x - from.x, unit.y - from.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = unit;
+    }
+  }
+  return best;
+}
+
+/** Shuriken: para no primeiro inimigo do trecho (herói ou minion). Devolve true se acertou. */
+export function hitFirstEnemy(
+  world: World,
+  sourceId: string,
+  team: string,
+  from: Vec2,
+  to: Vec2,
+  padding: number,
+  damage: number,
+): boolean {
+  const unit = firstAlongSegment(world, team, from, to, padding, () => true);
+  if (!unit) return false;
+  applyDamage(world, unit, damage, sourceId);
+  return true;
+}
+
 /**
  * Flecha do caçador: atravessa minions sem parar e para no primeiro herói inimigo do trecho
  * (o mais perto de onde a flecha estava). Devolve o ponto de impacto, ou undefined se não acertou.
@@ -205,17 +335,7 @@ export function hitFirstHero(
   padding: number,
   damage: number,
 ): Vec2 | undefined {
-  let best: Hero | undefined;
-  let bestDist = Infinity;
-  for (const { unit, radius } of skillTargets(world.state, team)) {
-    if (!isHero(world.state, unit)) continue;
-    if (distanceToSegment(unit, from, to) > radius + padding) continue;
-    const d = Math.hypot(unit.x - from.x, unit.y - from.y);
-    if (d < bestDist) {
-      bestDist = d;
-      best = unit;
-    }
-  }
+  const best = firstAlongSegment(world, team, from, to, padding, (u) => isHero(world.state, u)) as Hero | undefined;
   if (!best) return undefined;
   const at = { x: best.x, y: best.y };
   applyDamage(world, best, damage, sourceId);
@@ -264,6 +384,24 @@ export function updateDelayed(world: World): void {
     areaBlast(world, d.sourceId, d.team, d, d.radius, d.damage);
     world.events.push({ type: "skill", payload: { kind: "meteoro", heroId: d.sourceId, x: d.x, y: d.y, radius: d.radius } });
   }
+}
+
+/** Áreas no chão (Santuário): a cada pulso curam os heróis aliados e deixam lentos os inimigos dentro. */
+export function updateZones(world: World): void {
+  const { state } = world;
+  if (world.zones.length === 0) return;
+  for (const zone of world.zones) {
+    while (zone.nextPulseAt <= state.time && zone.nextPulseAt < zone.until) {
+      zone.nextPulseAt += SKILLS.santuarioPulseMs;
+      for (const ally of alliedHeroes(state, zone.team, zone, zone.radius)) healHero(world, ally, zone.healPerPulse, zone.sourceId);
+      for (const { unit, radius } of skillTargets(state, zone.team)) {
+        if (Math.hypot(unit.x - zone.x, unit.y - zone.y) > zone.radius + radius) continue;
+        const affected = state.players.get(unit.id) ?? state.minions.get(unit.id);
+        if (affected) slow(world, affected, SKILLS.santuarioSlowSeconds);
+      }
+    }
+  }
+  world.zones = world.zones.filter((z) => state.time < z.until);
 }
 
 /** Avança os deslocamentos em andamento; a Investida atropela os inimigos no caminho. */

@@ -28,11 +28,11 @@ export class Scoreboard {
 
   /** Desenha centralizado em (cx, cy). */
   update(state: MatchState, myId: string, cx: number, cy: number): void {
-    const header = `${"Jogador".padEnd(18)}${"Herói".padEnd(11)}${"Nv".padStart(3)}${"K/D".padStart(7)}${"Ouro".padStart(7)}`;
+    const header = `${"Jogador".padEnd(18)}${"Herói".padEnd(14)}${"Nv".padStart(3)}${"K/D".padStart(7)}${"Ouro".padStart(7)}`;
     const rows: Record<string, string[]> = { blue: [], red: [] };
     state.players.forEach((h) => {
       const name = (h.id === myId ? `> ${h.name}` : h.name).slice(0, 17).padEnd(18);
-      const hero = (HEROES[h.heroType as HeroType]?.displayName ?? h.heroType).padEnd(11);
+      const hero = (HEROES[h.heroType as HeroType]?.displayName ?? h.heroType).padEnd(14);
       const kd = `${h.kills}/${h.deaths}`.padStart(7);
       rows[h.team]?.push(`${name}${hero}${String(h.level).padStart(3)}${kd}${String(h.gold).padStart(7)}`);
     });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT, MINION, TOWER, distance, getSpawnPoint, laneMap } from "@moba/shared";
+import { BOT, MINION, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
 import { Minion } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
@@ -24,7 +24,7 @@ function addMinion(world: World, id: string, team: "blue" | "red", x: number, y 
 }
 
 /** Bot vermelho no meio da lane, longe das torres. */
-function setup(heroType: "cavaleiro" | "maga" | "arqueiro" = "arqueiro", towers = false) {
+function setup(heroType: HeroType = "arqueiro", towers = false) {
   const world = newWorld({ towers });
   const bot = addBot(world, "bot", "Bot", "red", heroType);
   bot.x = MID_X;
@@ -49,6 +49,27 @@ describe("bot", () => {
     expect(bot.targetId).toBe("p");
     expect(bot.qReadyAt).toBeGreaterThan(0); // soltou a bola de fogo
     expect(bot.mana).toBeLessThan(bot.maxMana);
+  });
+
+  it("Monge machucado usa a Palma curativa nele mesmo", () => {
+    const { world, bot } = setup("monge");
+    world.state.players.set("p", createHero("p", "P", "blue", "cavaleiro", MID_X - 200, LANE_Y));
+    bot.hp = Math.round(bot.maxHp * (BOT.healBelowHp - 0.05));
+    const hp = bot.hp;
+    tick(world);
+    expect(bot.qReadyAt).toBeGreaterThan(0);
+    expect(bot.hp).toBeGreaterThan(hp);
+  });
+
+  it("Ninja usa a Marca da morte no herói inimigo machucado", () => {
+    const { world, bot } = setup("ninja");
+    const enemy = createHero("p", "P", "blue", "maga", MID_X - 250, LANE_Y);
+    enemy.hp = Math.round(enemy.maxHp * (BOT.markBelowHp - 0.1));
+    world.state.players.set("p", enemy);
+    bot.level = 5;
+    tick(world);
+    expect(bot.rReadyAt).toBeGreaterThan(0);
+    expect(distance(bot, enemy)).toBeLessThan(60);
   });
 
   it("machucado, foge do herói inimigo em vez de brigar", () => {

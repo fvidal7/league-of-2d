@@ -102,7 +102,7 @@ Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, g
                    shieldHp, shieldUntil
 Minion extends Unit: kind ("melee" | "ranged"), lane, targetId, stunUntil, slowUntil
 Tower extends Unit: tier ("outer" | "inner" | "nexus")
-Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador"),
+Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken"),
             x, y, targetId, targetX, targetY, ownerTeam, speed
 ```
 
@@ -120,7 +120,7 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 ### Movimento e colisão
 - A* no grid de tiles, com suavização do caminho por linha de visão.
 - Unidades não entram no A*. Elas se separam com um empurrão suave no servidor para não se empilharem.
-- Habilidades de deslocamento (Investida, Passo ágil) param ao encontrar um tile bloqueado.
+- Habilidades de deslocamento (Investida, Passo ágil, Bomba de fumaça, Marca da morte) param ao encontrar um tile bloqueado.
 
 ### Condição de vitória
 Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inner → nexus); uma torre fica invulnerável enquanto a anterior estiver de pé.
@@ -144,13 +144,15 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
   2. minion inimigo mais próximo;
   3. herói inimigo mais próximo.
 
-### Heróis (MVP: 3)
+### Heróis (5)
 
 | Herói | Função | HP | Mana | Dano | Vel. ataque | Alcance | Vel. |
 |---|---|---|---|---|---|---|---|
 | **Cavaleiro** | melee/tank | 650 | 200 | 45 | 0.9/s | 50 | 140 |
 | **Maga** | ranged/burst | 450 | 400 | 35 | 0.8/s | 180 | 135 |
 | **Arqueiro** | ranged/dps | 480 | 300 | 40 | 1.0/s | 200 | 145 |
+| **Monge** | ranged/suporte | 520 | 350 | 30 | 0.9/s | 170 | 135 |
+| **Ninja sombrio** | melee/assassino | 500 | 250 | 50 | 1.1/s | 50 | 150 |
 
 Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate) a partir do nível 5 (`SKILL_UNLOCK_LEVEL`).
 
@@ -159,9 +161,11 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 | **Cavaleiro** | *Investida*: avança 150 px e causa 80 a quem atropelar. CD 8 s, 40 mana | *Escudo*: absorve 150 de dano por 3 s. CD 14 s, 50 mana | *Golpe sísmico*: 200 de dano num raio de 130 em volta e atordoa 1,2 s. CD 40 s, 100 mana |
 | **Maga** | *Bola de fogo*: projétil até um ponto (alcance 600), 120 em área (raio 60). CD 6 s, 80 mana | *Geada*: área no ponto (alcance 500, raio 90), 60 de dano e 40% de lentidão por 2 s. CD 10 s, 70 mana | *Meteoro*: marca o chão (alcance 700, raio 140) e cai 1 s depois com 320 de dano. CD 45 s, 120 mana |
 | **Arqueiro** | *Flecha perfurante*: linha de 300 px, 90 em todos atingidos. CD 7 s, 60 mana | *Passo ágil*: salto de 130 px (sem dano) e +40% de vel. de ataque por 3 s. CD 10 s, 40 mana | *Flecha do caçador*: flecha de 1600 px que atravessa minions e para no primeiro herói: 250 de dano e atordoa 1 s. CD 45 s, 100 mana |
+| **Monge** | *Palma curativa*: área no ponto (alcance 450, raio 90) que cura 100 os heróis aliados (ele incluso) e causa 60% disso aos inimigos. CD 7 s, 60 mana | *Bênção*: escudo de 100 por 3 s nele e nos aliados a até 250 px. CD 14 s, 70 mana | *Santuário*: área no ponto (alcance 500, raio 170) por 4 s; a cada 0,5 s cura aliados (50 HP/s) e deixa inimigos lentos. CD 45 s, 120 mana |
+| **Ninja sombrio** | *Shuriken*: 550 px em linha, para no primeiro inimigo (herói ou minion) com 90 de dano. CD 6 s, 50 mana | *Bomba de fumaça*: teleporte até o cursor (máx. 220 px) e o próximo ataque básico em até 3 s causa +60. CD 12 s, 50 mana | *Marca da morte*: herói inimigo perto do cursor (até 150 px dele, alcance 450) — o Ninja aparece atrás dele e causa 150 + 25% do HP que falta ao alvo. CD 50 s, 100 mana |
 
 - Regeneração: 2 HP/s e 4 mana/s para todos (mais o que os itens derem). Dentro da própria base o herói recupera também 8% do HP máximo por segundo (`REGEN.baseHpFractionPerSecond`).
-- Skills ferem heróis e minions inimigos, não estruturas. Dano e escudo das habilidades ganham +8% por nível.
+- Skills ferem heróis e minions inimigos, não estruturas. Dano, cura e escudo das habilidades ganham +8% por nível. Cura de habilidade aparece como "+N" verde (evento `heal`).
 - Efeitos de status (`server/src/systems/status.ts`): **atordoado** não anda, não ataca e não usa habilidade (as ordens continuam valendo quando passa); **lento** anda 40% mais devagar; **escudo** absorve dano antes do HP. Morrer limpa todos.
 
 ### Loja e itens
@@ -182,7 +186,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 ## Controles e câmera (cliente)
 
 - **Clique direito:** mover / atacar alvo (menu de contexto do navegador desativado). Segurando o botão, o herói segue o cursor.
-- **Q / W / R:** habilidades (miram no cursor; Escudo e Golpe sísmico saem em volta do herói).
+- **Q / W / R:** habilidades (miram no cursor; Escudo, Golpe sísmico e Bênção saem em volta do herói).
 - **B:** abre/fecha a loja (Esc fecha).
 - **S:** parar.
 - **Tab (segurar):** placar com todos os jogadores. **M:** liga/desliga o som.

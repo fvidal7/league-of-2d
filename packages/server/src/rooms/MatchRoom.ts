@@ -47,7 +47,7 @@ const grid = gameGrid;
 /**
  * Com DEV_SOLO=1, dá para começar sozinho e a partida ganha um oponente no outro time:
  * um bot que joga (padrão) ou, com DEV_BOT=0, um boneco parado no meio do mapa.
- * DEV_BOT_HERO escolhe o herói do bot (cavaleiro, maga ou arqueiro); sem ele, é sorteado.
+ * DEV_BOT_HERO escolhe o herói do bot (cavaleiro, maga, arqueiro, monge ou ninja); sem ele, é sorteado.
  */
 const DEV_SOLO = process.env.DEV_SOLO === "1";
 const DEV_BOT = process.env.DEV_BOT !== "0";

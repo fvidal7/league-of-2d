@@ -40,6 +40,12 @@ export class ProjectileView {
         this.sprite = scene.add.sprite(x, y, FX.arrow).setScale(3.25).setTint(0xffe066);
         this.angleOffset = 0;
         break;
+      case "shuriken":
+        // Shuriken do Ninja (Q): gira no ar.
+        this.sprite = scene.add.sprite(x, y, FX.shuriken).setScale(2).play(FX.shuriken);
+        this.angleOffset = 0;
+        this.spins = true;
+        break;
       case "basicArrow":
         // Ataque básico do Arqueiro.
         this.sprite = scene.add.sprite(x, y, FX.arrow).setScale(1.75);

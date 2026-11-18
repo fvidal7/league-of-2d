@@ -9,10 +9,12 @@ Origem de cada arquivo (pasta do pacote → arquivo aqui):
 - `Actor/Character/Knight` → `heroes/cavaleiro*.png`
 - `Actor/Character/SorcererOrange` → `heroes/maga*.png`
 - `Actor/Character/Hunter` → `heroes/arqueiro*.png`
+- `Actor/Character/Monk` → `heroes/monge*.png`
+- `Actor/Character/NinjaDark` → `heroes/ninja*.png`
 - `Actor/Character/GladiatorBlue`, `RedGladiator` → `minions/melee_*.png`
 - `Actor/Character/NinjaBlue`, `NinjaRed` → `minions/ranged_*.png`
 - `Backgrounds/Tilesets/TilesetFloor|Water|Nature|Towers` → `tiles/*.png`
-- `Backgrounds/Animated/Flag`, `FX/Projectile`, `FX/Elemental/Explosion`, `FX/Smoke/Smoke`, `Actor/Character/Shadow.png` → `fx/*.png`
+- `Backgrounds/Animated/Flag`, `FX/Projectile`, `FX/Elemental/Explosion`, `FX/Smoke/Smoke`, `FX/Projectile/Shuriken`, `Actor/Character/Shadow.png` → `fx/*.png`
 
 Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.wav`:
 - `Sounds/Menu/Accept4`, `Accept2`, `Cancel2` → `click`, `ready`, `error`
@@ -20,4 +22,5 @@ Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.
 - `Sounds/Whoosh & Slash/Whoosh2`, `Slash3`, `Slash2` → `shoot`, `arrow`, `dash`
 - `Sounds/Elemental/Fireball`, `Explosion`, `Explosion4` → `fireball`, `explosion`, `towerDown`
 - `Sounds/Bonus/Coin` → `gold`
+- `Sounds/Magic & Skill/Heal`, `Magic1`, `Sounds/Whoosh & Slash/Whoosh` → `heal`, `magic`, `smoke`
 - `Jingles/LevelUp1`, `Success1`, `GameOver2`, `Success4`, `GameOver4` → `levelUp`, `kill`, `death`, `victory`, `defeat`
