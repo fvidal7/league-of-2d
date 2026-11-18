@@ -6,6 +6,8 @@ import { KillFeed } from "../hud/KillFeed";
 import { clock, destroyedWord, towerName, unitName } from "../hud/names";
 import { PlayerPanel } from "../hud/PlayerPanel";
 import { Scoreboard } from "../hud/Scoreboard";
+import { TOUCH_CONTROLS_WIDTH, TouchControls } from "../hud/TouchControls";
+import { isTouchMode, onTouchMode } from "../input/touch";
 import type { MatchRoom } from "../net/connection";
 import { UI_FONT } from "../theme";
 
@@ -13,6 +15,7 @@ import { UI_FONT } from "../theme";
 export const HUD_NOTICE = "hud:notice";
 
 const HELP = "Botão direito: mover/atacar · Q: skill · S: parar · Espaço: centralizar · Tab: placar · M: som";
+const HELP_TOUCH = "Toque: andar/atacar · Arrastar: câmera · Pinça: zoom · Q: toque no botão e depois no alvo";
 
 /** HUD numa cena própria, com câmera sem zoom, por cima da partida. */
 export class HudScene extends Phaser.Scene {
@@ -33,6 +36,10 @@ export class HudScene extends Phaser.Scene {
   private endTitle!: Phaser.GameObjects.Text;
   private endButton!: Phaser.GameObjects.Text;
   private tabKey?: Phaser.Input.Keyboard.Key;
+  private touch!: TouchControls;
+  /** Celular em pé: pede para girar (o mapa é largo e baixo). */
+  private rotateShade!: Phaser.GameObjects.Rectangle;
+  private rotateText!: Phaser.GameObjects.Text;
   private killedBy = "";
   private endPlayed = false;
 
@@ -80,6 +87,18 @@ export class HudScene extends Phaser.Scene {
         void this.room.leave();
       });
 
+    this.touch = new TouchControls(this);
+    // Interativo para engolir os toques: com o aviso na tela, nada chega no mapa nem nos botões.
+    this.rotateShade = this.add.rectangle(0, 0, 10, 10, 0x05080f, 0.92).setOrigin(0).setVisible(false).setInteractive();
+    this.rotateText = text(20).setText("Gire o celular\npara jogar deitado").setOrigin(0.5).setVisible(false);
+    const applyTouchMode = () => {
+      this.touch.setVisible(isTouchMode());
+      this.help.setText(isTouchMode() ? HELP_TOUCH : HELP);
+      this.layout();
+    };
+    applyTouchMode();
+    const offTouchMode = onTouchMode(applyTouchMode);
+
     this.tabKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.TAB, true);
     this.input.keyboard?.on("keydown-M", () => {
       const muted = sfx.toggleMute();
@@ -89,6 +108,7 @@ export class HudScene extends Phaser.Scene {
     const onNotice = (msg: string, holdMs?: number) => this.showNotice(msg, holdMs);
     this.game.events.on(HUD_NOTICE, onNotice);
     const offs = [
+      offTouchMode,
       () => this.game.events.off(HUD_NOTICE, onNotice),
       this.room.onMessage("kill", (e: ServerEvents["kill"]) => this.onKill(e)),
       this.room.onMessage("towerDown", (e: ServerEvents["towerDown"]) => this.onTowerDown(e)),
@@ -108,11 +128,14 @@ export class HudScene extends Phaser.Scene {
     this.score.setText(`Azul ${state.killsBlue}  ×  ${state.killsRed} Vermelho`);
     this.clockText.setText(clock(state.time));
     this.info.setText(`Sala ${this.room.roomId} · zoom ${this.camera.zoom.toFixed(1)}× · som ${sfx.muted ? "desligado" : "ligado"}`);
+    // Em tela estreita a linha de informações quebra; a ajuda vem logo abaixo dela.
+    this.help.setY(this.info.y + this.info.height + 2);
     this.feed.update(time);
 
     const me = state.players.get(this.room.sessionId);
     if (!me) return;
     this.panel.update(me, state.time);
+    this.touch.update(me, state.time, this.camera.following);
 
     if (state.phase === "ended") {
       const won = state.winner === me.team;
@@ -126,6 +149,7 @@ export class HudScene extends Phaser.Scene {
       this.death.setVisible(false);
       this.endTitle.setText(won ? "Vitória!" : "Derrota").setColor(won ? "#7dff7d" : "#ff6b6b").setVisible(true);
       this.endButton.setVisible(true);
+      this.touch.setVisible(false);
       this.scoreboard.setVisible(true);
       this.scoreboard.update(state, this.room.sessionId, width / 2, height / 2 + 10);
       return;
@@ -141,7 +165,7 @@ export class HudScene extends Phaser.Scene {
       this.shade.setVisible(false);
     }
 
-    const showBoard = !!this.tabKey?.isDown;
+    const showBoard = !!this.tabKey?.isDown || this.touch.boardOpen;
     this.scoreboard.setVisible(showBoard);
     if (showBoard) this.scoreboard.update(state, this.room.sessionId, width / 2, height / 2);
   }
@@ -196,14 +220,25 @@ export class HudScene extends Phaser.Scene {
     this.clockText.setPosition(width / 2, 38);
     this.info.setPosition(12, 10);
     this.feed.setPosition(width - 12, 10);
+    // No toque, o painel encolhe para não encostar nos botões do canto direito.
+    const touchWidth = this.touch.visible ? TOUCH_CONTROLS_WIDTH : 0;
+    this.panel.fitWidth(width - 24 - touchWidth);
     this.panel.setPosition(12, height - this.panel.height - 12);
+    this.touch.layout(width, height);
     // Ajuda no canto superior esquerdo, embaixo da linha de informações, para não brigar com o painel.
-    this.help.setWordWrapWidth(Math.max(200, width / 2 - 190));
+    const leftWidth = Math.max(120, width / 2 - 190);
+    this.info.setWordWrapWidth(leftWidth);
+    this.help.setWordWrapWidth(leftWidth);
     this.help.setPosition(12, 28);
     this.notice.setPosition(width / 2, height - 150);
     this.shade.setSize(width, height);
     this.death.setPosition(width / 2, height / 2 - 40);
     this.endTitle.setPosition(width / 2, height * 0.18);
     this.endButton.setPosition(width / 2, height * 0.85);
+    const portrait = this.touch.visible && height > width;
+    this.rotateShade.setSize(width, height).setVisible(portrait);
+    // A área de toque não acompanha o setSize sozinha.
+    (this.rotateShade.input?.hitArea as Phaser.Geom.Rectangle | undefined)?.setSize(width, height);
+    this.rotateText.setPosition(width / 2, height / 2).setVisible(portrait);
   }
 }

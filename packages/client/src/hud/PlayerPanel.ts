@@ -63,12 +63,18 @@ export class PlayerPanel {
     ]);
   }
 
+  /** Altura na tela, já com a escala. */
   get height(): number {
-    return HEIGHT;
+    return HEIGHT * this.container.scale;
   }
 
   setPosition(x: number, y: number): void {
     this.container.setPosition(x, y);
+  }
+
+  /** Encolhe o painel para caber em telas estreitas (celular deitado), sem ficar menor que `min`. */
+  fitWidth(available: number, min = 0.6): void {
+    this.container.setScale(Phaser.Math.Clamp(available / WIDTH, min, 1));
   }
 
   update(me: Hero, time: number): void {

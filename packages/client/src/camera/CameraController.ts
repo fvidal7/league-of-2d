@@ -3,15 +3,37 @@ import Phaser from "phaser";
 export const MIN_ZOOM = 0.5;
 export const MAX_ZOOM = 2;
 const ZOOM_STEP = 1.15;
+/** Quanto o dedo pode andar (px de tela) e ainda contar como toque, não como arraste. */
+const TAP_SLOP = 12;
+
+type Gesture = "none" | "tap" | "drag" | "pinch";
+
+interface Pinch {
+  dist: number;
+  zoom: number;
+  midX: number;
+  midY: number;
+}
 
 /**
- * Controle de câmera: arrastar com o botão esquerdo ou do meio, scroll para zoom
- * (mantendo fixo o ponto sob o cursor). A câmera não sai do mapa; quando o mapa é
- * menor que a tela num eixo, ele fica centralizado nesse eixo.
+ * Controle de câmera e gestos.
+ * - Mouse: arrastar com o botão esquerdo ou do meio, scroll para zoom (mantendo fixo o ponto sob o cursor).
+ * - Toque: um dedo arrasta a câmera, dois dedos fazem pinça (zoom), e um toque curto sem arrastar
+ *   vira `onTap` (a cena decide se é andar, atacar ou mirar a Q).
+ * A câmera pode seguir o herói (`follow`); arrastar à mão desliga o seguir.
+ * A câmera não sai do mapa; quando o mapa é menor que a tela num eixo, ele fica centralizado nesse eixo.
  */
 export class CameraController {
+  /** Toque curto no mapa (um dedo, sem arrastar). */
+  onTap?: (p: Phaser.Input.Pointer) => void;
+
   private dragging = false;
   private readonly cam: Phaser.Cameras.Scene2D.Camera;
+  /** Dedos que encostaram no mapa (os que caíram num botão do HUD não chegam aqui). */
+  private readonly touches = new Map<number, Phaser.Input.Pointer>();
+  private gesture: Gesture = "none";
+  private pinch?: Pinch;
+  private target?: () => { x: number; y: number } | undefined;
 
   constructor(
     scene: Phaser.Scene,
@@ -21,16 +43,20 @@ export class CameraController {
     this.cam = scene.cameras.main;
 
     scene.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
+      if (p.wasTouch) return this.touchDown(p);
       if (p.leftButtonDown() || p.middleButtonDown()) this.dragging = true;
     });
-    scene.input.on(Phaser.Input.Events.POINTER_UP, (p: Phaser.Input.Pointer) => {
+    const up = (p: Phaser.Input.Pointer) => {
+      if (p.wasTouch) return this.touchUp(p);
       if (!p.leftButtonDown() && !p.middleButtonDown()) this.dragging = false;
-    });
+    };
+    scene.input.on(Phaser.Input.Events.POINTER_UP, up);
+    scene.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, up);
     scene.input.on(Phaser.Input.Events.GAME_OUT, () => (this.dragging = false));
     scene.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
+      if (p.wasTouch) return this.touchMove(p);
       if (!this.dragging) return;
-      this.cam.scrollX -= (p.x - p.prevPosition.x) / this.cam.zoom;
-      this.cam.scrollY -= (p.y - p.prevPosition.y) / this.cam.zoom;
+      this.pan(p.x - p.prevPosition.x, p.y - p.prevPosition.y);
     });
     scene.input.on(
       Phaser.Input.Events.POINTER_WHEEL,
@@ -42,12 +68,26 @@ export class CameraController {
       },
     );
 
-    // Aplica os limites depois de toda a lógica do quadro, antes de desenhar.
-    scene.events.on(Phaser.Scenes.Events.POST_UPDATE, () => this.clamp());
+    // Segue o alvo e aplica os limites depois de toda a lógica do quadro, antes de desenhar.
+    scene.events.on(Phaser.Scenes.Events.POST_UPDATE, () => {
+      const pos = this.target?.();
+      if (pos) this.cam.centerOn(pos.x, pos.y);
+      this.clamp();
+    });
   }
 
   get zoom(): number {
     return this.cam.zoom;
+  }
+
+  /** A câmera está presa no alvo (herói)? */
+  get following(): boolean {
+    return !!this.target;
+  }
+
+  /** Prende a câmera num alvo; `undefined` solta. */
+  follow(target: (() => { x: number; y: number } | undefined) | undefined): void {
+    this.target = target;
   }
 
   centerOn(x: number, y: number): void {
@@ -70,6 +110,63 @@ export class CameraController {
     cam.scrollX = worldX - halfW - (screenX - cam.x - halfW) / zoom;
     cam.scrollY = worldY - halfH - (screenY - cam.y - halfH) / zoom;
     this.clamp();
+  }
+
+  private touchDown(p: Phaser.Input.Pointer): void {
+    this.touches.set(p.id, p);
+    // Primeiro dedo pode virar toque ou arraste; um segundo dedo vira pinça.
+    this.gesture = this.touches.size === 1 ? "tap" : "pinch";
+    this.pinch = undefined;
+  }
+
+  private touchUp(p: Phaser.Input.Pointer): void {
+    if (!this.touches.delete(p.id)) return;
+    this.pinch = undefined;
+    if (this.touches.size > 0) return;
+    if (this.gesture === "tap") this.onTap?.(p);
+    this.gesture = "none";
+  }
+
+  private touchMove(p: Phaser.Input.Pointer): void {
+    if (!this.touches.has(p.id)) return;
+    for (const [id, t] of this.touches) if (!t.isDown) this.touches.delete(id);
+
+    if (this.touches.size >= 2) {
+      const [a, b] = [...this.touches.values()] as [Phaser.Input.Pointer, Phaser.Input.Pointer];
+      this.pinchMove(a, b);
+      return;
+    }
+
+    if (this.gesture === "tap") {
+      if (Math.hypot(p.x - p.downX, p.y - p.downY) < TAP_SLOP) return;
+      // Virou arraste: a câmera passa a ser do jogador até ele pedir para centralizar de novo.
+      this.gesture = "drag";
+      this.target = undefined;
+    }
+    // Depois de uma pinça, o dedo que ficou continua arrastando.
+    if (this.target) return;
+    this.pan(p.x - p.prevPosition.x, p.y - p.prevPosition.y);
+  }
+
+  private pinchMove(a: Phaser.Input.Pointer, b: Phaser.Input.Pointer): void {
+    const dist = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+    const midX = (a.x + b.x) / 2;
+    const midY = (a.y + b.y) / 2;
+    if (!this.pinch) {
+      this.pinch = { dist, zoom: this.cam.zoom, midX, midY };
+      return;
+    }
+    this.zoomAt((this.pinch.zoom * dist) / this.pinch.dist, midX, midY);
+    // Arrastar os dois dedos juntos também move a câmera (se ela não estiver presa no herói).
+    if (!this.target) this.pan(midX - this.pinch.midX, midY - this.pinch.midY);
+    this.pinch.midX = midX;
+    this.pinch.midY = midY;
+  }
+
+  /** Move a câmera junto com o dedo/cursor (dx, dy em px de tela). */
+  private pan(dx: number, dy: number): void {
+    this.cam.scrollX -= dx / this.cam.zoom;
+    this.cam.scrollY -= dy / this.cam.zoom;
   }
 
   private clamp(): void {

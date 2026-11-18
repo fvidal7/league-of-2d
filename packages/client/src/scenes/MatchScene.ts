@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import {
   HEROES,
+  SKILLS,
   TOWER,
   getTileLayer,
   isTowerInvulnerable,
@@ -25,6 +26,7 @@ import { TowerView } from "../entities/TowerView";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { SnapshotBuffer } from "../net/SnapshotBuffer";
 import { drawTerrain } from "../gfx/terrain";
+import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
 
 /** Ataques com alcance até aqui são corpo a corpo (o golpe aparece no "hit", sem projétil). */
 const MELEE_MAX_RANGE = 80;
@@ -43,6 +45,13 @@ const CLICK_SLOP = 8;
 const ATTACK_MARKER_COLOR = 0xff5050;
 /** O alcance da torre inimiga aparece quando o herói chega a esta distância da borda dele. */
 const SHOW_TOWER_RANGE_MARGIN = 150;
+
+/** Até onde a Q de cada herói chega, para o círculo da mira por toque. */
+const Q_AIM_RANGE: Record<HeroType, number> = {
+  cavaleiro: SKILLS.investidaDistance,
+  maga: SKILLS.fireballCastRange,
+  arqueiro: SKILLS.arrowLength,
+};
 
 interface Tracked<V> {
   view: V;
@@ -75,6 +84,8 @@ export class MatchScene extends Phaser.Scene {
   private targetMarker!: TargetMarker;
   /** Último cursor aplicado, para não trocar o cursor do navegador a cada quadro. */
   private cursor = "";
+  /** Toque: o botão da Q foi apertado e o próximo toque no mapa escolhe o alvo. */
+  private aimingQ = false;
 
   constructor() {
     super("Match");
@@ -98,6 +109,7 @@ export class MatchScene extends Phaser.Scene {
 
     this.camera = new CameraController(this, map.widthInPixels, map.heightInPixels);
     this.setupInput();
+    this.setupTouch();
 
     this.scene.launch("Hud", { room: this.room, camera: this.camera });
 
@@ -191,6 +203,7 @@ export class MatchScene extends Phaser.Scene {
       if (pos) entry.view.setPosition(pos.x, pos.y);
     }
 
+    if (this.aimingQ && (!me || me.dead)) this.setAiming(false);
     this.drawOverlay();
     this.drawTargets(me?.targetId ?? "");
   }
@@ -202,7 +215,8 @@ export class MatchScene extends Phaser.Scene {
   private drawTargets(targetId: string): void {
     const pointer = this.input.activePointer;
     const world = this.toWorld(pointer);
-    const hover = this.input.isOver ? this.enemyAt(world.x, world.y) : undefined;
+    // No toque não existe "passar por cima": o último dedo não deve deixar marcador de mira.
+    const hover = this.input.isOver && !pointer.wasTouch ? this.enemyAt(world.x, world.y) : undefined;
     const cursor = !hover ? "default" : hover.blocked ? "not-allowed" : "crosshair";
     if (cursor !== this.cursor) {
       this.cursor = cursor;
@@ -241,7 +255,14 @@ export class MatchScene extends Phaser.Scene {
     if (!state.towers) return;
     const myId = this.room.sessionId;
     const me = this.heroes.get(myId);
-    const myTeam = state.players.get(myId)?.team;
+    const myHero = state.players.get(myId);
+    const myTeam = myHero?.team;
+
+    if (this.aimingQ && me && myHero) {
+      const range = Q_AIM_RANGE[myHero.heroType as HeroType] ?? 0;
+      g.fillStyle(0xffe066, 0.08).fillCircle(me.view.x, me.view.y, range);
+      g.lineStyle(2, 0xffe066, 0.7).strokeCircle(me.view.x, me.view.y, range);
+    }
 
     state.towers.forEach((tower) => {
       if (tower.dead || tower.tier === "nexus") return;
@@ -265,16 +286,7 @@ export class MatchScene extends Phaser.Scene {
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
       if (!p.rightButtonDown()) return;
-      const world = this.toWorld(p);
-      const target = this.enemyAt(world.x, world.y);
-      this.holdFollows = !(target && !target.blocked);
-      if (target && !target.blocked) {
-        sendCommand(this.room, "attack", { targetId: target.id });
-        showClickMarker(this, world.x, world.y, ATTACK_MARKER_COLOR);
-        return;
-      }
-      showClickMarker(this, world.x, world.y);
-      sendCommand(this.room, "move", world);
+      this.holdFollows = !this.commandAt(this.toWorld(p));
       this.lastHoldMoveAt = this.time.now;
     });
 
@@ -286,22 +298,86 @@ export class MatchScene extends Phaser.Scene {
       this.lastHoldMoveAt = this.time.now;
     });
 
-    this.input.keyboard?.on("keydown-Q", () => this.castQ());
+    this.input.keyboard?.on("keydown-Q", () => this.castQ(this.toWorld(this.input.activePointer)));
     this.input.keyboard?.on("keydown-S", () => sendCommand(this.room, "stop", {}));
     this.input.keyboard?.on("keydown-SPACE", () => this.centerOnLocalHero());
   }
 
-  /** Q mira no cursor. Se o servidor certamente vai recusar, avisa já e nem envia. */
-  private castQ(): void {
+  /**
+   * Toque: um toque curto no mapa anda/ataca (ou escolhe o alvo da Q, se a mira estiver ligada);
+   * arrastar move a câmera; pinça dá zoom. A câmera segue o herói até o jogador arrastá-la.
+   */
+  private setupTouch(): void {
+    this.camera.onTap = (p) => {
+      const world = this.toWorld(p);
+      if (this.aimingQ) {
+        this.setAiming(false);
+        this.castQ(world);
+        return;
+      }
+      this.commandAt(world);
+    };
+
+    const events = this.game.events;
+    const onQ = () => {
+      if (this.aimingQ) return this.setAiming(false);
+      if (this.qUsable()) this.setAiming(true);
+    };
+    const onStop = () => {
+      this.setAiming(false);
+      sendCommand(this.room, "stop", {});
+    };
+    const onCenter = () => this.followLocalHero();
+    events.on(TOUCH_EVENTS.q, onQ);
+    events.on(TOUCH_EVENTS.stop, onStop);
+    events.on(TOUCH_EVENTS.center, onCenter);
+
+    if (isTouchMode()) this.followLocalHero();
+    const offTouchMode = onTouchMode(() => this.followLocalHero());
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      events.off(TOUCH_EVENTS.q, onQ);
+      events.off(TOUCH_EVENTS.stop, onStop);
+      events.off(TOUCH_EVENTS.center, onCenter);
+      offTouchMode();
+    });
+  }
+
+  private setAiming(on: boolean): void {
+    if (this.aimingQ === on) return;
+    this.aimingQ = on;
+    this.game.events.emit(TOUCH_EVENTS.aiming, on);
+  }
+
+  /** Clique direito ou toque no mapa: ataca o inimigo sob o ponto ou anda até lá. Devolve true se atacou. */
+  private commandAt(world: { x: number; y: number }): boolean {
+    const target = this.enemyAt(world.x, world.y);
+    if (target && !target.blocked) {
+      sendCommand(this.room, "attack", { targetId: target.id });
+      showClickMarker(this, world.x, world.y, ATTACK_MARKER_COLOR);
+      return true;
+    }
+    showClickMarker(this, world.x, world.y);
+    sendCommand(this.room, "move", world);
+    return false;
+  }
+
+  /** Dá para usar a Q agora? Se o servidor certamente vai recusar, avisa já. */
+  private qUsable(): boolean {
     const state = this.room.state;
     const me = state.players?.get(this.room.sessionId);
-    if (!me || state.phase !== "playing") return;
+    if (!me || state.phase !== "playing") return false;
     const blocked = qBlockedReason(me, state.time);
     if (blocked === "cooldown") this.game.events.emit(HUD_NOTICE, "Q em recarga");
     else if (blocked === "mana") this.game.events.emit(HUD_NOTICE, "Sem mana");
     if (blocked && blocked !== "dead") sfx.play("error");
-    if (blocked) return;
-    sendCommand(this.room, "cast", { slot: "Q", ...this.toWorld(this.input.activePointer) });
+    return !blocked;
+  }
+
+  /** Q no ponto (cursor ou toque). Se o servidor certamente vai recusar, avisa e nem envia. */
+  private castQ(at: { x: number; y: number }): void {
+    if (!this.qUsable()) return;
+    sendCommand(this.room, "cast", { slot: "Q", ...at });
   }
 
   private toWorld(p: Phaser.Input.Pointer): { x: number; y: number } {
@@ -485,5 +561,13 @@ export class MatchScene extends Phaser.Scene {
   private centerOnLocalHero(): void {
     const entry = this.heroes.get(this.room.sessionId);
     if (entry) this.camera.centerOn(entry.view.x, entry.view.y);
+  }
+
+  /** Prende a câmera no próprio herói (toque: o botão de centralizar religa isso). */
+  private followLocalHero(): void {
+    this.camera.follow(() => {
+      const entry = this.heroes.get(this.room.sessionId);
+      return entry && { x: entry.view.x, y: entry.view.y };
+    });
   }
 }

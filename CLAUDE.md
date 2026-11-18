@@ -168,6 +168,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 - **Tab (segurar):** placar com todos os jogadores. **M:** liga/desliga o som.
 - **Arrastar com o botão esquerdo ou do meio:** mover a câmera. **Scroll:** zoom (0.5×–2×). **Espaço:** centralizar no herói.
 - Indicador visual de clique no chão.
+- **Toque (celular/tablet):** liga sozinho em tela de toque (`client/src/input/touch.ts`). Toque curto no mapa anda/ataca; arrastar com um dedo move a câmera; pinça dá zoom. A câmera segue o herói até o jogador arrastá-la (o botão "Herói" religa). Botões no canto inferior direito (`hud/TouchControls.ts`): Q (toque liga a mira e o próximo toque no mapa lança), Parar, Herói, Placar, Som e Tela cheia (quando o navegador deixa). Com o celular em pé aparece um aviso para girar.
 
 ## HUD
 - Nome e barra de HP (vermelho/azul por time) acima de cada herói, como na referência; barra de mana abaixo para o próprio herói.
@@ -232,4 +233,4 @@ pnpm --filter server start
 Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor).
 
 ## Fora do escopo do MVP (não implementar ainda)
-Loja e itens, jungle, múltiplas lanes, W/E/R, fog of war, matchmaking automático, contas e login, persistência em banco, mobile/touch, anti-cheat além da validação básica, predição de movimento no cliente.
+Loja e itens, jungle, múltiplas lanes, W/E/R, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo/PWA, anti-cheat além da validação básica, predição de movimento no cliente.

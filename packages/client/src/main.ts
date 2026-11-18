@@ -10,6 +10,8 @@ const game = new Phaser.Game({
   parent: "game",
   backgroundColor: "#0d140d",
   pixelArt: true,
+  // Pinça precisa de dois dedos ao mesmo tempo (um a mais de folga).
+  input: { activePointers: 3 },
   scale: {
     mode: Phaser.Scale.RESIZE,
     width: window.innerWidth,
