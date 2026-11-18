@@ -36,12 +36,13 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
 
   if (hero.team === "blue") state.killsRed += 1;
   else state.killsBlue += 1;
+  world.events.push({ type: "kill", payload: { killerId, victimId: hero.id } });
 
   const killer = state.players.get(killerId);
   if (killer && killer.team !== hero.team) {
     killer.kills += 1;
     giveGold(world, killer, GOLD.heroKill, hero);
-    grantXp(killer, heroKillXp(hero.level));
+    grantXp(killer, heroKillXp(hero.level), world);
   }
 }
 

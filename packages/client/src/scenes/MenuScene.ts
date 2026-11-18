@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { LOBBY, ROOM_CODE_LENGTH, normalizeRoomCode } from "@moba/shared";
 import { createRoom, describeJoinError, joinRoom, type MatchRoom } from "../net/connection";
+import { sfx } from "../audio/sfx";
 import { $, mountHtml } from "../ui/dom";
 import { enterRoom } from "./routing";
 
@@ -68,6 +69,7 @@ export class MenuScene extends Phaser.Scene {
         return;
       }
       saveName(name);
+      sfx.play("click");
       error.textContent = "";
       busy(true);
       try {

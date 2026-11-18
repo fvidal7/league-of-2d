@@ -164,6 +164,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 - **Clique direito:** mover / atacar alvo (menu de contexto do navegador desativado). Segurando o botão, o herói segue o cursor.
 - **Q:** skill (mira no cursor).
 - **S:** parar.
+- **Tab (segurar):** placar com todos os jogadores. **M:** liga/desliga o som.
 - **Arrastar com o botão esquerdo ou do meio:** mover a câmera. **Scroll:** zoom (0.5×–2×). **Espaço:** centralizar no herói.
 - Indicador visual de clique no chão.
 

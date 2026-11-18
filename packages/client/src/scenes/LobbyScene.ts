@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { HEROES, HERO_TYPES, LOBBY, Q_NAME, SKILLS, type HeroType, type Team } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
+import { sfx } from "../audio/sfx";
 import { $, escapeHtml, mountHtml } from "../ui/dom";
 
 const TEAM_LABEL: Record<Team, string> = { blue: "Azul", red: "Vermelho" };
@@ -77,14 +78,22 @@ export class LobbyScene extends Phaser.Scene {
         .catch(() => (copyBtn.textContent = url));
     });
     root.querySelectorAll<HTMLButtonElement>("[data-team]").forEach((btn) =>
-      btn.addEventListener("click", () => sendCommand(room, "lobby:team", { team: btn.dataset.team as Team })),
+      btn.addEventListener("click", () => {
+        sfx.play("click");
+        sendCommand(room, "lobby:team", { team: btn.dataset.team as Team });
+      }),
     );
     root.querySelectorAll<HTMLButtonElement>("[data-hero]").forEach((btn) =>
-      btn.addEventListener("click", () => sendCommand(room, "lobby:hero", { heroType: btn.dataset.hero! })),
+      btn.addEventListener("click", () => {
+        sfx.play("click");
+        sendCommand(room, "lobby:hero", { heroType: btn.dataset.hero! });
+      }),
     );
     $(root, "[data-ready]").addEventListener("click", () => {
       const me = room.state.players.get(room.sessionId);
-      if (me) sendCommand(room, "lobby:ready", { ready: !me.ready });
+      if (!me) return;
+      sfx.play(me.ready ? "click" : "ready");
+      sendCommand(room, "lobby:ready", { ready: !me.ready });
     });
     $(root, "[data-leave]").addEventListener("click", () => {
       forgetRoom();

@@ -9,6 +9,7 @@ import {
   type ServerEvents,
 } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
+import { sfx, type SoundName } from "../audio/sfx";
 import { CameraController } from "../camera/CameraController";
 import { showClickMarker } from "../entities/clickMarker";
 import { showFloatingText } from "../entities/floatingText";
@@ -109,17 +110,22 @@ export class MatchScene extends Phaser.Scene {
       }),
       room.onMessage("reward", (reward: ServerEvents["reward"]) => {
         if (reward.heroId !== room.sessionId) return;
-        this.time.delayedCall(REMOTE_DELAY_MS, () =>
-          showFloatingText(this, reward.x, reward.y - 10, `+${reward.gold}`, "#ffd84a"),
-        );
+        this.time.delayedCall(REMOTE_DELAY_MS, () => {
+          showFloatingText(this, reward.x, reward.y - 10, `+${reward.gold}`, "#ffd84a");
+          sfx.play("gold");
+        });
       }),
       room.onMessage("skill", (skill: ServerEvents["skill"]) => {
         if (skill.kind === "investida") {
           // O rastro sai de onde o herói está sendo desenhado agora até o fim da investida.
           const from = this.drawnPosition(skill.heroId);
           if (from) showDashTrail(this, from.x, from.y, skill.x, skill.y);
+          this.playAt("dash", skill.x, skill.y);
         } else {
-          this.time.delayedCall(REMOTE_DELAY_MS, () => showExplosion(this, skill.x, skill.y, skill.radius));
+          this.time.delayedCall(REMOTE_DELAY_MS, () => {
+            showExplosion(this, skill.x, skill.y, skill.radius);
+            this.playAt("explosion", skill.x, skill.y);
+          });
         }
       }),
     );
@@ -254,6 +260,7 @@ export class MatchScene extends Phaser.Scene {
     const blocked = qBlockedReason(me, state.time);
     if (blocked === "cooldown") this.game.events.emit(HUD_NOTICE, "Q em recarga");
     else if (blocked === "mana") this.game.events.emit(HUD_NOTICE, "Sem mana");
+    if (blocked && blocked !== "dead") sfx.play("error");
     if (blocked) return;
     sendCommand(this.room, "cast", { slot: "Q", ...this.toWorld(this.input.activePointer) });
   }
@@ -348,6 +355,7 @@ export class MatchScene extends Phaser.Scene {
       if (!entry) {
         entry = { view: new ProjectileView(this, p), buffer: new SnapshotBuffer() };
         this.projectiles.set(id, entry);
+        this.projectileSound(p.kind, p.targetId, p.x, p.y);
       }
       entry.buffer.push(now, p.x, p.y);
     });
@@ -360,12 +368,38 @@ export class MatchScene extends Phaser.Scene {
     const view = this.heroes.get(hit.targetId)?.view ?? this.minions.get(hit.targetId)?.view ?? this.towers.get(hit.targetId);
     if (!view) return;
     view.flash();
-    // Dano em minion só aparece se fui eu que bati, para não poluir a tela.
-    const isMinion = this.minions.has(hit.targetId);
     const mine = hit.sourceId === this.room.sessionId;
-    if (isMinion && !mine) return;
     const onMe = hit.targetId === this.room.sessionId;
-    showFloatingText(this, view.x, view.y, `-${hit.amount}`, onMe ? "#ff6b6b" : "#ffffff");
+    if (onMe) sfx.play("hurt");
+    else if (mine) sfx.play("hit");
+    // Dano em minion só aparece se fui eu que bati, para não poluir a tela.
+    if (this.minions.has(hit.targetId) && !mine) return;
+    // Golpe de herói que eu levo ou dou fica maior e mais visível.
+    const onHero = this.heroes.has(hit.targetId);
+    showFloatingText(this, view.x, view.y, `-${hit.amount}`, onMe ? "#ff6b6b" : mine ? "#fff3b0" : "#ffffff", onHero ? 18 : 14);
+  }
+
+  /** Som de um projétil novo: os meus e os que vêm em mim sempre; os outros só se aparecerem na tela. */
+  private projectileSound(kind: string, targetId: string, x: number, y: number): void {
+    const myId = this.room.sessionId;
+    const me = this.heroes.get(myId);
+    const fromMe = !!me && Math.hypot(me.view.x - x, me.view.y - y) < 30;
+    if (kind === "tower") {
+      if (targetId === myId) sfx.play("tower");
+      return;
+    }
+    if (kind === "fireball") this.playAt("fireball", x, y);
+    else if (kind === "arrow") this.playAt("arrow", x, y);
+    else if (fromMe) sfx.play("shoot");
+  }
+
+  /** Toca um som do mundo só se o ponto estiver na tela (com folga), mais baixo longe do centro. */
+  private playAt(name: SoundName, x: number, y: number): void {
+    const view = this.cameras.main.worldView;
+    const margin = 200;
+    if (x < view.x - margin || x > view.right + margin || y < view.y - margin || y > view.bottom + margin) return;
+    const d = Math.hypot(x - view.centerX, y - view.centerY);
+    sfx.play(name, Phaser.Math.Clamp(1.2 - d / 900, 0.3, 1));
   }
 
   private centerOnLocalHero(): void {

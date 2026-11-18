@@ -33,6 +33,12 @@ export interface ServerEvents {
   reward: { heroId: string; gold: number; x: number; y: number };
   /** Efeito visual de skill (explosão da bola de fogo, investida). */
   skill: { kind: "fireball" | "investida"; heroId: string; x: number; y: number; radius: number };
+  /** Herói abatido (killerId pode ser torre ou minion). Vai para o feed de abates. */
+  kill: { killerId: string; victimId: string };
+  /** Estrutura destruída. */
+  towerDown: { towerId: string; team: Team; tier: string };
+  /** Herói subiu de nível. */
+  levelUp: { heroId: string; level: number };
 }
 
 /** Comandos (intenções) que o cliente pode enviar. O servidor valida tudo. */

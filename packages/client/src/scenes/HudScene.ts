@@ -1,31 +1,40 @@
 import Phaser from "phaser";
-import { HEROES, Q_NAME, XP, qBlockedReason, type HeroType } from "@moba/shared";
+import type { ServerEvents } from "@moba/shared";
+import { sfx } from "../audio/sfx";
 import type { CameraController } from "../camera/CameraController";
+import { KillFeed } from "../hud/KillFeed";
+import { clock, destroyedWord, towerName, unitName } from "../hud/names";
+import { PlayerPanel } from "../hud/PlayerPanel";
+import { Scoreboard } from "../hud/Scoreboard";
 import type { MatchRoom } from "../net/connection";
 import { UI_FONT } from "../theme";
 
-/** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). */
+/** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). Args: texto, ms visível (0 = fixo). */
 export const HUD_NOTICE = "hud:notice";
 
-const Q_SIZE = 52;
+const HELP = "Botão direito: mover/atacar · Q: skill · S: parar · Espaço: centralizar · Tab: placar · M: som";
 
-/** HUD numa cena própria, com câmera sem zoom, por cima da partida. Provisório até o marco 9. */
+/** HUD numa cena própria, com câmera sem zoom, por cima da partida. */
 export class HudScene extends Phaser.Scene {
   private room!: MatchRoom;
   private camera!: CameraController;
-  private info!: Phaser.GameObjects.Text;
+  private topBar!: Phaser.GameObjects.Graphics;
   private score!: Phaser.GameObjects.Text;
-  private self!: Phaser.GameObjects.Text;
-  private death!: Phaser.GameObjects.Text;
+  private clockText!: Phaser.GameObjects.Text;
+  private info!: Phaser.GameObjects.Text;
   private help!: Phaser.GameObjects.Text;
-  private endTitle!: Phaser.GameObjects.Text;
-  private endButton!: Phaser.GameObjects.Text;
-  private qBox!: Phaser.GameObjects.Container;
-  private qGfx!: Phaser.GameObjects.Graphics;
-  private qTimer!: Phaser.GameObjects.Text;
-  private qLabel!: Phaser.GameObjects.Text;
+  private panel!: PlayerPanel;
+  private feed!: KillFeed;
+  private scoreboard!: Scoreboard;
   private notice!: Phaser.GameObjects.Text;
   private noticeTween?: Phaser.Tweens.Tween;
+  private shade!: Phaser.GameObjects.Rectangle;
+  private death!: Phaser.GameObjects.Text;
+  private endTitle!: Phaser.GameObjects.Text;
+  private endButton!: Phaser.GameObjects.Text;
+  private tabKey?: Phaser.Input.Keyboard.Key;
+  private killedBy = "";
+  private endPlayed = false;
 
   constructor() {
     super("Hud");
@@ -34,147 +43,167 @@ export class HudScene extends Phaser.Scene {
   init(data: { room: MatchRoom; camera: CameraController }): void {
     this.room = data.room;
     this.camera = data.camera;
+    this.killedBy = "";
+    this.endPlayed = false;
   }
 
   create(): void {
-    const style = { fontFamily: UI_FONT, fontSize: "14px", color: "#ffffff" };
-    this.info = this.add.text(12, 10, "", style).setStroke("#000000", 3);
-    this.score = this.add
-      .text(0, 10, "", { ...style, fontSize: "18px" })
-      .setStroke("#000000", 4)
-      .setOrigin(0.5, 0);
-    this.self = this.add.text(12, 0, "", style).setStroke("#000000", 3).setOrigin(0, 1);
-    this.death = this.add
-      .text(0, 0, "", { ...style, fontSize: "28px", color: "#ff6b6b", align: "center" })
-      .setStroke("#000000", 5)
-      .setOrigin(0.5);
-    this.help = this.add
-      .text(
-        12,
-        0,
-        "Botão direito: mover/atacar   Q: skill no cursor   S: parar   Arrastar: câmera   Scroll: zoom   Espaço: centralizar",
-        style,
-      )
-      .setStroke("#000000", 3)
-      .setOrigin(0, 1);
+    const text = (size: number, color = "#ffffff") =>
+      this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color, align: "center" }).setStroke("#000000", 4);
 
-    this.endTitle = this.add
-      .text(0, 0, "", { ...style, fontSize: "56px", align: "center" })
-      .setStroke("#000000", 8)
-      .setOrigin(0.5)
-      .setVisible(false);
-    this.endButton = this.add
-      .text(0, 0, "  Voltar ao menu  ", { ...style, fontSize: "22px", backgroundColor: "#2d3c63" })
-      .setPadding(8)
+    // Topo: placar de abates e relógio.
+    this.topBar = this.add.graphics();
+    this.score = text(22).setOrigin(0.5, 0);
+    this.clockText = text(14, "#c9d4e8").setOrigin(0.5, 0);
+    this.info = text(12, "#9aa7bd").setOrigin(0, 0);
+    this.help = text(12, "#9aa7bd").setOrigin(0, 0).setText(HELP).setWordWrapWidth(300).setAlign("left");
+
+    this.panel = new PlayerPanel(this);
+    this.feed = new KillFeed(this);
+    this.notice = text(18, "#ffd84a").setOrigin(0.5).setAlpha(0);
+
+    // Sobreposições: morte e fim de partida escurecem a tela.
+    this.shade = this.add.rectangle(0, 0, 10, 10, 0x000000, 0.5).setOrigin(0).setVisible(false);
+    this.death = text(30, "#ff6b6b").setOrigin(0.5).setVisible(false);
+    this.endTitle = text(60).setOrigin(0.5).setVisible(false).setStroke("#000000", 8);
+    this.scoreboard = new Scoreboard(this);
+    this.endButton = text(22)
+      .setText("  Voltar ao menu  ")
+      .setBackgroundColor("#2d3c63")
+      .setPadding(10)
       .setOrigin(0.5)
       .setVisible(false)
       .setInteractive({ useHandCursor: true })
       .on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
+        sfx.play("click");
         // Sair da sala faz a cena da partida voltar ao menu.
         void this.room.leave();
       });
 
-    this.createQIcon(style);
-    this.notice = this.add
-      .text(0, 0, "", { ...style, fontSize: "18px", color: "#ffd84a" })
-      .setStroke("#000000", 4)
-      .setOrigin(0.5)
-      .setAlpha(0);
-    const onNotice = (text: string, holdMs?: number) => this.showNotice(text, holdMs);
+    this.tabKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.TAB, true);
+    this.input.keyboard?.on("keydown-M", () => {
+      const muted = sfx.toggleMute();
+      this.showNotice(muted ? "Som desligado" : "Som ligado");
+    });
+
+    const onNotice = (msg: string, holdMs?: number) => this.showNotice(msg, holdMs);
     this.game.events.on(HUD_NOTICE, onNotice);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(HUD_NOTICE, onNotice));
+    const offs = [
+      () => this.game.events.off(HUD_NOTICE, onNotice),
+      this.room.onMessage("kill", (e: ServerEvents["kill"]) => this.onKill(e)),
+      this.room.onMessage("towerDown", (e: ServerEvents["towerDown"]) => this.onTowerDown(e)),
+      this.room.onMessage("levelUp", (e: ServerEvents["levelUp"]) => this.onLevelUp(e)),
+    ];
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
 
     this.layout();
     this.scale.on(Phaser.Scale.Events.RESIZE, () => this.layout());
   }
 
-  override update(): void {
+  override update(time: number): void {
     const state = this.room.state;
     if (!state.players) return;
-    const seconds = Math.floor(state.time / 1000);
-    const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-    this.info.setText(
-      `Sala ${this.room.roomId}   ${state.players.size} jogador(es)   zoom ${this.camera.zoom.toFixed(2)}×`,
-    );
-    this.score.setText(`Azul ${state.killsBlue}  ×  ${state.killsRed} Vermelho     ${clock}`);
+    const { width, height } = this.scale;
+
+    this.score.setText(`Azul ${state.killsBlue}  ×  ${state.killsRed} Vermelho`);
+    this.clockText.setText(clock(state.time));
+    this.info.setText(`Sala ${this.room.roomId} · zoom ${this.camera.zoom.toFixed(1)}× · som ${sfx.muted ? "desligado" : "ligado"}`);
+    this.feed.update(time);
 
     const me = state.players.get(this.room.sessionId);
     if (!me) return;
+    this.panel.update(me, state.time);
 
-    this.self.setText(
-      `${me.name} (${me.heroType})   HP ${Math.ceil(me.hp)}/${me.maxHp}   Mana ${Math.floor(me.mana)}/${me.maxMana}` +
-        `   Nível ${me.level}${me.level < XP.maxLevel ? ` (XP ${Math.floor(me.xp)}/${XP.perLevel})` : " (máx.)"}` +
-        `   Ouro ${me.gold}   K/D ${me.kills}/${me.deaths}`,
-    );
-    this.updateQIcon(me, state.time);
     if (state.phase === "ended") {
       const won = state.winner === me.team;
+      if (!this.endPlayed) {
+        this.endPlayed = true;
+        sfx.play(won ? "victory" : "defeat");
+        this.noticeTween?.stop();
+        this.notice.setAlpha(0);
+      }
+      this.shade.setVisible(true);
+      this.death.setVisible(false);
       this.endTitle.setText(won ? "Vitória!" : "Derrota").setColor(won ? "#7dff7d" : "#ff6b6b").setVisible(true);
       this.endButton.setVisible(true);
-      this.death.setVisible(false);
+      this.scoreboard.setVisible(true);
+      this.scoreboard.update(state, this.room.sessionId, width / 2, height / 2 + 10);
       return;
     }
+
     if (me.dead) {
       const left = Math.max(0, Math.ceil((me.respawnAt - state.time) / 1000));
-      this.death.setText(`Você morreu\nRenasce em ${left} s`).setVisible(true);
+      const by = this.killedBy ? `Abatido por ${this.killedBy}\n` : "";
+      this.death.setText(`Você morreu\n${by}Renasce em ${left} s`).setVisible(true);
+      this.shade.setVisible(true);
     } else {
       this.death.setVisible(false);
+      this.shade.setVisible(false);
+    }
+
+    const showBoard = !!this.tabKey?.isDown;
+    this.scoreboard.setVisible(showBoard);
+    if (showBoard) this.scoreboard.update(state, this.room.sessionId, width / 2, height / 2);
+  }
+
+  private onKill(e: ServerEvents["kill"]): void {
+    const state = this.room.state;
+    const killer = unitName(state, e.killerId);
+    const victim = unitName(state, e.victimId);
+    this.feed.push([
+      [killer.name, killer.team],
+      [" abateu ", ""],
+      [victim.name, victim.team],
+    ]);
+    const myId = this.room.sessionId;
+    if (e.victimId === myId) {
+      this.killedBy = killer.name;
+      sfx.play("death");
+    } else if (e.killerId === myId) {
+      sfx.play("kill");
+      this.showNotice(`Você abateu ${victim.name}!`, 1200);
     }
   }
 
-  private createQIcon(style: Phaser.Types.GameObjects.Text.TextStyle): void {
-    this.qGfx = this.add.graphics();
-    const letter = this.add.text(0, -6, "Q", { ...style, fontSize: "22px" }).setOrigin(0.5).setStroke("#000000", 4);
-    this.qTimer = this.add
-      .text(0, 12, "", { ...style, fontSize: "13px", color: "#ffd84a" })
-      .setOrigin(0.5)
-      .setStroke("#000000", 3);
-    this.qLabel = this.add
-      .text(0, -Q_SIZE / 2 - 4, "", { ...style, fontSize: "12px" })
-      .setOrigin(0.5, 1)
-      .setStroke("#000000", 3);
-    this.qBox = this.add.container(0, 0, [this.qGfx, letter, this.qTimer, this.qLabel]);
+  private onTowerDown(e: ServerEvents["towerDown"]): void {
+    const mine = this.room.state.players.get(this.room.sessionId)?.team === e.team;
+    this.feed.push([[`${towerName(e.tier, e.team)} ${destroyedWord(e.tier)}`, e.team]]);
+    // O nexus encerra a partida: a tela de fim já diz tudo.
+    if (e.tier !== "nexus") this.showNotice(mine ? "Uma torre aliada caiu!" : "Torre inimiga destruída!", 1500);
+    sfx.play("towerDown");
   }
 
-  /** Ícone da Q: escurece de cima para baixo conforme a recarga e fica avermelhado sem mana. */
-  private updateQIcon(
-    me: { heroType: string; dead: boolean; mana: number; qReadyAt: number },
-    time: number,
-  ): void {
-    const q = HEROES[me.heroType as HeroType]?.q;
-    if (!q) return;
-    const blocked = qBlockedReason(me, time);
-    const left = Math.max(0, me.qReadyAt - time);
-    const half = Q_SIZE / 2;
-    const g = this.qGfx;
-    g.clear();
-    g.fillStyle(blocked === "mana" ? 0x5a2430 : 0x2d3c63).fillRect(-half, -half, Q_SIZE, Q_SIZE);
-    if (left > 0) {
-      const frac = Math.min(1, left / (q.cooldownSeconds * 1000));
-      g.fillStyle(0x000000, 0.6).fillRect(-half, -half, Q_SIZE, Q_SIZE * frac);
-    }
-    g.lineStyle(2, blocked ? 0x666666 : 0xffe066).strokeRect(-half, -half, Q_SIZE, Q_SIZE);
-    this.qTimer.setText(left > 0 ? (left / 1000).toFixed(1) : `${q.manaCost} mana`);
-    this.qLabel.setText(Q_NAME[me.heroType as HeroType] ?? "");
+  private onLevelUp(e: ServerEvents["levelUp"]): void {
+    if (e.heroId !== this.room.sessionId) return;
+    this.showNotice(`Nível ${e.level}!`, 1200);
+    sfx.play("levelUp");
   }
 
   /** Aviso curto no centro de baixo. `holdMs = 0` deixa fixo até o próximo aviso. */
-  private showNotice(text: string, holdMs = 600): void {
+  private showNotice(msg: string, holdMs = 700): void {
     this.noticeTween?.stop();
-    this.notice.setText(text).setAlpha(1);
+    this.notice.setText(msg).setAlpha(1);
     if (holdMs === 0) return;
     this.noticeTween = this.tweens.add({ targets: this.notice, alpha: 0, delay: holdMs, duration: 400 });
   }
 
   private layout(): void {
     const { width, height } = this.scale;
-    this.score.setX(width / 2);
-    this.death.setPosition(width / 2, height / 2);
-    this.endTitle.setPosition(width / 2, height / 2 - 40);
-    this.endButton.setPosition(width / 2, height / 2 + 40);
-    this.self.setY(height - 32);
-    this.qBox.setPosition(width / 2, height - 90);
+    this.topBar.clear();
+    this.topBar.fillStyle(0x0b1020, 0.85).fillRoundedRect(width / 2 - 170, 6, 340, 54, 8);
+    this.topBar.lineStyle(2, 0x3a4a6a).strokeRoundedRect(width / 2 - 170, 6, 340, 54, 8);
+    this.score.setPosition(width / 2, 10);
+    this.clockText.setPosition(width / 2, 38);
+    this.info.setPosition(12, 10);
+    this.feed.setPosition(width - 12, 10);
+    this.panel.setPosition(12, height - this.panel.height - 12);
+    // Ajuda no canto superior esquerdo, embaixo da linha de informações, para não brigar com o painel.
+    this.help.setWordWrapWidth(Math.max(200, width / 2 - 190));
+    this.help.setPosition(12, 28);
     this.notice.setPosition(width / 2, height - 150);
-    this.help.setY(height - 10);
+    this.shade.setSize(width, height);
+    this.death.setPosition(width / 2, height / 2 - 40);
+    this.endTitle.setPosition(width / 2, height * 0.18);
+    this.endButton.setPosition(width / 2, height * 0.85);
   }
 }

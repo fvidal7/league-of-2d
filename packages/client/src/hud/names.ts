@@ -1,0 +1,34 @@
+import type { MatchState } from "@moba/shared/schema";
+
+const TIER_NAME: Record<string, string> = { outer: "Torre externa", inner: "Torre interna", nexus: "Nexus" };
+// "Torre" é feminino e "Nexus" é masculino.
+const TEAM_NAME: Record<string, { f: string; m: string }> = {
+  blue: { f: "azul", m: "azul" },
+  red: { f: "vermelha", m: "vermelho" },
+};
+
+export function towerName(tier: string, team: string): string {
+  const color = TEAM_NAME[team]?.[tier === "nexus" ? "m" : "f"] ?? "";
+  return `${TIER_NAME[tier] ?? "Torre"} ${color}`.trim();
+}
+
+/** "destruída" ou "destruído", conforme a estrutura. */
+export function destroyedWord(tier: string): string {
+  return tier === "nexus" ? "destruído" : "destruída";
+}
+
+/** Nome legível de qualquer unidade pelo id (para o feed de abates). */
+export function unitName(state: MatchState, id: string): { name: string; team: string } {
+  const hero = state.players.get(id);
+  if (hero) return { name: hero.name, team: hero.team };
+  const tower = state.towers.get(id);
+  if (tower) return { name: towerName(tower.tier, tower.team), team: tower.team };
+  const minion = state.minions.get(id);
+  if (minion) return { name: "Minion", team: minion.team };
+  return { name: "Minion", team: "" };
+}
+
+export function clock(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}

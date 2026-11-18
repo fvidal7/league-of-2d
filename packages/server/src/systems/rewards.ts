@@ -10,13 +10,14 @@ export function giveGold(world: World, hero: Hero, amount: number, at: Vec2): vo
   world.events.push({ type: "reward", payload: { heroId: hero.id, gold: amount, x: at.x, y: at.y } });
 }
 
-/** Soma XP e sobe de nível a cada XP.perLevel, até o nível máximo. */
-export function grantXp(hero: Hero, amount: number): void {
+/** Soma XP e sobe de nível a cada XP.perLevel, até o nível máximo. Com `world`, avisa os clientes. */
+export function grantXp(hero: Hero, amount: number, world?: World): void {
   if (hero.level >= XP.maxLevel || amount <= 0) return;
   hero.xp += amount;
   while (hero.xp >= XP.perLevel && hero.level < XP.maxLevel) {
     hero.xp -= XP.perLevel;
     levelUp(hero);
+    world?.events.push({ type: "levelUp", payload: { heroId: hero.id, level: hero.level } });
   }
   if (hero.level >= XP.maxLevel) hero.xp = 0;
 }
@@ -40,7 +41,7 @@ export function rewardMinionKill(world: World, minion: Minion, sourceId: string)
   state.players.forEach((hero) => {
     if (!hero.dead && hero.team !== minion.team && distance(hero, minion) <= XP.shareRadius) receivers.push(hero);
   });
-  for (const hero of receivers) grantXp(hero, Math.round(xp / receivers.length));
+  for (const hero of receivers) grantXp(hero, Math.round(xp / receivers.length), world);
 }
 
 export function heroKillXp(victimLevel: number): number {

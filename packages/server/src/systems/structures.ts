@@ -33,6 +33,10 @@ export function destroyTower(world: World, tower: Tower): void {
   tower.dead = true;
   tower.hp = 0;
   tower.targetId = "";
+  world.events.push({
+    type: "towerDown",
+    payload: { towerId: tower.id, team: tower.team as Team, tier: tower.tier },
+  });
   const winners = otherTeam(tower.team);
   state.players.forEach((hero) => {
     if (hero.team === winners) giveGold(world, hero, GOLD.towerPerTeamMember, tower);
