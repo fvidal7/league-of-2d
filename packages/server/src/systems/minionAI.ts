@@ -1,6 +1,9 @@
 // IA dos minions: andam pela lane até a base inimiga e brigam com o que estiver perto.
 // Prioridade de alvo dentro do raio de aggro: minion > torre > herói, exceto quando um herói
 // inimigo acabou de atacar um herói aliado por perto (aí o agressor vira o alvo).
+// A prioridade vale também com alvo escolhido: um herói perseguido é trocado por um minion que
+// entre no raio. E um herói só é perseguido por uma distância curta; depois o minion desiste
+// dele por um tempo e volta para a lane.
 
 import { CALL_FOR_HELP_MS, MINION, PROJECTILE_SPEED, distance, findPath } from "@moba/shared";
 import type { Hero, Minion, Unit } from "@moba/shared/schema";
@@ -33,25 +36,55 @@ function isAggressor(world: World, minion: Minion, hero: Hero): boolean {
   return !!victim && !victim.dead && victim.team === minion.team && distance(minion, victim) <= MINION.aggroRadius;
 }
 
+/** Ordem de prioridade do tipo de alvo (menor = mais importante). */
+function rank(world: World, u: Unit): number {
+  if (world.state.minions.has(u.id)) return 0;
+  if (world.state.towers.has(u.id)) return 1;
+  return 2;
+}
+
 export function chooseMinionTarget(world: World, minion: Minion): Unit | undefined {
   const { state } = world;
   const heroes = [...state.players.values()];
   const aggro = MINION.aggroRadius;
+  const ignore = world.minions.get(minion.id)?.ignoreHero;
+  const ignored = (u: Unit) => !!ignore && ignore.id === u.id && state.time < ignore.until;
 
-  const aggressor = nearest(minion, heroes, (h) => isAggressor(world, minion, h));
+  const aggressor = nearest(minion, heroes, (h) => !ignored(h) && isAggressor(world, minion, h));
   if (aggressor) return aggressor;
 
-  const current = findUnit(state, minion.targetId);
-  if (isValidTarget(state, minion, current) && attackDistance(state, minion, current) <= MINION.leashRadius) {
-    return current;
-  }
-
-  const inAggro = (u: Unit) => isValidTarget(state, minion, u) && attackDistance(state, minion, u) <= aggro;
-  return (
+  const inAggro = (u: Unit) =>
+    !ignored(u) && isValidTarget(state, minion, u) && attackDistance(state, minion, u) <= aggro;
+  const best =
     nearest(minion, state.minions.values(), inAggro) ??
     nearest(minion, state.towers.values(), inAggro) ??
-    nearest(minion, heroes, inAggro)
-  );
+    nearest(minion, heroes, inAggro);
+
+  // Mantém o alvo atual (sem ficar trocando entre iguais), a menos que apareça algo mais importante.
+  const current = findUnit(state, minion.targetId);
+  if (
+    current &&
+    !ignored(current) &&
+    isValidTarget(state, minion, current) &&
+    attackDistance(state, minion, current) <= MINION.leashRadius &&
+    (!best || rank(world, current) <= rank(world, best))
+  ) {
+    return current;
+  }
+  return best;
+}
+
+/** Perseguindo herói além do limite: desiste dele por um tempo. Devolve true se desistiu. */
+function giveUpOnHero(world: World, minion: Minion, rt: MinionRuntime, target: Unit): boolean {
+  if (!world.state.players.has(target.id)) {
+    rt.chaseFrom = undefined;
+    return false;
+  }
+  if (minion.targetId !== target.id || !rt.chaseFrom) rt.chaseFrom = { x: minion.x, y: minion.y };
+  if (distance(minion, rt.chaseFrom) <= MINION.heroChaseDistance) return false;
+  rt.ignoreHero = { id: target.id, until: world.state.time + MINION.heroGiveUpMs };
+  rt.chaseFrom = undefined;
+  return true;
 }
 
 function setMode(rt: MinionRuntime, mode: MinionRuntime["mode"]): void {
@@ -67,7 +100,9 @@ export function updateMinions(world: World): void {
     if (minion.dead || !rt) return;
     const stats = minion.kind === "ranged" ? MINION.ranged : MINION.melee;
 
-    const target = chooseMinionTarget(world, minion);
+    let target = chooseMinionTarget(world, minion);
+    if (target && giveUpOnHero(world, minion, rt, target)) target = undefined;
+    else if (!target) rt.chaseFrom = undefined;
     const targetId = target?.id ?? "";
     if (minion.targetId !== targetId) minion.targetId = targetId;
 

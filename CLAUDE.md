@@ -156,6 +156,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 - Seguem waypoints da lane em direção à base inimiga.
 - Atacam o inimigo mais próximo dentro do raio de aggro (200 px), com prioridade minion > torre > herói, exceto quando um herói inimigo ataca um herói aliado próximo.
 - Voltam à lane quando o alvo sai de alcance.
+- Perseguem um herói por pouco tempo (160 px a partir de onde começaram) e depois o ignoram por 3 s. Se um minion inimigo entra no raio enquanto perseguem um herói, trocam para o minion.
 
 ---
 

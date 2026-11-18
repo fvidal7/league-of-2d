@@ -17,6 +17,10 @@ export interface MinionRuntime {
   laneOffset: number;
   /** O que estava fazendo no tick anterior; ao trocar, o caminho é recalculado na hora. */
   mode: "lane" | "chase";
+  /** Onde começou a perseguir o herói atual (limite de perseguição). */
+  chaseFrom?: { x: number; y: number };
+  /** Herói de quem desistiu e até quando ele é ignorado. */
+  ignoreHero?: { id: string; until: number };
 }
 
 export interface TowerRuntime {

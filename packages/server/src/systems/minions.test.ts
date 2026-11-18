@@ -105,6 +105,41 @@ describe("combate dos minions", () => {
     expect(m.targetId).toBe("");
   });
 
+  it("troca o herói perseguido por um minion inimigo que entra no raio", () => {
+    const world = newWorld();
+    const m = addMinion(world, "b1", "blue", 1500);
+    world.state.players.set("h", createHero("h", "H", "red", "cavaleiro", 1600, LANE_Y));
+    tick(world);
+    expect(m.targetId).toBe("h");
+    // O herói se esconde atrás de um minion do próprio time.
+    addMinion(world, "r1", "red", m.x + 120);
+    tick(world);
+    expect(m.targetId).toBe("r1");
+  });
+
+  it("persegue um herói só por uma distância curta e depois volta para a lane", () => {
+    const world = newWorld();
+    const m = addMinion(world, "b1", "blue", 1500);
+    const hero = createHero("h", "H", "red", "cavaleiro", 1600, LANE_Y + 60);
+    world.state.players.set("h", hero);
+    tick(world);
+    expect(m.targetId).toBe("h");
+    const start = { x: m.x, y: m.y };
+    // O herói foge, sempre um pouco à frente do minion, até ele desistir.
+    let ticks = 0;
+    while (m.targetId === "h" && ticks < 100) {
+      hero.x = m.x + 60;
+      hero.y = m.y - 60;
+      tick(world);
+      ticks++;
+    }
+    expect(m.targetId).toBe("");
+    expect(Math.hypot(m.x - start.x, m.y - start.y)).toBeLessThanOrEqual(MINION.heroChaseDistance + 10);
+    // Mesmo com o herói ainda perto, ignora ele por um tempo e segue a lane.
+    run(world, MINION.heroGiveUpMs - 500);
+    expect(m.targetId).toBe("");
+  });
+
   it("torre prioriza minion em vez de herói", () => {
     const world = newWorld({ towers: true });
     const outer = world.state.towers.get("outer_red")!;

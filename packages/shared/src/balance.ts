@@ -28,6 +28,10 @@ export const MINION = {
   aggroRadius: 200,
   /** Distância do alvo a partir da qual o minion desiste e volta para a lane. */
   leashRadius: 280,
+  /** Quanto o minion anda atrás de um herói, a partir de onde começou a persegui-lo, antes de desistir. */
+  heroChaseDistance: 160,
+  /** Depois de desistir de um herói, ignora esse herói por este tempo (volta para a lane sem tremer). */
+  heroGiveUpMs: 3000,
   /** Recalcula o caminho no máximo a cada X ms (perseguindo / seguindo a lane). */
   chaseRepathMs: 300,
   laneRepathMs: 1000,
