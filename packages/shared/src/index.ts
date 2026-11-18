@@ -2,4 +2,6 @@
 // para o cliente poder importá-los só como tipo, sem registrar as classes no navegador.
 export * from "./balance";
 export * from "./protocol";
+export * from "./math";
 export * from "./map";
+export * from "./pathfinding";
