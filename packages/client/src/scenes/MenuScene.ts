@@ -1,0 +1,99 @@
+import Phaser from "phaser";
+import { LOBBY, ROOM_CODE_LENGTH, normalizeRoomCode } from "@moba/shared";
+import { createRoom, describeJoinError, joinRoom, type MatchRoom } from "../net/connection";
+import { $, mountHtml } from "../ui/dom";
+import { enterRoom } from "./routing";
+
+const NAME_KEY = "moba:nome";
+
+function loadName(): string {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function saveName(name: string): void {
+  try {
+    localStorage.setItem(NAME_KEY, name);
+  } catch {
+    // sem storage: tudo bem, só não lembra o nome
+  }
+}
+
+/** Tela inicial: nome, criar sala ou entrar com código. */
+export class MenuScene extends Phaser.Scene {
+  constructor() {
+    super("Menu");
+  }
+
+  create(): void {
+    const root = mountHtml(
+      this,
+      `<div class="panel narrow">
+        <h1>MOBA 2D</h1>
+        <label for="nome">Seu nome</label>
+        <input id="nome" data-name maxlength="${LOBBY.maxNameLength}" autocomplete="off" />
+        <div class="row"><button class="primary" data-create>Criar sala</button></div>
+        <div class="divider">ou entre na sala de um amigo</div>
+        <div class="row">
+          <input class="code" data-code maxlength="${ROOM_CODE_LENGTH}" placeholder="CÓDIGO" autocomplete="off" />
+          <button data-join>Entrar</button>
+        </div>
+        <p class="error" data-error></p>
+      </div>`,
+    );
+    const nameInput = $<HTMLInputElement>(root, "[data-name]");
+    const codeInput = $<HTMLInputElement>(root, "[data-code]");
+    const createBtn = $<HTMLButtonElement>(root, "[data-create]");
+    const joinBtn = $<HTMLButtonElement>(root, "[data-join]");
+    const error = $(root, "[data-error]");
+
+    nameInput.value = loadName();
+    // Link compartilhado (?sala=K7QF) já vem com o código preenchido.
+    const fromLink = new URLSearchParams(window.location.search).get("sala");
+    if (fromLink) codeInput.value = normalizeRoomCode(fromLink);
+    (nameInput.value ? (fromLink ? joinBtn : createBtn) : nameInput).focus();
+
+    const busy = (on: boolean) => {
+      createBtn.disabled = on;
+      joinBtn.disabled = on;
+    };
+    const go = async (action: (name: string) => Promise<MatchRoom>) => {
+      const name = nameInput.value.trim();
+      if (!name) {
+        error.textContent = "Digite seu nome.";
+        nameInput.focus();
+        return;
+      }
+      saveName(name);
+      error.textContent = "";
+      busy(true);
+      try {
+        const room = await action(name);
+        enterRoom(this, room);
+      } catch (err) {
+        console.error(err);
+        error.textContent = describeJoinError(err);
+        busy(false);
+      }
+    };
+
+    createBtn.addEventListener("click", () => void go((name) => createRoom({ name })));
+    const join = () => {
+      const code = normalizeRoomCode(codeInput.value);
+      if (code.length !== ROOM_CODE_LENGTH) {
+        error.textContent = `O código tem ${ROOM_CODE_LENGTH} caracteres.`;
+        codeInput.focus();
+        return;
+      }
+      void go((name) => joinRoom(code, { name }));
+    };
+    joinBtn.addEventListener("click", join);
+    codeInput.addEventListener("keydown", (e) => e.key === "Enter" && join());
+    nameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") (codeInput.value ? join() : void go((name) => createRoom({ name })));
+    });
+  }
+}

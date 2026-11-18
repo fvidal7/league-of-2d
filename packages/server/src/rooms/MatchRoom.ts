@@ -1,6 +1,7 @@
 import { Room, type Client } from "colyseus";
 import {
   CollisionGrid,
+  LOBBY,
   MAP_WIDTH_TILES,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -9,18 +10,23 @@ import {
   clamp,
   findPath,
   getSpawnPoint,
-  isHeroType,
-  isTeam,
   laneMap,
   type JoinOptions,
-  type Team,
 } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
-import { parseAttack, parseCast, parseMove } from "../commands";
-import { castQ } from "../systems/skills";
+import {
+  parseAttack,
+  parseCast,
+  parseLobbyHero,
+  parseLobbyReady,
+  parseLobbyTeam,
+  parseMove,
+} from "../commands";
 import { applyDamage, isValidTarget } from "../systems/damage";
 import { createHero } from "../systems/heroLifecycle";
+import { balancedTeam, canStart, setHeroType, setTeam, startMatch, type LobbyRules } from "../systems/lobby";
 import { simulate } from "../systems/simulate";
+import { castQ } from "../systems/skills";
 import { createTowersFromMap } from "../systems/structures";
 import { createWorld, findUnit, type World } from "../world";
 
@@ -29,18 +35,10 @@ const usedCodes = new Set<string>();
 /** O grid é o mesmo para todas as salas: calculado uma vez. */
 const grid = CollisionGrid.fromMap(laneMap);
 
-/** Com DEV_SOLO=1, a sala ganha um herói boneco no time vermelho para testar sozinho. */
+/** Com DEV_SOLO=1, dá para começar sozinho e a partida ganha um herói boneco no time vermelho. */
 const DEV_SOLO = process.env.DEV_SOLO === "1";
 const DUMMY_ID = "boneco";
-
-/** Deslocamento de cada herói do time em relação ao ponto de spawn (até 5 por time). */
-const SPAWN_OFFSETS: readonly (readonly [number, number])[] = [
-  [0, 0],
-  [40, -40],
-  [40, 40],
-  [0, -80],
-  [0, 80],
-];
+const RULES: LobbyRules = { devSolo: DEV_SOLO, ignoreIds: new Set([DUMMY_ID]) };
 
 function generateRoomCode(): string {
   for (;;) {
@@ -56,7 +54,7 @@ function generateRoomCode(): string {
 }
 
 export class MatchRoom extends Room<{ state: MatchState }> {
-  override maxClients = 10;
+  override maxClients = LOBBY.maxPerTeam * 2;
   override state = new MatchState();
   private readonly world: World = createWorld(this.state, grid);
   private endHandled = false;
@@ -64,11 +62,82 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   override onCreate(): void {
     // O id da room é o próprio código que os jogadores digitam para entrar.
     this.roomId = generateRoomCode();
-    // Até o lobby existir (marco 8), a sala já nasce em partida.
-    this.state.phase = "playing";
+    this.state.phase = "lobby";
+    createTowersFromMap(this.state);
     this.setPatchRate(TICK_MS);
     this.setSimulationInterval((dtMs) => this.update(dtMs), TICK_MS);
+    this.registerLobbyMessages();
+    this.registerMatchMessages();
+    console.log(`[sala ${this.roomId}] criada${DEV_SOLO ? " (DEV_SOLO)" : ""}`);
+  }
 
+  override onJoin(client: Client, options?: Partial<JoinOptions>): void {
+    if (this.state.phase !== "lobby") throw new Error("A partida já começou");
+    const name = sanitizeName(options?.name) || `Jogador ${this.clients.length}`;
+    const hero = createHero(client.sessionId, name, balancedTeam(this.state, RULES), "cavaleiro", 0, 0);
+    this.state.players.set(client.sessionId, hero);
+    console.log(`[sala ${this.roomId}] ${name} entrou (${client.sessionId}, time ${hero.team})`);
+  }
+
+  /** Caiu a conexão sem o jogador sair: o herói espera um pouco, parado. */
+  override async onDrop(client: Client): Promise<void> {
+    const hero = this.state.players.get(client.sessionId);
+    if (hero) {
+      hero.connected = false;
+      hero.targetId = "";
+      this.world.paths.delete(hero.id);
+    }
+    console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} caiu, aguardando reconexão`);
+    try {
+      await this.allowReconnection(client, LOBBY.reconnectSeconds);
+    } catch {
+      // Não voltou a tempo: o Colyseus chama onLeave em seguida.
+    }
+  }
+
+  override onReconnect(client: Client): void {
+    const hero = this.state.players.get(client.sessionId);
+    if (hero) hero.connected = true;
+    console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} reconectou`);
+  }
+
+  override onLeave(client: Client): void {
+    const hero = this.state.players.get(client.sessionId);
+    this.state.players.delete(client.sessionId);
+    this.world.paths.delete(client.sessionId);
+    this.world.heroes.delete(client.sessionId);
+    this.world.dashes.delete(client.sessionId);
+    console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} saiu`);
+    // Quem saiu podia ser o único que faltava ficar pronto.
+    this.tryStart();
+  }
+
+  override onDispose(): void {
+    usedCodes.delete(this.roomId);
+    console.log(`[sala ${this.roomId}] encerrada`);
+  }
+
+  private registerLobbyMessages(): void {
+    this.onMessage("lobby:team", (client, msg: unknown) => {
+      const cmd = parseLobbyTeam(msg);
+      const hero = this.lobbyHero(client);
+      if (cmd && hero) setTeam(this.state, hero, cmd.team, RULES);
+    });
+    this.onMessage("lobby:hero", (client, msg: unknown) => {
+      const cmd = parseLobbyHero(msg);
+      const hero = this.lobbyHero(client);
+      if (cmd && hero) setHeroType(hero, cmd.heroType);
+    });
+    this.onMessage("lobby:ready", (client, msg: unknown) => {
+      const cmd = parseLobbyReady(msg);
+      const hero = this.lobbyHero(client);
+      if (!cmd || !hero) return;
+      hero.ready = cmd.ready;
+      this.tryStart();
+    });
+  }
+
+  private registerMatchMessages(): void {
     this.onMessage("move", (client, msg: unknown) => {
       const cmd = parseMove(msg);
       const hero = this.activeHero(client);
@@ -108,10 +177,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       this.world.paths.delete(hero.id);
     });
 
-    createTowersFromMap(this.state);
-
     if (DEV_SOLO) {
-      this.addDummy();
       // Atalho só de desenvolvimento, para testar destruição de torres e fim de partida sem esperar.
       this.onMessage("dev:damage", (client, msg: unknown) => {
         const cmd = parseAttack(msg);
@@ -119,33 +185,15 @@ export class MatchRoom extends Room<{ state: MatchState }> {
         if (target) applyDamage(this.world, target, 1000, client.sessionId);
       });
     }
-    console.log(`[sala ${this.roomId}] criada${DEV_SOLO ? " (DEV_SOLO)" : ""}`);
   }
 
-  override onJoin(client: Client, options?: Partial<JoinOptions>): void {
-    const team = isTeam(options?.team) ? options.team : this.nextTeam();
-    // Espalha os heróis do mesmo time em volta do spawn para não ficarem empilhados.
-    const spawn = getSpawnPoint(laneMap, team);
-    const index = [...this.state.players.values()].filter((p) => p.team === team).length;
-    const offset = SPAWN_OFFSETS[index % SPAWN_OFFSETS.length]!;
-    const heroType = isHeroType(options?.heroType) ? options.heroType : "cavaleiro";
-    const name = sanitizeName(options?.name) || `Jogador ${this.clients.length}`;
-    const hero = createHero(client.sessionId, name, team, heroType, spawn.x + offset[0], spawn.y + offset[1]);
-    this.state.players.set(client.sessionId, hero);
-    console.log(`[sala ${this.roomId}] ${name} entrou (${client.sessionId}, ${heroType}, time ${team})`);
-  }
-
-  override onLeave(client: Client): void {
-    const hero = this.state.players.get(client.sessionId);
-    this.state.players.delete(client.sessionId);
-    this.world.paths.delete(client.sessionId);
-    this.world.heroes.delete(client.sessionId);
-    console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} saiu`);
-  }
-
-  override onDispose(): void {
-    usedCodes.delete(this.roomId);
-    console.log(`[sala ${this.roomId}] encerrada`);
+  private tryStart(): void {
+    if (!canStart(this.state, RULES)) return;
+    startMatch(this.world);
+    if (DEV_SOLO) this.addDummy();
+    // Partida em andamento: ninguém novo entra (quem caiu ainda pode reconectar).
+    void this.lock();
+    console.log(`[sala ${this.roomId}] partida começou com ${this.state.players.size} herói(s)`);
   }
 
   private update(dtMs: number): void {
@@ -158,10 +206,14 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     // A partida pode acabar dentro do tick ou num handler de mensagem; tratamos aqui, uma vez.
     if (this.state.phase === "ended" && !this.endHandled) {
       this.endHandled = true;
-      // Ninguém novo entra numa sala encerrada.
-      void this.lock();
       console.log(`[sala ${this.roomId}] fim de partida, vitória do time ${this.state.winner}`);
     }
+  }
+
+  /** Herói do cliente, se ele puder mexer no lobby agora. */
+  private lobbyHero(client: Client) {
+    if (this.state.phase !== "lobby") return undefined;
+    return this.state.players.get(client.sessionId);
   }
 
   /** Herói do cliente, se ele puder agir agora (vivo, partida rolando e não no meio de uma investida). */
@@ -177,21 +229,9 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     const dummy = createHero(DUMMY_ID, "Boneco", "red", "cavaleiro", (MAP_WIDTH_TILES / 2) * TILE_SIZE, spawn.y);
     this.state.players.set(DUMMY_ID, dummy);
   }
-
-  /** Time com menos jogadores; empate vai para o azul. O boneco não conta. */
-  private nextTeam(): Team {
-    let blue = 0;
-    let red = 0;
-    this.state.players.forEach((p) => {
-      if (p.id === DUMMY_ID) return;
-      if (p.team === "blue") blue++;
-      else red++;
-    });
-    return blue <= red ? "blue" : "red";
-  }
 }
 
 function sanitizeName(name: unknown): string {
   if (typeof name !== "string") return "";
-  return name.trim().slice(0, 16);
+  return name.trim().slice(0, LOBBY.maxNameLength);
 }

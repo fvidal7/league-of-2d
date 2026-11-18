@@ -18,7 +18,7 @@ import { ProjectileView } from "../entities/ProjectileView";
 import { showDashTrail, showExplosion } from "../entities/skillEffects";
 import { HUD_NOTICE } from "./HudScene";
 import { TowerView } from "../entities/TowerView";
-import { sendCommand, type MatchRoom } from "../net/connection";
+import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { SnapshotBuffer } from "../net/SnapshotBuffer";
 import { TILESET_TEXTURE } from "./BootScene";
 
@@ -89,31 +89,59 @@ export class MatchScene extends Phaser.Scene {
 
     this.scene.launch("Hud", { room: this.room, camera: this.camera });
 
+    this.listenToRoom();
+  }
+
+  /** Liga os eventos da sala; tudo é desligado quando a cena fecha. */
+  private listenToRoom(): void {
+    const room = this.room;
+    const offs: (() => void)[] = [];
+
     // Cada patch do servidor vira um snapshot de posição por entidade.
-    this.room.onStateChange((state: MatchState) => this.recordSnapshots(state));
+    const onState = (state: MatchState) => this.recordSnapshots(state);
+    room.onStateChange(onState);
+    offs.push(() => room.onStateChange.remove(onState));
+
     // Eventos aparecem no mesmo "atraso" em que as entidades estão sendo desenhadas.
-    this.room.onMessage("hit", (hit: ServerEvents["hit"]) => {
-      this.time.delayedCall(REMOTE_DELAY_MS, () => this.showHit(hit));
-    });
-    this.room.onMessage("reward", (reward: ServerEvents["reward"]) => {
-      if (reward.heroId !== this.room.sessionId) return;
-      this.time.delayedCall(REMOTE_DELAY_MS, () =>
-        showFloatingText(this, reward.x, reward.y - 10, `+${reward.gold}`, "#ffd84a"),
-      );
-    });
-    this.room.onMessage("skill", (skill: ServerEvents["skill"]) => {
-      if (skill.kind === "investida") {
-        // O rastro sai de onde o herói está sendo desenhado agora até o fim da investida.
-        const from = this.drawnPosition(skill.heroId);
-        if (from) showDashTrail(this, from.x, from.y, skill.x, skill.y);
-      } else {
-        this.time.delayedCall(REMOTE_DELAY_MS, () => showExplosion(this, skill.x, skill.y, skill.radius));
-      }
-    });
-    this.room.onLeave(() => {
+    offs.push(
+      room.onMessage("hit", (hit: ServerEvents["hit"]) => {
+        this.time.delayedCall(REMOTE_DELAY_MS, () => this.showHit(hit));
+      }),
+      room.onMessage("reward", (reward: ServerEvents["reward"]) => {
+        if (reward.heroId !== room.sessionId) return;
+        this.time.delayedCall(REMOTE_DELAY_MS, () =>
+          showFloatingText(this, reward.x, reward.y - 10, `+${reward.gold}`, "#ffd84a"),
+        );
+      }),
+      room.onMessage("skill", (skill: ServerEvents["skill"]) => {
+        if (skill.kind === "investida") {
+          // O rastro sai de onde o herói está sendo desenhado agora até o fim da investida.
+          const from = this.drawnPosition(skill.heroId);
+          if (from) showDashTrail(this, from.x, from.y, skill.x, skill.y);
+        } else {
+          this.time.delayedCall(REMOTE_DELAY_MS, () => showExplosion(this, skill.x, skill.y, skill.radius));
+        }
+      }),
+    );
+
+    // Conexão caiu: o SDK tenta voltar sozinho; o servidor segura o herói por alguns segundos.
+    const onDrop = () => this.game.events.emit(HUD_NOTICE, "Conexão caiu, reconectando…", 0);
+    const onReconnect = () => this.game.events.emit(HUD_NOTICE, "Reconectado!");
+    const onLeave = () => {
+      forgetRoom();
       this.scene.stop("Hud");
-      this.scene.start("Boot");
-    });
+      this.scene.start("Menu");
+    };
+    room.onDrop(onDrop);
+    room.onReconnect(onReconnect);
+    room.onLeave(onLeave);
+    offs.push(
+      () => room.onDrop.remove(onDrop),
+      () => room.onReconnect.remove(onReconnect),
+      () => room.onLeave.remove(onLeave),
+    );
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
   }
 
   override update(): void {

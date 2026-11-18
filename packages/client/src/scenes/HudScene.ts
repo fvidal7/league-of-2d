@@ -64,13 +64,13 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setVisible(false);
     this.endButton = this.add
-      .text(0, 0, "  Nova partida  ", { ...style, fontSize: "22px", backgroundColor: "#2d3c63" })
+      .text(0, 0, "  Voltar ao menu  ", { ...style, fontSize: "22px", backgroundColor: "#2d3c63" })
       .setPadding(8)
       .setOrigin(0.5)
       .setVisible(false)
       .setInteractive({ useHandCursor: true })
       .on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
-        // Sair da sala faz a cena da partida voltar ao Boot, que entra numa sala nova.
+        // Sair da sala faz a cena da partida voltar ao menu.
         void this.room.leave();
       });
 
@@ -80,7 +80,7 @@ export class HudScene extends Phaser.Scene {
       .setStroke("#000000", 4)
       .setOrigin(0.5)
       .setAlpha(0);
-    const onNotice = (text: string) => this.showNotice(text);
+    const onNotice = (text: string, holdMs?: number) => this.showNotice(text, holdMs);
     this.game.events.on(HUD_NOTICE, onNotice);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(HUD_NOTICE, onNotice));
 
@@ -158,10 +158,12 @@ export class HudScene extends Phaser.Scene {
     this.qLabel.setText(Q_NAME[me.heroType as HeroType] ?? "");
   }
 
-  private showNotice(text: string): void {
+  /** Aviso curto no centro de baixo. `holdMs = 0` deixa fixo até o próximo aviso. */
+  private showNotice(text: string, holdMs = 600): void {
     this.noticeTween?.stop();
     this.notice.setText(text).setAlpha(1);
-    this.noticeTween = this.tweens.add({ targets: this.notice, alpha: 0, delay: 600, duration: 400 });
+    if (holdMs === 0) return;
+    this.noticeTween = this.tweens.add({ targets: this.notice, alpha: 0, delay: holdMs, duration: 400 });
   }
 
   private layout(): void {

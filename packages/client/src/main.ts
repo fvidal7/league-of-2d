@@ -1,7 +1,9 @@
 import Phaser from "phaser";
 import { BootScene } from "./scenes/BootScene";
 import { HudScene } from "./scenes/HudScene";
+import { LobbyScene } from "./scenes/LobbyScene";
 import { MatchScene } from "./scenes/MatchScene";
+import { MenuScene } from "./scenes/MenuScene";
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -13,7 +15,7 @@ const game = new Phaser.Game({
     width: window.innerWidth,
     height: window.innerHeight,
   },
-  scene: [BootScene, MatchScene, HudScene],
+  scene: [BootScene, MenuScene, LobbyScene, MatchScene, HudScene],
 });
 
 // Em dev, deixa o jogo acessível no console do navegador para depuração.

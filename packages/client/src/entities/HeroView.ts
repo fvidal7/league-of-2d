@@ -68,7 +68,10 @@ export class HeroView {
   /** Atualiza nome, HP, mana (só do próprio herói) e se está vivo (a posição vem da interpolação). */
   syncStats(hero: Hero): void {
     this.container.setVisible(!hero.dead);
-    if (this.label.text !== hero.name) this.label.setText(hero.name);
+    // Jogador com a conexão caída: herói apagado até ele voltar.
+    this.container.setAlpha(hero.connected ? 1 : 0.45);
+    const label = hero.connected ? hero.name : `${hero.name} (caiu)`;
+    if (this.label.text !== label) this.label.setText(label);
     const hp = hero.maxHp > 0 ? Phaser.Math.Clamp(hero.hp / hero.maxHp, 0, 1) : 0;
     const mana = hero.maxMana > 0 ? Phaser.Math.Clamp(hero.mana / hero.maxMana, 0, 1) : 0;
     const key = this.isLocal ? hp * 1000 + mana : hp;

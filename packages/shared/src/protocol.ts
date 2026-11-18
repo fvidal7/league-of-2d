@@ -1,4 +1,4 @@
-// Contrato entre cliente e servidor: nome da room, porta padrão e comandos.
+// Contrato entre cliente e servidor: nome da room, porta padrão, comandos e eventos.
 
 export const ROOM_NAME = "match";
 export const DEFAULT_SERVER_PORT = 2567;
@@ -6,18 +6,24 @@ export const DEFAULT_SERVER_PORT = 2567;
 export type Team = "blue" | "red";
 export type Phase = "lobby" | "playing" | "ended";
 
-/** Opções enviadas pelo cliente ao entrar na sala. */
+/** Opções enviadas pelo cliente ao criar ou entrar numa sala. */
 export interface JoinOptions {
   name: string;
-  /** Provisório até o lobby (marco 8): herói escolhido pela URL (?heroi=maga). */
-  heroType?: string;
-  /** Provisório até o lobby (marco 8): time escolhido pela URL (?time=azul). */
-  team?: string;
 }
 
 export function isTeam(v: unknown): v is Team {
   return v === "blue" || v === "red";
 }
+
+/** Regras do lobby. */
+export const LOBBY = {
+  maxPerTeam: 5,
+  /** Mínimo para começar (o modo DEV_SOLO permite 1). Também precisa de 1 por time. */
+  minPlayers: 2,
+  /** Quanto tempo (s) o herói espera o jogador voltar depois de cair a conexão. */
+  reconnectSeconds: 20,
+  maxNameLength: 16,
+} as const;
 
 /** Eventos que o servidor manda para todos (efeitos visuais; o estado continua no schema). */
 export interface ServerEvents {
@@ -35,6 +41,10 @@ export interface Commands {
   attack: { targetId: string };
   cast: { slot: "Q"; x?: number; y?: number; targetId?: string };
   stop: Record<string, never>;
+  /** Lobby: trocar de time, escolher herói e marcar pronto. */
+  "lobby:team": { team: Team };
+  "lobby:hero": { heroType: string };
+  "lobby:ready": { ready: boolean };
 }
 
 export type CommandName = keyof Commands;
@@ -42,3 +52,8 @@ export type CommandName = keyof Commands;
 /** Caracteres do código da sala, sem os que se confundem (0/O, 1/I/L). */
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const ROOM_CODE_LENGTH = 4;
+
+/** Normaliza o que o jogador digitou como código (minúsculas, espaços). */
+export function normalizeRoomCode(input: string): string {
+  return input.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
