@@ -87,6 +87,38 @@ export const RANGED_THRESHOLD = 100;
 /** Com o alvo fora de alcance, o caminho até ele é recalculado no máximo a cada X ms. */
 export const CHASE_REPATH_MS = 250;
 
+/** Bot de desenvolvimento (DEV_SOLO): limites das decisões dele. */
+export const BOT = {
+  /** Repensa o que fazer a cada X ms (não precisa ser a cada tick). */
+  thinkMs: 250,
+  /** Abaixo desta fração de HP vai para a base; só volta para a lane acima de `resumeHp`. */
+  fleeHp: 0.15,
+  resumeHp: 0.35,
+  /** Abaixo desta fração de HP fica na defensiva: só farma, longe do herói inimigo, e não empurra torre. */
+  cautiousHp: 0.45,
+  /** Na defensiva, mantém esta folga além do alcance de ataque do herói inimigo. */
+  cautiousMargin: 80,
+  /** Recua quando esta quantidade de minions inimigos está batendo nele (1 basta se estiver machucado). */
+  minionAggroLimit: 2,
+  /** Menos minions aliados que isto dentro do alcance da torre inimiga: não fica debaixo dela. */
+  minTankers: 2,
+  /** Raio em que procura minions inimigos para farmar. */
+  farmRadius: 450,
+  /** Raio em que topa briga com o herói inimigo. */
+  fightRadius: 320,
+  /** Com HP abaixo disto só briga se o inimigo estiver pior. */
+  fightMinHp: 0.5,
+  /** HP do inimigo abaixo do qual o bot vai para cima mesmo machucado. */
+  finishHp: 0.3,
+  /** Fica esta distância atrás do minion aliado mais à frente. */
+  followBehind: 90,
+  /** Folga somada ao alcance da torre inimiga para considerar "debaixo da torre". */
+  towerDangerMargin: 40,
+  /** A Maga usa a Q em minions só com pelo menos esta quantidade na área e esta fração de mana. */
+  fireballFarmMinions: 3,
+  fireballFarmMana: 0.6,
+} as const;
+
 export const RESPAWN = {
   baseSeconds: 5,
   perLevelSeconds: 2,

@@ -23,6 +23,15 @@ export interface MinionRuntime {
   ignoreHero?: { id: string; until: number };
 }
 
+/** Estado do bot de desenvolvimento entre um "pensamento" e outro. */
+export interface BotRuntime {
+  nextThinkAt: number;
+  /** Recuando para a base até recuperar vida. */
+  retreating: boolean;
+  /** Último destino de movimento pedido (evita recalcular o A* à toa). */
+  moveTo?: Vec2;
+}
+
 export interface TowerRuntime {
   nextAttackAt: number;
 }
@@ -57,6 +66,8 @@ export interface World {
   heroes: Map<string, HeroRuntime>;
   minions: Map<string, MinionRuntime>;
   towers: Map<string, TowerRuntime>;
+  /** Heróis controlados pelo servidor (bot do DEV_SOLO). Chave = id do herói. */
+  bots: Map<string, BotRuntime>;
   /** Chave = id do herói agressor. */
   aggression: Map<string, HeroAggression>;
   projectiles: Map<string, ProjectileRuntime>;
@@ -77,6 +88,7 @@ export function createWorld(state: MatchState, grid: CollisionGrid): World {
     heroes: new Map(),
     minions: new Map(),
     towers: new Map(),
+    bots: new Map(),
     aggression: new Map(),
     projectiles: new Map(),
     dashes: new Map(),

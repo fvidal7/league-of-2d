@@ -183,7 +183,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 - Link para compartilhar: `?sala=K7QF` já abre o menu com o código preenchido.
 - Trocar de time ou de herói desmarca o "Pronto". Depois que a partida começa, a sala é trancada (só quem caiu pode voltar).
 - Reconexão: se a conexão cair, o SDK tenta voltar sozinho; se a página for recarregada, o token salvo em `sessionStorage` leva de volta à mesma sala. O herói espera 20 s parado e depois sai da partida.
-- **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), dá para começar com 1 jogador e aparece um herói boneco no time vermelho. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador.
+- **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), dá para começar com 1 jogador e entra um **bot** no outro time (`server/src/systems/heroBot.ts`): acompanha a onda, farma, briga, usa a Q, empurra torre e recua quando está machucado. `DEV_BOT_HERO` escolhe o herói dele (padrão: sorteado); `DEV_BOT=0` troca o bot por um boneco parado. Os limites de decisão ficam em `BOT` no `balance.ts`. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador.
 
 ---
 

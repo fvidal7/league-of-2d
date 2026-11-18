@@ -1,6 +1,7 @@
 import { Room, type Client } from "colyseus";
 import {
   CollisionGrid,
+  HERO_TYPES,
   LOBBY,
   MAP_WIDTH_TILES,
   ROOM_CODE_ALPHABET,
@@ -10,8 +11,11 @@ import {
   clamp,
   findPath,
   getSpawnPoint,
+  isHeroType,
   laneMap,
+  type HeroType,
   type JoinOptions,
+  type Team,
 } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import {
@@ -23,6 +27,7 @@ import {
   parseMove,
 } from "../commands";
 import { applyDamage, isValidTarget } from "../systems/damage";
+import { addBot } from "../systems/heroBot";
 import { createHero } from "../systems/heroLifecycle";
 import { balancedTeam, canStart, setHeroType, setTeam, startMatch, type LobbyRules } from "../systems/lobby";
 import { simulate } from "../systems/simulate";
@@ -36,10 +41,17 @@ const usedCodes = new Set<string>();
 /** O grid (mapa + estruturas) é o mesmo para todas as salas: calculado uma vez. */
 const grid = gameGrid;
 
-/** Com DEV_SOLO=1, dá para começar sozinho e a partida ganha um herói boneco no time vermelho. */
+/**
+ * Com DEV_SOLO=1, dá para começar sozinho e a partida ganha um oponente no outro time:
+ * um bot que joga (padrão) ou, com DEV_BOT=0, um boneco parado no meio do mapa.
+ * DEV_BOT_HERO escolhe o herói do bot (cavaleiro, maga ou arqueiro); sem ele, é sorteado.
+ */
 const DEV_SOLO = process.env.DEV_SOLO === "1";
+const DEV_BOT = process.env.DEV_BOT !== "0";
+const DEV_BOT_HERO = process.env.DEV_BOT_HERO;
 const DUMMY_ID = "boneco";
-const RULES: LobbyRules = { devSolo: DEV_SOLO, ignoreIds: new Set([DUMMY_ID]) };
+const BOT_ID = "bot";
+const RULES: LobbyRules = { devSolo: DEV_SOLO, ignoreIds: new Set([DUMMY_ID, BOT_ID]) };
 
 function generateRoomCode(): string {
   for (;;) {
@@ -191,7 +203,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   private tryStart(): void {
     if (!canStart(this.state, RULES)) return;
     startMatch(this.world);
-    if (DEV_SOLO) this.addDummy();
+    if (DEV_SOLO) this.addSoloOpponent();
     // Partida em andamento: ninguém novo entra (quem caiu ainda pode reconectar).
     void this.lock();
     console.log(`[sala ${this.roomId}] partida começou com ${this.state.players.size} herói(s)`);
@@ -224,10 +236,20 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     return hero;
   }
 
-  private addDummy(): void {
+  /** Oponente do modo solo, no time com menos jogadores (o outro time, quando se joga sozinho). */
+  private addSoloOpponent(): void {
+    const team: Team = balancedTeam(this.state, RULES);
+    if (DEV_BOT) {
+      const heroType: HeroType = isHeroType(DEV_BOT_HERO)
+        ? DEV_BOT_HERO
+        : HERO_TYPES[Math.floor(Math.random() * HERO_TYPES.length)]!;
+      addBot(this.world, BOT_ID, "Bot", team, heroType);
+      console.log(`[sala ${this.roomId}] bot ${heroType} no time ${team === "blue" ? "azul" : "vermelho"}`);
+      return;
+    }
     // Parado na ponte, no meio do mapa, fora do alcance das torres dos dois times.
-    const spawn = getSpawnPoint(laneMap, "red");
-    const dummy = createHero(DUMMY_ID, "Boneco", "red", "cavaleiro", (MAP_WIDTH_TILES / 2) * TILE_SIZE, spawn.y);
+    const spawn = getSpawnPoint(laneMap, team);
+    const dummy = createHero(DUMMY_ID, "Boneco", team, "cavaleiro", (MAP_WIDTH_TILES / 2) * TILE_SIZE, spawn.y);
     this.state.players.set(DUMMY_ID, dummy);
   }
 }

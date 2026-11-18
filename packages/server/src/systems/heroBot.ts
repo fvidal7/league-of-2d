@@ -1,0 +1,267 @@
+// Bot de desenvolvimento: um herói controlado pelo servidor, para testar sozinho (DEV_SOLO).
+// Ele usa as mesmas ações de um jogador (andar, atacar, Q) e decide a cada BOT.thinkMs,
+// nesta ordem de prioridade:
+//   1. recuar  — vida muito baixa (vai para a base até recuperar um pouco), debaixo da torre
+//                inimiga sem minions aliados na frente, apanhando de minions inimigos, ou
+//                machucado e perto do herói inimigo;
+//   2. lutar   — herói inimigo por perto, se a vida permitir (e usa a Q nele);
+//   3. farmar  — minion inimigo por perto, de preferência o que morre no próximo golpe;
+//   4. empurrar — torre inimiga atacável enquanto os minions aliados apanham dela;
+//   5. acompanhar a onda — logo atrás do minion aliado mais à frente (ou na própria torre).
+// Machucado (abaixo de BOT.cautiousHp) ele não briga nem empurra: só farma de longe.
+
+import {
+  BOT,
+  HERO_RADIUS,
+  SKILLS,
+  TOWER,
+  distance,
+  findPath,
+  getSpawnPoint,
+  laneMap,
+  qBlockedReason,
+  type HeroType,
+  type Team,
+  type Vec2,
+} from "@moba/shared";
+import type { Hero, Minion, Tower, Unit } from "@moba/shared/schema";
+import { attackDistance, type BotRuntime, type World } from "../world";
+import { isValidTarget } from "./damage";
+import { createHero } from "./heroLifecycle";
+import { heroDamage, heroStats } from "./heroStats";
+import { castQ } from "./skills";
+import { LANE } from "./minionLifecycle";
+
+/** Não pede movimento novo se o destino mudou menos que isso. */
+const SAME_DESTINATION = 24;
+/** Já chegou: não anda por menos que isso. */
+const ARRIVED = 16;
+/** Quanto recua de uma vez quando está debaixo da torre inimiga. */
+const TOWER_BACKOFF = 200;
+
+/** Cria o herói do bot e passa a controlá-lo. */
+export function addBot(world: World, id: string, name: string, team: Team, heroType: HeroType): Hero {
+  const spawn = getSpawnPoint(laneMap, team);
+  const hero = createHero(id, name, team, heroType, spawn.x, spawn.y);
+  hero.ready = true;
+  world.state.players.set(id, hero);
+  world.bots.set(id, { nextThinkAt: 0, retreating: false });
+  return hero;
+}
+
+export function updateBots(world: World): void {
+  const { state } = world;
+  for (const [id, rt] of world.bots) {
+    const hero = state.players.get(id);
+    if (!hero || hero.dead || world.dashes.has(id)) continue;
+    if (state.time < rt.nextThinkAt) continue;
+    rt.nextThinkAt = state.time + BOT.thinkMs;
+    think(world, hero, rt);
+  }
+}
+
+function think(world: World, hero: Hero, rt: BotRuntime): void {
+  const { state } = world;
+  const team = hero.team as Team;
+  const hp = hpRatio(hero);
+
+  // 1. Recuar.
+  if (hp < BOT.fleeHp) rt.retreating = true;
+  else if (hp >= BOT.resumeHp) rt.retreating = false;
+  if (rt.retreating) {
+    moveTo(world, hero, rt, getSpawnPoint(laneMap, team));
+    return;
+  }
+  if (isUnsafe(world, hero, hero)) {
+    moveTo(world, hero, rt, stepTowardBase(hero, team, TOWER_BACKOFF));
+    return;
+  }
+  const cautious = hp < BOT.cautiousHp;
+  if (minionsOnMe(world, hero) >= (cautious ? 1 : BOT.minionAggroLimit)) {
+    moveTo(world, hero, rt, stepTowardBase(hero, team, TOWER_BACKOFF));
+    return;
+  }
+  const enemy = nearest(hero, state.players.values(), (h) => isValidTarget(state, hero, h) && distance(hero, h) <= BOT.fightRadius);
+  const finishing = !!enemy && hpRatio(enemy) < Math.min(hp, BOT.finishHp);
+  if (cautious && enemy && !finishing && distance(hero, enemy) < threatRange(enemy)) {
+    moveTo(world, hero, rt, stepTowardBase(hero, team, TOWER_BACKOFF));
+    return;
+  }
+
+  // 2. Lutar.
+  if (enemy && (hp >= BOT.fightMinHp || finishing) && !isUnsafe(world, hero, enemy)) {
+    // A investida já substitui a ordem atual; o ataque volta no próximo pensamento.
+    if (tryQOnHero(world, hero, enemy) && world.dashes.has(hero.id)) return;
+    attack(world, hero, rt, enemy);
+    return;
+  }
+
+  // 3. Farmar: o minion que morre no próximo golpe; senão o mais fraco.
+  const minions = [...state.minions.values()].filter(
+    (m) =>
+      isValidTarget(state, hero, m) &&
+      distance(hero, m) <= BOT.farmRadius &&
+      !isUnsafe(world, hero, m) &&
+      !(cautious && enemy && distance(m, enemy) < threatRange(enemy)),
+  );
+  if (minions.length > 0) {
+    tryFireballFarm(world, hero, minions);
+    const damage = heroDamage(hero);
+    const lastHit = minions.filter((m) => m.hp <= damage).sort((a, b) => distance(hero, a) - distance(hero, b))[0];
+    const weakest = [...minions].sort((a, b) => a.hp - b.hp)[0]!;
+    attack(world, hero, rt, lastHit ?? weakest);
+    return;
+  }
+
+  // 4. Empurrar: torre atacável com minions aliados apanhando dela.
+  const tower = cautious
+    ? undefined
+    : nearest(hero, state.towers.values(), (t) => isValidTarget(state, hero, t) && alliesTanking(world, team, t) >= BOT.minTankers);
+  if (tower) {
+    attack(world, hero, rt, tower);
+    return;
+  }
+
+  // 5. Acompanhar a onda.
+  moveTo(world, hero, rt, waitingSpot(world, team));
+}
+
+/** Minions inimigos mirando no bot agora. */
+function minionsOnMe(world: World, hero: Hero): number {
+  let count = 0;
+  world.state.minions.forEach((m) => {
+    if (!m.dead && m.team !== hero.team && m.targetId === hero.id) count++;
+  });
+  return count;
+}
+
+/** Até onde o herói inimigo alcança, com folga: o bot machucado fica fora disso. */
+function threatRange(enemy: Hero): number {
+  return heroStats(enemy).range + BOT.cautiousMargin;
+}
+
+function hpRatio(u: Unit): number {
+  return u.maxHp > 0 ? u.hp / u.maxHp : 0;
+}
+
+function nearest<T extends Unit>(from: Vec2, units: Iterable<T>, accept: (u: T) => boolean): T | undefined {
+  let best: T | undefined;
+  let bestDist = Infinity;
+  for (const u of units) {
+    if (!accept(u)) continue;
+    const d = distance(from, u);
+    if (d < bestDist) {
+      bestDist = d;
+      best = u;
+    }
+  }
+  return best;
+}
+
+/** Sentido em x de avanço do time (o azul ataca para a direita). */
+function forward(team: Team): number {
+  return team === "blue" ? 1 : -1;
+}
+
+function stepTowardBase(from: Vec2, team: Team, amount: number): Vec2 {
+  return { x: from.x - forward(team) * amount, y: LANE.blue.y };
+}
+
+/** Minions aliados dentro do alcance da torre inimiga (são eles que ela ataca primeiro). */
+function alliesTanking(world: World, team: Team, tower: Tower): number {
+  let count = 0;
+  world.state.minions.forEach((m) => {
+    if (!m.dead && m.team === team && distance(m, tower) <= TOWER.range) count++;
+  });
+  return count;
+}
+
+/**
+ * Ficar em `at` (ou ir atrás de `at`) coloca o bot debaixo de uma torre inimiga viva sem minions
+ * aliados apanhando no lugar dele, ou a torre já está mirando nele?
+ */
+function isUnsafe(world: World, hero: Hero, at: Vec2): boolean {
+  const team = hero.team as Team;
+  for (const tower of world.state.towers.values()) {
+    if (tower.dead || tower.team === team || tower.tier === "nexus") continue;
+    if (tower.targetId === hero.id && distance(hero, tower) <= TOWER.range + BOT.towerDangerMargin) return true;
+    if (distance(at, tower) <= TOWER.range + BOT.towerDangerMargin && alliesTanking(world, team, tower) < BOT.minTankers) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Atrás do minion aliado mais à frente; sem minions, um pouco à frente da torre aliada mais avançada. */
+function waitingSpot(world: World, team: Team): Vec2 {
+  const dir = forward(team);
+  const laneY = LANE.blue.y;
+  let front: Minion | undefined;
+  world.state.minions.forEach((m) => {
+    if (m.dead || m.team !== team) return;
+    if (!front || (m.x - front.x) * dir > 0) front = m;
+  });
+  if (front) return { x: front.x - dir * BOT.followBehind, y: laneY };
+
+  let tower: Tower | undefined;
+  world.state.towers.forEach((t) => {
+    if (t.dead || t.team !== team) return;
+    if (!tower || (t.x - tower.x) * dir > 0) tower = t;
+  });
+  if (tower) return { x: tower.x + dir * 60, y: laneY };
+  return getSpawnPoint(laneMap, team);
+}
+
+function moveTo(world: World, hero: Hero, rt: BotRuntime, to: Vec2): void {
+  hero.targetId = "";
+  if (distance(hero, to) <= ARRIVED) {
+    world.paths.delete(hero.id);
+    rt.moveTo = undefined;
+    return;
+  }
+  if (rt.moveTo && distance(rt.moveTo, to) < SAME_DESTINATION && world.paths.has(hero.id)) return;
+  rt.moveTo = { x: to.x, y: to.y };
+  const path = findPath(world.grid, hero, to);
+  if (path.length > 0) world.paths.set(hero.id, path);
+  else world.paths.delete(hero.id);
+}
+
+/** Mesma coisa que o comando "attack" do jogador: o sistema de combate persegue e bate. */
+function attack(world: World, hero: Hero, rt: BotRuntime, target: Unit): void {
+  rt.moveTo = undefined;
+  if (hero.targetId === target.id) return;
+  hero.targetId = target.id;
+  world.paths.delete(hero.id);
+}
+
+/** Alcance em que a Q de cada herói vale a pena contra um herói. */
+function qReach(hero: Hero): number {
+  switch (hero.heroType) {
+    case "cavaleiro":
+      return SKILLS.investidaDistance + HERO_RADIUS;
+    case "maga":
+      return Math.min(SKILLS.fireballCastRange, heroStats(hero).range + 150);
+    case "arqueiro":
+      return SKILLS.arrowLength;
+    default:
+      return 0;
+  }
+}
+
+function tryQOnHero(world: World, hero: Hero, enemy: Hero): boolean {
+  if (qBlockedReason(hero, world.state.time)) return false;
+  if (attackDistance(world.state, hero, enemy) > qReach(hero)) return false;
+  return castQ(world, hero, { x: enemy.x, y: enemy.y });
+}
+
+/** Maga: bola de fogo no meio de um bolo de minions, se sobrar mana. */
+function tryFireballFarm(world: World, hero: Hero, minions: Minion[]): boolean {
+  if (hero.heroType !== "maga" || hero.maxMana <= 0) return false;
+  if (hero.mana / hero.maxMana < BOT.fireballFarmMana || qBlockedReason(hero, world.state.time)) return false;
+  for (const center of minions) {
+    if (distance(hero, center) > SKILLS.fireballCastRange) continue;
+    const hits = minions.filter((m) => distance(m, center) <= SKILLS.fireballRadius).length;
+    if (hits >= BOT.fireballFarmMinions) return castQ(world, hero, { x: center.x, y: center.y });
+  }
+  return false;
+}
