@@ -1,5 +1,16 @@
 import Phaser from "phaser";
-import { HEROES, HERO_TYPES, LOBBY, Q_NAME, SKILLS, type HeroType, type Team } from "@moba/shared";
+import {
+  HEROES,
+  HERO_TYPES,
+  LOBBY,
+  SKILLS,
+  SKILL_NAME,
+  SKILL_SLOTS,
+  SKILL_UNLOCK_LEVEL,
+  type HeroType,
+  type SkillSlot,
+  type Team,
+} from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { sfx } from "../audio/sfx";
@@ -7,30 +18,41 @@ import { $, copyText, escapeHtml, mountHtml } from "../ui/dom";
 
 const TEAM_LABEL: Record<Team, string> = { blue: "Azul", red: "Vermelho" };
 
-/** Textos da tela de escolha: função e descrição da Q de cada herói. */
-const HERO_INFO: Record<HeroType, { role: string; q: string }> = {
+/** Textos da tela de escolha: função e descrição das habilidades de cada herói. */
+const HERO_INFO: Record<HeroType, { role: string } & Record<SkillSlot, string>> = {
   cavaleiro: {
     role: "Corpo a corpo, tanque",
-    q: `avança ${SKILLS.investidaDistance} px e fere quem atropelar`,
+    Q: `avança ${SKILLS.investidaDistance} px e fere quem atropelar`,
+    W: `escudo que absorve ${HEROES.cavaleiro.skills.W.damage} de dano por ${SKILLS.escudoSeconds} s`,
+    R: `golpe em volta que fere e atordoa por ${SKILLS.sismoStunSeconds} s`,
   },
   maga: {
     role: "À distância, dano explosivo",
-    q: `bola de fogo que explode em área (raio ${SKILLS.fireballRadius})`,
+    Q: `bola de fogo que explode em área (raio ${SKILLS.fireballRadius})`,
+    W: `área de gelo que fere e deixa lento por ${SKILLS.geadaSlowSeconds} s`,
+    R: `meteoro que cai ${SKILLS.meteoroDelaySeconds} s depois numa área grande`,
   },
   arqueiro: {
     role: "À distância, dano contínuo",
-    q: `flecha de ${SKILLS.arrowLength} px que atravessa todos`,
+    Q: `flecha de ${SKILLS.arrowLength} px que atravessa todos`,
+    W: `salto curto e ataque mais rápido por ${SKILLS.passoHasteSeconds} s`,
+    R: `flecha longa que para no primeiro herói e o atordoa`,
   },
 };
 
 function heroCard(type: HeroType): string {
   const s = HEROES[type];
   const info = HERO_INFO[type];
+  const skills = SKILL_SLOTS.map((slot) => {
+    const sk = s.skills[slot];
+    const unlock = SKILL_UNLOCK_LEVEL[slot] > 1 ? `, nível ${SKILL_UNLOCK_LEVEL[slot]}` : "";
+    return `${slot}: <b>${SKILL_NAME[type][slot]}</b> — ${info[slot]} (${sk.cooldownSeconds} s, ${sk.manaCost} mana${unlock})`;
+  });
   return `<button class="hero-card" data-hero="${type}">
     <strong>${s.displayName}</strong><br />
     <span class="role">${info.role}</span><br />
     HP ${s.hp} · Dano ${s.damage} · Alcance ${s.range}<br />
-    Q: <b>${Q_NAME[type]}</b> — ${info.q} (${s.q.cooldownSeconds} s, ${s.q.manaCost} mana)
+    ${skills.join("<br />")}
   </button>`;
 }
 

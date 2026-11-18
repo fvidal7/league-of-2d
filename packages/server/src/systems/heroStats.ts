@@ -1,21 +1,32 @@
-import { HEROES, levelMultiplier, type HeroType } from "@moba/shared";
+import { baseStats, heroMaxHp, heroMaxMana } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 
+export { heroDamage } from "@moba/shared";
+
+/** Números fixos do tipo do herói (alcance, velocidade base, habilidades). */
 export function heroStats(hero: Hero) {
-  return HEROES[hero.heroType as HeroType] ?? HEROES.cavaleiro;
+  return baseStats(hero.heroType);
 }
 
-/** Aplica HP/mana máximos do tipo e nível, opcionalmente enchendo os dois. */
+/** Aplica HP/mana máximos do tipo, nível e itens, opcionalmente enchendo os dois. */
 export function applyHeroStats(hero: Hero, refill: boolean): void {
-  const stats = heroStats(hero);
-  hero.maxHp = Math.round(stats.hp * levelMultiplier(hero.level));
-  hero.maxMana = stats.mana;
+  hero.maxHp = heroMaxHp(hero);
+  hero.maxMana = heroMaxMana(hero);
   if (refill) {
     hero.hp = hero.maxHp;
     hero.mana = hero.maxMana;
   }
 }
 
-export function heroDamage(hero: Hero): number {
-  return heroStats(hero).damage * levelMultiplier(hero.level);
+/**
+ * Recalcula os máximos depois de subir de nível ou trocar de item: o que o máximo ganhou entra
+ * também no atual (e o que perdeu não deixa o atual passar do novo máximo).
+ */
+export function refreshHeroStats(hero: Hero): void {
+  const oldHp = hero.maxHp;
+  const oldMana = hero.maxMana;
+  applyHeroStats(hero, false);
+  if (hero.dead) return;
+  hero.hp = Math.max(1, Math.min(hero.maxHp, hero.hp + Math.max(0, hero.maxHp - oldHp)));
+  hero.mana = Math.min(hero.maxMana, hero.mana + Math.max(0, hero.maxMana - oldMana));
 }

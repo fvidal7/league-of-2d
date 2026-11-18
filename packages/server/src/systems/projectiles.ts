@@ -4,10 +4,10 @@ import { SKILLS } from "@moba/shared";
 import { Projectile, type Unit } from "@moba/shared/schema";
 import { findUnit, nextId, type ProjectileRuntime, type World } from "../world";
 import { applyDamage } from "./damage";
-import { explodeFireball, hitAlongSegment } from "./skills";
+import { explodeFireball, hitAlongSegment, hitFirstHero } from "./skills";
 
-/** "basicArrow" é o ataque básico do Arqueiro; "arrow" é a Flecha perfurante (Q). */
-export type ProjectileKind = "tower" | "ranged" | "basicArrow" | "fireball" | "arrow";
+/** "basicArrow" é o ataque básico do Arqueiro; "arrow" é a Flecha perfurante (Q); "cacador", a R dele. */
+export type ProjectileKind = "tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador";
 
 export function spawnProjectile(
   world: World,
@@ -58,7 +58,7 @@ export function updateProjectiles(world: World, dt: number): void {
 
 /**
  * Skillshot: anda em linha reta até (targetX, targetY). A flecha fere quem atravessa no caminho;
- * a bola de fogo explode ao chegar. Devolve true quando acabou.
+ * a Flecha do caçador para no primeiro herói; a bola de fogo explode ao chegar. Devolve true quando acabou.
  */
 function updateSkillshot(world: World, p: Projectile, rt: ProjectileRuntime, dt: number): boolean {
   const from = { x: p.x, y: p.y };
@@ -74,6 +74,9 @@ function updateSkillshot(world: World, p: Projectile, rt: ProjectileRuntime, dt:
 
   if (p.kind === "arrow" && rt.hitIds) {
     hitAlongSegment(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.arrowWidth, rt.damage, rt.hitIds);
+  }
+  if (p.kind === "cacador" && hitFirstHero(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.cacadorWidth, rt.damage)) {
+    return true;
   }
   if (arrived && p.kind === "fireball") explodeFireball(world, rt.sourceId, p.ownerTeam, end, rt.damage);
   return arrived;

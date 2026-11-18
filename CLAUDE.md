@@ -4,7 +4,7 @@ Jogo MOBA 2D top-down em pixel art, jogado no navegador, feito para partidas cas
 
 ## Objetivo do MVP
 
-Protótipo jogável: **1 lane, 2 times, torres, minions, 3 heróis, lobby por código de sala**. Priorizar o jogo funcionando em rede, deixando o polimento para depois.
+Protótipo jogável: **1 lane, 2 times, torres, minions, 3 heróis com Q/W/R, loja de itens, lobby por código de sala**. Priorizar o jogo funcionando em rede, deixando o polimento para depois.
 
 ---
 
@@ -66,14 +66,15 @@ O cliente importa os schemas de `shared` só como tipo (`import type`); o estado
 3. **O cliente envia só comandos (intenções):**
    - `move { x, y }`: clique direito no chão
    - `attack { targetId }`: clique direito em um inimigo
-   - `cast { slot: "Q", x?, y?, targetId? }`
+   - `cast { slot: "Q" | "W" | "R", x?, y?, targetId? }`
    - `stop {}`
+   - `buy { itemId }` / `sell { slot }`: loja (na própria base ou morto)
 4. **Validação no servidor:** checar alcance, cooldown, mana e se a unidade está viva, e descartar comandos inválidos.
 5. **Cliente:**
    - Todas as entidades, inclusive o próprio herói, são **interpoladas** entre snapshots (~100 ms de buffer; buffer menor para o próprio herói).
    - **Sem predição no MVP.** A resposta imediata vem do indicador de clique. Só adicionar predição se o teste real mostrar que precisa.
 6. A lógica que precisa rodar igual nos dois lados (A*, constantes, dados dos heróis, schemas) fica em `packages/shared`.
-7. **Valores que mudam com o tempo vão como horário, não como contador** (`qReadyAt`, `respawnAt`), para não gerar patch a cada tick. O cliente calcula o restante.
+7. **Valores que mudam com o tempo vão como horário, não como contador** (`qReadyAt`, `respawnAt`, `stunUntil`), para não gerar patch a cada tick. O cliente calcula o restante.
 8. **Reconexão:** `allowReconnection` por 20 s; o herói fica parado enquanto o jogador está fora.
 
 ## Rooms
@@ -96,11 +97,13 @@ MatchState
 
 Unit (base): id, team, x, y, hp, maxHp, dead
 Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, gold,
-                   kills, deaths, qReadyAt, respawnAt, targetId
-Minion extends Unit: kind ("melee" | "ranged"), lane, targetId
+                   kills, deaths, qReadyAt, respawnAt, targetId,
+                   wReadyAt, rReadyAt, items (ArraySchema<string>), stunUntil, slowUntil,
+                   shieldHp, shieldUntil
+Minion extends Unit: kind ("melee" | "ranged"), lane, targetId, stunUntil, slowUntil
 Tower extends Unit: tier ("outer" | "inner" | "nexus")
-Projectile: id, kind ("tower" | "ranged" | "fireball" | "arrow"), x, y, targetId,
-            targetX, targetY, ownerTeam, speed
+Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador"),
+            x, y, targetId, targetX, targetY, ownerTeam, speed
 ```
 
 ---
@@ -117,7 +120,7 @@ Projectile: id, kind ("tower" | "ranged" | "fireball" | "arrow"), x, y, targetId
 ### Movimento e colisão
 - A* no grid de tiles, com suavização do caminho por linha de visão.
 - Unidades não entram no A*. Elas se separam com um empurrão suave no servidor para não se empilharem.
-- Habilidades de deslocamento (Investida) param ao encontrar um tile bloqueado.
+- Habilidades de deslocamento (Investida, Passo ágil) param ao encontrar um tile bloqueado.
 
 ### Condição de vitória
 Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inner → nexus); uma torre fica invulnerável enquanto a anterior estiver de pé.
@@ -132,8 +135,9 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 | Minion ranged | 200 | 20 | 160 | 0.8/s | 90 px/s |
 
 - Ondas de minions: a cada **30 s**, 3 melee + 2 ranged por time.
-- Ouro: 20 por last hit em minion, 300 por kill de herói, 150 por torre (para o time inteiro). Sem loja no MVP: o ouro serve de placar.
+- Ouro: 20 por last hit em minion, 300 por kill de herói, 150 por torre (para o time inteiro) e 1 por segundo para todos (vivos ou mortos). Gasto na loja.
 - XP: minion melee 30, ranged 25, dividido entre os heróis aliados num raio de 600 px de onde ele morreu. Kill de herói: 60 + 20 × nível da vítima para quem matou.
+- Nível: do 1 para o 2 custa 100 de XP e cada nível seguinte pede 60 a mais (100, 160, 220...; `xpToNextLevel`). Nível máximo 8. Cada nível dá +8% de HP, mana e dano (auto-ataque e habilidades).
 - Respawn de herói: `5 s + 2 s × nível`.
 - Torre prioriza, nesta ordem:
   1. herói inimigo que atacou um herói aliado dentro do alcance da torre;
@@ -142,15 +146,30 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 
 ### Heróis (MVP: 3)
 
-| Herói | Função | HP | Mana | Dano | Vel. ataque | Alcance | Vel. | Skill Q |
-|---|---|---|---|---|---|---|---|---|
-| **Cavaleiro** | melee/tank | 650 | 200 | 45 | 0.9/s | 50 | 140 | *Investida*: avança 150 px na direção e causa 80 de dano a quem atingir. CD 8 s, 40 mana |
-| **Maga** | ranged/burst | 450 | 400 | 35 | 0.8/s | 180 | 135 | *Bola de fogo*: projétil até um ponto (alcance 600), 120 de dano em área (raio 60). CD 6 s, 80 mana |
-| **Arqueiro** | ranged/dps | 480 | 300 | 40 | 1.0/s | 200 | 145 | *Flecha perfurante*: linha de 300 px, 90 de dano em todos atingidos. CD 7 s, 60 mana |
+| Herói | Função | HP | Mana | Dano | Vel. ataque | Alcance | Vel. |
+|---|---|---|---|---|---|---|---|
+| **Cavaleiro** | melee/tank | 650 | 200 | 45 | 0.9/s | 50 | 140 |
+| **Maga** | ranged/burst | 450 | 400 | 35 | 0.8/s | 180 | 135 |
+| **Arqueiro** | ranged/dps | 480 | 300 | 40 | 1.0/s | 200 | 145 |
 
-- Regeneração: 2 HP/s e 4 mana/s para todos.
-- Skills ferem heróis e minions inimigos, não estruturas. O dano da Q também ganha +8% por nível.
-- Nível: +1 a cada 100 de XP, +8% de HP e dano por nível, nível máximo 6 no MVP.
+Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate) a partir do nível 5 (`SKILL_UNLOCK_LEVEL`).
+
+| Herói | Q | W | R |
+|---|---|---|---|
+| **Cavaleiro** | *Investida*: avança 150 px e causa 80 a quem atropelar. CD 8 s, 40 mana | *Escudo*: absorve 150 de dano por 3 s. CD 14 s, 50 mana | *Golpe sísmico*: 200 de dano num raio de 130 em volta e atordoa 1,2 s. CD 40 s, 100 mana |
+| **Maga** | *Bola de fogo*: projétil até um ponto (alcance 600), 120 em área (raio 60). CD 6 s, 80 mana | *Geada*: área no ponto (alcance 500, raio 90), 60 de dano e 40% de lentidão por 2 s. CD 10 s, 70 mana | *Meteoro*: marca o chão (alcance 700, raio 140) e cai 1 s depois com 320 de dano. CD 45 s, 120 mana |
+| **Arqueiro** | *Flecha perfurante*: linha de 300 px, 90 em todos atingidos. CD 7 s, 60 mana | *Passo ágil*: salto de 130 px (sem dano) e +40% de vel. de ataque por 3 s. CD 10 s, 40 mana | *Flecha do caçador*: flecha de 1600 px que atravessa minions e para no primeiro herói: 250 de dano e atordoa 1 s. CD 45 s, 100 mana |
+
+- Regeneração: 2 HP/s e 4 mana/s para todos (mais o que os itens derem).
+- Skills ferem heróis e minions inimigos, não estruturas. Dano e escudo das habilidades ganham +8% por nível.
+- Efeitos de status (`server/src/systems/status.ts`): **atordoado** não anda, não ataca e não usa habilidade (as ordens continuam valendo quando passa); **lento** anda 40% mais devagar; **escudo** absorve dano antes do HP. Morrer limpa todos.
+
+### Loja e itens
+- Só dá para comprar e vender dentro da própria base (o retângulo atrás do muro, contornado em dourado no mapa) ou morto. Tecla **B** (ou botão "Loja" no toque).
+- 4 espaços por herói. Vender devolve 50% do preço. Itens marcados como únicos só uma vez por herói.
+- Itens (em `ITEMS` no `balance.ts`): Espada curta 350 (+12 dano), Cota de malha 400 (+150 HP), Botas 300 (+25 velocidade, único), Luvas ágeis 450 (+20% vel. de ataque), Cristal de mana 400 (+150 mana, +2 mana/s), Amuleto do sábio 500 (-15% recarga, único), Lâmina longa 900 (+25 dano, +10% vel. de ataque), Armadura pesada 950 (+300 HP, +4 HP/s).
+- Redução de recarga somada limitada a 40%. HP/mana ganhos ao comprar entram também no atual.
+- Atributos com nível e itens ficam em `shared/src/heroStats.ts` (servidor simula, cliente mostra); regras de compra em `shared/src/shop.ts`.
 
 ### IA dos minions
 - Seguem waypoints da lane em direção à base inimiga.
@@ -163,17 +182,20 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 ## Controles e câmera (cliente)
 
 - **Clique direito:** mover / atacar alvo (menu de contexto do navegador desativado). Segurando o botão, o herói segue o cursor.
-- **Q:** skill (mira no cursor).
+- **Q / W / R:** habilidades (miram no cursor; Escudo e Golpe sísmico saem em volta do herói).
+- **B:** abre/fecha a loja (Esc fecha).
 - **S:** parar.
 - **Tab (segurar):** placar com todos os jogadores. **M:** liga/desliga o som.
 - **Arrastar com o botão esquerdo ou do meio:** mover a câmera. **Scroll:** zoom (0.5×–2×). **Espaço:** centralizar no herói.
 - Indicador visual de clique no chão.
-- **Toque (celular/tablet):** liga sozinho em tela de toque (`client/src/input/touch.ts`). Toque curto no mapa anda/ataca; arrastar com um dedo move a câmera; pinça dá zoom. A câmera segue o herói até o jogador arrastá-la (o botão "Herói" religa). Botões no canto inferior direito (`hud/TouchControls.ts`): Q (toque liga a mira e o próximo toque no mapa lança), Parar, Herói, Placar, Som e Tela cheia (quando o navegador deixa). Com o celular em pé aparece um aviso para girar.
+- **Toque (celular/tablet):** liga sozinho em tela de toque (`client/src/input/touch.ts`). Toque curto no mapa anda/ataca; arrastar com um dedo move a câmera; pinça dá zoom. A câmera segue o herói até o jogador arrastá-la (o botão "Herói" religa). Botões no canto inferior direito (`hud/TouchControls.ts`): Q, W e R (toque liga a mira e o próximo toque no mapa lança; as que não miram saem na hora) e, num arco por fora, Parar, Herói, Placar, Loja, Som e Tela cheia (quando o navegador deixa). Com o celular em pé aparece um aviso para girar.
 
 ## HUD
 - Nome e barra de HP (vermelho/azul por time) acima de cada herói, como na referência; barra de mana abaixo para o próprio herói.
 - Barrinha de HP em minions e torres.
-- Canto inferior: retrato, HP/mana, ícone da Q com cooldown, ouro e nível.
+- Barra de HP com o escudo em branco; estrelas acima da cabeça (atordoado) e gelo no chão (lento) em heróis e minions.
+- Canto inferior: retrato, nível, HP (+escudo)/mana/XP, ouro, K/D, os 4 espaços de item e Q/W/R com recarga (W e R mostram o nível em que liberam).
+- Loja em HTML por cima do jogo (`hud/ShopPanel.ts`).
 - Topo: placar de kills e relógio da partida.
 - Overlay de morte com contador de respawn; tela de vitória/derrota.
 
@@ -184,7 +206,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 - Link para compartilhar: `?sala=K7QF` já abre o menu com o código preenchido.
 - Trocar de time ou de herói desmarca o "Pronto". Depois que a partida começa, a sala é trancada (só quem caiu pode voltar).
 - Reconexão: se a conexão cair, o SDK tenta voltar sozinho; se a página for recarregada, o token salvo em `sessionStorage` leva de volta à mesma sala. O herói espera 20 s parado e depois sai da partida.
-- **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), dá para começar com 1 jogador e entra um **bot** no outro time (`server/src/systems/heroBot.ts`): acompanha a onda, farma, briga, usa a Q, empurra torre e recua quando está machucado. `DEV_BOT_HERO` escolhe o herói dele (padrão: sorteado); `DEV_BOT=0` troca o bot por um boneco parado. Os limites de decisão ficam em `BOT` no `balance.ts`. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador.
+- **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), dá para começar com 1 jogador e entra um **bot** no outro time (`server/src/systems/heroBot.ts`): acompanha a onda, farma, briga, usa Q/W/R, empurra torre, recua quando está machucado e compra itens na base ou morto. `DEV_BOT_HERO` escolhe o herói dele (padrão: sorteado); `DEV_BOT=0` troca o bot por um boneco parado. Os limites de decisão ficam em `BOT` no `balance.ts`. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador.
 
 ---
 
@@ -233,4 +255,4 @@ pnpm --filter server start
 Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor).
 
 ## Fora do escopo do MVP (não implementar ainda)
-Loja e itens, jungle, múltiplas lanes, W/E/R, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo/PWA, anti-cheat além da validação básica, predição de movimento no cliente.
+Jungle, múltiplas lanes, habilidade E, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo/PWA, anti-cheat além da validação básica, predição de movimento no cliente.

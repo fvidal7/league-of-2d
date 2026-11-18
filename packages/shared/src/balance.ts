@@ -55,11 +55,15 @@ export const GOLD = {
   minionLastHit: 20,
   heroKill: 300,
   towerPerTeamMember: 150,
+  /** Ouro que cada herói vivo ou morto ganha por segundo de partida. */
+  passivePerSecond: 1,
 } as const;
 
 export const XP = {
-  perLevel: 100,
-  maxLevel: 6,
+  /** XP para ir do nível 1 ao 2; cada nível seguinte pede `perLevelIncrease` a mais. */
+  firstLevel: 100,
+  perLevelIncrease: 60,
+  maxLevel: 8,
   minionMelee: 30,
   minionRanged: 25,
   shareRadius: 600,
@@ -67,12 +71,82 @@ export const XP = {
   heroKillPerVictimLevel: 20,
 } as const;
 
-export const LEVEL_SCALING = 0.08; // +8% de HP e dano por nível
+/** XP que falta acumular no nível `level` para subir ao próximo. */
+export function xpToNextLevel(level: number): number {
+  return XP.firstLevel + XP.perLevelIncrease * (Math.max(1, level) - 1);
+}
 
-/** Multiplicador de HP e dano para um nível (nível 1 = 1.0). */
+export const LEVEL_SCALING = 0.08; // +8% de HP, mana e dano por nível
+
+/** Multiplicador de HP, mana e dano para um nível (nível 1 = 1.0). */
 export function levelMultiplier(level: number): number {
   return 1 + LEVEL_SCALING * (Math.max(1, level) - 1);
 }
+
+/** Habilidades: Q desde o começo, W e R liberadas por nível. */
+export type SkillSlot = "Q" | "W" | "R";
+export const SKILL_SLOTS: readonly SkillSlot[] = ["Q", "W", "R"];
+export const SKILL_UNLOCK_LEVEL: Record<SkillSlot, number> = { Q: 1, W: 3, R: 5 };
+
+/** Efeitos de status. */
+export const STATUS = {
+  /** Fração da velocidade de movimento perdida com lentidão. */
+  slowFraction: 0.4,
+} as const;
+
+/** Loja: só dá para comprar dentro da própria base ou morto. */
+export const SHOP = {
+  slots: 4,
+  /** Fração do preço devolvida ao vender. */
+  sellRefund: 0.5,
+  /** Redução de recarga máxima somando todos os itens. */
+  maxCooldownReduction: 0.4,
+} as const;
+
+/** Bônus que um item pode dar. Frações em `attackSpeed` e `cooldown`; o resto em valor absoluto. */
+export interface ItemBonus {
+  damage?: number;
+  hp?: number;
+  mana?: number;
+  /** Velocidade de movimento (px/s). */
+  speed?: number;
+  /** +X da velocidade de ataque (0.2 = +20%). */
+  attackSpeed?: number;
+  hpRegen?: number;
+  manaRegen?: number;
+  /** Redução da recarga das habilidades (0.15 = -15%). */
+  cooldown?: number;
+}
+
+export interface ItemDef {
+  name: string;
+  cost: number;
+  bonus: ItemBonus;
+  /** Só um por herói. */
+  unique?: boolean;
+}
+
+export type ItemId =
+  | "espada"
+  | "cota"
+  | "botas"
+  | "luvas"
+  | "cristal"
+  | "amuleto"
+  | "lamina"
+  | "armadura";
+
+/** Itens da loja, na ordem em que aparecem. */
+export const ITEMS: Record<ItemId, ItemDef> = {
+  espada: { name: "Espada curta", cost: 350, bonus: { damage: 12 } },
+  cota: { name: "Cota de malha", cost: 400, bonus: { hp: 150 } },
+  botas: { name: "Botas", cost: 300, bonus: { speed: 25 }, unique: true },
+  luvas: { name: "Luvas ágeis", cost: 450, bonus: { attackSpeed: 0.2 } },
+  cristal: { name: "Cristal de mana", cost: 400, bonus: { mana: 150, manaRegen: 2 } },
+  amuleto: { name: "Amuleto do sábio", cost: 500, bonus: { cooldown: 0.15 }, unique: true },
+  lamina: { name: "Lâmina longa", cost: 900, bonus: { damage: 25, attackSpeed: 0.1 } },
+  armadura: { name: "Armadura pesada", cost: 950, bonus: { hp: 300, hpRegen: 4 } },
+};
 
 /** Velocidade dos projéteis de auto-ataque (px/s). */
 export const PROJECTILE_SPEED = {
@@ -117,6 +191,12 @@ export const BOT = {
   /** A Maga usa a Q em minions só com pelo menos esta quantidade na área e esta fração de mana. */
   fireballFarmMinions: 3,
   fireballFarmMana: 0.6,
+  /** Cavaleiro liga o Escudo brigando abaixo desta fração de HP. */
+  shieldBelowHp: 0.8,
+  /** Arqueiro usa o Passo ágil para se afastar quando o herói inimigo chega mais perto que isto. */
+  kiteDistance: 140,
+  /** Distância máxima em que o Arqueiro arrisca a Flecha do caçador. */
+  hunterArrowRange: 900,
 } as const;
 
 export const RESPAWN = {
@@ -137,6 +217,13 @@ export function isHeroType(v: unknown): v is HeroType {
   return typeof v === "string" && (HERO_TYPES as readonly string[]).includes(v);
 }
 
+export interface SkillStats {
+  cooldownSeconds: number;
+  manaCost: number;
+  /** Dano no nível 1 (o Escudo usa como quantidade absorvida; o Passo ágil não causa dano). */
+  damage: number;
+}
+
 export interface HeroStats {
   displayName: string;
   hp: number;
@@ -145,11 +232,7 @@ export interface HeroStats {
   attacksPerSecond: number;
   range: number;
   speed: number;
-  q: {
-    cooldownSeconds: number;
-    manaCost: number;
-    damage: number;
-  };
+  skills: Record<SkillSlot, SkillStats>;
 }
 
 export const HEROES: Record<HeroType, HeroStats> = {
@@ -161,7 +244,11 @@ export const HEROES: Record<HeroType, HeroStats> = {
     attacksPerSecond: 0.9,
     range: 50,
     speed: 140,
-    q: { cooldownSeconds: 8, manaCost: 40, damage: 80 }, // Investida: 150 px
+    skills: {
+      Q: { cooldownSeconds: 8, manaCost: 40, damage: 80 }, // Investida: 150 px
+      W: { cooldownSeconds: 14, manaCost: 50, damage: 150 }, // Escudo: absorve 150 por 3 s
+      R: { cooldownSeconds: 40, manaCost: 100, damage: 200 }, // Golpe sísmico: raio 130, atordoa
+    },
   },
   maga: {
     displayName: "Maga",
@@ -171,7 +258,11 @@ export const HEROES: Record<HeroType, HeroStats> = {
     attacksPerSecond: 0.8,
     range: 180,
     speed: 135,
-    q: { cooldownSeconds: 6, manaCost: 80, damage: 120 }, // Bola de fogo: raio 60
+    skills: {
+      Q: { cooldownSeconds: 6, manaCost: 80, damage: 120 }, // Bola de fogo: raio 60
+      W: { cooldownSeconds: 10, manaCost: 70, damage: 60 }, // Geada: área com lentidão
+      R: { cooldownSeconds: 45, manaCost: 120, damage: 320 }, // Meteoro: área grande com aviso
+    },
   },
   arqueiro: {
     displayName: "Arqueiro",
@@ -181,7 +272,11 @@ export const HEROES: Record<HeroType, HeroStats> = {
     attacksPerSecond: 1.0,
     range: 200,
     speed: 145,
-    q: { cooldownSeconds: 7, manaCost: 60, damage: 90 }, // Flecha perfurante: 300 px
+    skills: {
+      Q: { cooldownSeconds: 7, manaCost: 60, damage: 90 }, // Flecha perfurante: 300 px
+      W: { cooldownSeconds: 10, manaCost: 40, damage: 0 }, // Passo ágil: salto + vel. de ataque
+      R: { cooldownSeconds: 45, manaCost: 100, damage: 250 }, // Flecha do caçador: atordoa
+    },
   },
 };
 
@@ -199,4 +294,29 @@ export const SKILLS = {
   arrowLength: 300,
   arrowSpeed: 1000,
   arrowWidth: 16,
+
+  /** Cavaleiro W: escudo que absorve dano (quantidade em HEROES.cavaleiro.skills.W.damage). */
+  escudoSeconds: 3,
+  /** Cavaleiro R: golpe em volta de si que atordoa. */
+  sismoRadius: 130,
+  sismoStunSeconds: 1.2,
+
+  /** Maga W: área no chão que fere e deixa lento. */
+  geadaCastRange: 500,
+  geadaRadius: 90,
+  geadaSlowSeconds: 2,
+  /** Maga R: aviso no chão e, depois de um tempo, a queda. */
+  meteoroCastRange: 700,
+  meteoroRadius: 140,
+  meteoroDelaySeconds: 1,
+
+  /** Arqueiro W: salto curto (sem dano) e bônus de velocidade de ataque. */
+  passoDistance: 130,
+  passoHasteSeconds: 3,
+  passoAttackSpeed: 0.4,
+  /** Arqueiro R: flecha longa que só para no primeiro herói inimigo, que fica atordoado. */
+  cacadorLength: 1600,
+  cacadorSpeed: 1400,
+  cacadorWidth: 20,
+  cacadorStunSeconds: 1,
 } as const;

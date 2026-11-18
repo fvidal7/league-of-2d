@@ -5,6 +5,7 @@ import type { MatchState, Unit } from "@moba/shared/schema";
 import { isHero, isMinion, isTower, type World } from "../world";
 import { killHero } from "./heroLifecycle";
 import { killMinion } from "./minionLifecycle";
+import { absorbWithShield } from "./status";
 import { destroyTower } from "./structures";
 
 /** Unidade que não pode levar dano agora (torre protegida pela anterior). */
@@ -27,9 +28,12 @@ export function isValidTarget(state: MatchState, attacker: Unit, target: Unit | 
 export function applyDamage(world: World, target: Unit, amount: number, sourceId: string): void {
   const { state } = world;
   if (target.dead || amount <= 0 || state.phase !== "playing" || isInvulnerable(state, target)) return;
-  const dealt = Math.min(target.hp, Math.round(amount));
+  const total = Math.round(amount);
+  // O escudo absorve primeiro; o número mostrado é o golpe inteiro.
+  const toHp = isHero(state, target) ? absorbWithShield(world, target, total) : total;
+  const dealt = Math.min(target.hp, toHp);
   target.hp -= dealt;
-  world.events.push({ type: "hit", payload: { targetId: target.id, sourceId, amount: dealt } });
+  world.events.push({ type: "hit", payload: { targetId: target.id, sourceId, amount: total - toHp + dealt } });
 
   // Herói batendo em herói: as torres do time da vítima ficam sabendo.
   const source = state.players.get(sourceId);

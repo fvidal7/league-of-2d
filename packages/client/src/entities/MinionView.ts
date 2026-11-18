@@ -1,10 +1,11 @@
 import Phaser from "phaser";
-import { minionRadius } from "@moba/shared";
+import { isSlowed, isStunned, minionRadius } from "@moba/shared";
 import type { Minion } from "@moba/shared/schema";
 import { minionTexture } from "../gfx/assets";
 import { teamColor } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
+import { StatusFx } from "./StatusFx";
 
 const BAR_W = 22;
 const BAR_H = 3;
@@ -16,6 +17,7 @@ export class MinionView implements Targetable {
   readonly container: Phaser.GameObjects.Container;
   private readonly character: CharacterSprite;
   private readonly hpBar: Phaser.GameObjects.Graphics;
+  private readonly status: StatusFx;
   private readonly color: number;
   private readonly barY: number;
   readonly radius: number;
@@ -37,8 +39,9 @@ export class MinionView implements Targetable {
     });
     this.barY = this.character.top - 5;
     this.hpBar = scene.add.graphics();
-    this.container = scene.add.container(minion.x, minion.y, [...this.character.objects, this.hpBar]);
-    this.sync(minion);
+    this.status = new StatusFx(scene, this.barY - 10, this.radius - 1, this.radius);
+    this.container = scene.add.container(minion.x, minion.y, [...this.status.objects.slice(0, 1), ...this.character.objects, ...this.status.objects.slice(1), this.hpBar]);
+    this.sync(minion, 0);
   }
 
   get x(): number {
@@ -63,7 +66,9 @@ export class MinionView implements Targetable {
     this.character.attack(this.x, this.y, toX, toY);
   }
 
-  sync(minion: Minion): void {
+  /** HP e efeitos. `time` é MatchState.time. */
+  sync(minion: Minion, time: number): void {
+    this.status.update({ stunned: isStunned(minion, time), slowed: isSlowed(minion, time), shielded: false });
     const ratio = minion.maxHp > 0 ? Phaser.Math.Clamp(minion.hp / minion.maxHp, 0, 1) : 0;
     if (ratio === this.lastRatio) return;
     this.lastRatio = ratio;
@@ -84,6 +89,7 @@ export class MinionView implements Targetable {
   }
 
   destroy(): void {
+    this.status.destroy();
     this.character.destroy();
     this.container.destroy();
   }

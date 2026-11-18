@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GOLD, HEROES, MINION, WAVE, XP, levelMultiplier } from "@moba/shared";
+import { GOLD, HEROES, MINION, WAVE, XP, levelMultiplier, xpToNextLevel } from "@moba/shared";
 import { Minion } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
@@ -179,7 +179,7 @@ describe("ouro e XP", () => {
     expect(a.xp).toBe(XP.minionMelee);
   });
 
-  it("sobe de nível a cada 100 de XP, com mais HP e dano, até o nível máximo", () => {
+  it("sobe de nível quando completa o XP do nível, com mais HP e dano, até o nível máximo", () => {
     const hero = createHero("a", "A", "blue", "cavaleiro", 0, 0);
     hero.hp = 600;
     grantXp(hero, 130);
@@ -187,6 +187,13 @@ describe("ouro e XP", () => {
     expect(hero.xp).toBe(30);
     expect(hero.maxHp).toBe(Math.round(HEROES.cavaleiro.hp * levelMultiplier(2)));
     expect(hero.hp).toBe(600 + (hero.maxHp - HEROES.cavaleiro.hp));
+    // Cada nível pede mais XP que o anterior.
+    expect(xpToNextLevel(2)).toBe(XP.firstLevel + XP.perLevelIncrease);
+    grantXp(hero, xpToNextLevel(2) - 31);
+    expect(hero.level).toBe(2);
+    grantXp(hero, 1);
+    expect(hero.level).toBe(3);
+    expect(hero.xp).toBe(0);
     grantXp(hero, 10_000);
     expect(hero.level).toBe(XP.maxLevel);
     expect(hero.xp).toBe(0);

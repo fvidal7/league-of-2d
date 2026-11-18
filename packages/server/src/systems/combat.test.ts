@@ -101,6 +101,7 @@ describe("auto-ataque", () => {
 describe("morte e respawn", () => {
   it("abate: conta kill, dá ouro, agenda respawn e para o atacante", () => {
     const { state, world, a, b } = setup();
+    world.nextRegenAt = Infinity; // sem ouro passivo, só o do abate
     b.hp = 10;
     a.targetId = "b";
     tick(world);

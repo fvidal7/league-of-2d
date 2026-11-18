@@ -2,13 +2,19 @@ import Phaser from "phaser";
 import {
   HEROES,
   SKILLS,
+  SKILL_RANGE,
+  SKILL_UNLOCK_LEVEL,
   TOWER,
   getTileLayer,
   isTowerInvulnerable,
   laneMap,
-  qBlockedReason,
+  shopZone,
+  skillBlockedReason,
+  skillName,
+  skillTargeting,
   type HeroType,
   type ServerEvents,
+  type SkillSlot,
 } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import { sfx, type SoundName } from "../audio/sfx";
@@ -19,7 +25,15 @@ import { HeroView } from "../entities/HeroView";
 import { bodyHit, type Targetable } from "../entities/hitArea";
 import { MinionView } from "../entities/MinionView";
 import { ProjectileView } from "../entities/ProjectileView";
-import { showDashTrail, showExplosion } from "../entities/skillEffects";
+import {
+  showDashTrail,
+  showExplosion,
+  showFrost,
+  showHunterHit,
+  showMeteorWarning,
+  showShield,
+  showShockwave,
+} from "../entities/skillEffects";
 import { HUD_NOTICE } from "./HudScene";
 import { TargetMarker } from "../entities/TargetMarker";
 import { TowerView } from "../entities/TowerView";
@@ -45,13 +59,6 @@ const CLICK_SLOP = 8;
 const ATTACK_MARKER_COLOR = 0xff5050;
 /** O alcance da torre inimiga aparece quando o herói chega a esta distância da borda dele. */
 const SHOW_TOWER_RANGE_MARGIN = 150;
-
-/** Até onde a Q de cada herói chega, para o círculo da mira por toque. */
-const Q_AIM_RANGE: Record<HeroType, number> = {
-  cavaleiro: SKILLS.investidaDistance,
-  maga: SKILLS.fireballCastRange,
-  arqueiro: SKILLS.arrowLength,
-};
 
 interface Tracked<V> {
   view: V;
@@ -84,8 +91,8 @@ export class MatchScene extends Phaser.Scene {
   private targetMarker!: TargetMarker;
   /** Último cursor aplicado, para não trocar o cursor do navegador a cada quadro. */
   private cursor = "";
-  /** Toque: o botão da Q foi apertado e o próximo toque no mapa escolhe o alvo. */
-  private aimingQ = false;
+  /** Toque: o botão da habilidade foi apertado e o próximo toque no mapa escolhe o alvo. */
+  private aiming: SkillSlot | null = null;
 
   constructor() {
     super("Match");
@@ -138,19 +145,7 @@ export class MatchScene extends Phaser.Scene {
           sfx.play("gold");
         });
       }),
-      room.onMessage("skill", (skill: ServerEvents["skill"]) => {
-        if (skill.kind === "investida") {
-          // O rastro sai de onde o herói está sendo desenhado agora até o fim da investida.
-          const from = this.drawnPosition(skill.heroId);
-          if (from) showDashTrail(this, from.x, from.y, skill.x, skill.y);
-          this.playAt("dash", skill.x, skill.y);
-        } else {
-          this.time.delayedCall(REMOTE_DELAY_MS, () => {
-            showExplosion(this, skill.x, skill.y, skill.radius);
-            this.playAt("explosion", skill.x, skill.y);
-          });
-        }
-      }),
+      room.onMessage("skill", (skill: ServerEvents["skill"]) => this.showSkill(skill)),
     );
 
     // Conexão caiu: o SDK tenta voltar sozinho; o servidor segura o herói por alguns segundos.
@@ -203,7 +198,7 @@ export class MatchScene extends Phaser.Scene {
       if (pos) entry.view.setPosition(pos.x, pos.y);
     }
 
-    if (this.aimingQ && (!me || me.dead)) this.setAiming(false);
+    if (this.aiming && (!me || me.dead)) this.setAiming(null);
     this.drawOverlay();
     this.drawTargets(me?.targetId ?? "");
   }
@@ -258,10 +253,16 @@ export class MatchScene extends Phaser.Scene {
     const myHero = state.players.get(myId);
     const myTeam = myHero?.team;
 
-    if (this.aimingQ && me && myHero) {
-      const range = Q_AIM_RANGE[myHero.heroType as HeroType] ?? 0;
+    if (this.aiming && me && myHero) {
+      const range = SKILL_RANGE[myHero.heroType as HeroType]?.[this.aiming] ?? 0;
       g.fillStyle(0xffe066, 0.08).fillCircle(me.view.x, me.view.y, range);
       g.lineStyle(2, 0xffe066, 0.7).strokeCircle(me.view.x, me.view.y, range);
+    }
+
+    // Base do próprio time: é onde a loja funciona.
+    if (myTeam) {
+      const z = shopZone(myTeam);
+      g.lineStyle(2, 0xffd84a, 0.35).strokeRect(z.x + 2, z.y + 2, z.width - 4, z.height - 4);
     }
 
     state.towers.forEach((tower) => {
@@ -298,7 +299,9 @@ export class MatchScene extends Phaser.Scene {
       this.lastHoldMoveAt = this.time.now;
     });
 
-    this.input.keyboard?.on("keydown-Q", () => this.castQ(this.toWorld(this.input.activePointer)));
+    for (const slot of ["Q", "W", "R"] as const) {
+      this.input.keyboard?.on(`keydown-${slot}`, () => this.castSkill(slot, this.toWorld(this.input.activePointer)));
+    }
     this.input.keyboard?.on("keydown-S", () => sendCommand(this.room, "stop", {}));
     this.input.keyboard?.on("keydown-SPACE", () => this.centerOnLocalHero());
   }
@@ -310,25 +313,34 @@ export class MatchScene extends Phaser.Scene {
   private setupTouch(): void {
     this.camera.onTap = (p) => {
       const world = this.toWorld(p);
-      if (this.aimingQ) {
-        this.setAiming(false);
-        this.castQ(world);
+      if (this.aiming) {
+        const slot = this.aiming;
+        this.setAiming(null);
+        this.castSkill(slot, world);
         return;
       }
       this.commandAt(world);
     };
 
     const events = this.game.events;
-    const onQ = () => {
-      if (this.aimingQ) return this.setAiming(false);
-      if (this.qUsable()) this.setAiming(true);
+    const onSkill = (slot: SkillSlot) => {
+      if (this.aiming === slot) return this.setAiming(null);
+      if (!this.skillUsable(slot)) return;
+      const me = this.room.state.players.get(this.room.sessionId);
+      // Habilidade em volta de si (Escudo, Golpe sísmico) sai na hora, sem mira.
+      if (me && skillTargeting(me.heroType, slot) === "self") {
+        this.setAiming(null);
+        this.castSkill(slot, { x: me.x, y: me.y });
+      } else {
+        this.setAiming(slot);
+      }
     };
     const onStop = () => {
-      this.setAiming(false);
+      this.setAiming(null);
       sendCommand(this.room, "stop", {});
     };
     const onCenter = () => this.followLocalHero();
-    events.on(TOUCH_EVENTS.q, onQ);
+    events.on(TOUCH_EVENTS.skill, onSkill);
     events.on(TOUCH_EVENTS.stop, onStop);
     events.on(TOUCH_EVENTS.center, onCenter);
 
@@ -336,17 +348,17 @@ export class MatchScene extends Phaser.Scene {
     const offTouchMode = onTouchMode(() => this.followLocalHero());
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      events.off(TOUCH_EVENTS.q, onQ);
+      events.off(TOUCH_EVENTS.skill, onSkill);
       events.off(TOUCH_EVENTS.stop, onStop);
       events.off(TOUCH_EVENTS.center, onCenter);
       offTouchMode();
     });
   }
 
-  private setAiming(on: boolean): void {
-    if (this.aimingQ === on) return;
-    this.aimingQ = on;
-    this.game.events.emit(TOUCH_EVENTS.aiming, on);
+  private setAiming(slot: SkillSlot | null): void {
+    if (this.aiming === slot) return;
+    this.aiming = slot;
+    this.game.events.emit(TOUCH_EVENTS.aiming, slot);
   }
 
   /** Clique direito ou toque no mapa: ataca o inimigo sob o ponto ou anda até lá. Devolve true se atacou. */
@@ -362,22 +374,81 @@ export class MatchScene extends Phaser.Scene {
     return false;
   }
 
-  /** Dá para usar a Q agora? Se o servidor certamente vai recusar, avisa já. */
-  private qUsable(): boolean {
+  /** Dá para usar a habilidade agora? Se o servidor certamente vai recusar, avisa já. */
+  private skillUsable(slot: SkillSlot): boolean {
     const state = this.room.state;
     const me = state.players?.get(this.room.sessionId);
     if (!me || state.phase !== "playing") return false;
-    const blocked = qBlockedReason(me, state.time);
-    if (blocked === "cooldown") this.game.events.emit(HUD_NOTICE, "Q em recarga");
-    else if (blocked === "mana") this.game.events.emit(HUD_NOTICE, "Sem mana");
+    const blocked = skillBlockedReason(me, slot, state.time);
+    const notice = (msg: string) => this.game.events.emit(HUD_NOTICE, msg);
+    if (blocked === "locked") notice(`${skillName(me.heroType, slot)} (${slot}) libera no nível ${SKILL_UNLOCK_LEVEL[slot]}`);
+    else if (blocked === "stunned") notice("Atordoado!");
+    else if (blocked === "cooldown") notice(`${slot} em recarga`);
+    else if (blocked === "mana") notice("Sem mana");
     if (blocked && blocked !== "dead") sfx.play("error");
     return !blocked;
   }
 
-  /** Q no ponto (cursor ou toque). Se o servidor certamente vai recusar, avisa e nem envia. */
-  private castQ(at: { x: number; y: number }): void {
-    if (!this.qUsable()) return;
-    sendCommand(this.room, "cast", { slot: "Q", ...at });
+  /** Habilidade no ponto (cursor ou toque). Se o servidor certamente vai recusar, avisa e nem envia. */
+  private castSkill(slot: SkillSlot, at: { x: number; y: number }): void {
+    if (!this.skillUsable(slot)) return;
+    sendCommand(this.room, "cast", { slot, ...at });
+  }
+
+  /** Efeito visual e som de uma habilidade (evento do servidor). */
+  private showSkill(skill: ServerEvents["skill"]): void {
+    const { x, y, radius } = skill;
+    switch (skill.kind) {
+      case "investida":
+      case "passo": {
+        // O rastro sai de onde o herói está sendo desenhado agora até o fim do salto.
+        const from = this.drawnPosition(skill.heroId);
+        if (from) showDashTrail(this, from.x, from.y, x, y);
+        this.playAt("dash", x, y);
+        return;
+      }
+      case "meteoroAviso":
+        // O aviso aparece na hora: é ele que dá tempo de fugir.
+        showMeteorWarning(this, x, y, radius, SKILLS.meteoroDelaySeconds * 1000);
+        this.playAt("fireball", x, y);
+        return;
+    }
+    // Os outros acontecem no mesmo atraso em que as unidades estão sendo desenhadas.
+    this.time.delayedCall(REMOTE_DELAY_MS, () => {
+      switch (skill.kind) {
+        case "escudo": {
+          const at = this.drawnPosition(skill.heroId) ?? { x, y };
+          showShield(this, at.x, at.y);
+          this.playAt("ready", at.x, at.y);
+          break;
+        }
+        case "sismo":
+          showShockwave(this, x, y, radius);
+          this.playAt("explosion", x, y);
+          if (this.onScreen(x, y)) this.cameras.main.shake(180, 0.004);
+          break;
+        case "geada":
+          showFrost(this, x, y, radius);
+          this.playAt("hit", x, y);
+          break;
+        case "meteoro":
+          showExplosion(this, x, y, radius);
+          this.playAt("explosion", x, y);
+          if (this.onScreen(x, y)) this.cameras.main.shake(220, 0.006);
+          break;
+        case "cacador":
+          showHunterHit(this, x, y);
+          this.playAt("hit", x, y);
+          break;
+        default:
+          showExplosion(this, x, y, radius);
+          this.playAt("explosion", x, y);
+      }
+    });
+  }
+
+  private onScreen(x: number, y: number): boolean {
+    return this.cameras.main.worldView.contains(x, y);
   }
 
   private toWorld(p: Phaser.Input.Pointer): { x: number; y: number } {
@@ -436,7 +507,7 @@ export class MatchScene extends Phaser.Scene {
         if (isLocal) this.camera.centerOn(hero.x, hero.y);
       }
       entry.buffer.push(now, hero.x, hero.y);
-      entry.view.syncStats(hero);
+      entry.view.syncStats(hero, state.time);
     });
     for (const [id, entry] of this.heroes) {
       if (!state.players.has(id)) {
@@ -452,7 +523,7 @@ export class MatchScene extends Phaser.Scene {
         this.minions.set(id, entry);
       }
       entry.buffer.push(now, minion.x, minion.y);
-      entry.view.sync(minion);
+      entry.view.sync(minion, state.time);
     });
     for (const [id, entry] of this.minions) {
       if (!state.minions.has(id) && entry.removedAt === undefined) entry.removedAt = now;
@@ -545,7 +616,7 @@ export class MatchScene extends Phaser.Scene {
       return;
     }
     if (kind === "fireball") this.playAt("fireball", x, y);
-    else if (kind === "arrow") this.playAt("arrow", x, y);
+    else if (kind === "arrow" || kind === "cacador") this.playAt("arrow", x, y);
     else if (fromMe) sfx.play("shoot");
   }
 

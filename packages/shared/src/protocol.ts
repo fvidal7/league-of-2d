@@ -25,14 +25,26 @@ export const LOBBY = {
   maxNameLength: 16,
 } as const;
 
+/** Efeitos de habilidade que o cliente desenha. */
+export type SkillEffect =
+  | "fireball" // explosão da bola de fogo
+  | "investida" // início da investida (x, y = ponto final)
+  | "passo" // salto do Passo ágil (x, y = ponto final)
+  | "escudo" // escudo do Cavaleiro ligou
+  | "sismo" // Golpe sísmico em volta do Cavaleiro
+  | "geada" // área de gelo da Maga
+  | "meteoroAviso" // marca no chão onde o meteoro vai cair
+  | "meteoro" // queda do meteoro
+  | "cacador"; // Flecha do caçador acertou um herói
+
 /** Eventos que o servidor manda para todos (efeitos visuais; o estado continua no schema). */
 export interface ServerEvents {
   /** Uma unidade levou dano. */
   hit: { targetId: string; sourceId: string; amount: number };
   /** Um herói ganhou ouro por last hit, abate ou torre (mostrado como "+20" no lugar). */
   reward: { heroId: string; gold: number; x: number; y: number };
-  /** Efeito visual de skill (explosão da bola de fogo, investida). */
-  skill: { kind: "fireball" | "investida"; heroId: string; x: number; y: number; radius: number };
+  /** Efeito visual de habilidade (explosão, investida, aviso do meteoro...). */
+  skill: { kind: SkillEffect; heroId: string; x: number; y: number; radius: number };
   /** Herói abatido (killerId pode ser torre ou minion). Vai para o feed de abates. */
   kill: { killerId: string; victimId: string };
   /** Estrutura destruída. */
@@ -45,7 +57,10 @@ export interface ServerEvents {
 export interface Commands {
   move: { x: number; y: number };
   attack: { targetId: string };
-  cast: { slot: "Q"; x?: number; y?: number; targetId?: string };
+  cast: { slot: "Q" | "W" | "R"; x?: number; y?: number; targetId?: string };
+  /** Loja (na própria base ou morto). */
+  buy: { itemId: string };
+  sell: { slot: number };
   stop: Record<string, never>;
   /** Lobby: trocar de time, escolher herói e marcar pronto. */
   "lobby:team": { team: Team };

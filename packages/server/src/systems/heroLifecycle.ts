@@ -1,6 +1,6 @@
 // Criação, morte, respawn e regeneração dos heróis.
 
-import { GOLD, REGEN, RESPAWN, getSpawnPoint, laneMap, type HeroType, type Team } from "@moba/shared";
+import { GOLD, RESPAWN, getSpawnPoint, heroRegen, laneMap, type HeroType, type Team } from "@moba/shared";
 import { Hero } from "@moba/shared/schema";
 import type { World } from "../world";
 import { applyHeroStats } from "./heroStats";
@@ -32,7 +32,11 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.targetId = "";
   hero.deaths += 1;
   hero.respawnAt = state.time + respawnSeconds(hero.level) * 1000;
+  hero.stunUntil = 0;
+  hero.slowUntil = 0;
+  hero.shieldHp = 0;
   world.paths.delete(hero.id);
+  world.dashes.delete(hero.id);
 
   if (hero.team === "blue") state.killsRed += 1;
   else state.killsBlue += 1;
@@ -62,14 +66,19 @@ export function updateRespawn(world: World): void {
   });
 }
 
-/** Regeneração uma vez por segundo (menos patches do que regenerar um pouquinho a cada tick). */
+/**
+ * Regeneração e ouro passivo uma vez por segundo (menos patches do que um pouquinho a cada tick).
+ * O ouro passivo vale também para quem está morto.
+ */
 export function updateRegen(world: World): void {
   const { state } = world;
   if (state.time < world.nextRegenAt) return;
   world.nextRegenAt = state.time + 1000;
   state.players.forEach((hero) => {
+    hero.gold += GOLD.passivePerSecond;
     if (hero.dead) return;
-    if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + REGEN.hpPerSecond);
-    if (hero.mana < hero.maxMana) hero.mana = Math.min(hero.maxMana, hero.mana + REGEN.manaPerSecond);
+    const regen = heroRegen(hero);
+    if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + regen.hp);
+    if (hero.mana < hero.maxMana) hero.mana = Math.min(hero.maxMana, hero.mana + regen.mana);
   });
 }

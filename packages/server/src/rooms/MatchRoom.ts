@@ -20,7 +20,9 @@ import {
 import { MatchState } from "@moba/shared/schema";
 import {
   parseAttack,
+  parseBuy,
   parseCast,
+  parseSell,
   parseLobbyHero,
   parseLobbyReady,
   parseLobbyTeam,
@@ -31,7 +33,8 @@ import { addBot } from "../systems/heroBot";
 import { createHero } from "../systems/heroLifecycle";
 import { balancedTeam, canStart, setHeroType, setTeam, startMatch, type LobbyRules } from "../systems/lobby";
 import { simulate } from "../systems/simulate";
-import { castQ } from "../systems/skills";
+import { buyItem, sellItem } from "../systems/shop";
+import { castSkill } from "../systems/skills";
 import { createTowersFromMap } from "../systems/structures";
 import { gameGrid } from "../grid";
 import { createWorld, findUnit, type World } from "../world";
@@ -180,7 +183,19 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       const cmd = parseCast(msg);
       const hero = this.activeHero(client);
       if (!cmd || !hero) return;
-      castQ(this.world, hero, { x: cmd.x, y: cmd.y });
+      castSkill(this.world, hero, cmd.slot, { x: cmd.x, y: cmd.y });
+    });
+
+    // Loja: vale também morto (a regra de onde dá para comprar fica no sistema da loja).
+    this.onMessage("buy", (client, msg: unknown) => {
+      const cmd = parseBuy(msg);
+      const hero = this.shopper(client);
+      if (cmd && hero) buyItem(this.world, hero, cmd.itemId);
+    });
+    this.onMessage("sell", (client, msg: unknown) => {
+      const cmd = parseSell(msg);
+      const hero = this.shopper(client);
+      if (cmd && hero) sellItem(this.world, hero, cmd.slot);
     });
 
     this.onMessage("stop", (client) => {
@@ -226,6 +241,12 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   /** Herói do cliente, se ele puder mexer no lobby agora. */
   private lobbyHero(client: Client) {
     if (this.state.phase !== "lobby") return undefined;
+    return this.state.players.get(client.sessionId);
+  }
+
+  /** Herói do cliente durante a partida, vivo ou morto (para a loja). */
+  private shopper(client: Client) {
+    if (this.state.phase !== "playing") return undefined;
     return this.state.players.get(client.sessionId);
   }
 

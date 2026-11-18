@@ -1,21 +1,22 @@
 import Phaser from "phaser";
-import type { ServerEvents } from "@moba/shared";
+import { SKILL_SLOTS, SKILL_UNLOCK_LEVEL, skillName, type ServerEvents } from "@moba/shared";
 import { sfx } from "../audio/sfx";
 import type { CameraController } from "../camera/CameraController";
 import { KillFeed } from "../hud/KillFeed";
 import { clock, destroyedWord, towerName, unitName } from "../hud/names";
 import { PlayerPanel } from "../hud/PlayerPanel";
 import { Scoreboard } from "../hud/Scoreboard";
+import { ShopPanel } from "../hud/ShopPanel";
 import { TOUCH_CONTROLS_WIDTH, TouchControls } from "../hud/TouchControls";
-import { isTouchMode, onTouchMode } from "../input/touch";
+import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
 import type { MatchRoom } from "../net/connection";
 import { UI_FONT } from "../theme";
 
 /** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). Args: texto, ms visível (0 = fixo). */
 export const HUD_NOTICE = "hud:notice";
 
-const HELP = "Botão direito: mover/atacar · Q: skill · S: parar · Espaço: centralizar · Tab: placar · M: som";
-const HELP_TOUCH = "Toque: andar/atacar · Arrastar: câmera · Pinça: zoom · Q: toque no botão e depois no alvo";
+const HELP = "Botão direito: mover/atacar · Q/W/R: habilidades · B: loja · S: parar · Espaço: centralizar · Tab: placar · M: som";
+const HELP_TOUCH = "Toque: andar/atacar · Arrastar: câmera · Pinça: zoom · Q/W/R: toque no botão e depois no alvo";
 
 /** HUD numa cena própria, com câmera sem zoom, por cima da partida. */
 export class HudScene extends Phaser.Scene {
@@ -29,6 +30,7 @@ export class HudScene extends Phaser.Scene {
   private panel!: PlayerPanel;
   private feed!: KillFeed;
   private scoreboard!: Scoreboard;
+  private shop!: ShopPanel;
   private notice!: Phaser.GameObjects.Text;
   private noticeTween?: Phaser.Tweens.Tween;
   private shade!: Phaser.GameObjects.Rectangle;
@@ -88,6 +90,7 @@ export class HudScene extends Phaser.Scene {
       });
 
     this.touch = new TouchControls(this);
+    this.shop = new ShopPanel(this, this.room, (msg) => this.showNotice(msg));
     // Interativo para engolir os toques: com o aviso na tela, nada chega no mapa nem nos botões.
     this.rotateShade = this.add.rectangle(0, 0, 10, 10, 0x05080f, 0.92).setOrigin(0).setVisible(false).setInteractive();
     this.rotateText = text(20).setText("Gire o celular\npara jogar deitado").setOrigin(0.5).setVisible(false);
@@ -100,16 +103,21 @@ export class HudScene extends Phaser.Scene {
     const offTouchMode = onTouchMode(applyTouchMode);
 
     this.tabKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.TAB, true);
+    this.input.keyboard?.on("keydown-B", () => this.toggleShop());
+    this.input.keyboard?.on("keydown-ESC", () => this.shop.setOpen(false));
     this.input.keyboard?.on("keydown-M", () => {
       const muted = sfx.toggleMute();
       this.showNotice(muted ? "Som desligado" : "Som ligado");
     });
 
     const onNotice = (msg: string, holdMs?: number) => this.showNotice(msg, holdMs);
+    const onShop = () => this.toggleShop();
     this.game.events.on(HUD_NOTICE, onNotice);
+    this.game.events.on(TOUCH_EVENTS.shop, onShop);
     const offs = [
       offTouchMode,
       () => this.game.events.off(HUD_NOTICE, onNotice),
+      () => this.game.events.off(TOUCH_EVENTS.shop, onShop),
       this.room.onMessage("kill", (e: ServerEvents["kill"]) => this.onKill(e)),
       this.room.onMessage("towerDown", (e: ServerEvents["towerDown"]) => this.onTowerDown(e)),
       this.room.onMessage("levelUp", (e: ServerEvents["levelUp"]) => this.onLevelUp(e)),
@@ -135,6 +143,8 @@ export class HudScene extends Phaser.Scene {
     const me = state.players.get(this.room.sessionId);
     if (!me) return;
     this.panel.update(me, state.time);
+    this.shop.update(me);
+    this.touch.setShopOpen(this.shop.open);
     this.touch.update(me, state.time, this.camera.following);
 
     if (state.phase === "ended") {
@@ -150,6 +160,7 @@ export class HudScene extends Phaser.Scene {
       this.endTitle.setText(won ? "Vitória!" : "Derrota").setColor(won ? "#7dff7d" : "#ff6b6b").setVisible(true);
       this.endButton.setVisible(true);
       this.touch.setVisible(false);
+      this.shop.setOpen(false);
       this.scoreboard.setVisible(true);
       this.scoreboard.update(state, this.room.sessionId, width / 2, height / 2 + 10);
       return;
@@ -199,8 +210,16 @@ export class HudScene extends Phaser.Scene {
 
   private onLevelUp(e: ServerEvents["levelUp"]): void {
     if (e.heroId !== this.room.sessionId) return;
-    this.showNotice(`Nível ${e.level}!`, 1200);
+    const me = this.room.state.players.get(this.room.sessionId);
+    const unlocked = SKILL_SLOTS.find((slot) => SKILL_UNLOCK_LEVEL[slot] === e.level && SKILL_UNLOCK_LEVEL[slot] > 1);
+    const extra = unlocked && me ? `\nNova habilidade: ${unlocked} — ${skillName(me.heroType, unlocked)}` : "";
+    this.showNotice(`Nível ${e.level}!${extra}`, unlocked ? 2500 : 1200);
     sfx.play("levelUp");
+  }
+
+  private toggleShop(): void {
+    if (this.room.state.phase !== "playing") return;
+    this.shop.toggle();
   }
 
   /** Aviso curto no centro de baixo. `holdMs = 0` deixa fixo até o próximo aviso. */

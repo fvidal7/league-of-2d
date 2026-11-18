@@ -1,14 +1,15 @@
 // Bot de desenvolvimento: um herói controlado pelo servidor, para testar sozinho (DEV_SOLO).
-// Ele usa as mesmas ações de um jogador (andar, atacar, Q) e decide a cada BOT.thinkMs,
+// Ele usa as mesmas ações de um jogador (andar, atacar, Q/W/R, loja) e decide a cada BOT.thinkMs,
 // nesta ordem de prioridade:
 //   1. recuar  — vida muito baixa (vai para a base até recuperar um pouco), debaixo da torre
 //                inimiga sem minions aliados na frente, apanhando de minions inimigos, ou
 //                machucado e perto do herói inimigo;
-//   2. lutar   — herói inimigo por perto, se a vida permitir (e usa a Q nele);
+//   2. lutar   — herói inimigo por perto, se a vida permitir (e usa R, W e Q nele);
 //   3. farmar  — minion inimigo por perto, de preferência o que morre no próximo golpe;
 //   4. empurrar — torre inimiga atacável enquanto os minions aliados apanham dela;
 //   5. acompanhar a onda — logo atrás do minion aliado mais à frente (ou na própria torre).
 // Machucado (abaixo de BOT.cautiousHp) ele não briga nem empurra: só farma de longe.
+// Na base ou morto, compra o próximo item da lista do herói que der para pagar.
 
 import {
   BOT,
@@ -18,9 +19,14 @@ import {
   distance,
   findPath,
   getSpawnPoint,
+  buyBlockedReason,
+  canUseShop,
+  isStunned,
   laneMap,
-  qBlockedReason,
+  skillBlockedReason,
   type HeroType,
+  type ItemId,
+  type SkillSlot,
   type Team,
   type Vec2,
 } from "@moba/shared";
@@ -29,7 +35,8 @@ import { attackDistance, type BotRuntime, type World } from "../world";
 import { isValidTarget } from "./damage";
 import { createHero } from "./heroLifecycle";
 import { heroDamage, heroStats } from "./heroStats";
-import { castQ } from "./skills";
+import { buyItem } from "./shop";
+import { castSkill } from "./skills";
 import { LANE } from "./minionLifecycle";
 
 /** Não pede movimento novo se o destino mudou menos que isso. */
@@ -38,6 +45,13 @@ const SAME_DESTINATION = 24;
 const ARRIVED = 16;
 /** Quanto recua de uma vez quando está debaixo da torre inimiga. */
 const TOWER_BACKOFF = 200;
+
+/** Ordem de compra de cada herói (repete itens não únicos se sobrar espaço). */
+const BUILD: Record<HeroType, ItemId[]> = {
+  cavaleiro: ["botas", "cota", "espada", "armadura"],
+  maga: ["botas", "cristal", "amuleto", "espada"],
+  arqueiro: ["botas", "luvas", "espada", "lamina"],
+};
 
 /** Cria o herói do bot e passa a controlá-lo. */
 export function addBot(world: World, id: string, name: string, team: Team, heroType: HeroType): Hero {
@@ -53,9 +67,10 @@ export function updateBots(world: World): void {
   const { state } = world;
   for (const [id, rt] of world.bots) {
     const hero = state.players.get(id);
-    if (!hero || hero.dead || world.dashes.has(id)) continue;
-    if (state.time < rt.nextThinkAt) continue;
+    if (!hero || state.time < rt.nextThinkAt) continue;
     rt.nextThinkAt = state.time + BOT.thinkMs;
+    shop(world, hero);
+    if (hero.dead || world.dashes.has(id) || isStunned(hero, state.time)) continue;
     think(world, hero, rt);
   }
 }
@@ -69,6 +84,7 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   if (hp < BOT.fleeHp) rt.retreating = true;
   else if (hp >= BOT.resumeHp) rt.retreating = false;
   if (rt.retreating) {
+    escape(world, hero);
     moveTo(world, hero, rt, getSpawnPoint(laneMap, team));
     return;
   }
@@ -90,8 +106,8 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
 
   // 2. Lutar.
   if (enemy && (hp >= BOT.fightMinHp || finishing) && !isUnsafe(world, hero, enemy)) {
-    // A investida já substitui a ordem atual; o ataque volta no próximo pensamento.
-    if (tryQOnHero(world, hero, enemy) && world.dashes.has(hero.id)) return;
+    // Deslocamentos substituem a ordem atual; o ataque volta no próximo pensamento.
+    if (trySkillsOnHero(world, hero, enemy) && world.dashes.has(hero.id)) return;
     attack(world, hero, rt, enemy);
     return;
   }
@@ -248,20 +264,61 @@ function qReach(hero: Hero): number {
   }
 }
 
-function tryQOnHero(world: World, hero: Hero, enemy: Hero): boolean {
-  if (qBlockedReason(hero, world.state.time)) return false;
-  if (attackDistance(world.state, hero, enemy) > qReach(hero)) return false;
-  return castQ(world, hero, { x: enemy.x, y: enemy.y });
+function ready(world: World, hero: Hero, slot: SkillSlot): boolean {
+  return !skillBlockedReason(hero, slot, world.state.time);
+}
+
+/** Na briga: R se o inimigo estiver ao alcance, depois W, depois Q. Devolve true se usou alguma. */
+function trySkillsOnHero(world: World, hero: Hero, enemy: Hero): boolean {
+  const d = attackDistance(world.state, hero, enemy);
+  const at = { x: enemy.x, y: enemy.y };
+  const cast = (slot: SkillSlot, aim: Vec2 = at) => ready(world, hero, slot) && castSkill(world, hero, slot, aim);
+
+  switch (hero.heroType) {
+    case "cavaleiro":
+      if (d <= SKILLS.sismoRadius && cast("R", hero)) return true;
+      if (hpRatio(hero) < BOT.shieldBelowHp && cast("W", hero)) return true;
+      break;
+    case "maga":
+      if (d <= SKILLS.meteoroCastRange && cast("R")) return true;
+      if (d <= SKILLS.geadaCastRange && cast("W")) return true;
+      break;
+    case "arqueiro":
+      if (d <= BOT.hunterArrowRange && cast("R")) return true;
+      // Inimigo colado: salta para trás (e ganha velocidade de ataque).
+      if (d <= BOT.kiteDistance && cast("W", stepTowardBase(hero, hero.team as Team, SKILLS.passoDistance))) return true;
+      break;
+  }
+  return d <= qReach(hero) && cast("Q");
+}
+
+/** Fugindo: Escudo (Cavaleiro) ou Passo ágil na direção da base (Arqueiro) se o inimigo estiver perto. */
+function escape(world: World, hero: Hero): void {
+  const state = world.state;
+  const threat = nearest(hero, state.players.values(), (h) => isValidTarget(state, hero, h) && distance(hero, h) <= BOT.fightRadius);
+  if (!threat || !ready(world, hero, "W")) return;
+  if (hero.heroType === "cavaleiro") castSkill(world, hero, "W", hero);
+  else if (hero.heroType === "arqueiro") castSkill(world, hero, "W", stepTowardBase(hero, hero.team as Team, SKILLS.passoDistance));
 }
 
 /** Maga: bola de fogo no meio de um bolo de minions, se sobrar mana. */
 function tryFireballFarm(world: World, hero: Hero, minions: Minion[]): boolean {
   if (hero.heroType !== "maga" || hero.maxMana <= 0) return false;
-  if (hero.mana / hero.maxMana < BOT.fireballFarmMana || qBlockedReason(hero, world.state.time)) return false;
+  if (hero.mana / hero.maxMana < BOT.fireballFarmMana || !ready(world, hero, "Q")) return false;
   for (const center of minions) {
     if (distance(hero, center) > SKILLS.fireballCastRange) continue;
     const hits = minions.filter((m) => distance(m, center) <= SKILLS.fireballRadius).length;
-    if (hits >= BOT.fireballFarmMinions) return castQ(world, hero, { x: center.x, y: center.y });
+    if (hits >= BOT.fireballFarmMinions) return castSkill(world, hero, "Q", { x: center.x, y: center.y });
   }
   return false;
+}
+
+/** Na base ou morto: compra o próximo item da lista que der para pagar. */
+function shop(world: World, hero: Hero): void {
+  if (!canUseShop(hero)) return;
+  const build = BUILD[hero.heroType as HeroType] ?? BUILD.cavaleiro;
+  const owned = [...hero.items];
+  // Próximo da lista que ainda não tem; com a lista completa, repete o último.
+  const next = build.find((id) => !owned.includes(id)) ?? build[build.length - 1]!;
+  if (!buyBlockedReason(hero, next)) buyItem(world, hero, next);
 }

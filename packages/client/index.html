@@ -229,10 +229,97 @@
         font-size: 13px;
         margin: 12px 0 0;
       }
+      /* Loja (tecla B durante a partida). */
+      .panel.shop {
+        width: min(620px, calc(100vw - 32px));
+        padding: 14px 18px;
+      }
+      .panel.shop[hidden] {
+        display: none;
+      }
+      .shop-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .shop-head h2 {
+        margin: 0;
+        font-size: 22px;
+        flex: 1;
+      }
+      .shop-gold {
+        color: var(--gold);
+        font-size: 18px;
+      }
+      .shop-head button {
+        padding: 4px 10px;
+      }
+      .shop-where {
+        margin: 6px 0 10px;
+        font-size: 13px;
+        color: var(--ok);
+      }
+      .shop-where.away {
+        color: var(--muted);
+      }
+      .shop-items {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .shop-item {
+        display: grid !important;
+        grid-template-columns: 1fr auto;
+        gap: 2px 8px;
+        text-align: left;
+        background: #141c30 !important;
+        font-size: 13px !important;
+      }
+      .shop-item .cost {
+        color: var(--gold);
+      }
+      .shop-item .cost.short {
+        color: var(--red);
+      }
+      .shop-item .bonus {
+        grid-column: 1 / -1;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .shop-item.blocked {
+        opacity: 0.55;
+      }
+      .shop-slots {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+      }
+      .shop-slot {
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 6px;
+        font-size: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-height: 54px;
+      }
+      .shop-slot.empty {
+        color: var(--muted);
+        align-items: center;
+        justify-content: center;
+      }
+      .shop-slot button {
+        font-size: 12px !important;
+        padding: 4px 6px !important;
+      }
       @media (max-width: 600px) {
         .teams,
         .heroes {
           grid-template-columns: 1fr;
+        }
+        .shop-slots {
+          grid-template-columns: 1fr 1fr;
         }
       }
     </style>

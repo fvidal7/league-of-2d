@@ -1,5 +1,6 @@
-import { HEROES, MINION, type HeroType, type Vec2 } from "@moba/shared";
+import type { Vec2 } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
+import { currentSpeed } from "./status";
 
 /** Caminho que cada unidade móvel (herói ou minion) está seguindo. Só no servidor. */
 export type PathTable = Map<string, Vec2[]>;
@@ -29,15 +30,7 @@ export function advanceAlongPath(pos: Vec2, path: Vec2[], maxDist: number): bool
   return path.length === 0;
 }
 
-export function heroSpeed(heroType: string): number {
-  return HEROES[heroType as HeroType]?.speed ?? 0;
-}
-
-export function minionSpeed(kind: string): number {
-  return kind === "ranged" ? MINION.ranged.speed : MINION.melee.speed;
-}
-
-/** Move todas as unidades vivas que têm caminho. `dt` em segundos. */
+/** Move todas as unidades vivas que têm caminho (atordoadas esperam com o caminho guardado). `dt` em segundos. */
 export function updateMovement(state: MatchState, paths: PathTable, dt: number): void {
   for (const [id, path] of paths) {
     const hero = state.players.get(id);
@@ -47,7 +40,8 @@ export function updateMovement(state: MatchState, paths: PathTable, dt: number):
       paths.delete(id);
       continue;
     }
-    const speed = hero ? heroSpeed(hero.heroType) : minionSpeed(minion!.kind);
+    const speed = currentSpeed(state.time, unit, !!hero);
+    if (speed <= 0) continue;
     // Trabalha numa cópia e grava uma vez só, para gerar um único patch de x/y.
     const pos = { x: unit.x, y: unit.y };
     const done = advanceAlongPath(pos, path, speed * dt);

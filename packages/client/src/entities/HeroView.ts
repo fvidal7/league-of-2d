@@ -1,11 +1,12 @@
 import Phaser from "phaser";
-import { HERO_RADIUS } from "@moba/shared";
+import { HERO_RADIUS, isSlowed, isStunned } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { heroTexture } from "../gfx/assets";
 import { PIXEL_SCALE } from "../gfx/terrain";
 import { teamColor, UI_FONT } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
+import { StatusFx } from "./StatusFx";
 
 const BAR_W = 44;
 const BAR_H = 5;
@@ -19,9 +20,10 @@ export class HeroView implements Targetable {
   private readonly character: CharacterSprite;
   private readonly label: Phaser.GameObjects.Text;
   private readonly hpBar: Phaser.GameObjects.Graphics;
+  private readonly status: StatusFx;
   private readonly baseColor: number;
   private readonly barY: number;
-  private lastHpRatio = -1;
+  private lastBars = "";
 
   constructor(
     scene: Phaser.Scene,
@@ -43,9 +45,10 @@ export class HeroView implements Targetable {
       .setOrigin(0.5, 1)
       .setStroke("#000000", 3);
     this.hpBar = scene.add.graphics();
-    this.container = scene.add.container(hero.x, hero.y, [...this.character.objects, this.hpBar, this.label]);
+    this.status = new StatusFx(scene, this.barY - 22, FEET_Y, HERO_RADIUS);
+    this.container = scene.add.container(hero.x, hero.y, [...this.status.objects.slice(0, 1), ...this.character.objects, ...this.status.objects.slice(1), this.hpBar, this.label]);
     this.container.setDepth(10);
-    this.syncStats(hero);
+    this.syncStats(hero, 0);
   }
 
   get x(): number {
@@ -72,18 +75,24 @@ export class HeroView implements Targetable {
     this.character.attack(this.x, this.y, toX, toY);
   }
 
-  /** Atualiza nome, HP, mana (só do próprio herói) e se está vivo (a posição vem da interpolação). */
-  syncStats(hero: Hero): void {
+  /**
+   * Atualiza nome, HP, escudo, mana (só do próprio herói), efeitos e se está vivo (a posição vem da
+   * interpolação). `time` é MatchState.time, para saber quais efeitos ainda valem.
+   */
+  syncStats(hero: Hero, time: number): void {
     this.container.setVisible(!hero.dead);
     // Jogador com a conexão caída: herói apagado até ele voltar.
     this.container.setAlpha(hero.connected ? 1 : 0.45);
     const label = hero.connected ? hero.name : `${hero.name} (caiu)`;
     if (this.label.text !== label) this.label.setText(label);
+    const shielded = hero.shieldHp > 0 && time < hero.shieldUntil;
+    this.status.update({ stunned: isStunned(hero, time), slowed: isSlowed(hero, time), shielded });
     const hp = hero.maxHp > 0 ? Phaser.Math.Clamp(hero.hp / hero.maxHp, 0, 1) : 0;
+    const shield = shielded && hero.maxHp > 0 ? Math.min(1 - hp, hero.shieldHp / hero.maxHp) : 0;
     const mana = hero.maxMana > 0 ? Phaser.Math.Clamp(hero.mana / hero.maxMana, 0, 1) : 0;
-    const key = this.isLocal ? hp * 1000 + mana : hp;
-    if (key === this.lastHpRatio) return;
-    this.lastHpRatio = key;
+    const key = `${hp}|${shield}|${this.isLocal ? mana : 0}`;
+    if (key === this.lastBars) return;
+    this.lastBars = key;
     const x = -BAR_W / 2;
     const y = this.barY;
     const g = this.hpBar;
@@ -91,6 +100,8 @@ export class HeroView implements Targetable {
     const height = this.isLocal ? BAR_H + MANA_H + 1 : BAR_H;
     g.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, BAR_W + 2, height + 2);
     g.fillStyle(this.baseColor).fillRect(x, y, BAR_W * hp, BAR_H);
+    // Escudo: trecho branco logo depois do HP.
+    if (shield > 0) g.fillStyle(0xe8f8ff).fillRect(x + BAR_W * hp, y, BAR_W * shield, BAR_H);
     if (this.isLocal) g.fillStyle(0x6fa8ff).fillRect(x, y + BAR_H + 1, BAR_W * mana, MANA_H);
   }
 
@@ -100,6 +111,7 @@ export class HeroView implements Targetable {
   }
 
   destroy(): void {
+    this.status.destroy();
     this.character.destroy();
     this.container.destroy();
   }

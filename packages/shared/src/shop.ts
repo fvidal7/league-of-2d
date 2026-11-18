@@ -1,0 +1,65 @@
+// Regras da loja: onde dá para comprar e se a compra é válida. O servidor decide; o cliente só mostra.
+import { ITEMS, MAP_WIDTH_TILES, SHOP, TILE_SIZE, type ItemId } from "./balance";
+import { LAYOUT } from "./map/generateLaneMap";
+import { isItemId } from "./heroStats";
+
+/** Borda interna da base (inclui a abertura do muro), em px a partir do lado do time. */
+const BASE_DEPTH = (LAYOUT.baseWallX + 1) * TILE_SIZE;
+const BASE_TOP = LAYOUT.base.top * TILE_SIZE;
+const BASE_BOTTOM = (LAYOUT.base.bottom + 1) * TILE_SIZE;
+
+/** Retângulo da base de cada time (onde fica a loja). */
+export function shopZone(team: string): { x: number; y: number; width: number; height: number } {
+  const x = team === "red" ? MAP_WIDTH_TILES * TILE_SIZE - BASE_DEPTH : 0;
+  return { x, y: BASE_TOP, width: BASE_DEPTH, height: BASE_BOTTOM - BASE_TOP };
+}
+
+export function inShopZone(team: string, x: number, y: number): boolean {
+  const z = shopZone(team);
+  return x >= z.x && x <= z.x + z.width && y >= z.y && y <= z.y + z.height;
+}
+
+interface ShopperLike {
+  team: string;
+  x: number;
+  y: number;
+  dead: boolean;
+  gold: number;
+  items: { length: number } & Iterable<string>;
+}
+
+/** Morto ou dentro da própria base. */
+export function canUseShop(hero: ShopperLike): boolean {
+  return hero.dead || inShopZone(hero.team, hero.x, hero.y);
+}
+
+export type BuyBlock = "unknown" | "away" | "full" | "unique" | "gold";
+
+export function buyBlockedReason(hero: ShopperLike, itemId: string): BuyBlock | null {
+  if (!isItemId(itemId)) return "unknown";
+  if (!canUseShop(hero)) return "away";
+  if (hero.items.length >= SHOP.slots) return "full";
+  if (ITEMS[itemId].unique && [...hero.items].includes(itemId)) return "unique";
+  if (hero.gold < ITEMS[itemId].cost) return "gold";
+  return null;
+}
+
+/** Ouro devolvido ao vender o item. */
+export function sellValue(itemId: ItemId): number {
+  return Math.floor(ITEMS[itemId].cost * SHOP.sellRefund);
+}
+
+/** Texto curto dos bônus do item ("+12 dano · +150 HP"). */
+export function itemBonusText(itemId: ItemId): string {
+  const b = ITEMS[itemId].bonus;
+  const parts: string[] = [];
+  if (b.damage) parts.push(`+${b.damage} dano`);
+  if (b.hp) parts.push(`+${b.hp} HP`);
+  if (b.mana) parts.push(`+${b.mana} mana`);
+  if (b.attackSpeed) parts.push(`+${Math.round(b.attackSpeed * 100)}% vel. de ataque`);
+  if (b.speed) parts.push(`+${b.speed} velocidade`);
+  if (b.hpRegen) parts.push(`+${b.hpRegen} HP/s`);
+  if (b.manaRegen) parts.push(`+${b.manaRegen} mana/s`);
+  if (b.cooldown) parts.push(`-${Math.round(b.cooldown * 100)}% recarga`);
+  return parts.join(" · ");
+}

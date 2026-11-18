@@ -32,6 +32,13 @@ export const Hero = Unit.extend(
     qReadyAt: t.number().default(0), // MatchState.time em que a Q volta
     respawnAt: t.number().default(0), // MatchState.time do respawn
     targetId: t.string().default(""),
+    wReadyAt: t.number().default(0),
+    rReadyAt: t.number().default(0),
+    items: t.array("string"), // ItemId de cada espaço ocupado (até SHOP.slots)
+    stunUntil: t.number().default(0), // atordoado até este MatchState.time
+    slowUntil: t.number().default(0), // lento até este MatchState.time
+    shieldHp: t.number().default(0), // escudo restante (vale até shieldUntil)
+    shieldUntil: t.number().default(0),
   },
   "Hero",
 );
@@ -42,6 +49,8 @@ export const Minion = Unit.extend(
     kind: t.string().default("melee"), // "melee" | "ranged"
     lane: t.string().default("mid"),
     targetId: t.string().default(""),
+    stunUntil: t.number().default(0),
+    slowUntil: t.number().default(0),
   },
   "Minion",
 );

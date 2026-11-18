@@ -1,27 +1,74 @@
-// Regras de uso da Q compartilhadas: o servidor valida com elas e o cliente usa para dar feedback.
-import { HEROES, type HeroType } from "./balance";
+// Regras de uso das habilidades compartilhadas: o servidor valida com elas e o cliente usa para dar feedback.
+import { SKILLS, SKILL_UNLOCK_LEVEL, type HeroType, type SkillSlot } from "./balance";
+import { baseStats } from "./heroStats";
 
-interface CasterLike {
+export interface CasterLike {
   heroType: string;
+  level: number;
   dead: boolean;
   mana: number;
   qReadyAt: number;
+  wReadyAt: number;
+  rReadyAt: number;
+  stunUntil: number;
 }
 
-export type CastBlock = "dead" | "cooldown" | "mana";
+export type CastBlock = "dead" | "locked" | "stunned" | "cooldown" | "mana";
 
-/** Motivo de não poder usar a Q agora, ou null se pode. `time` é MatchState.time. */
-export function qBlockedReason(hero: CasterLike, time: number): CastBlock | null {
+export function isSkillSlot(v: unknown): v is SkillSlot {
+  return v === "Q" || v === "W" || v === "R";
+}
+
+/** MatchState.time em que a habilidade volta. */
+export function skillReadyAt(hero: CasterLike, slot: SkillSlot): number {
+  return slot === "Q" ? hero.qReadyAt : slot === "W" ? hero.wReadyAt : hero.rReadyAt;
+}
+
+export function isStunned(unit: { stunUntil: number }, time: number): boolean {
+  return time < unit.stunUntil;
+}
+
+export function isSlowed(unit: { slowUntil: number }, time: number): boolean {
+  return time < unit.slowUntil;
+}
+
+/** Motivo de não poder usar a habilidade agora, ou null se pode. `time` é MatchState.time. */
+export function skillBlockedReason(hero: CasterLike, slot: SkillSlot, time: number): CastBlock | null {
   if (hero.dead) return "dead";
-  if (time < hero.qReadyAt) return "cooldown";
-  const q = HEROES[hero.heroType as HeroType]?.q;
-  if (!q || hero.mana < q.manaCost) return "mana";
+  if (hero.level < SKILL_UNLOCK_LEVEL[slot]) return "locked";
+  if (isStunned(hero, time)) return "stunned";
+  if (time < skillReadyAt(hero, slot)) return "cooldown";
+  if (hero.mana < baseStats(hero.heroType).skills[slot].manaCost) return "mana";
   return null;
 }
 
-/** Nome da Q de cada herói, para HUD e mensagens. */
-export const Q_NAME: Record<HeroType, string> = {
-  cavaleiro: "Investida",
-  maga: "Bola de fogo",
-  arqueiro: "Flecha perfurante",
+/** Nome de cada habilidade, para HUD e mensagens. */
+export const SKILL_NAME: Record<HeroType, Record<SkillSlot, string>> = {
+  cavaleiro: { Q: "Investida", W: "Escudo", R: "Golpe sísmico" },
+  maga: { Q: "Bola de fogo", W: "Geada", R: "Meteoro" },
+  arqueiro: { Q: "Flecha perfurante", W: "Passo ágil", R: "Flecha do caçador" },
 };
+
+/** "self": usa na hora, sem mira; "point"/"direction": mira no cursor (ou no próximo toque). */
+export type SkillTargeting = "self" | "point" | "direction";
+
+export const SKILL_TARGETING: Record<HeroType, Record<SkillSlot, SkillTargeting>> = {
+  cavaleiro: { Q: "direction", W: "self", R: "self" },
+  maga: { Q: "point", W: "point", R: "point" },
+  arqueiro: { Q: "direction", W: "direction", R: "direction" },
+};
+
+/** Até onde a habilidade chega (círculo da mira por toque). Habilidades em volta de si: o raio. */
+export const SKILL_RANGE: Record<HeroType, Record<SkillSlot, number>> = {
+  cavaleiro: { Q: SKILLS.investidaDistance, W: 0, R: SKILLS.sismoRadius },
+  maga: { Q: SKILLS.fireballCastRange, W: SKILLS.geadaCastRange, R: SKILLS.meteoroCastRange },
+  arqueiro: { Q: SKILLS.arrowLength, W: SKILLS.passoDistance, R: SKILLS.cacadorLength },
+};
+
+export function skillTargeting(heroType: string, slot: SkillSlot): SkillTargeting {
+  return SKILL_TARGETING[heroType as HeroType]?.[slot] ?? "point";
+}
+
+export function skillName(heroType: string, slot: SkillSlot): string {
+  return SKILL_NAME[heroType as HeroType]?.[slot] ?? slot;
+}

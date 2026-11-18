@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { HEROES, MINION, SKILLS, TILE_SIZE, levelMultiplier, qBlockedReason, type HeroType } from "@moba/shared";
+import { HEROES, MINION, SKILLS, TILE_SIZE, levelMultiplier, skillBlockedReason, type HeroType } from "@moba/shared";
 import { Minion } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
 import { createHero } from "./heroLifecycle";
 import { LANE } from "./minionLifecycle";
-import { castQ } from "./skills";
+import { castSkill } from "./skills";
 
 const Y = LANE.blue.y;
 const X = 1500; // meio da lane azul, longe das torres
@@ -39,23 +39,23 @@ describe("uso da Q", () => {
   it("gasta mana, entra em recarga e não pode ser usada de novo antes do tempo", () => {
     const world = setup();
     const m = hero(world, "m", "maga", "blue", X);
-    const q = HEROES.maga.q;
-    expect(castQ(world, m, { x: X + 200, y: Y })).toBe(true);
+    const q = HEROES.maga.skills.Q;
+    expect(castSkill(world, m, "Q", { x: X + 200, y: Y })).toBe(true);
     expect(m.mana).toBe(HEROES.maga.mana - q.manaCost);
     expect(m.qReadyAt).toBe(world.state.time + q.cooldownSeconds * 1000);
-    expect(qBlockedReason(m, world.state.time)).toBe("cooldown");
-    expect(castQ(world, m, { x: X + 200, y: Y })).toBe(false);
+    expect(skillBlockedReason(m, "Q", world.state.time)).toBe("cooldown");
+    expect(castSkill(world, m, "Q", { x: X + 200, y: Y })).toBe(false);
     run(world, q.cooldownSeconds * 1000);
-    expect(castQ(world, m, { x: X + 200, y: Y })).toBe(true);
+    expect(castSkill(world, m, "Q", { x: X + 200, y: Y })).toBe(true);
   });
 
   it("sem mana suficiente não usa", () => {
     const world = setup();
     const a = hero(world, "a", "arqueiro", "blue", X);
-    a.mana = HEROES.arqueiro.q.manaCost - 1;
-    expect(qBlockedReason(a, world.state.time)).toBe("mana");
-    expect(castQ(world, a, { x: X + 100, y: Y })).toBe(false);
-    expect(a.mana).toBe(HEROES.arqueiro.q.manaCost - 1);
+    a.mana = HEROES.arqueiro.skills.Q.manaCost - 1;
+    expect(skillBlockedReason(a, "Q", world.state.time)).toBe("mana");
+    expect(castSkill(world, a, "Q", { x: X + 100, y: Y })).toBe(false);
+    expect(a.mana).toBe(HEROES.arqueiro.skills.Q.manaCost - 1);
     expect(world.state.projectiles.size).toBe(0);
   });
 
@@ -64,9 +64,9 @@ describe("uso da Q", () => {
     const a = hero(world, "a", "arqueiro", "blue", X);
     a.level = 3;
     const e = minion(world, "e", "red", X + 100);
-    castQ(world, a, { x: X + 300, y: Y });
+    castSkill(world, a, "Q", { x: X + 300, y: Y });
     run(world, 500);
-    expect(e.hp).toBe(MINION.melee.hp - Math.round(HEROES.arqueiro.q.damage * levelMultiplier(3)));
+    expect(e.hp).toBe(MINION.melee.hp - Math.round(HEROES.arqueiro.skills.Q.damage * levelMultiplier(3)));
   });
 });
 
@@ -78,12 +78,12 @@ describe("Investida (Cavaleiro)", () => {
     const e2 = hero(world, "e2", "maga", "red", X + 120, Y + 10);
     const ally = minion(world, "ally", "blue", X + 90, Y - 10);
     const far = minion(world, "far", "red", X + 60, Y + 80);
-    expect(castQ(world, k, { x: X + 1000, y: Y })).toBe(true);
+    expect(castSkill(world, k, "Q", { x: X + 1000, y: Y })).toBe(true);
     run(world, 500);
     // A colisão suave pode empurrar uns pixels ao atravessar os minions.
     expect(Math.abs(k.x - (X + SKILLS.investidaDistance))).toBeLessThanOrEqual(4);
-    expect(e1.hp).toBe(MINION.melee.hp - HEROES.cavaleiro.q.damage);
-    expect(e2.hp).toBe(e2.maxHp - HEROES.cavaleiro.q.damage);
+    expect(e1.hp).toBe(MINION.melee.hp - HEROES.cavaleiro.skills.Q.damage);
+    expect(e2.hp).toBe(e2.maxHp - HEROES.cavaleiro.skills.Q.damage);
     expect(ally.hp).toBe(ally.maxHp);
     expect(far.hp).toBe(far.maxHp);
     expect(world.dashes.size).toBe(0);
@@ -94,7 +94,7 @@ describe("Investida (Cavaleiro)", () => {
     // Ponte nas colunas 48–51; a linha 12 (logo acima da lane) é rio nessas colunas.
     const bridgeX = 49.5 * TILE_SIZE;
     const k = hero(world, "k", "cavaleiro", "blue", bridgeX, 13.6 * TILE_SIZE);
-    castQ(world, k, { x: bridgeX, y: 0 });
+    castSkill(world, k, "Q", { x: bridgeX, y: 0 });
     run(world, 500);
     expect(world.grid.isBlockedAt(k.x, k.y)).toBe(false);
     expect(k.y).toBeGreaterThan(13 * TILE_SIZE);
@@ -105,12 +105,12 @@ describe("Investida (Cavaleiro)", () => {
     const k = hero(world, "k", "cavaleiro", "blue", X);
     k.targetId = "algo";
     world.paths.set("k", [{ x: X - 300, y: Y }]);
-    castQ(world, k, { x: X + 200, y: Y });
+    castSkill(world, k, "Q", { x: X + 200, y: Y });
     expect(k.targetId).toBe("");
     expect(world.paths.has("k")).toBe(false);
 
     const wall = hero(world, "w", "cavaleiro", "blue", 1.3 * TILE_SIZE, 1.5 * TILE_SIZE); // encostado na borda
-    expect(castQ(world, wall, { x: -100, y: 1.5 * TILE_SIZE })).toBe(false);
+    expect(castSkill(world, wall, "Q", { x: -100, y: 1.5 * TILE_SIZE })).toBe(false);
     expect(wall.mana).toBe(HEROES.cavaleiro.mana);
   });
 });
@@ -124,12 +124,12 @@ describe("Bola de fogo (Maga)", () => {
     const edge = hero(world, "edge", "cavaleiro", "red", at.x, at.y - SKILLS.fireballRadius - 10);
     const outside = minion(world, "out", "red", at.x + SKILLS.fireballRadius + 30, at.y);
     const ally = minion(world, "ally", "blue", at.x, at.y + 20);
-    castQ(world, m, at);
+    castSkill(world, m, "Q", at);
     tick(world);
     expect(inside.hp).toBe(MINION.melee.hp); // ainda voando
     run(world, 1000);
-    expect(inside.hp).toBe(MINION.melee.hp - HEROES.maga.q.damage);
-    expect(edge.hp).toBe(edge.maxHp - HEROES.maga.q.damage); // pega pela borda do corpo
+    expect(inside.hp).toBe(MINION.melee.hp - HEROES.maga.skills.Q.damage);
+    expect(edge.hp).toBe(edge.maxHp - HEROES.maga.skills.Q.damage); // pega pela borda do corpo
     expect(outside.hp).toBe(MINION.melee.hp);
     expect(ally.hp).toBe(MINION.melee.hp);
     expect(world.events.some((e) => e.type === "skill" && e.payload.kind === "fireball")).toBe(true);
@@ -138,7 +138,7 @@ describe("Bola de fogo (Maga)", () => {
   it("mirar longe demais limita ao alcance máximo", () => {
     const world = setup();
     const m = hero(world, "m", "maga", "blue", X);
-    castQ(world, m, { x: X + 5000, y: Y });
+    castSkill(world, m, "Q", { x: X + 5000, y: Y });
     const p = [...world.state.projectiles.values()][0]!;
     expect(p.targetX).toBeCloseTo(X + SKILLS.fireballCastRange);
   });
@@ -152,9 +152,9 @@ describe("Flecha perfurante (Arqueiro)", () => {
     const e2 = minion(world, "e2", "red", X + 200, Y + 10);
     const e3 = hero(world, "e3", "maga", "red", X + 280);
     const beyond = minion(world, "beyond", "red", X + SKILLS.arrowLength + 60);
-    castQ(world, a, { x: X + 50, y: Y });
+    castSkill(world, a, "Q", { x: X + 50, y: Y });
     run(world, 1000);
-    const dmg = HEROES.arqueiro.q.damage;
+    const dmg = HEROES.arqueiro.skills.Q.damage;
     expect(e1.hp).toBe(MINION.melee.hp - dmg);
     expect(e2.hp).toBe(MINION.melee.hp - dmg);
     expect(e3.hp).toBe(e3.maxHp - dmg);
@@ -166,7 +166,7 @@ describe("Flecha perfurante (Arqueiro)", () => {
     const world = newWorld({ towers: true });
     const outer = world.state.towers.get("outer_red")!;
     const a = hero(world, "a", "arqueiro", "blue", outer.x - 150, outer.y);
-    castQ(world, a, { x: outer.x, y: outer.y });
+    castSkill(world, a, "Q", { x: outer.x, y: outer.y });
     run(world, 500);
     expect(outer.hp).toBe(outer.maxHp);
   });

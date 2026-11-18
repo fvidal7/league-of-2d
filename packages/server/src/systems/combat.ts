@@ -1,6 +1,14 @@
 // Auto-ataque dos heróis: perseguir o alvo, atacar no ritmo certo e soltar o golpe.
 
-import { CHASE_REPATH_MS, PROJECTILE_SPEED, RANGED_THRESHOLD, findPath } from "@moba/shared";
+import {
+  CHASE_REPATH_MS,
+  PROJECTILE_SPEED,
+  RANGED_THRESHOLD,
+  SKILLS,
+  findPath,
+  heroAttacksPerSecond,
+  isStunned,
+} from "@moba/shared";
 import type { Hero, Unit } from "@moba/shared/schema";
 import { attackDistance, findUnit, heroRuntime, type World } from "../world";
 import { applyDamage, isValidTarget } from "./damage";
@@ -32,7 +40,7 @@ export function performAttack(
 export function updateHeroCombat(world: World): void {
   const { state } = world;
   state.players.forEach((hero) => {
-    if (hero.dead || !hero.targetId) return;
+    if (hero.dead || !hero.targetId || isStunned(hero, state.time)) return;
     const target = findUnit(state, hero.targetId);
     if (!isValidTarget(state, hero, target)) {
       hero.targetId = "";
@@ -44,7 +52,8 @@ export function updateHeroCombat(world: World): void {
     if (attackDistance(state, hero, target) <= stats.range) {
       world.paths.delete(hero.id);
       if (state.time >= rt.nextAttackAt) {
-        rt.nextAttackAt = state.time + 1000 / stats.attacksPerSecond;
+        const haste = state.time < rt.hasteUntil ? SKILLS.passoAttackSpeed : 0;
+        rt.nextAttackAt = state.time + 1000 / heroAttacksPerSecond(hero, haste);
         performAttack(world, hero, target, heroDamage(hero), stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero));
       }
       return;

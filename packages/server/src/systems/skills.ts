@@ -1,4 +1,7 @@
-// Q dos três heróis: Investida (Cavaleiro), Bola de fogo (Maga) e Flecha perfurante (Arqueiro).
+// Habilidades dos três heróis.
+//   Cavaleiro: Q Investida · W Escudo · R Golpe sísmico
+//   Maga:      Q Bola de fogo · W Geada · R Meteoro
+//   Arqueiro:  Q Flecha perfurante · W Passo ágil · R Flecha do caçador
 
 import {
   HERO_RADIUS,
@@ -6,51 +9,120 @@ import {
   direction,
   distanceToSegment,
   hasLineOfSight,
-  levelMultiplier,
-  qBlockedReason,
+  skillBlockedReason,
+  skillCooldownMs,
+  skillPower,
+  type SkillSlot,
+  type SkillEffect,
   type Vec2,
 } from "@moba/shared";
 import { Projectile, type Hero } from "@moba/shared/schema";
-import { nextId, skillTargets, type World } from "../world";
+import { heroRuntime, isHero, nextId, skillTargets, type World } from "../world";
 import { applyDamage } from "./damage";
 import { heroStats } from "./heroStats";
+import { shield, slow, stun } from "./status";
 
-/** Folga lateral da investida contra paredes (um pouco menor que o corpo do herói). */
+/** Folga lateral do deslocamento contra paredes (um pouco menor que o corpo do herói). */
 const DASH_CLEARANCE = HERO_RADIUS - 6;
 const DASH_STEP = 4;
-/** Investida mais curta que isso (encostado em obstáculo) não acontece e não gasta nada. */
+/** Deslocamento mais curto que isso (encostado em obstáculo) não acontece e não gasta nada. */
 const MIN_DASH = 16;
 
-/** Tenta usar a Q mirando em `aim`. Devolve false se não pôde (e nada é gasto). */
-export function castQ(world: World, hero: Hero, aim: Vec2): boolean {
+export type SkillshotKind = "fireball" | "arrow" | "cacador";
+
+/** Tenta usar a habilidade mirando em `aim`. Devolve false se não pôde (e nada é gasto). */
+export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2): boolean {
   const { state } = world;
   if (state.phase !== "playing" || world.dashes.has(hero.id)) return false;
-  if (qBlockedReason(hero, state.time)) return false;
+  if (skillBlockedReason(hero, slot, state.time)) return false;
 
-  const stats = heroStats(hero);
-  const damage = stats.q.damage * levelMultiplier(hero.level);
-  let cast = false;
-  switch (hero.heroType) {
-    case "cavaleiro":
-      cast = startDash(world, hero, aim, damage);
-      break;
-    case "maga":
-      cast = launchFireball(world, hero, aim, damage);
-      break;
-    case "arqueiro":
-      cast = launchArrow(world, hero, aim, damage);
-      break;
-  }
+  const power = skillPower(hero, slot);
+  const cast = SKILL_IMPL[`${hero.heroType}:${slot}`]?.(world, hero, aim, power) ?? false;
   if (!cast) return false;
-  hero.mana -= stats.q.manaCost;
-  hero.qReadyAt = state.time + stats.q.cooldownSeconds * 1000;
+  hero.mana -= heroStats(hero).skills[slot].manaCost;
+  const readyAt = state.time + skillCooldownMs(hero, slot);
+  if (slot === "Q") hero.qReadyAt = readyAt;
+  else if (slot === "W") hero.wReadyAt = readyAt;
+  else hero.rReadyAt = readyAt;
   return true;
 }
 
-/** Ponto final da investida: até a distância máxima ou até o primeiro obstáculo. */
-export function dashEnd(world: World, from: Vec2, dir: Vec2): Vec2 {
+type SkillImpl = (world: World, hero: Hero, aim: Vec2, power: number) => boolean;
+
+const SKILL_IMPL: Record<string, SkillImpl> = {
+  "cavaleiro:Q": (world, hero, aim, power) => startDash(world, hero, aim, SKILLS.investidaDistance, power, "investida"),
+  "cavaleiro:W": (world, hero, _aim, power) => {
+    shield(world, hero, power, SKILLS.escudoSeconds);
+    effect(world, "escudo", hero, hero, 0);
+    return true;
+  },
+  "cavaleiro:R": (world, hero, _aim, power) => {
+    areaBlast(world, hero.id, hero.team, hero, SKILLS.sismoRadius, power, (unit) => stun(world, unit, SKILLS.sismoStunSeconds));
+    effect(world, "sismo", hero, hero, SKILLS.sismoRadius);
+    return true;
+  },
+
+  "maga:Q": (world, hero, aim, power) => {
+    spawnSkillshot(world, hero, "fireball", clampToRange(hero, aim, SKILLS.fireballCastRange), SKILLS.fireballSpeed, power, false);
+    return true;
+  },
+  "maga:W": (world, hero, aim, power) => {
+    const at = clampToRange(hero, aim, SKILLS.geadaCastRange);
+    areaBlast(world, hero.id, hero.team, at, SKILLS.geadaRadius, power, (unit) => slow(world, unit, SKILLS.geadaSlowSeconds));
+    effect(world, "geada", hero, at, SKILLS.geadaRadius);
+    return true;
+  },
+  "maga:R": (world, hero, aim, power) => {
+    const at = clampToRange(hero, aim, SKILLS.meteoroCastRange);
+    world.delayed.push({
+      at: world.state.time + SKILLS.meteoroDelaySeconds * 1000,
+      sourceId: hero.id,
+      team: hero.team,
+      x: at.x,
+      y: at.y,
+      radius: SKILLS.meteoroRadius,
+      damage: power,
+    });
+    effect(world, "meteoroAviso", hero, at, SKILLS.meteoroRadius);
+    return true;
+  },
+
+  "arqueiro:Q": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    const target = { x: hero.x + dir.x * SKILLS.arrowLength, y: hero.y + dir.y * SKILLS.arrowLength };
+    spawnSkillshot(world, hero, "arrow", target, SKILLS.arrowSpeed, power, true);
+    return true;
+  },
+  "arqueiro:W": (world, hero, aim) => {
+    if (!startDash(world, hero, aim, SKILLS.passoDistance, 0, "passo")) return false;
+    heroRuntime(world, hero.id).hasteUntil = world.state.time + SKILLS.passoHasteSeconds * 1000;
+    return true;
+  },
+  "arqueiro:R": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    const target = { x: hero.x + dir.x * SKILLS.cacadorLength, y: hero.y + dir.y * SKILLS.cacadorLength };
+    spawnSkillshot(world, hero, "cacador", target, SKILLS.cacadorSpeed, power, true);
+    return true;
+  },
+};
+
+function effect(world: World, kind: SkillEffect, hero: Hero, at: Vec2, radius: number): void {
+  world.events.push({ type: "skill", payload: { kind, heroId: hero.id, x: at.x, y: at.y, radius } });
+}
+
+/** Mira além do alcance: vale o ponto no alcance máximo, na mesma direção. */
+function clampToRange(from: Vec2, aim: Vec2, range: number): Vec2 {
+  const dist = Math.hypot(aim.x - from.x, aim.y - from.y);
+  const k = dist > range ? range / dist : 1;
+  return { x: from.x + (aim.x - from.x) * k, y: from.y + (aim.y - from.y) * k };
+}
+
+/** Ponto final do deslocamento: até a distância máxima ou até o primeiro obstáculo. */
+export function dashEnd(world: World, from: Vec2, dir: Vec2, maxDistance: number = SKILLS.investidaDistance): Vec2 {
   let end = { x: from.x, y: from.y };
-  for (let d = DASH_STEP; d <= SKILLS.investidaDistance; d += DASH_STEP) {
+  for (let d = DASH_STEP; d <= maxDistance; d += DASH_STEP) {
     const p = { x: from.x + dir.x * d, y: from.y + dir.y * d };
     if (!hasLineOfSight(world.grid, end, p, DASH_CLEARANCE)) break;
     end = p;
@@ -58,40 +130,30 @@ export function dashEnd(world: World, from: Vec2, dir: Vec2): Vec2 {
   return end;
 }
 
-function startDash(world: World, hero: Hero, aim: Vec2, damage: number): boolean {
+function startDash(
+  world: World,
+  hero: Hero,
+  aim: Vec2,
+  distance: number,
+  damage: number,
+  kind: "investida" | "passo",
+): boolean {
   const dir = direction(hero, aim);
   if (!dir) return false;
-  const end = dashEnd(world, hero, dir);
+  const end = dashEnd(world, hero, dir, distance);
   if (Math.hypot(end.x - hero.x, end.y - hero.y) < MIN_DASH) return false; // colado no obstáculo
-  // A investida substitui qualquer ordem anterior.
+  // O deslocamento substitui qualquer ordem anterior.
   hero.targetId = "";
   world.paths.delete(hero.id);
-  world.dashes.set(hero.id, { end, damage, hitIds: new Set() });
-  world.events.push({ type: "skill", payload: { kind: "investida", heroId: hero.id, x: end.x, y: end.y, radius: 0 } });
-  return true;
-}
-
-function launchFireball(world: World, hero: Hero, aim: Vec2, damage: number): boolean {
-  // Mira além do alcance: a bola vai até o alcance máximo na mesma direção.
-  const dist = Math.hypot(aim.x - hero.x, aim.y - hero.y);
-  const k = dist > SKILLS.fireballCastRange ? SKILLS.fireballCastRange / dist : 1;
-  const target = { x: hero.x + (aim.x - hero.x) * k, y: hero.y + (aim.y - hero.y) * k };
-  spawnSkillshot(world, hero, "fireball", target, SKILLS.fireballSpeed, damage, false);
-  return true;
-}
-
-function launchArrow(world: World, hero: Hero, aim: Vec2, damage: number): boolean {
-  const dir = direction(hero, aim);
-  if (!dir) return false;
-  const target = { x: hero.x + dir.x * SKILLS.arrowLength, y: hero.y + dir.y * SKILLS.arrowLength };
-  spawnSkillshot(world, hero, "arrow", target, SKILLS.arrowSpeed, damage, true);
+  world.dashes.set(hero.id, { end, speed: SKILLS.investidaSpeed, damage, hitIds: new Set() });
+  effect(world, kind, hero, end, 0);
   return true;
 }
 
 function spawnSkillshot(
   world: World,
   hero: Hero,
-  kind: "fireball" | "arrow",
+  kind: SkillshotKind,
   target: Vec2,
   speed: number,
   damage: number,
@@ -130,20 +192,81 @@ export function hitAlongSegment(
   }
 }
 
-/** Explosão da bola de fogo: dano em área em volta do ponto. */
-export function explodeFireball(world: World, sourceId: string, team: string, at: Vec2, damage: number): void {
+/**
+ * Flecha do caçador: atravessa minions sem parar e para no primeiro herói inimigo do trecho
+ * (o mais perto de onde a flecha estava). Devolve o ponto de impacto, ou undefined se não acertou.
+ */
+export function hitFirstHero(
+  world: World,
+  sourceId: string,
+  team: string,
+  from: Vec2,
+  to: Vec2,
+  padding: number,
+  damage: number,
+): Vec2 | undefined {
+  let best: Hero | undefined;
+  let bestDist = Infinity;
   for (const { unit, radius } of skillTargets(world.state, team)) {
-    if (Math.hypot(unit.x - at.x, unit.y - at.y) <= SKILLS.fireballRadius + radius) {
-      applyDamage(world, unit, damage, sourceId);
+    if (!isHero(world.state, unit)) continue;
+    if (distanceToSegment(unit, from, to) > radius + padding) continue;
+    const d = Math.hypot(unit.x - from.x, unit.y - from.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = unit;
     }
   }
+  if (!best) return undefined;
+  const at = { x: best.x, y: best.y };
+  applyDamage(world, best, damage, sourceId);
+  if (!best.dead) stun(world, best, SKILLS.cacadorStunSeconds);
+  world.events.push({ type: "skill", payload: { kind: "cacador", heroId: sourceId, x: at.x, y: at.y, radius: 0 } });
+  return at;
+}
+
+/** Dano em área em volta do ponto; `onHit` aplica o efeito extra (atordoar, deixar lento) em quem sobreviveu. */
+function areaBlast(
+  world: World,
+  sourceId: string,
+  team: string,
+  at: Vec2,
+  radius: number,
+  damage: number,
+  onHit?: (unit: Parameters<typeof stun>[1]) => void,
+): void {
+  const { state } = world;
+  for (const { unit, radius: r } of skillTargets(state, team)) {
+    if (Math.hypot(unit.x - at.x, unit.y - at.y) > radius + r) continue;
+    applyDamage(world, unit, damage, sourceId);
+    if (!onHit || unit.dead) continue;
+    const affected = state.players.get(unit.id) ?? state.minions.get(unit.id);
+    if (affected) onHit(affected);
+  }
+}
+
+/** Explosão da bola de fogo: dano em área em volta do ponto. */
+export function explodeFireball(world: World, sourceId: string, team: string, at: Vec2, damage: number): void {
+  areaBlast(world, sourceId, team, at, SKILLS.fireballRadius, damage);
   world.events.push({
     type: "skill",
     payload: { kind: "fireball", heroId: sourceId, x: at.x, y: at.y, radius: SKILLS.fireballRadius },
   });
 }
 
-/** Avança as investidas em andamento, atropelando os inimigos no caminho. */
+/** Efeitos com atraso que chegaram na hora (queda do Meteoro). */
+export function updateDelayed(world: World): void {
+  const { state } = world;
+  if (world.delayed.length === 0) return;
+  const due = world.delayed.filter((d) => state.time >= d.at);
+  if (due.length === 0) return;
+  world.delayed = world.delayed.filter((d) => state.time < d.at);
+  for (const d of due) {
+    areaBlast(world, d.sourceId, d.team, d, d.radius, d.damage);
+    world.events.push({ type: "skill", payload: { kind: "meteoro", heroId: d.sourceId, x: d.x, y: d.y, radius: d.radius } });
+  }
+}
+
+/** Avança os deslocamentos em andamento; a Investida atropela os inimigos no caminho. */
 export function updateDashes(world: World, dt: number): void {
   const { state } = world;
   for (const [heroId, dash] of world.dashes) {
@@ -156,11 +279,13 @@ export function updateDashes(world: World, dt: number): void {
     const dx = dash.end.x - from.x;
     const dy = dash.end.y - from.y;
     const dist = Math.hypot(dx, dy);
-    const step = SKILLS.investidaSpeed * dt;
+    const step = dash.speed * dt;
     const to = dist <= step ? dash.end : { x: from.x + (dx / dist) * step, y: from.y + (dy / dist) * step };
     hero.x = to.x;
     hero.y = to.y;
-    hitAlongSegment(world, heroId, hero.team, from, to, HERO_RADIUS + SKILLS.investidaHitPadding, dash.damage, dash.hitIds);
+    if (dash.damage > 0) {
+      hitAlongSegment(world, heroId, hero.team, from, to, HERO_RADIUS + SKILLS.investidaHitPadding, dash.damage, dash.hitIds);
+    }
     if (to === dash.end) world.dashes.delete(heroId);
   }
 }

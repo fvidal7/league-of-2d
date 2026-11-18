@@ -1,5 +1,5 @@
 // Validação do formato dos comandos vindos do cliente. Mensagem fora do formato é descartada.
-import { isHeroType, isTeam, type Commands, type HeroType } from "@moba/shared";
+import { SHOP, isHeroType, isSkillSlot, isTeam, type Commands, type HeroType, type SkillSlot } from "@moba/shared";
 
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
@@ -19,9 +19,20 @@ export function parseAttack(msg: unknown): Commands["attack"] | null {
   return { targetId: msg.targetId };
 }
 
-export function parseCast(msg: unknown): (Commands["cast"] & { x: number; y: number }) | null {
-  if (!isObject(msg) || msg.slot !== "Q" || !isFiniteNumber(msg.x) || !isFiniteNumber(msg.y)) return null;
-  return { slot: "Q", x: msg.x, y: msg.y };
+export function parseCast(msg: unknown): { slot: SkillSlot; x: number; y: number } | null {
+  if (!isObject(msg) || !isSkillSlot(msg.slot) || !isFiniteNumber(msg.x) || !isFiniteNumber(msg.y)) return null;
+  return { slot: msg.slot, x: msg.x, y: msg.y };
+}
+
+export function parseBuy(msg: unknown): Commands["buy"] | null {
+  if (!isObject(msg) || typeof msg.itemId !== "string" || msg.itemId.length > 32) return null;
+  return { itemId: msg.itemId };
+}
+
+export function parseSell(msg: unknown): Commands["sell"] | null {
+  if (!isObject(msg) || !Number.isInteger(msg.slot)) return null;
+  const slot = msg.slot as number;
+  return slot >= 0 && slot < SHOP.slots ? { slot } : null;
 }
 
 export function parseLobbyTeam(msg: unknown): Commands["lobby:team"] | null {
