@@ -177,7 +177,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 - Tela inicial: campo de nome + botões **Criar sala** / **Entrar com código**.
 - Sala com código curto (ex.: `K7QF`), escolha de time e herói e botão "Pronto".
 - A partida começa quando todos marcam pronto (mínimo 2 jogadores, 1 por time). Times podem ficar desbalanceados no MVP.
-- **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), a partida pode começar com 1 jogador e aparece um herói boneco parado no time vermelho. Até o marco 8, entrar na sala já cai direto na partida, com time alternado; nome, herói e time podem vir pela URL: `?nome=Ana&heroi=maga&time=azul`.
+- **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), a partida pode começar com 1 jogador e aparece um herói boneco parado no time vermelho. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador. Até o marco 8, entrar na sala já cai direto na partida, com time alternado; nome, herói e time podem vir pela URL: `?nome=Ana&heroi=maga&time=azul`.
 
 ---
 

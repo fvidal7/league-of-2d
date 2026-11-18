@@ -19,6 +19,9 @@ export const NEXUS = {
   hp: 3000,
 } as const;
 
+/** Por quanto tempo (ms) um herói que atacou outro herói continua "marcado" para as torres. */
+export const CALL_FOR_HELP_MS = 2000;
+
 export const MINION = {
   melee: { hp: 300, damage: 15, range: 40, attacksPerSecond: 1.0, speed: 90 },
   ranged: { hp: 200, damage: 20, range: 160, attacksPerSecond: 0.8, speed: 90 },

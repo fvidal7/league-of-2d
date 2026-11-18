@@ -1,6 +1,7 @@
 import { Room, type Client } from "colyseus";
 import {
   CollisionGrid,
+  MAP_WIDTH_TILES,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   TILE_SIZE,
@@ -16,10 +17,13 @@ import {
 } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import { parseAttack, parseMove } from "../commands";
-import { isValidTarget, updateHeroCombat } from "../systems/combat";
+import { updateHeroCombat } from "../systems/combat";
+import { applyDamage, isValidTarget } from "../systems/damage";
 import { createHero, updateRegen, updateRespawn } from "../systems/heroLifecycle";
 import { updateMovement } from "../systems/movement";
 import { updateProjectiles } from "../systems/projectiles";
+import { createTowersFromMap } from "../systems/structures";
+import { updateTowers } from "../systems/towerAI";
 import { createWorld, findUnit, type World } from "../world";
 
 const usedCodes = new Set<string>();
@@ -57,6 +61,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   override maxClients = 10;
   override state = new MatchState();
   private readonly world: World = createWorld(this.state, grid);
+  private endHandled = false;
 
   override onCreate(): void {
     // O id da room é o próprio código que os jogadores digitam para entrar.
@@ -85,7 +90,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       const hero = this.activeHero(client);
       if (!cmd || !hero) return;
       const target = findUnit(this.state, cmd.targetId);
-      if (!isValidTarget(hero, target)) return;
+      if (!isValidTarget(this.state, hero, target)) return;
       // O sistema de combate cuida de perseguir e atacar.
       hero.targetId = target.id;
       this.world.paths.delete(hero.id);
@@ -98,7 +103,17 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       this.world.paths.delete(hero.id);
     });
 
-    if (DEV_SOLO) this.addDummy();
+    createTowersFromMap(this.state);
+
+    if (DEV_SOLO) {
+      this.addDummy();
+      // Atalho só de desenvolvimento, para testar destruição de torres e fim de partida sem esperar.
+      this.onMessage("dev:damage", (client, msg: unknown) => {
+        const cmd = parseAttack(msg);
+        const target = cmd && findUnit(this.state, cmd.targetId);
+        if (target) applyDamage(this.world, target, 1000, client.sessionId);
+      });
+    }
     console.log(`[sala ${this.roomId}] criada${DEV_SOLO ? " (DEV_SOLO)" : ""}`);
   }
 
@@ -130,17 +145,27 @@ export class MatchRoom extends Room<{ state: MatchState }> {
 
   private update(dtMs: number): void {
     const world = this.world;
-    const dt = dtMs / 1000;
-    this.state.time += dtMs;
-
-    updateRespawn(world);
-    updateHeroCombat(world);
-    updateMovement(this.state, world.paths, dt);
-    updateProjectiles(world, dt);
-    updateRegen(world);
+    if (this.state.phase === "playing") {
+      const dt = dtMs / 1000;
+      this.state.time += dtMs;
+      updateRespawn(world);
+      updateHeroCombat(world);
+      updateTowers(world);
+      updateMovement(this.state, world.paths, dt);
+      updateProjectiles(world, dt);
+      updateRegen(world);
+    }
 
     for (const event of world.events) this.broadcast(event.type, event.payload);
     world.events.length = 0;
+
+    // A partida pode acabar dentro do tick ou num handler de mensagem; tratamos aqui, uma vez.
+    if (this.state.phase === "ended" && !this.endHandled) {
+      this.endHandled = true;
+      // Ninguém novo entra numa sala encerrada.
+      void this.lock();
+      console.log(`[sala ${this.roomId}] fim de partida, vitória do time ${this.state.winner}`);
+    }
   }
 
   /** Herói do cliente, se ele puder agir agora. */
@@ -151,9 +176,9 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   }
 
   private addDummy(): void {
-    // Parado no meio da lane azul, perto o bastante para testar combate logo ao entrar.
+    // Parado na ponte, no meio do mapa, fora do alcance das torres dos dois times.
     const spawn = getSpawnPoint(laneMap, "red");
-    const dummy = createHero(DUMMY_ID, "Boneco", "red", "cavaleiro", 22 * TILE_SIZE, spawn.y);
+    const dummy = createHero(DUMMY_ID, "Boneco", "red", "cavaleiro", (MAP_WIDTH_TILES / 2) * TILE_SIZE, spawn.y);
     this.state.players.set(DUMMY_ID, dummy);
   }
 

@@ -1,7 +1,30 @@
 // Projéteis teleguiados: seguem o alvo e aplicam o dano ao chegar.
 
-import { findUnit, type World } from "../world";
-import { applyDamage } from "./combat";
+import { Projectile, type Unit } from "@moba/shared/schema";
+import { findUnit, nextId, type World } from "../world";
+import { applyDamage } from "./damage";
+
+export type ProjectileKind = "tower" | "ranged" | "fireball" | "arrow";
+
+export function spawnProjectile(
+  world: World,
+  source: Unit,
+  target: Unit,
+  damage: number,
+  speed: number,
+  kind: ProjectileKind,
+): void {
+  const p = new Projectile();
+  p.id = nextId(world, "p");
+  p.kind = kind;
+  p.x = source.x;
+  p.y = source.y;
+  p.targetId = target.id;
+  p.ownerTeam = source.team;
+  p.speed = speed;
+  world.state.projectiles.set(p.id, p);
+  world.projectiles.set(p.id, { damage, sourceId: source.id });
+}
 
 export function updateProjectiles(world: World, dt: number): void {
   const { state } = world;

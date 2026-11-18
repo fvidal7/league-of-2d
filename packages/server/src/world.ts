@@ -2,12 +2,22 @@
 // Os sistemas recebem o World e o tick; a room só liga os sistemas na ordem certa.
 
 import type { CollisionGrid, ServerEvents, Vec2 } from "@moba/shared";
-import type { Hero, MatchState, Unit } from "@moba/shared/schema";
+import type { Hero, MatchState, Tower, Unit } from "@moba/shared/schema";
 
 /** Dados de combate de cada herói que o cliente não precisa ver. */
 export interface HeroRuntime {
   nextAttackAt: number; // MatchState.time em que pode atacar de novo
   repathAt: number; // MatchState.time em que pode recalcular o caminho até o alvo
+}
+
+export interface TowerRuntime {
+  nextAttackAt: number;
+}
+
+/** Último ataque de um herói contra outro herói (usado pelas torres para defender aliados). */
+export interface HeroAggression {
+  victimId: string;
+  at: number;
 }
 
 export interface ProjectileRuntime {
@@ -23,6 +33,9 @@ export interface World {
   /** Caminho atual de cada herói (chave = id do herói). */
   paths: Map<string, Vec2[]>;
   heroes: Map<string, HeroRuntime>;
+  towers: Map<string, TowerRuntime>;
+  /** Chave = id do herói agressor. */
+  aggression: Map<string, HeroAggression>;
   projectiles: Map<string, ProjectileRuntime>;
   /** Eventos gerados neste tick, enviados aos clientes no fim dele. */
   events: GameEvent[];
@@ -36,6 +49,8 @@ export function createWorld(state: MatchState, grid: CollisionGrid): World {
     grid,
     paths: new Map(),
     heroes: new Map(),
+    towers: new Map(),
+    aggression: new Map(),
     projectiles: new Map(),
     events: [],
     nextRegenAt: 0,
@@ -65,4 +80,8 @@ export function findUnit(state: MatchState, id: string): Unit | undefined {
 
 export function isHero(state: MatchState, unit: Unit): unit is Hero {
   return state.players.get(unit.id) === unit;
+}
+
+export function isTower(state: MatchState, unit: Unit): unit is Tower {
+  return state.towers.get(unit.id) === unit;
 }

@@ -1,11 +1,12 @@
 import Phaser from "phaser";
-import { TILESET_NAME, laneMap, type ServerEvents } from "@moba/shared";
+import { TILESET_NAME, TOWER, isTowerInvulnerable, laneMap, type ServerEvents } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import { CameraController } from "../camera/CameraController";
 import { showClickMarker } from "../entities/clickMarker";
 import { showFloatingText } from "../entities/floatingText";
 import { HERO_RADIUS, HeroView } from "../entities/HeroView";
 import { ProjectileView } from "../entities/ProjectileView";
+import { TowerView } from "../entities/TowerView";
 import { sendCommand, type MatchRoom } from "../net/connection";
 import { SnapshotBuffer } from "../net/SnapshotBuffer";
 import { TILESET_TEXTURE } from "./BootScene";
@@ -18,8 +19,10 @@ const REMOTE_DELAY_MS = 100;
 const LOCAL_DELAY_MS = 70;
 /** Com o botão direito segurado, reenvia o destino no máximo a cada X ms. */
 const HOLD_MOVE_INTERVAL_MS = 120;
-/** Folga do clique em volta do herói para contar como "clicou nele". */
+/** Folga do clique em volta da unidade para contar como "clicou nela". */
 const CLICK_SLOP = 8;
+/** O alcance da torre inimiga aparece quando o herói chega a esta distância da borda dele. */
+const SHOW_TOWER_RANGE_MARGIN = 150;
 
 interface Tracked<V> {
   view: V;
@@ -28,11 +31,19 @@ interface Tracked<V> {
   removedAt?: number;
 }
 
+interface PointerTarget {
+  id: string;
+  /** Inimigo que existe mas não pode levar dano agora (torre protegida). */
+  blocked: boolean;
+}
+
 /** Cena da partida: desenha o mapa e as entidades e envia comandos. Nenhuma regra de jogo aqui. */
 export class MatchScene extends Phaser.Scene {
   private room!: MatchRoom;
   private camera!: CameraController;
+  private overlay!: Phaser.GameObjects.Graphics;
   private readonly heroes = new Map<string, Tracked<HeroView>>();
+  private readonly towers = new Map<string, TowerView>();
   private readonly projectiles = new Map<string, Tracked<ProjectileView>>();
   private lastHoldMoveAt = 0;
 
@@ -43,6 +54,7 @@ export class MatchScene extends Phaser.Scene {
   init(data: { room: MatchRoom }): void {
     this.room = data.room;
     this.heroes.clear();
+    this.towers.clear();
     this.projectiles.clear();
   }
 
@@ -56,6 +68,8 @@ export class MatchScene extends Phaser.Scene {
     const tileset = map.addTilesetImage(TILESET_NAME, TILESET_TEXTURE);
     if (!tileset) throw new Error("Tileset do mapa não encontrado");
     map.createLayer("ground", tileset, 0, 0);
+    // Linhas de mira e círculos de alcance, redesenhados a cada quadro.
+    this.overlay = this.add.graphics().setDepth(9);
 
     this.camera = new CameraController(this, map.widthInPixels, map.heightInPixels);
     this.setupInput();
@@ -94,6 +108,35 @@ export class MatchScene extends Phaser.Scene {
       const pos = entry.buffer.sample(now - REMOTE_DELAY_MS);
       if (pos) entry.view.setPosition(pos.x, pos.y);
     }
+
+    this.drawOverlay();
+  }
+
+  /** Alcance das torres inimigas perto do herói e linha da torre até o alvo dela. */
+  private drawOverlay(): void {
+    const g = this.overlay;
+    g.clear();
+    const state = this.room.state;
+    if (!state.towers) return;
+    const myId = this.room.sessionId;
+    const me = this.heroes.get(myId);
+    const myTeam = state.players.get(myId)?.team;
+
+    state.towers.forEach((tower) => {
+      if (tower.dead || tower.tier === "nexus") return;
+      if (me && tower.team !== myTeam) {
+        const d = Math.hypot(me.view.x - tower.x, me.view.y - tower.y);
+        if (d <= TOWER.range + SHOW_TOWER_RANGE_MARGIN) {
+          g.lineStyle(2, 0xff5050, 0.5).strokeCircle(tower.x, tower.y, TOWER.range);
+        }
+      }
+      if (!tower.targetId) return;
+      const target = this.heroes.get(tower.targetId);
+      if (!target) return;
+      const onMe = tower.targetId === myId;
+      g.lineStyle(onMe ? 3 : 2, onMe ? 0xff3030 : 0xffd27f, onMe ? 0.9 : 0.6);
+      g.lineBetween(tower.x, tower.y - 10, target.view.x, target.view.y);
+    });
   }
 
   private setupInput(): void {
@@ -102,9 +145,9 @@ export class MatchScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
       if (!p.rightButtonDown()) return;
       const world = this.toWorld(p);
-      const enemy = this.enemyHeroAt(world.x, world.y);
-      if (enemy) {
-        sendCommand(this.room, "attack", { targetId: enemy });
+      const target = this.enemyAt(world.x, world.y);
+      if (target && !target.blocked) {
+        sendCommand(this.room, "attack", { targetId: target.id });
         return;
       }
       showClickMarker(this, world.x, world.y);
@@ -114,8 +157,9 @@ export class MatchScene extends Phaser.Scene {
 
     this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
       const world = this.toWorld(p);
-      // Cursor de mira em cima de inimigo.
-      this.input.setDefaultCursor(this.enemyHeroAt(world.x, world.y) ? "crosshair" : "default");
+      // Cursor de mira em cima de inimigo atacável; "proibido" em torre protegida.
+      const target = this.enemyAt(world.x, world.y);
+      this.input.setDefaultCursor(!target ? "default" : target.blocked ? "not-allowed" : "crosshair");
       // Segurar o botão direito: o herói segue o cursor.
       if (!p.rightButtonDown() || this.time.now - this.lastHoldMoveAt < HOLD_MOVE_INTERVAL_MS) return;
       sendCommand(this.room, "move", world);
@@ -131,23 +175,33 @@ export class MatchScene extends Phaser.Scene {
     return { x: Math.round(world.x), y: Math.round(world.y) };
   }
 
-  /** Herói inimigo vivo sob o ponto (posição desenhada, que é o que o jogador vê). */
-  private enemyHeroAt(x: number, y: number): string | undefined {
-    const players = this.room.state.players;
-    const me = players?.get(this.room.sessionId);
+  /** Inimigo vivo sob o ponto (posição desenhada, que é o que o jogador vê). Heróis têm preferência. */
+  private enemyAt(x: number, y: number): PointerTarget | undefined {
+    const state = this.room.state;
+    const me = state.players?.get(this.room.sessionId);
     if (!me) return undefined;
-    let best: string | undefined;
-    let bestDist = HERO_RADIUS + CLICK_SLOP;
+
+    let best: PointerTarget | undefined;
+    let bestDist = Infinity;
     for (const [id, entry] of this.heroes) {
-      const hero = players.get(id);
+      const hero = state.players.get(id);
       if (!hero || hero.dead || hero.team === me.team) continue;
       const d = Math.hypot(entry.view.x - x, entry.view.y - y);
-      if (d <= bestDist) {
+      if (d <= HERO_RADIUS + CLICK_SLOP && d < bestDist) {
         bestDist = d;
-        best = id;
+        best = { id, blocked: false };
       }
     }
-    return best;
+    if (best) return best;
+
+    for (const [id, view] of this.towers) {
+      const tower = state.towers.get(id);
+      if (!tower || tower.dead || tower.team === me.team) continue;
+      if (Math.hypot(view.x - x, view.y - y) <= view.hitRadius + CLICK_SLOP) {
+        return { id, blocked: isTowerInvulnerable(state.towers.values(), tower) };
+      }
+    }
+    return undefined;
   }
 
   private recordSnapshots(state: MatchState): void {
@@ -172,6 +226,16 @@ export class MatchScene extends Phaser.Scene {
       }
     }
 
+    // Torres não andam: sem interpolação, só HP, escudo e escombros.
+    state.towers.forEach((tower, id) => {
+      let view = this.towers.get(id);
+      if (!view) {
+        view = new TowerView(this, tower);
+        this.towers.set(id, view);
+      }
+      view.sync(tower, isTowerInvulnerable(state.towers.values(), tower));
+    });
+
     state.projectiles.forEach((p, id) => {
       let entry = this.projectiles.get(id);
       if (!entry) {
@@ -186,11 +250,13 @@ export class MatchScene extends Phaser.Scene {
   }
 
   private showHit(hit: ServerEvents["hit"]): void {
-    const entry = this.heroes.get(hit.targetId);
-    if (!entry) return;
-    entry.view.flash();
+    const hero = this.heroes.get(hit.targetId);
+    const tower = this.towers.get(hit.targetId);
+    const view = hero?.view ?? tower;
+    if (!view) return;
+    view.flash();
     const mine = hit.targetId === this.room.sessionId;
-    showFloatingText(this, entry.view.x, entry.view.y, `-${hit.amount}`, mine ? "#ff6b6b" : "#ffffff");
+    showFloatingText(this, view.x, view.y, `-${hit.amount}`, mine ? "#ff6b6b" : "#ffffff");
   }
 
   private centerOnLocalHero(): void {

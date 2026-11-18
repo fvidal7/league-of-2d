@@ -7,8 +7,9 @@ export class ProjectileView {
   private readonly dot: Phaser.GameObjects.Arc;
 
   constructor(scene: Phaser.Scene, projectile: Projectile) {
-    this.dot = scene.add.circle(projectile.x, projectile.y, 5, teamColor(projectile.ownerTeam));
-    this.dot.setStrokeStyle(2, 0xffffff);
+    const isTower = projectile.kind === "tower";
+    this.dot = scene.add.circle(projectile.x, projectile.y, isTower ? 7 : 5, isTower ? 0xffb347 : teamColor(projectile.ownerTeam));
+    this.dot.setStrokeStyle(2, isTower ? 0xfff2c0 : 0xffffff);
     this.dot.setDepth(50);
   }
 

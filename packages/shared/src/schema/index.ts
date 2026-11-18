@@ -50,6 +50,7 @@ export type Minion = SchemaType<typeof Minion>;
 export const Tower = Unit.extend(
   {
     tier: t.string().default("outer"), // "outer" | "inner" | "nexus"
+    targetId: t.string().default(""), // em quem a torre está atirando
   },
   "Tower",
 );

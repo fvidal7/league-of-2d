@@ -1,0 +1,41 @@
+// Dano e alvos válidos, para qualquer unidade (herói, minion, torre).
+
+import { isTowerInvulnerable } from "@moba/shared";
+import type { MatchState, Unit } from "@moba/shared/schema";
+import { isHero, isTower, type World } from "../world";
+import { killHero } from "./heroLifecycle";
+import { destroyTower } from "./structures";
+
+/** Unidade que não pode levar dano agora (torre protegida pela anterior). */
+export function isInvulnerable(state: MatchState, unit: Unit): boolean {
+  return isTower(state, unit) && isTowerInvulnerable(state.towers.values(), unit);
+}
+
+/** Pode mirar nessa unidade? (existe, está viva, é inimiga e pode levar dano) */
+export function isValidTarget(state: MatchState, attacker: Unit, target: Unit | undefined): target is Unit {
+  return (
+    !!target &&
+    !target.dead &&
+    target.team !== attacker.team &&
+    target.id !== attacker.id &&
+    !isInvulnerable(state, target)
+  );
+}
+
+/** Aplica dano numa unidade e resolve a morte. Ignora alvos mortos ou invulneráveis. */
+export function applyDamage(world: World, target: Unit, amount: number, sourceId: string): void {
+  const { state } = world;
+  if (target.dead || amount <= 0 || state.phase !== "playing" || isInvulnerable(state, target)) return;
+  const dealt = Math.min(target.hp, Math.round(amount));
+  target.hp -= dealt;
+  world.events.push({ type: "hit", payload: { targetId: target.id, sourceId, amount: dealt } });
+
+  // Herói batendo em herói: as torres do time da vítima ficam sabendo.
+  const source = state.players.get(sourceId);
+  if (source && isHero(state, target)) world.aggression.set(source.id, { victimId: target.id, at: state.time });
+
+  if (target.hp > 0) return;
+  if (isHero(state, target)) killHero(world, target, sourceId);
+  else if (isTower(state, target)) destroyTower(world, target);
+  // Minions entram no marco 6.
+}

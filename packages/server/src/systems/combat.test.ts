@@ -1,38 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { CollisionGrid, GOLD, HEROES, REGEN, getSpawnPoint, laneMap } from "@moba/shared";
-import { MatchState } from "@moba/shared/schema";
-import { createWorld, type World } from "../world";
-import { isValidTarget, updateHeroCombat } from "./combat";
-import { createHero, respawnSeconds, updateRegen, updateRespawn } from "./heroLifecycle";
-import { updateMovement } from "./movement";
-import { updateProjectiles } from "./projectiles";
+import { GOLD, HEROES, REGEN, getSpawnPoint, laneMap } from "@moba/shared";
+import { TICK, newWorld, run, tick } from "../testing/world";
+import { isValidTarget } from "./damage";
+import { createHero, respawnSeconds } from "./heroLifecycle";
 
-const grid = CollisionGrid.fromMap(laneMap);
 const LANE_Y = getSpawnPoint(laneMap, "blue").y;
-const TICK = 50;
 
+/** Dois heróis no meio da lane, sem torres por perto. */
 function setup(attackerType: "cavaleiro" | "maga" = "cavaleiro", gap = 40) {
-  const state = new MatchState();
-  const world = createWorld(state, grid);
-  const a = createHero("a", "A", "blue", attackerType, 800, LANE_Y);
-  const b = createHero("b", "B", "red", "cavaleiro", 800 + gap, LANE_Y);
+  const world = newWorld();
+  const { state } = world;
+  const a = createHero("a", "A", "blue", attackerType, 1500, LANE_Y);
+  const b = createHero("b", "B", "red", "cavaleiro", 1500 + gap, LANE_Y);
   state.players.set("a", a);
   state.players.set("b", b);
   return { state, world, a, b };
-}
-
-/** Roda os sistemas na mesma ordem da room. */
-function tick(world: World, ms = TICK): void {
-  world.state.time += ms;
-  updateRespawn(world);
-  updateHeroCombat(world);
-  updateMovement(world.state, world.paths, ms / 1000);
-  updateProjectiles(world, ms / 1000);
-  updateRegen(world);
-}
-
-function run(world: World, ms: number): void {
-  for (let t = 0; t < ms; t += TICK) tick(world);
 }
 
 describe("auto-ataque", () => {
@@ -73,12 +55,12 @@ describe("auto-ataque", () => {
   });
 
   it("não ataca aliado nem alvo morto", () => {
-    const { a, b } = setup();
+    const { world, a, b } = setup();
     b.team = "blue";
-    expect(isValidTarget(a, b)).toBe(false);
+    expect(isValidTarget(world.state, a, b)).toBe(false);
     b.team = "red";
     b.dead = true;
-    expect(isValidTarget(a, b)).toBe(false);
+    expect(isValidTarget(world.state, a, b)).toBe(false);
   });
 });
 
