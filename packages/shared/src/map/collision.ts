@@ -22,6 +22,31 @@ export class CollisionGrid {
     return new CollisionGrid(map.width, map.height, map.tilewidth, blocked);
   }
 
+  /**
+   * Cópia do grid com círculos marcados como bloqueados (estruturas fixas, como torres).
+   * Um tile entra quando o círculo avança mais que `slack` px dentro dele.
+   */
+  withBlockedCircles(circles: readonly { x: number; y: number; r: number }[], slack = 4): CollisionGrid {
+    const blocked = new Uint8Array(this.blocked);
+    const s = this.tileSize;
+    for (const c of circles) {
+      const minCol = Math.floor((c.x - c.r) / s);
+      const maxCol = Math.floor((c.x + c.r) / s);
+      const minRow = Math.floor((c.y - c.r) / s);
+      const maxRow = Math.floor((c.y + c.r) / s);
+      for (let row = minRow; row <= maxRow; row++) {
+        for (let col = minCol; col <= maxCol; col++) {
+          if (!this.inBounds(col, row)) continue;
+          // Ponto do tile mais perto do centro do círculo.
+          const nx = Math.max(col * s, Math.min(c.x, (col + 1) * s));
+          const ny = Math.max(row * s, Math.min(c.y, (row + 1) * s));
+          if (Math.hypot(nx - c.x, ny - c.y) < c.r - slack) blocked[row * this.width + col] = 1;
+        }
+      }
+    }
+    return new CollisionGrid(this.width, this.height, this.tileSize, blocked);
+  }
+
   inBounds(col: number, row: number): boolean {
     return col >= 0 && row >= 0 && col < this.width && row < this.height;
   }

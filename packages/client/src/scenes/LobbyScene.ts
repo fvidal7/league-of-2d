@@ -3,7 +3,7 @@ import { HEROES, HERO_TYPES, LOBBY, Q_NAME, SKILLS, type HeroType, type Team } f
 import type { MatchState } from "@moba/shared/schema";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { sfx } from "../audio/sfx";
-import { $, escapeHtml, mountHtml } from "../ui/dom";
+import { $, copyText, escapeHtml, mountHtml } from "../ui/dom";
 
 const TEAM_LABEL: Record<Team, string> = { blue: "Azul", red: "Vermelho" };
 
@@ -72,10 +72,9 @@ export class LobbyScene extends Phaser.Scene {
     const copyBtn = $<HTMLButtonElement>(root, "[data-copy]");
     copyBtn.addEventListener("click", () => {
       const url = `${window.location.origin}${window.location.pathname}?sala=${room.roomId}`;
-      void navigator.clipboard
-        ?.writeText(url)
-        .then(() => (copyBtn.textContent = "Link copiado!"))
-        .catch(() => (copyBtn.textContent = url));
+      sfx.play("click");
+      // Se nem o método antigo funcionar, mostra o link no botão para copiar à mão.
+      void copyText(url).then((ok) => (copyBtn.textContent = ok ? "Link copiado!" : url));
     });
     root.querySelectorAll<HTMLButtonElement>("[data-team]").forEach((btn) =>
       btn.addEventListener("click", () => {

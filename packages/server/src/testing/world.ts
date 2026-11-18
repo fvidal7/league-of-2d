@@ -1,12 +1,13 @@
 // Utilitários de teste: um World em partida e o mesmo tick da room.
-import { CollisionGrid, laneMap } from "@moba/shared";
+
 import { MatchState } from "@moba/shared/schema";
 import { simulate } from "../systems/simulate";
 import { createTowersFromMap } from "../systems/structures";
+import { gameGrid } from "../grid";
 import { createWorld, type World } from "../world";
 
 export const TICK = 50;
-const grid = CollisionGrid.fromMap(laneMap);
+const grid = gameGrid;
 
 /** Por padrão sem ondas de minion, para os testes de herói/torre não terem interferência. */
 export function newWorld(options: { towers?: boolean; waves?: boolean } = {}): World {

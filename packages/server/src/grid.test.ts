@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { HEROES, findPath, getLane, getSpawnPoint, laneMap, towerRadius } from "@moba/shared";
+import { gameGrid } from "./grid";
+import { createHero } from "./systems/heroLifecycle";
+import { startMatch } from "./systems/lobby";
+import { newWorld, run } from "./testing/world";
+
+describe("estruturas no grid", () => {
+  it("os tiles das torres e nexus ficam bloqueados, mas os spawns não", () => {
+    const world = newWorld({ towers: true });
+    world.state.towers.forEach((t) => expect(gameGrid.isBlockedAt(t.x, t.y), t.id).toBe(true));
+    for (const team of ["blue", "red"] as const) {
+      const s = getSpawnPoint(laneMap, team);
+      expect(gameGrid.isBlockedAt(s.x, s.y)).toBe(false);
+    }
+  });
+
+  it("todo herói sai da base pela lane na velocidade dele, sem ficar preso no nexus", () => {
+    const world = newWorld({ towers: true });
+    world.state.phase = "lobby";
+    const ids: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const id = `h${i}`;
+      world.state.players.set(id, createHero(id, id, i % 2 ? "red" : "blue", "maga", 0, 0));
+      ids.push(id);
+    }
+    startMatch(world); // 5 por time, nas posições de spawn
+    world.nextWaveAt = Infinity;
+    const start = new Map(ids.map((id) => [id, world.state.players.get(id)!.x]));
+    for (const id of ids) {
+      const h = world.state.players.get(id)!;
+      const goalX = h.team === "blue" ? 700 : 2500; // fora da base, na lane
+      world.paths.set(id, findPath(gameGrid, h, { x: goalX, y: getLane(laneMap).blue.y }));
+    }
+    run(world, 2000);
+    for (const id of ids) {
+      const h = world.state.players.get(id)!;
+      const walked = Math.abs(h.x - start.get(id)!);
+      // Contornar o nexus custa um pouco; preso, andaria quase nada.
+      expect(walked, `${id} (${h.team})`).toBeGreaterThan(HEROES.maga.speed * 2 * 0.7);
+      world.state.towers.forEach((t) => {
+        expect(Math.hypot(h.x - t.x, h.y - t.y), `${id} dentro de ${t.id}`).toBeGreaterThan(towerRadius(t.tier));
+      });
+    }
+  });
+});

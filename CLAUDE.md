@@ -222,6 +222,12 @@ pnpm gen:map        # regera packages/shared/maps/lane.json a partir do gerador
 pnpm --filter server start
 ```
 
+### Jogar na rede local (LAN)
+
+1. No PC que hospeda: `DEV_SOLO=0` em `packages/server/.env.development` e `pnpm dev`.
+2. O Vite mostra o endereço "Network" (ex.: `http://192.168.15.7:5173`). Os amigos na mesma Wi-Fi abrem esse endereço; o cliente acha o servidor do jogo no mesmo IP, porta 2567.
+3. O Windows precisa deixar o `node.exe` receber conexões no perfil da rede em uso (Pública ou Privada). Se os amigos não conseguirem entrar, é a primeira coisa a conferir.
+
 Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor).
 
 ## Fora do escopo do MVP (não implementar ainda)

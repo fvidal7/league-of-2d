@@ -28,12 +28,13 @@ import { balancedTeam, canStart, setHeroType, setTeam, startMatch, type LobbyRul
 import { simulate } from "../systems/simulate";
 import { castQ } from "../systems/skills";
 import { createTowersFromMap } from "../systems/structures";
+import { gameGrid } from "../grid";
 import { createWorld, findUnit, type World } from "../world";
 
 const usedCodes = new Set<string>();
 
-/** O grid é o mesmo para todas as salas: calculado uma vez. */
-const grid = CollisionGrid.fromMap(laneMap);
+/** O grid (mapa + estruturas) é o mesmo para todas as salas: calculado uma vez. */
+const grid = gameGrid;
 
 /** Com DEV_SOLO=1, dá para começar sozinho e a partida ganha um herói boneco no time vermelho. */
 const DEV_SOLO = process.env.DEV_SOLO === "1";

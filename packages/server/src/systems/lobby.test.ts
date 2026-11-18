@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { HEROES, LOBBY, WAVE, getSpawnPoint, laneMap } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import { createWorld } from "../world";
-import { CollisionGrid } from "@moba/shared";
+import { gameGrid } from "../grid";
 import { createHero } from "./heroLifecycle";
 import { balancedTeam, canStart, setHeroType, setTeam, startMatch, type LobbyRules } from "./lobby";
 
 const RULES: LobbyRules = { devSolo: false, ignoreIds: new Set(["boneco"]) };
-const grid = CollisionGrid.fromMap(laneMap);
+const grid = gameGrid;
 
 function lobby() {
   const state = new MatchState(); // nasce em "lobby"
