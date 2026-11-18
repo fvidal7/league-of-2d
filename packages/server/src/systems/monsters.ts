@@ -1,0 +1,175 @@
+// Monstro épico (Ciclope) no covil do rio. Números em MONSTER (balance.ts).
+// - Nasce aos MONSTER.firstSpawnSeconds e volta MONSTER.respawnSeconds depois de morrer.
+// - Fica parado no covil. Só briga com heróis que o feriram há pouco e que estão perto do covil;
+//   sem ninguém assim, volta ao HP cheio (não dá para "puxar" e matar aos poucos).
+// - Ataca o alvo no ritmo dele e, de tempos em tempos, avisa e bate no chão em volta.
+// - Quem dá o último golpe ganha para o time: ouro e XP para todos e a Bênção (+dano) para os vivos.
+
+import { MONSTER, NEUTRAL_TEAM, distance, getMonsterSpawns, laneMap, type Team } from "@moba/shared";
+import { Monster, type Hero, type MatchState } from "@moba/shared/schema";
+import { attackDistance, type MonsterRuntime, type World } from "../world";
+import { applyDamage } from "./damage";
+import { giveGold, grantXp } from "./rewards";
+
+/** Cria os monstros do mapa, ainda sem aparecer (nascem em MONSTER.firstSpawnSeconds). */
+export function createMonstersFromMap(state: MatchState): void {
+  for (const spawn of getMonsterSpawns(laneMap)) {
+    const m = new Monster();
+    m.id = spawn.id;
+    m.kind = spawn.kind;
+    m.team = NEUTRAL_TEAM;
+    m.x = spawn.x;
+    m.y = spawn.y;
+    m.maxHp = MONSTER.hp;
+    m.hp = 0;
+    m.dead = true;
+    m.respawnAt = MONSTER.firstSpawnSeconds * 1000;
+    state.monsters.set(m.id, m);
+  }
+}
+
+function runtime(world: World, id: string): MonsterRuntime {
+  let rt = world.monsters.get(id);
+  if (!rt) {
+    rt = { nextAttackAt: 0, nextSlamAt: 0, hits: new Map() };
+    world.monsters.set(id, rt);
+  }
+  return rt;
+}
+
+/** Herói feriu o monstro: passa a ser alvo possível. Chamado pelo applyDamage. */
+export function recordMonsterHit(world: World, monster: Monster, sourceId: string): void {
+  if (!world.state.players.has(sourceId)) return;
+  runtime(world, monster.id).hits.set(sourceId, world.state.time);
+}
+
+/** Heróis que podem ser alvo agora: feriram há pouco, estão vivos e perto do covil. */
+function aggressors(world: World, monster: Monster, rt: MonsterRuntime): Hero[] {
+  const { state } = world;
+  const out: Hero[] = [];
+  for (const [id, at] of rt.hits) {
+    const hero = state.players.get(id);
+    if (!hero || state.time - at > MONSTER.forgetSeconds * 1000) {
+      rt.hits.delete(id);
+      continue;
+    }
+    if (!hero.dead && distance(hero, monster) <= MONSTER.leashRadius) out.push(hero);
+  }
+  return out;
+}
+
+function inReach(state: MatchState, monster: Monster, hero: Hero): boolean {
+  return attackDistance(state, hero, monster) <= MONSTER.range;
+}
+
+/** Ninguém brigando: volta ao HP cheio e esquece tudo. */
+function reset(world: World, monster: Monster, rt: MonsterRuntime): void {
+  if (monster.hp < monster.maxHp) monster.hp = monster.maxHp;
+  if (monster.targetId) monster.targetId = "";
+  rt.hits.clear();
+  rt.nextSlamAt = 0;
+  cancelSlams(world, monster);
+}
+
+function cancelSlams(world: World, monster: Monster): void {
+  if (world.delayed.some((d) => d.sourceId === monster.id)) {
+    world.delayed = world.delayed.filter((d) => d.sourceId !== monster.id);
+  }
+}
+
+export function updateMonsters(world: World): void {
+  const { state } = world;
+  state.monsters.forEach((monster) => {
+    const rt = runtime(world, monster.id);
+    if (monster.dead) {
+      if (state.time >= monster.respawnAt) spawn(world, monster, rt);
+      return;
+    }
+
+    const heroes = aggressors(world, monster, rt);
+    if (heroes.length === 0) {
+      reset(world, monster, rt);
+      return;
+    }
+
+    // Golpe no chão: o primeiro sai um tempo depois de a briga começar.
+    if (rt.nextSlamAt === 0) rt.nextSlamAt = state.time + MONSTER.slamEverySeconds * 1000;
+    else if (state.time >= rt.nextSlamAt) {
+      rt.nextSlamAt = state.time + MONSTER.slamEverySeconds * 1000;
+      slam(world, monster);
+    }
+
+    // Mantém o alvo enquanto ele estiver ao alcance; senão, o agressor mais perto ao alcance.
+    let target = heroes.find((h) => h.id === monster.targetId && inReach(state, monster, h));
+    if (!target) {
+      let best = Infinity;
+      for (const h of heroes) {
+        const d = distance(h, monster);
+        if (d < best && inReach(state, monster, h)) {
+          best = d;
+          target = h;
+        }
+      }
+    }
+    const targetId = target?.id ?? "";
+    if (monster.targetId !== targetId) monster.targetId = targetId;
+    if (!target || state.time < rt.nextAttackAt) return;
+    rt.nextAttackAt = state.time + 1000 / MONSTER.attacksPerSecond;
+    applyDamage(world, target, MONSTER.damage, monster.id);
+  });
+}
+
+function spawn(world: World, monster: Monster, rt: MonsterRuntime): void {
+  monster.dead = false;
+  monster.hp = monster.maxHp;
+  monster.targetId = "";
+  rt.hits.clear();
+  rt.nextSlamAt = 0;
+  rt.nextAttackAt = 0;
+  world.events.push({ type: "monster", payload: { kind: "spawn", monsterId: monster.id, team: "", killerId: "" } });
+}
+
+/** Avisa agora e fere em volta dele MONSTER.slamDelaySeconds depois (dá para sair da área). */
+function slam(world: World, monster: Monster): void {
+  const { x, y } = monster;
+  world.events.push({
+    type: "skill",
+    payload: { kind: "golpeAviso", heroId: monster.id, x, y, radius: MONSTER.slamRadius },
+  });
+  world.delayed.push({
+    effect: "golpe",
+    at: world.state.time + MONSTER.slamDelaySeconds * 1000,
+    sourceId: monster.id,
+    team: monster.team,
+    x,
+    y,
+    radius: MONSTER.slamRadius,
+    damage: MONSTER.slamDamage,
+  });
+}
+
+/** Morreu: recompensa o time de quem deu o último golpe e agenda a volta. */
+export function killMonster(world: World, monster: Monster, sourceId: string): void {
+  const { state } = world;
+  monster.dead = true;
+  monster.hp = 0;
+  monster.targetId = "";
+  monster.respawnAt = state.time + MONSTER.respawnSeconds * 1000;
+  const rt = runtime(world, monster.id);
+  rt.hits.clear();
+  rt.nextSlamAt = 0;
+  cancelSlams(world, monster);
+
+  const killer = state.players.get(sourceId);
+  const team: Team | "" = killer?.team === "blue" || killer?.team === "red" ? killer.team : "";
+  if (killer) {
+    state.players.forEach((hero) => {
+      if (hero.team !== killer.team) return;
+      giveGold(world, hero, MONSTER.goldPerHero, hero.dead ? monster : hero);
+      grantXp(hero, MONSTER.xpPerHero, world);
+      if (!hero.dead) hero.epicBuffUntil = state.time + MONSTER.buffSeconds * 1000;
+    });
+  }
+  // Depois das recompensas: no cliente, o aviso do Ciclope fica por cima do de subir de nível.
+  world.events.push({ type: "monster", payload: { kind: "slain", monsterId: monster.id, team, killerId: sourceId } });
+}

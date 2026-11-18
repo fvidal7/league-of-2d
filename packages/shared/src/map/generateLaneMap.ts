@@ -40,10 +40,17 @@ export const LAYOUT = {
     { left: 44, top: 17, right: 47, bottom: 18 }, // beira da lane, abaixo, zona neutra
     { left: 28, top: 11, right: 30, bottom: 12 }, // beira da lane, acima, entre as torres
     { left: 31, top: 5, right: 34, bottom: 7 }, // bosque de cima
-    { left: 44, top: 6, right: 47, bottom: 8 }, // margem do rio, em cima
+    { left: 40, top: 4, right: 43, bottom: 7 }, // entrada da passarela do covil
     { left: 25, top: 22, right: 28, bottom: 24 }, // bosque de baixo
     { left: 44, top: 21, right: 47, bottom: 23 }, // margem do rio, embaixo
   ],
+  /**
+   * Covil do monstro épico: o rio alarga num lago acima da ponte e o covil é uma ilha no meio,
+   * ligada às duas margens por passarelas. Colunas do lado azul (o vermelho é espelhado).
+   */
+  lake: { left: 44, top: 1, bottom: 10 },
+  lair: { left: 46, top: 3, bottom: 8 },
+  walkway: { left: 44, right: 45, top: 5, bottom: 6 },
 } as const;
 
 /** Linha central da lane em pixels. */
@@ -119,6 +126,18 @@ function buildLeftHalf(seed: number): TileId[][] {
     }
   }
 
+  // Covil: lago, ilha e passarela (por cima de árvores do bosque).
+  const { lake, lair, walkway } = LAYOUT;
+  for (let y = lake.top; y <= lake.bottom; y++) {
+    for (let x = lake.left; x < HALF; x++) set(x, y, Tile.WATER);
+  }
+  for (let y = lair.top; y <= lair.bottom; y++) {
+    for (let x = lair.left; x < HALF; x++) set(x, y, Tile.LAIR);
+  }
+  for (let y = walkway.top; y <= walkway.bottom; y++) {
+    for (let x = walkway.left; x <= walkway.right; x++) set(x, y, Tile.WALKWAY);
+  }
+
   // Arbustos por último, por cima de qualquer árvore que o bosque tenha posto ali.
   for (const b of LAYOUT.bushes) {
     for (let y = b.top; y <= b.bottom; y++) {
@@ -192,6 +211,11 @@ export function generateLaneMap(seed = 7): TiledMap {
       ]);
     }
   }
+
+  // Monstro épico no centro do covil (no eixo do espelho, igual para os dois times).
+  point("ciclope", "monster", HALF * TILE_SIZE, ((LAYOUT.lair.top + LAYOUT.lair.bottom + 1) / 2) * TILE_SIZE, [
+    { name: "kind", type: "string", value: "ciclope" },
+  ]);
 
   // Caminho dos minions azuis (os vermelhos percorrem ao contrário).
   const laneStartX = tileCenter(LAYOUT.base.right, 0).x;

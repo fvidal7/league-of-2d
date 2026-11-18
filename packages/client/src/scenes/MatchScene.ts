@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import {
   HEROES,
+  MONSTER,
   SKILLS,
   SKILL_RANGE,
   SKILL_UNLOCK_LEVEL,
@@ -24,6 +25,7 @@ import { showFloatingText } from "../entities/floatingText";
 import { HeroView } from "../entities/HeroView";
 import { bodyHit, type Targetable } from "../entities/hitArea";
 import { MinionView } from "../entities/MinionView";
+import { MonsterView } from "../entities/MonsterView";
 import { ProjectileView } from "../entities/ProjectileView";
 import {
   showBlessing,
@@ -86,6 +88,7 @@ export class MatchScene extends Phaser.Scene {
   private readonly heroes = new Map<string, Tracked<HeroView>>();
   private readonly minions = new Map<string, Tracked<MinionView>>();
   private readonly towers = new Map<string, TowerView>();
+  private readonly monsters = new Map<string, MonsterView>();
   private readonly projectiles = new Map<string, Tracked<ProjectileView>>();
   private lastHoldMoveAt = 0;
   /**
@@ -108,6 +111,7 @@ export class MatchScene extends Phaser.Scene {
     this.heroes.clear();
     this.minions.clear();
     this.towers.clear();
+    this.monsters.clear();
     this.projectiles.clear();
   }
 
@@ -238,6 +242,8 @@ export class MatchScene extends Phaser.Scene {
     if (minion) return minion.removedAt === undefined ? minion.view : undefined;
     const tower = this.towers.get(id);
     if (tower) return state.towers.get(id)?.dead ? undefined : tower;
+    const monster = this.monsters.get(id);
+    if (monster) return state.monsters.get(id)?.dead ? undefined : monster;
     return undefined;
   }
 
@@ -428,6 +434,11 @@ export class MatchScene extends Phaser.Scene {
         showMeteorWarning(this, x, y, radius, SKILLS.meteoroDelaySeconds * 1000);
         this.playAt("fireball", x, y);
         return;
+      case "golpeAviso":
+        // Ciclope prestes a bater no chão: mesma marca do meteoro, também na hora.
+        showMeteorWarning(this, x, y, radius, MONSTER.slamDelaySeconds * 1000);
+        this.playAt("magic", x, y);
+        return;
       case "fumaca": {
         // Fumaça onde o Ninja está sendo desenhado agora e onde ele aparece.
         const from = this.drawnPosition(skill.heroId);
@@ -459,6 +470,7 @@ export class MatchScene extends Phaser.Scene {
           break;
         }
         case "sismo":
+        case "golpe":
           showShockwave(this, x, y, radius);
           this.playAt("explosion", x, y);
           if (this.onScreen(x, y)) this.cameras.main.shake(180, 0.004);
@@ -528,6 +540,9 @@ export class MatchScene extends Phaser.Scene {
       const minion = state.minions.get(id);
       if (minion && minion.team !== me.team) consider(id, entry.view);
     }
+    for (const [id, view] of this.monsters) {
+      if (state.monsters.get(id)?.dead === false) consider(id, view);
+    }
     if (best) return best;
 
     for (const [id, view] of this.towers) {
@@ -586,6 +601,16 @@ export class MatchScene extends Phaser.Scene {
       view.sync(tower, isTowerInvulnerable(state.towers.values(), tower));
     });
 
+    // Monstros também ficam parados no lugar: sem interpolação.
+    state.monsters?.forEach((monster, id) => {
+      let view = this.monsters.get(id);
+      if (!view) {
+        view = new MonsterView(this, monster);
+        this.monsters.set(id, view);
+      }
+      view.sync(monster, state.time);
+    });
+
     state.projectiles.forEach((p, id) => {
       let entry = this.projectiles.get(id);
       if (!entry) {
@@ -616,7 +641,11 @@ export class MatchScene extends Phaser.Scene {
   }
 
   private showHit(hit: ServerEvents["hit"]): void {
-    const view = this.heroes.get(hit.targetId)?.view ?? this.minions.get(hit.targetId)?.view ?? this.towers.get(hit.targetId);
+    const view =
+      this.heroes.get(hit.targetId)?.view ??
+      this.minions.get(hit.targetId)?.view ??
+      this.towers.get(hit.targetId) ??
+      this.monsters.get(hit.targetId);
     if (!view) return;
     // Inimigo escondido num arbusto levou dano (de uma skillshot): nada aparece onde ele está.
     if (this.heroes.has(hit.targetId) && !this.isDrawn(hit.targetId)) return;
@@ -637,11 +666,12 @@ export class MatchScene extends Phaser.Scene {
   private isMelee(unitId: string): boolean {
     const hero = this.room.state.players?.get(unitId);
     if (hero) return (HEROES[hero.heroType as HeroType]?.range ?? 0) <= MELEE_MAX_RANGE;
+    if (this.monsters.has(unitId)) return true; // o Ciclope acerta na hora, sem projétil
     return this.minions.get(unitId)?.view.kind === "melee";
   }
 
   private attackPose(unitId: string, toX: number, toY: number): void {
-    (this.heroes.get(unitId)?.view ?? this.minions.get(unitId)?.view)?.attack(toX, toY);
+    (this.heroes.get(unitId)?.view ?? this.minions.get(unitId)?.view ?? this.monsters.get(unitId))?.attack(toX, toY);
   }
 
   /** Projétil novo: a unidade do time que está onde ele nasceu faz a pose de ataque. */

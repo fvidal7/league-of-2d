@@ -1,8 +1,18 @@
 // Tudo o que a simulação precisa: o estado sincronizado e os dados que ficam só no servidor.
 // Os sistemas recebem o World e o tick; a room só liga os sistemas na ordem certa.
 
-import { HERO_RADIUS, WAVE, minionRadius, towerRadius, type CollisionGrid, type ServerEvents, type Vec2 } from "@moba/shared";
-import type { Hero, MatchState, Minion, Tower, Unit } from "@moba/shared/schema";
+import {
+  HERO_RADIUS,
+  MONSTER,
+  WAVE,
+  minionRadius,
+  towerRadius,
+  type CollisionGrid,
+  type ServerEvents,
+  type SkillEffect,
+  type Vec2,
+} from "@moba/shared";
+import type { Hero, MatchState, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
 
 /** Dados de combate de cada herói que o cliente não precisa ver. */
 export interface HeroRuntime {
@@ -63,8 +73,19 @@ export interface Dash {
   hitIds: Set<string>;
 }
 
-/** Efeito que acontece depois de um tempo (queda do Meteoro). */
+/** Monstro neutro: ritmo de ataque, golpe no chão e quem bateu nele. */
+export interface MonsterRuntime {
+  nextAttackAt: number;
+  /** Próximo golpe no chão (0 = ainda não está em combate). */
+  nextSlamAt: number;
+  /** Último MatchState.time em que cada herói o feriu (chave = id do herói). */
+  hits: Map<string, number>;
+}
+
+/** Efeito que acontece depois de um tempo (queda do Meteoro, golpe do Ciclope). */
 export interface DelayedBlast {
+  /** Efeito mandado aos clientes quando acontece (padrão: meteoro). */
+  effect?: SkillEffect;
   at: number; // MatchState.time
   sourceId: string;
   team: string;
@@ -97,6 +118,7 @@ export interface World {
   heroes: Map<string, HeroRuntime>;
   minions: Map<string, MinionRuntime>;
   towers: Map<string, TowerRuntime>;
+  monsters: Map<string, MonsterRuntime>;
   /** Heróis controlados pelo servidor (bots que completam os times). Chave = id do herói. */
   bots: Map<string, BotRuntime>;
   /** Chave = id do herói agressor. */
@@ -123,6 +145,7 @@ export function createWorld(state: MatchState, grid: CollisionGrid): World {
     heroes: new Map(),
     minions: new Map(),
     towers: new Map(),
+    monsters: new Map(),
     bots: new Map(),
     aggression: new Map(),
     revealedUntil: new Map(),
@@ -154,7 +177,11 @@ export function heroRuntime(world: World, id: string): HeroRuntime {
 /** Qualquer unidade pelo id: herói, minion ou torre. */
 export function findUnit(state: MatchState, id: string): Unit | undefined {
   if (!id) return undefined;
-  return state.players.get(id) ?? state.minions.get(id) ?? state.towers.get(id);
+  return state.players.get(id) ?? state.minions.get(id) ?? state.towers.get(id) ?? state.monsters.get(id);
+}
+
+export function isMonster(state: MatchState, unit: Unit): unit is Monster {
+  return state.monsters.get(unit.id) === unit;
 }
 
 export function isHero(state: MatchState, unit: Unit): unit is Hero {
@@ -173,10 +200,11 @@ export function isMinion(state: MatchState, unit: Unit): unit is Minion {
 export function attackDistance(state: MatchState, from: Vec2, target: Unit): number {
   const d = Math.hypot(target.x - from.x, target.y - from.y);
   const tower = state.towers.get(target.id);
-  return tower === target ? d - towerRadius(tower.tier) : d;
+  if (tower === target) return d - towerRadius(tower.tier);
+  return state.monsters.get(target.id) === target ? d - MONSTER.radius : d;
 }
 
-/** Inimigos que skills podem atingir (heróis e minions vivos; estruturas não levam dano de skill). */
+/** Inimigos que skills podem atingir (heróis, minions e monstros vivos; estruturas não levam dano de skill). */
 export function skillTargets(state: MatchState, team: string): { unit: Unit; radius: number }[] {
   const out: { unit: Unit; radius: number }[] = [];
   state.players.forEach((h) => {
@@ -184,6 +212,9 @@ export function skillTargets(state: MatchState, team: string): { unit: Unit; rad
   });
   state.minions.forEach((m) => {
     if (!m.dead && m.team !== team) out.push({ unit: m, radius: minionRadius(m.kind) });
+  });
+  state.monsters.forEach((m) => {
+    if (!m.dead && m.team !== team) out.push({ unit: m, radius: MONSTER.radius });
   });
   return out;
 }

@@ -6,7 +6,7 @@ const LINE_HEIGHT = 22;
 const VISIBLE_MS = 6000;
 const FADE_MS = 600;
 
-const COLOR: Record<string, string> = { blue: "#6fa8ff", red: "#ff7070" };
+const COLOR: Record<string, string> = { blue: "#6fa8ff", red: "#ff7070", neutral: "#e9c8ff" };
 const NEUTRAL = "#dddddd";
 
 interface Line {

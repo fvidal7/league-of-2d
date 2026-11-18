@@ -1,4 +1,4 @@
-import { baseStats, heroMaxHp, heroMaxMana } from "@moba/shared";
+import { MONSTER, baseStats, heroMaxHp, heroMaxMana } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 
 export { heroDamage } from "@moba/shared";
@@ -6,6 +6,11 @@ export { heroDamage } from "@moba/shared";
 /** Números fixos do tipo do herói (alcance, velocidade base, habilidades). */
 export function heroStats(hero: Hero) {
   return baseStats(hero.heroType);
+}
+
+/** Multiplicador de dano do momento (Bênção do Ciclope), para auto-ataque e habilidades. */
+export function damageMultiplier(hero: Hero, time: number): number {
+  return time < hero.epicBuffUntil ? 1 + MONSTER.buffDamage : 1;
 }
 
 /** Aplica HP/mana máximos do tipo, nível e itens, opcionalmente enchendo os dois. */

@@ -2,9 +2,10 @@
 
 import { isTowerInvulnerable } from "@moba/shared";
 import type { Hero, MatchState, Unit } from "@moba/shared/schema";
-import { isHero, isMinion, isTower, type World } from "../world";
+import { isHero, isMinion, isMonster, isTower, type World } from "../world";
 import { killHero } from "./heroLifecycle";
 import { killMinion } from "./minionLifecycle";
+import { killMonster, recordMonsterHit } from "./monsters";
 import { absorbWithShield } from "./status";
 import { destroyTower } from "./structures";
 
@@ -40,8 +41,11 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   const source = state.players.get(sourceId);
   if (source && isHero(state, target)) world.aggression.set(source.id, { victimId: target.id, at: state.time });
 
+  if (isMonster(state, target)) recordMonsterHit(world, target, sourceId);
+
   if (target.hp > 0) return;
   if (isHero(state, target)) killHero(world, target, sourceId);
+  else if (isMonster(state, target)) killMonster(world, target, sourceId);
   else if (isTower(state, target)) destroyTower(world, target);
   else if (isMinion(state, target)) killMinion(world, target, sourceId);
 }

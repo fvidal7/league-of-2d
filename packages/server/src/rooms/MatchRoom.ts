@@ -44,6 +44,7 @@ import {
 import { simulate } from "../systems/simulate";
 import { buyItem, sellItem } from "../systems/shop";
 import { castSkill } from "../systems/skills";
+import { createMonstersFromMap } from "../systems/monsters";
 import { createTowersFromMap } from "../systems/structures";
 import { gameGrid } from "../grid";
 import { createWorld, findUnit, type World } from "../world";
@@ -62,6 +63,8 @@ const grid = gameGrid;
 const DEV_SOLO = process.env.DEV_SOLO === "1";
 const DEV_BOT = process.env.DEV_BOT !== "0";
 const DEV_BOT_HERO = isHeroType(process.env.DEV_BOT_HERO) ? process.env.DEV_BOT_HERO : undefined;
+/** DEV_SOLO: o Ciclope nasce neste segundo da partida, em vez de MONSTER.firstSpawnSeconds. */
+const DEV_MONSTER_SECONDS = DEV_SOLO && process.env.DEV_MONSTER_SECONDS ? Number(process.env.DEV_MONSTER_SECONDS) : NaN;
 const DUMMY_ID = "boneco";
 const RULES: LobbyRules = { devSolo: DEV_SOLO, ignoreIds: new Set([DUMMY_ID]) };
 
@@ -89,6 +92,10 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     this.roomId = generateRoomCode();
     this.state.phase = "lobby";
     createTowersFromMap(this.state);
+    createMonstersFromMap(this.state);
+    if (Number.isFinite(DEV_MONSTER_SECONDS)) {
+      this.state.monsters.forEach((m) => (m.respawnAt = DEV_MONSTER_SECONDS * 1000));
+    }
     this.setPatchRate(TICK_MS);
     this.setSimulationInterval((dtMs) => this.update(dtMs), TICK_MS);
     this.registerLobbyMessages();

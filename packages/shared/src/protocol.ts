@@ -4,6 +4,8 @@ export const ROOM_NAME = "match";
 export const DEFAULT_SERVER_PORT = 2567;
 
 export type Team = "blue" | "red";
+/** Time dos monstros neutros: inimigo de todo mundo. */
+export const NEUTRAL_TEAM = "neutral";
 export type Phase = "lobby" | "playing" | "ended";
 
 /** Opções enviadas pelo cliente ao criar ou entrar numa sala. */
@@ -43,7 +45,9 @@ export type SkillEffect =
   | "bencao" // Bênção do Monge (em volta dele; radius = alcance)
   | "santuario" // Santuário do Monge começou (fica no chão SKILLS.santuarioSeconds)
   | "fumaca" // Bomba de fumaça do Ninja (x, y = onde ele aparece)
-  | "marca"; // Marca da morte: o Ninja apareceu atrás do alvo (x, y = alvo)
+  | "marca" // Marca da morte: o Ninja apareceu atrás do alvo (x, y = alvo)
+  | "golpeAviso" // Ciclope vai bater no chão (x, y = ele; radius = área)
+  | "golpe"; // Ciclope bateu no chão
 
 /** Eventos que o servidor manda para todos (efeitos visuais; o estado continua no schema). */
 export interface ServerEvents {
@@ -61,6 +65,8 @@ export interface ServerEvents {
   towerDown: { towerId: string; team: Team; tier: string };
   /** Herói subiu de nível. */
   levelUp: { heroId: string; level: number };
+  /** Monstro épico apareceu no covil ou foi derrotado (team = time de quem deu o último golpe). */
+  monster: { kind: "spawn" | "slain"; monsterId: string; team: Team | ""; killerId: string };
 }
 
 /** Comandos (intenções) que o cliente pode enviar. O servidor valida tudo. */

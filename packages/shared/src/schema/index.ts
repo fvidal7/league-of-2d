@@ -40,6 +40,7 @@ export const Hero = Unit.extend(
     shieldHp: t.number().default(0), // escudo restante (vale até shieldUntil)
     shieldUntil: t.number().default(0),
     hidden: t.boolean().default(false), // num arbusto, invisível para o time inimigo (BUSH)
+    epicBuffUntil: t.number().default(0), // Bênção do Ciclope (MONSTER.buffDamage) até este MatchState.time
   },
   "Hero",
 );
@@ -82,6 +83,17 @@ export const Projectile = schema(
 );
 export type Projectile = SchemaType<typeof Projectile>;
 
+/** Monstro neutro (Ciclope). team = "neutral". Morto, espera até respawnAt para voltar. */
+export const Monster = Unit.extend(
+  {
+    kind: t.string().default("ciclope"),
+    targetId: t.string().default(""),
+    respawnAt: t.number().default(0), // MatchState.time em que (re)aparece
+  },
+  "Monster",
+);
+export type Monster = SchemaType<typeof Monster>;
+
 export const MatchState = schema(
   {
     phase: t.string().default("lobby"), // Phase
@@ -95,6 +107,7 @@ export const MatchState = schema(
     projectiles: t.map(Projectile),
     teamSize: t.uint8().default(2), // formato da sala: jogadores por time (LOBBY.defaultTeamSize)
     hostId: t.string().default(""), // sessionId de quem manda na sala (muda o formato)
+    monsters: t.map(Monster),
   },
   "MatchState",
 );

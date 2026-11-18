@@ -221,6 +221,36 @@ export const BUSH = {
   revealRadius: 80,
 } as const;
 
+/**
+ * Monstro épico (Ciclope), na ilha do rio acima da ponte. Neutro e parado no covil: só ataca
+ * heróis que bateram nele há pouco (`forgetSeconds`) e que estão a até `leashRadius` px dele.
+ * Sem ninguém assim, volta ao HP cheio. Imune a atordoar e a lentidão.
+ */
+export const MONSTER = {
+  name: "Ciclope",
+  hp: 2500,
+  damage: 45,
+  attacksPerSecond: 0.8,
+  /** Alcance contado da borda do corpo dele; maior que o de qualquer herói (não dá para bater de longe sem levar). */
+  range: 210,
+  radius: 30,
+  forgetSeconds: 6,
+  leashRadius: 320,
+  /** Golpe no chão: avisa e, `slamDelaySeconds` depois, fere em volta dele. */
+  slamEverySeconds: 7,
+  slamDelaySeconds: 1,
+  slamRadius: 150,
+  slamDamage: 110,
+  firstSpawnSeconds: 180,
+  respawnSeconds: 180,
+  /** Para cada herói do time de quem deu o último golpe (vivo ou morto). */
+  goldPerHero: 150,
+  xpPerHero: 150,
+  /** Bênção do Ciclope, para os heróis vivos desse time: +dano no auto-ataque e nas habilidades. */
+  buffSeconds: 90,
+  buffDamage: 0.2,
+} as const;
+
 export const REGEN = {
   hpPerSecond: 2,
   manaPerSecond: 4,

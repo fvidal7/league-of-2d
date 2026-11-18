@@ -3,7 +3,7 @@ import { HERO_RADIUS, isSlowed, isStunned } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { heroTexture } from "../gfx/assets";
 import { PIXEL_SCALE } from "../gfx/terrain";
-import { teamColor, UI_FONT } from "../theme";
+import { NEUTRAL_COLOR, teamColor, UI_FONT } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
 import { StatusFx } from "./StatusFx";
@@ -21,6 +21,8 @@ export class HeroView implements Targetable {
   private readonly label: Phaser.GameObjects.Text;
   private readonly hpBar: Phaser.GameObjects.Graphics;
   private readonly status: StatusFx;
+  /** Brilho roxo no chão enquanto vale a Bênção do Ciclope. */
+  private readonly buffAura: Phaser.GameObjects.Ellipse;
   private readonly baseColor: number;
   private readonly barY: number;
   private lastBars = "";
@@ -46,7 +48,12 @@ export class HeroView implements Targetable {
       .setStroke("#000000", 3);
     this.hpBar = scene.add.graphics();
     this.status = new StatusFx(scene, this.barY - 22, FEET_Y, HERO_RADIUS);
-    this.container = scene.add.container(hero.x, hero.y, [...this.status.objects.slice(0, 1), ...this.character.objects, ...this.status.objects.slice(1), this.hpBar, this.label]);
+    this.buffAura = scene.add
+      .ellipse(0, FEET_Y - 2, HERO_RADIUS * 2 + 22, HERO_RADIUS + 12, NEUTRAL_COLOR, 0.35)
+      .setStrokeStyle(2, NEUTRAL_COLOR, 0.9)
+      .setVisible(false);
+    scene.tweens.add({ targets: this.buffAura, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });
+    this.container = scene.add.container(hero.x, hero.y, [this.buffAura, ...this.status.objects.slice(0, 1), ...this.character.objects, ...this.status.objects.slice(1), this.hpBar, this.label]);
     this.container.setDepth(10);
     this.syncStats(hero, 0, hero.team);
   }
@@ -87,6 +94,7 @@ export class HeroView implements Targetable {
     this.container.setAlpha(!hero.connected ? 0.45 : hero.hidden ? 0.55 : 1);
     const label = hero.connected ? hero.name : `${hero.name} (caiu)`;
     if (this.label.text !== label) this.label.setText(label);
+    this.buffAura.setVisible(time < hero.epicBuffUntil);
     const shielded = hero.shieldHp > 0 && time < hero.shieldUntil;
     this.status.update({ stunned: isStunned(hero, time), slowed: isSlowed(hero, time), shielded });
     const hp = hero.maxHp > 0 ? Phaser.Math.Clamp(hero.hp / hero.maxHp, 0, 1) : 0;

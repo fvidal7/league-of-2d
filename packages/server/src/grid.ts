@@ -3,12 +3,15 @@
 // a cada tick (o herói ficava preso no próprio nexus ao sair da base).
 // Torre destruída continua bloqueando: os escombros ficam no lugar.
 
-import { BushMap, CollisionGrid, getObjectLayer, getProperty, laneMap, towerRadius } from "@moba/shared";
+import { BushMap, CollisionGrid, MONSTER, getMonsterSpawns, getObjectLayer, getProperty, laneMap, towerRadius } from "@moba/shared";
 
+/** Torres, nexus e o monstro do covil (que não sai do lugar) bloqueiam o caminho. */
 function structureCircles(): { x: number; y: number; r: number }[] {
-  return getObjectLayer(laneMap, "objects")
+  const towers = getObjectLayer(laneMap, "objects")
     .objects.filter((o) => o.type === "tower")
     .map((o) => ({ x: o.x, y: o.y, r: towerRadius(String(getProperty(o, "tier") ?? "")) }));
+  const monsters = getMonsterSpawns(laneMap).map((m) => ({ x: m.x, y: m.y, r: MONSTER.radius }));
+  return [...towers, ...monsters];
 }
 
 export const gameGrid = CollisionGrid.fromMap(laneMap).withBlockedCircles(structureCircles());

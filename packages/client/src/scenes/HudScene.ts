@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { SKILL_SLOTS, SKILL_UNLOCK_LEVEL, skillName, type ServerEvents } from "@moba/shared";
+import { MONSTER, SKILL_SLOTS, SKILL_UNLOCK_LEVEL, skillName, type ServerEvents } from "@moba/shared";
 import { sfx } from "../audio/sfx";
 import type { CameraController } from "../camera/CameraController";
 import { KillFeed } from "../hud/KillFeed";
@@ -121,6 +121,7 @@ export class HudScene extends Phaser.Scene {
       this.room.onMessage("kill", (e: ServerEvents["kill"]) => this.onKill(e)),
       this.room.onMessage("towerDown", (e: ServerEvents["towerDown"]) => this.onTowerDown(e)),
       this.room.onMessage("levelUp", (e: ServerEvents["levelUp"]) => this.onLevelUp(e)),
+      this.room.onMessage("monster", (e: ServerEvents["monster"]) => this.onMonster(e)),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
 
@@ -206,6 +207,32 @@ export class HudScene extends Phaser.Scene {
     // O nexus encerra a partida: a tela de fim já diz tudo.
     if (e.tier !== "nexus") this.showNotice(mine ? "Uma torre aliada caiu!" : "Torre inimiga destruída!", 1500);
     sfx.play("towerDown");
+  }
+
+  /** Ciclope apareceu no covil ou caiu. */
+  private onMonster(e: ServerEvents["monster"]): void {
+    if (e.kind === "spawn") {
+      this.feed.push([[`${MONSTER.name} despertou no rio`, "neutral"]]);
+      this.showNotice(`O ${MONSTER.name} despertou no covil do rio!`, 2000);
+      sfx.play("magic");
+      return;
+    }
+    const killer = unitName(this.room.state, e.killerId);
+    this.feed.push([
+      [killer.name, killer.team],
+      [" derrotou o ", ""],
+      [MONSTER.name, "neutral"],
+    ]);
+    const mine = this.room.state.players.get(this.room.sessionId)?.team === e.team;
+    const bonus = Math.round(MONSTER.buffDamage * 100);
+    this.showNotice(
+      mine
+        ? `Seu time derrotou o ${MONSTER.name}!
+Bênção: +${bonus}% de dano por ${MONSTER.buffSeconds} s`
+        : `O time inimigo derrotou o ${MONSTER.name}!`,
+      2500,
+    );
+    sfx.play(mine ? "victory" : "towerDown");
   }
 
   private onLevelUp(e: ServerEvents["levelUp"]): void {

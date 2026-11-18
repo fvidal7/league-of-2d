@@ -21,7 +21,7 @@ import {
 import { Projectile, type Hero, type Unit } from "@moba/shared/schema";
 import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type World } from "../world";
 import { applyDamage, healHero } from "./damage";
-import { heroStats } from "./heroStats";
+import { damageMultiplier, heroStats } from "./heroStats";
 import { shield, slow, stun } from "./status";
 import { revealHero } from "./vision";
 
@@ -39,7 +39,7 @@ export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2):
   if (state.phase !== "playing" || world.dashes.has(hero.id)) return false;
   if (skillBlockedReason(hero, slot, state.time)) return false;
 
-  const power = skillPower(hero, slot);
+  const power = skillPower(hero, slot) * damageMultiplier(hero, state.time);
   const cast = SKILL_IMPL[`${hero.heroType}:${slot}`]?.(world, hero, aim, power) ?? false;
   if (!cast) return false;
   revealHero(world, hero.id);
@@ -384,7 +384,7 @@ export function updateDelayed(world: World): void {
   world.delayed = world.delayed.filter((d) => state.time < d.at);
   for (const d of due) {
     areaBlast(world, d.sourceId, d.team, d, d.radius, d.damage);
-    world.events.push({ type: "skill", payload: { kind: "meteoro", heroId: d.sourceId, x: d.x, y: d.y, radius: d.radius } });
+    world.events.push({ type: "skill", payload: { kind: d.effect ?? "meteoro", heroId: d.sourceId, x: d.x, y: d.y, radius: d.radius } });
   }
 }
 

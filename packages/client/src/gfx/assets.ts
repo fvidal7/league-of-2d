@@ -73,6 +73,11 @@ export function walkAnimKey(texture: string, dir: Direction): string {
   return `${texture}:walk-${dir}`;
 }
 
+/** Monstros neutros (quadros de 50×50). */
+export const MONSTER_KEYS = {
+  ciclopeIdle: "monster-ciclope-idle",
+} as const;
+
 /** Tilesets (quadros de 16×16, exceto as torres, de 32×32). */
 export const TILES = {
   floor: "ts-floor",
@@ -118,6 +123,7 @@ export function preloadAssets(scene: Phaser.Scene): void {
   load.image(TILES.nature, "tiles/nature.png");
   load.spritesheet(TILES.towers, "tiles/towers.png", { frameWidth: 32, frameHeight: 32 });
   load.image(FX.shadow, "fx/shadow.png");
+  load.spritesheet(MONSTER_KEYS.ciclopeIdle, "monsters/ciclope_idle.png", { frameWidth: 50, frameHeight: 50 });
   for (const name of SOUND_NAMES) load.audio(soundKey(name), `sfx/${name}.wav`);
   load.image(FX.arrow, "fx/arrow.png");
   for (const fx of FX_SHEETS) load.spritesheet(fx.key, fx.file, { frameWidth: fx.w, frameHeight: fx.h });
@@ -137,6 +143,14 @@ export function createAnimations(scene: Phaser.Scene): void {
         frameRate: 8,
         repeat: -1,
       });
+    });
+  }
+  if (!anims.exists(MONSTER_KEYS.ciclopeIdle)) {
+    anims.create({
+      key: MONSTER_KEYS.ciclopeIdle,
+      frames: anims.generateFrameNumbers(MONSTER_KEYS.ciclopeIdle),
+      frameRate: 6,
+      repeat: -1,
     });
   }
   for (const fx of FX_SHEETS) {

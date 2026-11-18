@@ -10,6 +10,7 @@ import { updateMovement } from "./movement";
 import { updateProjectiles } from "./projectiles";
 import { updateSeparation } from "./separation";
 import { updateDashes, updateDelayed, updateZones } from "./skills";
+import { updateMonsters } from "./monsters";
 import { updateTowers } from "./towerAI";
 import { updateVision } from "./vision";
 
@@ -25,6 +26,7 @@ export function simulate(world: World, dtMs: number): void {
   updateHeroCombat(world);
   updateMinions(world);
   updateTowers(world);
+  updateMonsters(world);
   updateMovement(world.state, world.paths, dt);
   updateDashes(world, dt);
   updateSeparation(world);

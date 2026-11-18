@@ -94,8 +94,10 @@ function tileAt(g: Grid, x: number, y: number): number | undefined {
 
 /** Lane de terra: se liga com a base e a ponte (não desenha borda de grama nelas). */
 const PATH_JOINS: ReadonlySet<number> = new Set([Tile.STONE, Tile.BASE_BLUE, Tile.BASE_RED, Tile.BRIDGE]);
-/** Água continua por baixo da ponte. */
-const WATER_JOINS: ReadonlySet<number> = new Set([Tile.WATER, Tile.BRIDGE]);
+/** Água continua por baixo da ponte e das passarelas do covil. */
+const WATER_JOINS: ReadonlySet<number> = new Set([Tile.WATER, Tile.BRIDGE, Tile.WALKWAY]);
+/** Chão de terra do covil: se liga com as passarelas. */
+const LAIR_JOINS: ReadonlySet<number> = new Set([Tile.LAIR, Tile.WALKWAY]);
 
 function joins(g: Grid, x: number, y: number, set: ReadonlySet<number>): boolean {
   const t = tileAt(g, x, y);
@@ -112,9 +114,13 @@ export function groundVisual(g: Grid, x: number, y: number): number {
       return edges(PATH, PATH_JOINS);
     case Tile.WATER:
       return edges(WATER, WATER_JOINS);
-    case Tile.BRIDGE: {
-      const up = tileAt(g, x, y - 1) === Tile.BRIDGE;
-      const down = tileAt(g, x, y + 1) === Tile.BRIDGE;
+    case Tile.LAIR:
+      return edges(PATH, LAIR_JOINS);
+    case Tile.BRIDGE:
+    case Tile.WALKWAY: {
+      // Tábuas: borda de cima, meio e borda de baixo, conforme os vizinhos do mesmo tipo.
+      const up = tileAt(g, x, y - 1) === t;
+      const down = tileAt(g, x, y + 1) === t;
       return indexOf({ sheet: "water", col: 1, row: !up ? 12 : !down ? 14 : 13 });
     }
     case Tile.BASE_BLUE:

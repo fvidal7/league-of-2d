@@ -96,14 +96,16 @@ MatchState
   projectiles: MapSchema<Projectile>
   teamSize: number                   // formato da sala: 1 (1v1) a 5 (5v5), padrão 2
   hostId: string                     // sessionId do dono da sala (muda o formato)
+  monsters: MapSchema<Monster>       // monstro épico do covil (chave = "ciclope")
 
 Unit (base): id, team, x, y, hp, maxHp, dead
 Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, gold,
                    kills, deaths, qReadyAt, respawnAt, targetId,
                    wReadyAt, rReadyAt, items (ArraySchema<string>), stunUntil, slowUntil,
-                   shieldHp, shieldUntil, hidden
+                   shieldHp, shieldUntil, hidden, epicBuffUntil
 Minion extends Unit: kind ("melee" | "ranged"), lane, targetId, stunUntil, slowUntil
 Tower extends Unit: tier ("outer" | "inner" | "nexus")
+Monster extends Unit: kind ("ciclope"), targetId, respawnAt   // team = "neutral"
 Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken"),
             x, y, targetId, targetX, targetY, ownerTeam, speed
 ```
@@ -118,13 +120,22 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 - Posições aproximadas (coluna do tile): nexus 5, inner 20, outer 38; o lado vermelho é espelhado (61, 79, 94). Isso deixa uns 300 px de zona neutra entre as torres externas.
 - Camada de colisão (`collision`) usada pelo servidor para gerar o grid do A*.
 - Água e paredes bloqueiam a passagem; a lane de pedra é o caminho dos minions.
-- **Arbustos** (tile `BUSH`, retângulos em `LAYOUT.bushes` no gerador, espelhados): 7 por lado — beira da lane na zona neutra (acima e abaixo), beira da lane entre as torres, bosques de cima e de baixo e as margens do rio. Dá para andar neles.
+- **Arbustos** (tile `BUSH`, retângulos em `LAYOUT.bushes` no gerador, espelhados): 7 por lado — beira da lane na zona neutra (acima e abaixo), beira da lane entre as torres, bosques de cima e de baixo, na entrada da passarela do covil e na margem do rio embaixo. Dá para andar neles.
+- **Covil do monstro épico:** o rio alarga num lago acima da ponte (`LAYOUT.lake`) com uma ilha de terra no meio (`LAYOUT.lair`, tile `LAIR`), ligada a cada margem por uma passarela de madeira (`LAYOUT.walkway`, tile `WALKWAY`). O ponto `ciclope` (tipo `monster`) fica no centro, no eixo do espelho.
 
 ### Arbustos (esconderijo)
 - Herói dentro de um arbusto fica **invisível para o time inimigo** (`Hero.hidden`, calculado no servidor em `server/src/systems/vision.ts` no começo de cada tick). Os aliados o veem translúcido.
 - Escondido, ele não pode ser alvo de clique, auto-ataque, torre, minion, bot nem da Marca da morte. Skillshots e áreas ainda acertam. Quem o perseguia perde o alvo.
 - Ele aparece quando ataca ou usa habilidade (por `BUSH.revealMs`), quando um herói inimigo entra no mesmo arbusto (`BushMap` em `shared/src/map/bushes.ts` agrupa os tiles em arbustos), quando um herói ou minion inimigo chega a `BUSH.revealRadius` px ou quando está no alcance de uma torre inimiga.
 - A posição do escondido continua indo para todos os clientes (o cliente só não desenha). Entre amigos tudo bem; esconder de verdade seria filtrar por time com `StateView` do Colyseus.
+
+### Monstro épico (Ciclope)
+- Lógica em `server/src/systems/monsters.ts`, números em `MONSTER` no `balance.ts`. Neutro (`team = "neutral"`), parado no centro do covil (bloqueia o caminho como uma torre), imune a atordoar e lentidão.
+- Nasce aos **3:00** (`firstSpawnSeconds`) e volta **3 min** depois de morrer. Morto, mostra no covil o tempo até voltar.
+- Só briga com heróis que o feriram nos últimos 6 s e estão a até 320 px dele; sem ninguém assim, volta ao HP cheio (não dá para puxar nem bater de fora do covil). 2500 HP, 45 de dano a 0,8/s com alcance de 210 px da borda dele (mais que qualquer herói) e, a cada 7 s de briga, um **golpe no chão**: aviso no chão e, 1 s depois, 110 de dano num raio de 150.
+- Auto-ataque e habilidades acertam ele; morrer para ele não dá ponto ao outro time.
+- **Último golpe:** 150 de ouro e 150 de XP para cada herói do time (vivo ou morto) e a **Bênção do Ciclope** para os vivos: +20% de dano (auto-ataque e habilidades) por 90 s (`Hero.epicBuffUntil`, aura roxa no chão; morrer tira). Evento `monster` (`spawn`/`slain`) vira aviso e linha no feed.
+- Os bots ainda ignoram o Ciclope.
 
 ### Movimento e colisão
 - A* no grid de tiles, com suavização do caminho por linha de visão.
@@ -221,7 +232,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - Trocar de time ou de herói desmarca o "Pronto". Depois que a partida começa, a sala é trancada (só quem caiu pode voltar).
 - Reconexão: se a conexão cair, o SDK tenta voltar sozinho; se a página for recarregada, o token salvo em `sessionStorage` leva de volta à mesma sala. O herói espera 20 s parado e depois sai da partida.
 - **Bots** (`server/src/systems/heroBot.ts`): acompanham a onda, farmam, brigam, usam Q/W/R, empurram torre, recuam quando estão machucados e compram itens na base ou mortos.
-- **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), dá para começar com 1 jogador; os bots completam os dois times no formato da sala. `DEV_BOT_HERO` fixa o herói de todos os bots (padrão: sorteado); `DEV_BOT=0` troca os bots por um boneco parado. Os limites de decisão ficam em `BOT` no `balance.ts`. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador.
+- **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), dá para começar com 1 jogador; os bots completam os dois times no formato da sala. `DEV_BOT_HERO` fixa o herói de todos os bots (padrão: sorteado); `DEV_BOT=0` troca os bots por um boneco parado. Os limites de decisão ficam em `BOT` no `balance.ts`. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador. `DEV_MONSTER_SECONDS` faz o Ciclope nascer nesse segundo da partida, em vez de aos 3:00.
 
 ---
 
@@ -270,4 +281,4 @@ pnpm --filter server start
 Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor).
 
 ## Fora do escopo do MVP (não implementar ainda)
-Jungle além do monstro épico (planejado: covil no rio acima da ponte), múltiplas lanes, habilidade E, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo/PWA, anti-cheat além da validação básica, predição de movimento no cliente.
+Jungle além do monstro épico (campos de monstros menores), múltiplas lanes, habilidade E, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo/PWA, anti-cheat além da validação básica, predição de movimento no cliente.

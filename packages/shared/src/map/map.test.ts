@@ -4,8 +4,8 @@ import { MAP_HEIGHT_TILES, MAP_WIDTH_TILES, TILE_SIZE, TOWER } from "../balance"
 import { CollisionGrid } from "./collision";
 import { formatTiledJson } from "./formatTiledJson";
 import { BushMap } from "./bushes";
-import { LAYOUT, generateLaneMap, mirrorCol } from "./generateLaneMap";
-import { getObjectLayer, getProperty, getSpawnPoint, getTileLayer, laneMap } from "./index";
+import { LANE_CENTER_Y, LAYOUT, generateLaneMap, mirrorCol } from "./generateLaneMap";
+import { getMonsterSpawns, getObjectLayer, getProperty, getSpawnPoint, getTileLayer, laneMap } from "./index";
 import { Tile } from "./tiles";
 
 const map = generateLaneMap();
@@ -99,9 +99,35 @@ describe("mapa da lane", () => {
   it("arbustos da zona neutra têm o centro fora do alcance da torre externa", () => {
     // A torre externa azul revela os vermelhos escondidos perto dela; o arbusto ainda precisa servir.
     const outer = LAYOUT.towers.outer;
+    const tower = { x: (outer + 0.5) * TILE_SIZE, y: LANE_CENTER_Y };
     for (const b of LAYOUT.bushes.filter((b) => b.left > outer)) {
-      const centerCol = (b.left + b.right + 1) / 2;
-      expect((centerCol - (outer + 0.5)) * TILE_SIZE, `arbusto em ${b.left},${b.top}`).toBeGreaterThan(TOWER.range);
+      const center = { x: ((b.left + b.right + 1) / 2) * TILE_SIZE, y: ((b.top + b.bottom + 1) / 2) * TILE_SIZE };
+      const d = Math.hypot(center.x - tower.x, center.y - tower.y);
+      expect(d, `arbusto em ${b.left},${b.top}`).toBeGreaterThan(TOWER.range);
+    }
+  });
+
+  it("covil: ilha no centro do rio, com o monstro no meio e passarela dos dois lados", () => {
+    const monsters = getMonsterSpawns(map);
+    expect(monsters).toHaveLength(1);
+    const ciclope = monsters[0]!;
+    expect(ciclope.x).toBe((MAP_WIDTH_TILES / 2) * TILE_SIZE);
+    const ground = getTileLayer(map, "ground").data;
+    const at = ([c, r]: [number, number]) => ground[r * map.width + c];
+    expect(at(toTile(ciclope))).toBe(Tile.LAIR);
+    const w = LAYOUT.walkway;
+    for (const team of ["blue", "red"] as const) {
+      const spawn = toTile(getSpawnPoint(map, team));
+      expect(reachable(spawn, toTile(ciclope)), `covil a partir do ${team}`).toBe(true);
+      const col = team === "blue" ? w.left : mirrorCol(w.left);
+      expect(at([col, w.top])).toBe(Tile.WALKWAY);
+    }
+    // Ilha: em volta do chão do covil só há água, passarela ou o próprio covil.
+    const l = LAYOUT.lair;
+    for (let r = l.top - 1; r <= l.bottom + 1; r++) {
+      for (const c of [l.left - 1, mirrorCol(l.left - 1)]) {
+        expect([Tile.WATER, Tile.WALKWAY]).toContain(at([c, r]));
+      }
     }
   });
 

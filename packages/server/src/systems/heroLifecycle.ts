@@ -45,11 +45,15 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.stunUntil = 0;
   hero.slowUntil = 0;
   hero.shieldHp = 0;
+  hero.epicBuffUntil = 0;
   world.paths.delete(hero.id);
   world.dashes.delete(hero.id);
 
-  if (hero.team === "blue") state.killsRed += 1;
-  else state.killsBlue += 1;
+  // Morrer para o monstro neutro não dá ponto ao outro time.
+  if (!state.monsters.has(killerId)) {
+    if (hero.team === "blue") state.killsRed += 1;
+    else state.killsBlue += 1;
+  }
   world.events.push({ type: "kill", payload: { killerId, victimId: hero.id } });
 
   const killer = state.players.get(killerId);

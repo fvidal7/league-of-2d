@@ -13,11 +13,13 @@ export const Tile = {
   BRIDGE: 9,
   COLLISION: 10, // marcador usado só na camada "collision"
   BUSH: 11, // arbusto: dá para andar; herói dentro fica escondido do time inimigo
+  LAIR: 12, // chão do covil do monstro épico (ilha no rio)
+  WALKWAY: 13, // passarela de madeira sobre a água, da margem até o covil
 } as const;
 
 export type TileId = (typeof Tile)[keyof typeof Tile];
 
-export const TILE_COUNT = 11;
+export const TILE_COUNT = 13;
 
 /** Tiles que bloqueiam a passagem. Usado pelo gerador para montar a camada de colisão. */
 export const BLOCKING_TILES: ReadonlySet<number> = new Set([Tile.WATER, Tile.ROCK, Tile.TREE]);
