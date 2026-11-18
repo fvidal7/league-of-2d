@@ -22,7 +22,7 @@ import {
   CAMP_MONSTERS,
   HERO_RADIUS,
   SKILLS,
-  TOWER,
+  towerStats,
   distance,
   findPath,
   getSpawnPoint,
@@ -342,7 +342,7 @@ function stepTowardBase(from: Vec2, team: Team, amount: number): Vec2 {
 function alliesTanking(world: World, team: Team, tower: Tower): number {
   let count = 0;
   world.state.minions.forEach((m) => {
-    if (!m.dead && m.team === team && distance(m, tower) <= TOWER.range) count++;
+    if (!m.dead && m.team === team && distance(m, tower) <= towerStats(tower.tier).range) count++;
   });
   return count;
 }
@@ -354,9 +354,10 @@ function alliesTanking(world: World, team: Team, tower: Tower): number {
 function isUnsafe(world: World, hero: Hero, at: Vec2): boolean {
   const team = hero.team as Team;
   for (const tower of world.state.towers.values()) {
-    if (tower.dead || tower.team === team || tower.tier === "nexus") continue;
-    if (tower.targetId === hero.id && distance(hero, tower) <= TOWER.range + BOT.towerDangerMargin) return true;
-    if (distance(at, tower) <= TOWER.range + BOT.towerDangerMargin && alliesTanking(world, team, tower) < BOT.minTankers) {
+    if (tower.dead || tower.team === team) continue;
+    const danger = towerStats(tower.tier).range + BOT.towerDangerMargin;
+    if (tower.targetId === hero.id && distance(hero, tower) <= danger) return true;
+    if (distance(at, tower) <= danger && alliesTanking(world, team, tower) < BOT.minTankers) {
       return true;
     }
   }

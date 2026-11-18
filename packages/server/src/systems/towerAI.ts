@@ -1,15 +1,15 @@
-// IA das torres: escolhe o alvo pela prioridade e atira no ritmo da torre.
+// IA das torres e do nexus (números do nexus em NEXUS): escolhe o alvo pela prioridade e atira no ritmo da torre.
 // Prioridade: 1) herói inimigo que atacou um herói aliado dentro do alcance da torre;
 //             2) minion inimigo mais próximo; 3) herói inimigo mais próximo.
 // Mantém o alvo atual enquanto ele continuar válido, a não ser que apareça alguém da prioridade 1.
 
-import { CALL_FOR_HELP_MS, PROJECTILE_SPEED, TOWER, distance } from "@moba/shared";
+import { CALL_FOR_HELP_MS, PROJECTILE_SPEED, distance, towerStats } from "@moba/shared";
 import type { Hero, Tower, Unit } from "@moba/shared/schema";
 import { findUnit, type World } from "../world";
 import { spawnProjectile } from "./projectiles";
 
 function inRange(tower: Tower, unit: Unit): boolean {
-  return !unit.dead && unit.team !== tower.team && distance(tower, unit) <= TOWER.range;
+  return !unit.dead && unit.team !== tower.team && distance(tower, unit) <= towerStats(tower.tier).range;
 }
 
 /** Herói inimigo, no alcance, que bateu há pouco num herói aliado que também está no alcance. */
@@ -19,7 +19,7 @@ function isCallForHelpTarget(world: World, tower: Tower, hero: Hero): boolean {
   const aggr = world.aggression.get(hero.id);
   if (!aggr || state.time - aggr.at > CALL_FOR_HELP_MS) return false;
   const victim = state.players.get(aggr.victimId);
-  return !!victim && !victim.dead && victim.team === tower.team && distance(tower, victim) <= TOWER.range;
+  return !!victim && !victim.dead && victim.team === tower.team && distance(tower, victim) <= towerStats(tower.tier).range;
 }
 
 function nearest<T extends Unit>(tower: Tower, units: Iterable<T>, accept: (u: T) => boolean): T | undefined {
@@ -58,7 +58,8 @@ export function chooseTowerTarget(world: World, tower: Tower): Unit | undefined 
 export function updateTowers(world: World): void {
   const { state } = world;
   state.towers.forEach((tower) => {
-    if (tower.dead || tower.tier === "nexus") return; // o nexus não ataca
+    if (tower.dead) return;
+    const stats = towerStats(tower.tier);
     const target = chooseTowerTarget(world, tower);
     const targetId = target?.id ?? "";
     if (tower.targetId !== targetId) tower.targetId = targetId;
@@ -70,7 +71,7 @@ export function updateTowers(world: World): void {
       world.towers.set(tower.id, rt);
     }
     if (state.time < rt.nextAttackAt) return;
-    rt.nextAttackAt = state.time + 1000 / TOWER.attacksPerSecond;
-    spawnProjectile(world, tower, target, TOWER.damage, PROJECTILE_SPEED.tower, "tower");
+    rt.nextAttackAt = state.time + 1000 / stats.attacksPerSecond;
+    spawnProjectile(world, tower, target, stats.damage, PROJECTILE_SPEED.tower, "tower");
   });
 }

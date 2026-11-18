@@ -165,7 +165,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 | Entidade | HP | Dano | Alcance (px) | Vel. ataque | Velocidade |
 |---|---|---|---|---|---|
 | Torre | 2000 | 120 | 220 | 1.0/s | — |
-| Nexus | 3000 | — | — | — | — |
+| Nexus | 2400 | 180 | 230 | 1.0/s | — |
 | Minion melee | 300 | 15 | 40 | 1.0/s | 90 px/s |
 | Minion ranged | 200 | 20 | 160 | 0.8/s | 90 px/s |
 
@@ -174,6 +174,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 - XP: minion melee 30, ranged 25, dividido entre os heróis aliados num raio de 600 px de onde ele morreu. Kill de herói: 60 + 20 × nível da vítima para quem matou.
 - Nível: do 1 para o 2 custa 100 de XP e cada nível seguinte pede 60 a mais (100, 160, 220...; `xpToNextLevel`). Nível máximo 8. Cada nível dá +8% de HP, mana e dano (auto-ataque e habilidades).
 - Respawn de herói: `5 s + 2 s × nível`.
+- O nexus também atira, com as mesmas regras de alvo das torres (números em `NEXUS`; `towerStats(tier)` em `shared/src/towers.ts` escolhe os da estrutura). Os bots evitam o alcance dele como o de uma torre.
 - Torre prioriza, nesta ordem:
   1. herói inimigo que atacou um herói aliado dentro do alcance da torre;
   2. minion inimigo mais próximo;

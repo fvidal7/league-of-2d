@@ -15,8 +15,13 @@ export const TOWER = {
   attacksPerSecond: 1.0,
 } as const;
 
+/** O nexus atira com as mesmas regras de alvo das torres, mas bate mais forte. */
 export const NEXUS = {
-  hp: 3000,
+  hp: 2400,
+  damage: 180,
+  /** Um pouco maior que o da torre porque o corpo do nexus é maior. */
+  range: 230,
+  attacksPerSecond: 1.0,
 } as const;
 
 /** Por quanto tempo (ms) um herói que atacou outro herói continua "marcado" para as torres. */

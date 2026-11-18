@@ -80,17 +80,29 @@ describe("IA da torre", () => {
     expect(hero.hp).toBe(hero.maxHp - 2 * TOWER.damage);
   });
 
-  it("ignora quem está fora do alcance e o nexus não atira", () => {
+  it("ignora quem está fora do alcance", () => {
     const { world, state, outer } = setup();
     const far = createHero("a", "A", "blue", "cavaleiro", outer.x - TOWER.range - 20, outer.y);
     state.players.set("a", far);
-    const nexus = tower(world, "nexus_red");
-    const nearNexus = createHero("b", "B", "blue", "cavaleiro", nexus.x - 60, nexus.y);
-    state.players.set("b", nearNexus);
     run(world, 2000);
     expect(outer.targetId).toBe("");
-    expect(nexus.targetId).toBe("");
     expect(state.projectiles.size).toBe(0);
+  });
+
+  it("o nexus atira com as regras das torres, mais forte e com alcance próprio", () => {
+    const { world, state } = setup();
+    const nexus = tower(world, "nexus_red");
+    const near = createHero("b", "B", "blue", "cavaleiro", nexus.x - NEXUS.range + 10, nexus.y);
+    const far = createHero("c", "C", "blue", "cavaleiro", nexus.x - NEXUS.range - 20, nexus.y + 40);
+    state.players.set("b", near);
+    state.players.set("c", far);
+    tick(world);
+    expect(nexus.targetId).toBe("b");
+    run(world, 1000);
+    // Um tiro do nexus (a regeneração passiva pode devolver um pouquinho).
+    expect(near.maxHp - near.hp).toBeGreaterThan(NEXUS.damage - 5);
+    expect(near.maxHp - near.hp).toBeLessThanOrEqual(NEXUS.damage);
+    expect(far.hp).toBe(far.maxHp);
   });
 
   it("troca para o herói que atacou um aliado dentro do alcance", () => {

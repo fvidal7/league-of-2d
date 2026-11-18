@@ -1,4 +1,5 @@
 // Regras de ordem das torres, usadas pelo servidor (dano) e pelo cliente (escudo visual).
+import { NEXUS, TOWER } from "./balance";
 
 export type TowerTier = "outer" | "inner" | "nexus";
 
@@ -7,6 +8,11 @@ export const TOWER_ORDER: readonly TowerTier[] = ["outer", "inner", "nexus"];
 
 export function isTowerTier(v: unknown): v is TowerTier {
   return typeof v === "string" && (TOWER_ORDER as readonly string[]).includes(v);
+}
+
+/** Vida, dano, alcance e ritmo de ataque da estrutura (o nexus tem os dele). */
+export function towerStats(tier: string): { hp: number; damage: number; range: number; attacksPerSecond: number } {
+  return tier === "nexus" ? NEXUS : TOWER;
 }
 
 interface TowerLike {

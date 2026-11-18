@@ -3,7 +3,7 @@
 // a cada tick. Quem respeita o campo: alvos válidos (clique, combate, minions, bots) e o cliente,
 // que deixa de desenhar o inimigo escondido. Torres revelam quem está no alcance delas.
 
-import { BUSH, TOWER, distance } from "@moba/shared";
+import { BUSH, distance, towerStats } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { gameBushes } from "../grid";
 import type { World } from "../world";
@@ -29,7 +29,7 @@ export function isConcealed(world: World, hero: Hero): boolean {
     if (!minion.dead && minion.team !== hero.team && distance(minion, hero) <= BUSH.revealRadius) return false;
   }
   for (const tower of state.towers.values()) {
-    if (!tower.dead && tower.team !== hero.team && distance(tower, hero) <= TOWER.range) return false;
+    if (!tower.dead && tower.team !== hero.team && distance(tower, hero) <= towerStats(tower.tier).range) return false;
   }
   return true;
 }

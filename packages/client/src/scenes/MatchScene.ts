@@ -5,7 +5,7 @@ import {
   SKILLS,
   SKILL_RANGE,
   SKILL_UNLOCK_LEVEL,
-  TOWER,
+  towerStats,
   getTileLayer,
   isCampMonsterKind,
   isTowerInvulnerable,
@@ -306,11 +306,12 @@ export class MatchScene extends Phaser.Scene {
     }
 
     state.towers.forEach((tower) => {
-      if (tower.dead || tower.tier === "nexus") return;
+      if (tower.dead) return;
       if (me && tower.team !== myTeam) {
         const d = Math.hypot(me.view.x - tower.x, me.view.y - tower.y);
-        if (d <= TOWER.range + SHOW_TOWER_RANGE_MARGIN) {
-          g.lineStyle(2, 0xff5050, 0.5).strokeCircle(tower.x, tower.y, TOWER.range);
+        const range = towerStats(tower.tier).range;
+        if (d <= range + SHOW_TOWER_RANGE_MARGIN) {
+          g.lineStyle(2, 0xff5050, 0.5).strokeCircle(tower.x, tower.y, range);
         }
       }
       if (!tower.targetId) return;

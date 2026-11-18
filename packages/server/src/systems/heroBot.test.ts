@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT, MINION, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
+import { BOT, MINION, NEXUS, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
 import { Minion, type Monster } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
@@ -117,6 +117,19 @@ describe("bot", () => {
     bot.y = outer.y;
     run(world, 4000);
     expect(distance(bot, outer)).toBeGreaterThan(TOWER.range);
+    expect(bot.hp).toBe(bot.maxHp);
+  });
+
+  it("também não entra sozinho no alcance do nexus inimigo", () => {
+    const { world, bot } = setup("arqueiro", true);
+    // As duas torres azuis já caíram: só sobra o nexus.
+    for (const id of ["outer_blue", "inner_blue"]) world.state.towers.get(id)!.dead = true;
+    const nexus = world.state.towers.get("nexus_blue")!;
+    addMinion(world, "isca", "blue", nexus.x + 60, nexus.y);
+    bot.x = nexus.x + NEXUS.range + 120;
+    bot.y = nexus.y;
+    run(world, 4000);
+    expect(distance(bot, nexus)).toBeGreaterThan(NEXUS.range);
     expect(bot.hp).toBe(bot.maxHp);
   });
 
