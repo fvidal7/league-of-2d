@@ -1,8 +1,8 @@
 import Phaser from "phaser";
+import { HERO_RADIUS } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { teamColor, UI_FONT } from "../theme";
 
-export const HERO_RADIUS = 14;
 const BAR_W = 44;
 const BAR_H = 5;
 

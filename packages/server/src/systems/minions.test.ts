@@ -1,0 +1,179 @@
+import { describe, expect, it } from "vitest";
+import { GOLD, HEROES, MINION, WAVE, XP, levelMultiplier } from "@moba/shared";
+import { Minion } from "@moba/shared/schema";
+import { newWorld, run, tick } from "../testing/world";
+import type { World } from "../world";
+import { applyDamage } from "./damage";
+import { createHero } from "./heroLifecycle";
+import { chooseMinionTarget } from "./minionAI";
+import { LANE, spawnWave } from "./minionLifecycle";
+import { grantXp } from "./rewards";
+import { updateSeparation } from "./separation";
+
+const LANE_Y = LANE.blue.y;
+
+function addMinion(world: World, id: string, team: "blue" | "red", x: number, y = LANE_Y, kind = "melee"): Minion {
+  const m = new Minion();
+  m.id = id;
+  m.team = team;
+  m.kind = kind;
+  m.x = x;
+  m.y = y;
+  m.hp = m.maxHp = kind === "ranged" ? MINION.ranged.hp : MINION.melee.hp;
+  world.state.minions.set(id, m);
+  world.minions.set(id, { nextAttackAt: 0, repathAt: 0, laneOffset: 0, mode: "lane" });
+  return m;
+}
+
+function minionsOf(world: World, team: string): Minion[] {
+  return [...world.state.minions.values()].filter((m) => m.team === team);
+}
+
+describe("ondas", () => {
+  it("primeira onda no tempo certo e depois a cada intervalo, 3+2 por time", () => {
+    const world = newWorld({ waves: true });
+    run(world, WAVE.firstWaveSeconds * 1000 - 100);
+    expect(world.state.minions.size).toBe(0);
+    run(world, 200);
+    for (const team of ["blue", "red"]) {
+      const kinds = minionsOf(world, team).map((m) => m.kind);
+      expect(kinds.filter((k) => k === "melee")).toHaveLength(WAVE.melee);
+      expect(kinds.filter((k) => k === "ranged")).toHaveLength(WAVE.ranged);
+    }
+    world.state.minions.clear(); // tira a primeira onda para contar só a próxima
+    world.minions.clear();
+    run(world, WAVE.intervalSeconds * 1000);
+    expect(world.state.minions.size).toBe(2 * (WAVE.melee + WAVE.ranged));
+  });
+
+  it("a onda azul anda pela lane em direção à base vermelha", () => {
+    const world = newWorld();
+    spawnWave(world, "blue");
+    const before = minionsOf(world, "blue").map((m) => m.x);
+    run(world, 3000);
+    const after = minionsOf(world, "blue").map((m) => m.x);
+    after.forEach((x, i) => expect(x).toBeGreaterThan(before[i]! + 200));
+    for (const m of minionsOf(world, "blue")) expect(Math.abs(m.y - LANE_Y)).toBeLessThanOrEqual(MINION.laneSpread + 15);
+  });
+});
+
+describe("combate dos minions", () => {
+  it("ondas que se encontram brigam até um lado acabar", () => {
+    const world = newWorld();
+    addMinion(world, "b1", "blue", 1500);
+    addMinion(world, "r1", "red", 1600);
+    run(world, 1500);
+    const b1 = world.state.minions.get("b1");
+    const r1 = world.state.minions.get("r1");
+    expect(b1?.targetId).toBe("r1");
+    expect(r1?.targetId).toBe("b1");
+    expect(b1!.hp).toBeLessThan(MINION.melee.hp);
+    run(world, 30_000);
+    expect(world.state.minions.size).toBeLessThanOrEqual(1);
+  });
+
+  it("prefere minion a herói", () => {
+    const world = newWorld();
+    const m = addMinion(world, "b1", "blue", 1500);
+    world.state.players.set("h", createHero("h", "H", "red", "cavaleiro", 1560, LANE_Y));
+    addMinion(world, "r1", "red", 1650);
+    expect(chooseMinionTarget(world, m)?.id).toBe("r1");
+  });
+
+  it("troca para o herói que atacou um herói aliado por perto", () => {
+    const world = newWorld();
+    const m = addMinion(world, "b1", "blue", 1500);
+    addMinion(world, "r1", "red", 1600);
+    const ally = createHero("ally", "Aliado", "blue", "maga", 1520, LANE_Y + 40);
+    const enemy = createHero("enemy", "Inimigo", "red", "cavaleiro", 1560, LANE_Y + 40);
+    world.state.players.set("ally", ally);
+    world.state.players.set("enemy", enemy);
+    tick(world);
+    applyDamage(world, ally, 10, "enemy");
+    expect(chooseMinionTarget(world, m)?.id).toBe("enemy");
+  });
+
+  it("volta para a lane quando o alvo foge para longe", () => {
+    const world = newWorld();
+    const m = addMinion(world, "b1", "blue", 1500);
+    const hero = createHero("h", "H", "red", "cavaleiro", 1600, LANE_Y);
+    world.state.players.set("h", hero);
+    tick(world);
+    expect(m.targetId).toBe("h");
+    hero.x = 1500 + MINION.leashRadius + 100;
+    tick(world);
+    expect(m.targetId).toBe("");
+  });
+
+  it("torre prioriza minion em vez de herói", () => {
+    const world = newWorld({ towers: true });
+    const outer = world.state.towers.get("outer_red")!;
+    world.state.players.set("h", createHero("h", "H", "blue", "cavaleiro", outer.x - 80, outer.y));
+    addMinion(world, "b1", "blue", outer.x - 200);
+    tick(world);
+    expect(outer.targetId).toBe("b1");
+  });
+});
+
+describe("ouro e XP", () => {
+  it("last hit de herói dá ouro; XP é dividido entre os inimigos por perto", () => {
+    const world = newWorld();
+    const m = addMinion(world, "r1", "red", 1500);
+    const a = createHero("a", "A", "blue", "cavaleiro", 1450, LANE_Y);
+    const b = createHero("b", "B", "blue", "maga", 1400, LANE_Y + 60);
+    const far = createHero("far", "Longe", "blue", "maga", 1500 - XP.shareRadius - 50, LANE_Y);
+    [a, b, far].forEach((h) => world.state.players.set(h.id, h));
+
+    applyDamage(world, m, 9999, "a");
+    expect(world.state.minions.has("r1")).toBe(false);
+    expect(a.gold).toBe(GOLD.minionLastHit);
+    expect(b.gold).toBe(0);
+    expect(a.xp).toBe(XP.minionMelee / 2);
+    expect(b.xp).toBe(XP.minionMelee / 2);
+    expect(far.xp).toBe(0);
+    expect(world.events.some((e) => e.type === "reward" && e.payload.heroId === "a")).toBe(true);
+  });
+
+  it("minion morto por torre ou minion não dá ouro, mas dá XP", () => {
+    const world = newWorld();
+    const m = addMinion(world, "r1", "red", 1500);
+    const a = createHero("a", "A", "blue", "cavaleiro", 1450, LANE_Y);
+    world.state.players.set("a", a);
+    applyDamage(world, m, 9999, "outer_blue");
+    expect(a.gold).toBe(0);
+    expect(a.xp).toBe(XP.minionMelee);
+  });
+
+  it("sobe de nível a cada 100 de XP, com mais HP e dano, até o nível máximo", () => {
+    const hero = createHero("a", "A", "blue", "cavaleiro", 0, 0);
+    hero.hp = 600;
+    grantXp(hero, 130);
+    expect(hero.level).toBe(2);
+    expect(hero.xp).toBe(30);
+    expect(hero.maxHp).toBe(Math.round(HEROES.cavaleiro.hp * levelMultiplier(2)));
+    expect(hero.hp).toBe(600 + (hero.maxHp - HEROES.cavaleiro.hp));
+    grantXp(hero, 10_000);
+    expect(hero.level).toBe(XP.maxLevel);
+    expect(hero.xp).toBe(0);
+  });
+});
+
+describe("separação", () => {
+  it("afasta unidades sobrepostas até não se sobreporem", () => {
+    const world = newWorld();
+    const a = addMinion(world, "a", "blue", 1500);
+    const b = addMinion(world, "b", "blue", 1500);
+    for (let i = 0; i < 20; i++) updateSeparation(world);
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(19);
+  });
+
+  it("não empurra ninguém para dentro da água", () => {
+    const world = newWorld();
+    // Ponte: tiles 48–51, rio acima e abaixo da lane.
+    const top = (13 + 0.2) * 32;
+    const a = addMinion(world, "a", "blue", 49.5 * 32, top);
+    addMinion(world, "b", "blue", 49.5 * 32, top + 4);
+    for (let i = 0; i < 20; i++) updateSeparation(world);
+    expect(world.grid.isBlockedAt(a.x, a.y)).toBe(false);
+  });
+});

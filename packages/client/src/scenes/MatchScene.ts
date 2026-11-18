@@ -1,10 +1,11 @@
 import Phaser from "phaser";
-import { TILESET_NAME, TOWER, isTowerInvulnerable, laneMap, type ServerEvents } from "@moba/shared";
+import { HERO_RADIUS, TILESET_NAME, TOWER, isTowerInvulnerable, laneMap, type ServerEvents } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import { CameraController } from "../camera/CameraController";
 import { showClickMarker } from "../entities/clickMarker";
 import { showFloatingText } from "../entities/floatingText";
-import { HERO_RADIUS, HeroView } from "../entities/HeroView";
+import { HeroView } from "../entities/HeroView";
+import { MinionView } from "../entities/MinionView";
 import { ProjectileView } from "../entities/ProjectileView";
 import { TowerView } from "../entities/TowerView";
 import { sendCommand, type MatchRoom } from "../net/connection";
@@ -43,6 +44,7 @@ export class MatchScene extends Phaser.Scene {
   private camera!: CameraController;
   private overlay!: Phaser.GameObjects.Graphics;
   private readonly heroes = new Map<string, Tracked<HeroView>>();
+  private readonly minions = new Map<string, Tracked<MinionView>>();
   private readonly towers = new Map<string, TowerView>();
   private readonly projectiles = new Map<string, Tracked<ProjectileView>>();
   private lastHoldMoveAt = 0;
@@ -54,6 +56,7 @@ export class MatchScene extends Phaser.Scene {
   init(data: { room: MatchRoom }): void {
     this.room = data.room;
     this.heroes.clear();
+    this.minions.clear();
     this.towers.clear();
     this.projectiles.clear();
   }
@@ -78,9 +81,15 @@ export class MatchScene extends Phaser.Scene {
 
     // Cada patch do servidor vira um snapshot de posição por entidade.
     this.room.onStateChange((state: MatchState) => this.recordSnapshots(state));
+    // Eventos aparecem no mesmo "atraso" em que as entidades estão sendo desenhadas.
     this.room.onMessage("hit", (hit: ServerEvents["hit"]) => {
-      // Mostra o golpe no mesmo "atraso" em que as entidades estão sendo desenhadas.
       this.time.delayedCall(REMOTE_DELAY_MS, () => this.showHit(hit));
+    });
+    this.room.onMessage("reward", (reward: ServerEvents["reward"]) => {
+      if (reward.heroId !== this.room.sessionId) return;
+      this.time.delayedCall(REMOTE_DELAY_MS, () =>
+        showFloatingText(this, reward.x, reward.y - 10, `+${reward.gold}`, "#ffd84a"),
+      );
     });
     this.room.onLeave(() => {
       this.scene.stop("Hud");
@@ -99,6 +108,16 @@ export class MatchScene extends Phaser.Scene {
       entry.view.setTargeted(!!me && me.targetId === id);
     }
 
+    for (const [id, entry] of this.minions) {
+      if (entry.removedAt !== undefined && now - REMOTE_DELAY_MS >= entry.removedAt) {
+        entry.view.fadeOut();
+        this.minions.delete(id);
+        continue;
+      }
+      const pos = entry.buffer.sample(now - REMOTE_DELAY_MS);
+      if (pos) entry.view.setPosition(pos.x, pos.y);
+    }
+
     for (const [id, entry] of this.projectiles) {
       if (entry.removedAt !== undefined && now - REMOTE_DELAY_MS >= entry.removedAt) {
         entry.view.destroy();
@@ -110,6 +129,15 @@ export class MatchScene extends Phaser.Scene {
     }
 
     this.drawOverlay();
+  }
+
+  /** Posição desenhada de qualquer unidade móvel (herói ou minion). */
+  private drawnPosition(id: string): { x: number; y: number } | undefined {
+    const hero = this.heroes.get(id);
+    if (hero) return { x: hero.view.x, y: hero.view.y };
+    const minion = this.minions.get(id);
+    if (minion) return { x: minion.view.x, y: minion.view.y };
+    return undefined;
   }
 
   /** Alcance das torres inimigas perto do herói e linha da torre até o alvo dela. */
@@ -131,11 +159,11 @@ export class MatchScene extends Phaser.Scene {
         }
       }
       if (!tower.targetId) return;
-      const target = this.heroes.get(tower.targetId);
+      const target = this.drawnPosition(tower.targetId);
       if (!target) return;
       const onMe = tower.targetId === myId;
-      g.lineStyle(onMe ? 3 : 2, onMe ? 0xff3030 : 0xffd27f, onMe ? 0.9 : 0.6);
-      g.lineBetween(tower.x, tower.y - 10, target.view.x, target.view.y);
+      g.lineStyle(onMe ? 3 : 1, onMe ? 0xff3030 : 0xffd27f, onMe ? 0.9 : 0.5);
+      g.lineBetween(tower.x, tower.y - 10, target.x, target.y);
     });
   }
 
@@ -175,7 +203,7 @@ export class MatchScene extends Phaser.Scene {
     return { x: Math.round(world.x), y: Math.round(world.y) };
   }
 
-  /** Inimigo vivo sob o ponto (posição desenhada, que é o que o jogador vê). Heróis têm preferência. */
+  /** Inimigo vivo sob o ponto (posição desenhada, que é o que o jogador vê). O mais próximo do clique vence. */
   private enemyAt(x: number, y: number): PointerTarget | undefined {
     const state = this.room.state;
     const me = state.players?.get(this.room.sessionId);
@@ -183,14 +211,20 @@ export class MatchScene extends Phaser.Scene {
 
     let best: PointerTarget | undefined;
     let bestDist = Infinity;
-    for (const [id, entry] of this.heroes) {
-      const hero = state.players.get(id);
-      if (!hero || hero.dead || hero.team === me.team) continue;
-      const d = Math.hypot(entry.view.x - x, entry.view.y - y);
-      if (d <= HERO_RADIUS + CLICK_SLOP && d < bestDist) {
+    const consider = (id: string, vx: number, vy: number, radius: number) => {
+      const d = Math.hypot(vx - x, vy - y);
+      if (d <= radius + CLICK_SLOP && d < bestDist) {
         bestDist = d;
         best = { id, blocked: false };
       }
+    };
+    for (const [id, entry] of this.heroes) {
+      const hero = state.players.get(id);
+      if (hero && !hero.dead && hero.team !== me.team) consider(id, entry.view.x, entry.view.y, HERO_RADIUS);
+    }
+    for (const [id, entry] of this.minions) {
+      const minion = state.minions.get(id);
+      if (minion && minion.team !== me.team) consider(id, entry.view.x, entry.view.y, entry.view.radius);
     }
     if (best) return best;
 
@@ -226,6 +260,19 @@ export class MatchScene extends Phaser.Scene {
       }
     }
 
+    state.minions.forEach((minion, id) => {
+      let entry = this.minions.get(id);
+      if (!entry) {
+        entry = { view: new MinionView(this, minion.kind, minion), buffer: new SnapshotBuffer() };
+        this.minions.set(id, entry);
+      }
+      entry.buffer.push(now, minion.x, minion.y);
+      entry.view.sync(minion);
+    });
+    for (const [id, entry] of this.minions) {
+      if (!state.minions.has(id) && entry.removedAt === undefined) entry.removedAt = now;
+    }
+
     // Torres não andam: sem interpolação, só HP, escudo e escombros.
     state.towers.forEach((tower, id) => {
       let view = this.towers.get(id);
@@ -250,13 +297,15 @@ export class MatchScene extends Phaser.Scene {
   }
 
   private showHit(hit: ServerEvents["hit"]): void {
-    const hero = this.heroes.get(hit.targetId);
-    const tower = this.towers.get(hit.targetId);
-    const view = hero?.view ?? tower;
+    const view = this.heroes.get(hit.targetId)?.view ?? this.minions.get(hit.targetId)?.view ?? this.towers.get(hit.targetId);
     if (!view) return;
     view.flash();
-    const mine = hit.targetId === this.room.sessionId;
-    showFloatingText(this, view.x, view.y, `-${hit.amount}`, mine ? "#ff6b6b" : "#ffffff");
+    // Dano em minion só aparece se fui eu que bati, para não poluir a tela.
+    const isMinion = this.minions.has(hit.targetId);
+    const mine = hit.sourceId === this.room.sessionId;
+    if (isMinion && !mine) return;
+    const onMe = hit.targetId === this.room.sessionId;
+    showFloatingText(this, view.x, view.y, `-${hit.amount}`, onMe ? "#ff6b6b" : "#ffffff");
   }
 
   private centerOnLocalHero(): void {

@@ -89,6 +89,10 @@ function smooth(grid: CollisionGrid, points: Vec2[]): Vec2[] {
 export function findPath(grid: CollisionGrid, from: Vec2, to: Vec2): Vec2[] {
   const goal = nearestWalkable(grid, to);
   if (!goal) return [];
+  if (Math.hypot(goal.x - from.x, goal.y - from.y) <= 0.5) return [];
+
+  // Caminho livre em linha reta: não precisa de A*.
+  if (hasLineOfSight(grid, from, goal)) return [goal];
 
   const tiles = findTilePath(grid, toTile(grid, from), toTile(grid, goal));
   if (!tiles || tiles.length === 0) return [];

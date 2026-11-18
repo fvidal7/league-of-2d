@@ -1,33 +1,25 @@
-// Utilitários de teste: um World em partida e o tick com os sistemas na mesma ordem da room.
+// Utilitários de teste: um World em partida e o mesmo tick da room.
 import { CollisionGrid, laneMap } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
-import { updateHeroCombat } from "../systems/combat";
-import { updateRegen, updateRespawn } from "../systems/heroLifecycle";
-import { updateMovement } from "../systems/movement";
-import { updateProjectiles } from "../systems/projectiles";
+import { simulate } from "../systems/simulate";
 import { createTowersFromMap } from "../systems/structures";
-import { updateTowers } from "../systems/towerAI";
 import { createWorld, type World } from "../world";
 
 export const TICK = 50;
 const grid = CollisionGrid.fromMap(laneMap);
 
-export function newWorld(options: { towers?: boolean } = {}): World {
+/** Por padrão sem ondas de minion, para os testes de herói/torre não terem interferência. */
+export function newWorld(options: { towers?: boolean; waves?: boolean } = {}): World {
   const state = new MatchState();
   state.phase = "playing";
   if (options.towers) createTowersFromMap(state);
-  return createWorld(state, grid);
+  const world = createWorld(state, grid);
+  if (!options.waves) world.nextWaveAt = Infinity;
+  return world;
 }
 
 export function tick(world: World, ms = TICK): void {
-  if (world.state.phase !== "playing") return;
-  world.state.time += ms;
-  updateRespawn(world);
-  updateHeroCombat(world);
-  updateTowers(world);
-  updateMovement(world.state, world.paths, ms / 1000);
-  updateProjectiles(world, ms / 1000);
-  updateRegen(world);
+  simulate(world, ms);
 }
 
 export function run(world: World, ms: number): void {

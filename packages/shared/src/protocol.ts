@@ -23,6 +23,8 @@ export function isTeam(v: unknown): v is Team {
 export interface ServerEvents {
   /** Uma unidade levou dano. */
   hit: { targetId: string; sourceId: string; amount: number };
+  /** Um herói ganhou ouro por last hit, abate ou torre (mostrado como "+20" no lugar). */
+  reward: { heroId: string; gold: number; x: number; y: number };
 }
 
 /** Comandos (intenções) que o cliente pode enviar. O servidor valida tudo. */

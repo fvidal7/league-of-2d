@@ -26,13 +26,26 @@ export const MINION = {
   melee: { hp: 300, damage: 15, range: 40, attacksPerSecond: 1.0, speed: 90 },
   ranged: { hp: 200, damage: 20, range: 160, attacksPerSecond: 0.8, speed: 90 },
   aggroRadius: 200,
+  /** Distância do alvo a partir da qual o minion desiste e volta para a lane. */
+  leashRadius: 280,
+  /** Recalcula o caminho no máximo a cada X ms (perseguindo / seguindo a lane). */
+  chaseRepathMs: 300,
+  laneRepathMs: 1000,
+  /** Cada minion anda um pouco acima ou abaixo do centro da lane, até esta distância. */
+  laneSpread: 36,
 } as const;
 
 export const WAVE = {
+  firstWaveSeconds: 5,
   intervalSeconds: 30,
   melee: 3,
   ranged: 2,
+  /** Distância entre minions da mesma onda na hora do spawn. */
+  spacing: 28,
 } as const;
+
+/** Colisão suave: fração da sobreposição resolvida por tick. */
+export const SEPARATION_STRENGTH = 0.5;
 
 export const GOLD = {
   minionLastHit: 20,

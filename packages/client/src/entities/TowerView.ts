@@ -1,11 +1,8 @@
 import Phaser from "phaser";
+import { towerRadius } from "@moba/shared";
 import type { Tower } from "@moba/shared/schema";
 import { teamColor, UI_FONT } from "../theme";
 
-/** Raio usado para clique e para desenhar (o nexus é maior). */
-export function towerRadius(tier: string): number {
-  return tier === "nexus" ? 30 : 22;
-}
 
 const BAR_W = 56;
 const BAR_H = 6;

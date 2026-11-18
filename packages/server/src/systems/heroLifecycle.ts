@@ -1,20 +1,12 @@
 // Criação, morte, respawn e regeneração dos heróis.
 
-import { GOLD, HEROES, REGEN, RESPAWN, getSpawnPoint, laneMap, levelMultiplier, type HeroType, type Team } from "@moba/shared";
+import { GOLD, REGEN, RESPAWN, getSpawnPoint, laneMap, type HeroType, type Team } from "@moba/shared";
 import { Hero } from "@moba/shared/schema";
 import type { World } from "../world";
+import { applyHeroStats } from "./heroStats";
+import { giveGold, grantXp, heroKillXp } from "./rewards";
 
-/** Aplica HP/mana máximos do tipo e nível, opcionalmente enchendo os dois. */
-export function applyHeroStats(hero: Hero, refill: boolean): void {
-  const stats = HEROES[hero.heroType as HeroType] ?? HEROES.cavaleiro;
-  const mult = levelMultiplier(hero.level);
-  hero.maxHp = Math.round(stats.hp * mult);
-  hero.maxMana = stats.mana;
-  if (refill) {
-    hero.hp = hero.maxHp;
-    hero.mana = hero.maxMana;
-  }
-}
+export { applyHeroStats } from "./heroStats";
 
 export function createHero(id: string, name: string, team: Team, heroType: HeroType, x: number, y: number): Hero {
   const hero = new Hero();
@@ -48,7 +40,8 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   const killer = state.players.get(killerId);
   if (killer && killer.team !== hero.team) {
     killer.kills += 1;
-    killer.gold += GOLD.heroKill;
+    giveGold(world, killer, GOLD.heroKill, hero);
+    grantXp(killer, heroKillXp(hero.level));
   }
 }
 

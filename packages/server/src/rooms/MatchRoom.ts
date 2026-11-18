@@ -17,13 +17,10 @@ import {
 } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import { parseAttack, parseMove } from "../commands";
-import { updateHeroCombat } from "../systems/combat";
 import { applyDamage, isValidTarget } from "../systems/damage";
-import { createHero, updateRegen, updateRespawn } from "../systems/heroLifecycle";
-import { updateMovement } from "../systems/movement";
-import { updateProjectiles } from "../systems/projectiles";
+import { createHero } from "../systems/heroLifecycle";
+import { simulate } from "../systems/simulate";
 import { createTowersFromMap } from "../systems/structures";
-import { updateTowers } from "../systems/towerAI";
 import { createWorld, findUnit, type World } from "../world";
 
 const usedCodes = new Set<string>();
@@ -145,16 +142,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
 
   private update(dtMs: number): void {
     const world = this.world;
-    if (this.state.phase === "playing") {
-      const dt = dtMs / 1000;
-      this.state.time += dtMs;
-      updateRespawn(world);
-      updateHeroCombat(world);
-      updateTowers(world);
-      updateMovement(this.state, world.paths, dt);
-      updateProjectiles(world, dt);
-      updateRegen(world);
-    }
+    simulate(world, dtMs);
 
     for (const event of world.events) this.broadcast(event.type, event.payload);
     world.events.length = 0;

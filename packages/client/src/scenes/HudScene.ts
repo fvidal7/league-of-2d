@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { XP } from "@moba/shared";
 import type { CameraController } from "../camera/CameraController";
 import type { MatchRoom } from "../net/connection";
 import { UI_FONT } from "../theme";
@@ -81,7 +82,8 @@ export class HudScene extends Phaser.Scene {
 
     this.self.setText(
       `${me.name} (${me.heroType})   HP ${Math.ceil(me.hp)}/${me.maxHp}   Mana ${Math.floor(me.mana)}/${me.maxMana}` +
-        `   Nível ${me.level}   Ouro ${me.gold}   K/D ${me.kills}/${me.deaths}`,
+        `   Nível ${me.level}${me.level < XP.maxLevel ? ` (XP ${Math.floor(me.xp)}/${XP.perLevel})` : " (máx.)"}` +
+        `   Ouro ${me.gold}   K/D ${me.kills}/${me.deaths}`,
     );
     if (state.phase === "ended") {
       const won = state.winner === me.team;

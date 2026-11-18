@@ -1,7 +1,7 @@
-import { HEROES, type HeroType, type Vec2 } from "@moba/shared";
+import { HEROES, MINION, type HeroType, type Vec2 } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 
-/** Dados do servidor que não vão para o cliente: o caminho que cada herói está seguindo. */
+/** Caminho que cada unidade móvel (herói ou minion) está seguindo. Só no servidor. */
 export type PathTable = Map<string, Vec2[]>;
 
 /**
@@ -33,19 +33,26 @@ export function heroSpeed(heroType: string): number {
   return HEROES[heroType as HeroType]?.speed ?? 0;
 }
 
-/** Move todos os heróis vivos que têm caminho. `dt` em segundos. */
+export function minionSpeed(kind: string): number {
+  return kind === "ranged" ? MINION.ranged.speed : MINION.melee.speed;
+}
+
+/** Move todas as unidades vivas que têm caminho. `dt` em segundos. */
 export function updateMovement(state: MatchState, paths: PathTable, dt: number): void {
-  for (const [sessionId, path] of paths) {
-    const hero = state.players.get(sessionId);
-    if (!hero || hero.dead) {
-      paths.delete(sessionId);
+  for (const [id, path] of paths) {
+    const hero = state.players.get(id);
+    const minion = hero ? undefined : state.minions.get(id);
+    const unit = hero ?? minion;
+    if (!unit || unit.dead) {
+      paths.delete(id);
       continue;
     }
+    const speed = hero ? heroSpeed(hero.heroType) : minionSpeed(minion!.kind);
     // Trabalha numa cópia e grava uma vez só, para gerar um único patch de x/y.
-    const pos = { x: hero.x, y: hero.y };
-    const done = advanceAlongPath(pos, path, heroSpeed(hero.heroType) * dt);
-    hero.x = pos.x;
-    hero.y = pos.y;
-    if (done) paths.delete(sessionId);
+    const pos = { x: unit.x, y: unit.y };
+    const done = advanceAlongPath(pos, path, speed * dt);
+    unit.x = pos.x;
+    unit.y = pos.y;
+    if (done) paths.delete(id);
   }
 }

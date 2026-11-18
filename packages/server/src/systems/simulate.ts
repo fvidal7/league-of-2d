@@ -1,0 +1,26 @@
+// Um tick da partida: todos os sistemas, sempre nesta ordem. Usado pela room e pelos testes.
+
+import type { World } from "../world";
+import { updateHeroCombat } from "./combat";
+import { updateRegen, updateRespawn } from "./heroLifecycle";
+import { updateMinions } from "./minionAI";
+import { updateWaves } from "./minionLifecycle";
+import { updateMovement } from "./movement";
+import { updateProjectiles } from "./projectiles";
+import { updateSeparation } from "./separation";
+import { updateTowers } from "./towerAI";
+
+export function simulate(world: World, dtMs: number): void {
+  if (world.state.phase !== "playing") return;
+  const dt = dtMs / 1000;
+  world.state.time += dtMs;
+  updateRespawn(world);
+  updateWaves(world);
+  updateHeroCombat(world);
+  updateMinions(world);
+  updateTowers(world);
+  updateMovement(world.state, world.paths, dt);
+  updateSeparation(world);
+  updateProjectiles(world, dt);
+  updateRegen(world);
+}

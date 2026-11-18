@@ -2,8 +2,9 @@
 
 import { isTowerInvulnerable } from "@moba/shared";
 import type { MatchState, Unit } from "@moba/shared/schema";
-import { isHero, isTower, type World } from "../world";
+import { isHero, isMinion, isTower, type World } from "../world";
 import { killHero } from "./heroLifecycle";
+import { killMinion } from "./minionLifecycle";
 import { destroyTower } from "./structures";
 
 /** Unidade que não pode levar dano agora (torre protegida pela anterior). */
@@ -37,5 +38,5 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   if (target.hp > 0) return;
   if (isHero(state, target)) killHero(world, target, sourceId);
   else if (isTower(state, target)) destroyTower(world, target);
-  // Minions entram no marco 6.
+  else if (isMinion(state, target)) killMinion(world, target, sourceId);
 }

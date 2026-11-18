@@ -1,28 +1,24 @@
 // Auto-ataque dos heróis: perseguir o alvo, atacar no ritmo certo e soltar o golpe.
 
-import {
-  CHASE_REPATH_MS,
-  HEROES,
-  PROJECTILE_SPEED,
-  RANGED_THRESHOLD,
-  distance,
-  findPath,
-  levelMultiplier,
-  type HeroType,
-} from "@moba/shared";
-import type { Hero, Unit } from "@moba/shared/schema";
-import { findUnit, heroRuntime, type World } from "../world";
+import { CHASE_REPATH_MS, PROJECTILE_SPEED, RANGED_THRESHOLD, findPath } from "@moba/shared";
+import type { Unit } from "@moba/shared/schema";
+import { attackDistance, findUnit, heroRuntime, type World } from "../world";
 import { applyDamage, isValidTarget } from "./damage";
+import { heroDamage, heroStats } from "./heroStats";
 import { spawnProjectile } from "./projectiles";
 
-export function heroDamage(hero: Hero): number {
-  const stats = HEROES[hero.heroType as HeroType] ?? HEROES.cavaleiro;
-  return stats.damage * levelMultiplier(hero.level);
-}
+export { heroDamage } from "./heroStats";
 
 /** Um golpe: corpo a corpo aplica na hora; à distância solta um projétil teleguiado. */
-export function performAttack(world: World, attacker: Unit, target: Unit, damage: number, range: number): void {
-  if (range >= RANGED_THRESHOLD) spawnProjectile(world, attacker, target, damage, PROJECTILE_SPEED.hero, "ranged");
+export function performAttack(
+  world: World,
+  attacker: Unit,
+  target: Unit,
+  damage: number,
+  range: number,
+  projectileSpeed: number = PROJECTILE_SPEED.hero,
+): void {
+  if (range >= RANGED_THRESHOLD) spawnProjectile(world, attacker, target, damage, projectileSpeed, "ranged");
   else applyDamage(world, target, damage, attacker.id);
 }
 
@@ -36,10 +32,10 @@ export function updateHeroCombat(world: World): void {
       hero.targetId = "";
       return;
     }
-    const stats = HEROES[hero.heroType as HeroType] ?? HEROES.cavaleiro;
+    const stats = heroStats(hero);
     const rt = heroRuntime(world, hero.id);
 
-    if (distance(hero, target) <= stats.range) {
+    if (attackDistance(state, hero, target) <= stats.range) {
       world.paths.delete(hero.id);
       if (state.time >= rt.nextAttackAt) {
         rt.nextAttackAt = state.time + 1000 / stats.attacksPerSecond;

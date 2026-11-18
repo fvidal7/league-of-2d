@@ -3,6 +3,7 @@
 import { GOLD, NEXUS, TOWER, getObjectLayer, getProperty, isTeam, isTowerTier, laneMap, type Team } from "@moba/shared";
 import { Tower, type MatchState } from "@moba/shared/schema";
 import type { World } from "../world";
+import { giveGold } from "./rewards";
 
 /** Cria as estruturas dos dois times a partir da camada de objetos do mapa. */
 export function createTowersFromMap(state: MatchState): void {
@@ -34,7 +35,7 @@ export function destroyTower(world: World, tower: Tower): void {
   tower.targetId = "";
   const winners = otherTeam(tower.team);
   state.players.forEach((hero) => {
-    if (hero.team === winners) hero.gold += GOLD.towerPerTeamMember;
+    if (hero.team === winners) giveGold(world, hero, GOLD.towerPerTeamMember, tower);
   });
   if (tower.tier === "nexus") endMatch(world, winners);
 }

@@ -6,3 +6,4 @@ export * from "./math";
 export * from "./map";
 export * from "./pathfinding";
 export * from "./towers";
+export * from "./units";
