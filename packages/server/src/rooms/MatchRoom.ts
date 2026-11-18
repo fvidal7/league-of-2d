@@ -4,15 +4,23 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   TICK_MS,
-  TILE_SIZE,
-  MAP_HEIGHT_TILES,
-  MAP_WIDTH_TILES,
+  getSpawnPoint,
+  laneMap,
   type JoinOptions,
   type Team,
 } from "@moba/shared";
 import { Hero, MatchState } from "@moba/shared/schema";
 
 const usedCodes = new Set<string>();
+
+/** Deslocamento de cada herói do time em relação ao ponto de spawn (até 5 por time). */
+const SPAWN_OFFSETS: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [40, -40],
+  [40, 40],
+  [0, -80],
+  [0, 80],
+];
 
 function generateRoomCode(): string {
   for (;;) {
@@ -49,9 +57,12 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     hero.heroType = "cavaleiro";
     hero.hp = hero.maxHp = stats.hp;
     hero.mana = hero.maxMana = stats.mana;
-    // Posição provisória perto da base do time; o mapa de verdade chega no marco 2.
-    hero.x = (team === "blue" ? 8 : MAP_WIDTH_TILES - 8) * TILE_SIZE;
-    hero.y = (MAP_HEIGHT_TILES / 2) * TILE_SIZE;
+    // Espalha os heróis do mesmo time em volta do spawn para não ficarem empilhados.
+    const spawn = getSpawnPoint(laneMap, team);
+    const index = [...this.state.players.values()].filter((p) => p.team === team).length;
+    const offset = SPAWN_OFFSETS[index % SPAWN_OFFSETS.length]!;
+    hero.x = spawn.x + offset[0];
+    hero.y = spawn.y + offset[1];
     this.state.players.set(client.sessionId, hero);
     console.log(`[sala ${this.roomId}] ${hero.name} entrou (${client.sessionId}, time ${team})`);
   }

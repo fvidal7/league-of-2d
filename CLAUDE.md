@@ -213,6 +213,7 @@ pnpm dev            # sobe client (http://localhost:5173) e server (ws://localho
 pnpm build
 pnpm typecheck
 pnpm test
+pnpm gen:map        # regera packages/shared/maps/lane.json a partir do gerador
 pnpm --filter server start
 ```
 
