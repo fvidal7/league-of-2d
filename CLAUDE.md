@@ -232,7 +232,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - **Toque (celular/tablet):** liga sozinho em tela de toque (`client/src/input/touch.ts`). Toque curto no mapa anda/ataca; arrastar com um dedo move a câmera; pinça dá zoom. A câmera segue o herói até o jogador arrastá-la (o botão "Herói" religa). Botões no canto inferior direito (`hud/TouchControls.ts`): Q, W e R (toque liga a mira e o próximo toque no mapa lança; as que não miram saem na hora) e, num arco por fora, Parar, Herói, Placar, Loja, Som e Tela cheia (quando o navegador deixa). Com o celular em pé aparece um aviso para girar.
 
 ## HUD
-- Nome e barra de HP (vermelho/azul por time) acima de cada herói, como na referência; barra de mana abaixo para o próprio herói.
+- Nome e barra de HP (vermelho/azul por time) acima de cada herói, como na referência, com o nível numa caixinha à esquerda da barra; barra de mana abaixo para o próprio herói.
 - Barrinha de HP em minions e torres.
 - Barra de HP com o escudo em branco; estrelas acima da cabeça (atordoado) e gelo no chão (lento) em heróis e minions.
 - Canto inferior: retrato, nível, HP (+escudo)/mana/XP, ouro, K/D, os 4 espaços de item e Q/W/R com recarga (W e R mostram o nível em que liberam).

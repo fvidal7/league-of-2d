@@ -11,15 +11,18 @@ import { StatusFx } from "./StatusFx";
 const BAR_W = 44;
 const BAR_H = 5;
 const MANA_H = 3;
+/** Caixinha do nível, colada à esquerda da barra de HP. */
+const LEVEL_W = 13;
 /** Pés do herói um pouco abaixo do centro do círculo de colisão. */
 const FEET_Y = 10;
 
-/** Visual do herói: sprite animado, anel do time no chão, nome e barra de HP acima da cabeça. */
+/** Visual do herói: sprite animado, anel do time no chão, nome, nível e barra de HP acima da cabeça. */
 export class HeroView implements Targetable {
   readonly container: Phaser.GameObjects.Container;
   private readonly character: CharacterSprite;
   private readonly label: Phaser.GameObjects.Text;
   private readonly hpBar: Phaser.GameObjects.Graphics;
+  private readonly levelText: Phaser.GameObjects.Text;
   private readonly status: StatusFx;
   /** Brilho no chão: roxo com a Bênção do Ciclope, amarelo com a runa de velocidade. */
   private readonly buffAura: Phaser.GameObjects.Ellipse;
@@ -47,13 +50,22 @@ export class HeroView implements Targetable {
       .setOrigin(0.5, 1)
       .setStroke("#000000", 3);
     this.hpBar = scene.add.graphics();
+    const barsH = isLocal ? BAR_H + MANA_H + 1 : BAR_H;
+    this.levelText = scene.add
+      .text(-BAR_W / 2 - 2 - LEVEL_W / 2, this.barY + barsH / 2, String(hero.level), {
+        fontFamily: UI_FONT,
+        fontSize: "10px",
+        color: "#ffe066",
+      })
+      .setOrigin(0.5, 0.5)
+      .setStroke("#000000", 2);
     this.status = new StatusFx(scene, this.barY - 22, FEET_Y, HERO_RADIUS);
     this.buffAura = scene.add
       .ellipse(0, FEET_Y - 2, HERO_RADIUS * 2 + 22, HERO_RADIUS + 12, NEUTRAL_COLOR, 0.35)
       .setStrokeStyle(2, NEUTRAL_COLOR, 0.9)
       .setVisible(false);
     scene.tweens.add({ targets: this.buffAura, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });
-    this.container = scene.add.container(hero.x, hero.y, [this.buffAura, ...this.status.objects.slice(0, 1), ...this.character.objects, ...this.status.objects.slice(1), this.hpBar, this.label]);
+    this.container = scene.add.container(hero.x, hero.y, [this.buffAura, ...this.status.objects.slice(0, 1), ...this.character.objects, ...this.status.objects.slice(1), this.hpBar, this.levelText, this.label]);
     this.container.setDepth(10);
     this.syncStats(hero, 0, hero.team);
   }
@@ -94,6 +106,8 @@ export class HeroView implements Targetable {
     this.container.setAlpha(!hero.connected ? 0.45 : hero.hidden ? 0.55 : 1);
     const label = hero.connected ? hero.name : `${hero.name} (caiu)`;
     if (this.label.text !== label) this.label.setText(label);
+    const level = String(hero.level);
+    if (this.levelText.text !== level) this.levelText.setText(level);
     const epic = time < hero.epicBuffUntil;
     const fast = time < hero.speedUntil;
     if (epic || fast) {
@@ -115,6 +129,8 @@ export class HeroView implements Targetable {
     g.clear();
     const height = this.isLocal ? BAR_H + MANA_H + 1 : BAR_H;
     g.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, BAR_W + 2, height + 2);
+    // Fundo da caixinha do nível (o número é um Text à parte).
+    g.fillStyle(0x000000, 0.8).fillRect(x - 2 - LEVEL_W, y - 1, LEVEL_W, height + 2);
     g.fillStyle(this.baseColor).fillRect(x, y, BAR_W * hp, BAR_H);
     // Escudo: trecho branco logo depois do HP.
     if (shield > 0) g.fillStyle(0xe8f8ff).fillRect(x + BAR_W * hp, y, BAR_W * shield, BAR_H);
