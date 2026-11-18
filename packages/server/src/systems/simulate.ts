@@ -6,7 +6,7 @@ import { updateHeroCombat } from "./combat";
 import { updateRegen, updateRespawn } from "./heroLifecycle";
 import { updateMinions } from "./minionAI";
 import { updateWaves } from "./minionLifecycle";
-import { updateMovement } from "./movement";
+import { updateMovement, updateSteering } from "./movement";
 import { updateProjectiles } from "./projectiles";
 import { updateSeparation } from "./separation";
 import { updateDashes, updateDelayed, updateZones } from "./skills";
@@ -30,6 +30,7 @@ export function simulate(world: World, dtMs: number): void {
   updateMonsters(world, dt);
   updateRunes(world);
   updateMovement(world.state, world.paths, dt);
+  updateSteering(world, dt);
   updateDashes(world, dt);
   updateSeparation(world);
   updateProjectiles(world, dt);

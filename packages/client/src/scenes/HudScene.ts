@@ -25,6 +25,7 @@ import { TOUCH_CONTROLS_WIDTH, TouchControls } from "../hud/TouchControls";
 import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
 import type { MatchRoom } from "../net/connection";
 import { UI_FONT } from "../theme";
+import { loadControlScheme } from "../input/controls";
 
 /** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). Args: texto, ms visível (0 = fixo). */
 export const HUD_NOTICE = "hud:notice";
@@ -37,6 +38,8 @@ const RUNE_EFFECT: Record<RuneKind, string> = {
 };
 
 const HELP = "Botão direito: mover/atacar · Q/W/R: habilidades · B: loja · S: parar · Espaço: centralizar · Tab: placar · M: som";
+const HELP_WASD =
+  "WASD: andar · Clique no inimigo: atacar · Q/E/R: habilidades · B: loja · Botão do meio: câmera · Espaço: seguir herói · Tab: placar · M: som";
 const HELP_TOUCH = "Toque: andar/atacar · Arrastar: câmera · Pinça: zoom · Q/W/R: toque no botão e depois no alvo";
 
 /** HUD numa cena própria, com câmera sem zoom, por cima da partida. */
@@ -132,7 +135,7 @@ export class HudScene extends Phaser.Scene {
     this.rotateText = text(20).setText("Gire o celular\npara jogar deitado").setOrigin(0.5).setVisible(false);
     const applyTouchMode = () => {
       this.touch.setVisible(isTouchMode());
-      this.help.setText(isTouchMode() ? HELP_TOUCH : HELP);
+      this.help.setText(isTouchMode() ? HELP_TOUCH : loadControlScheme() === "wasd" ? HELP_WASD : HELP);
       this.reportButton.setText(isTouchMode() ? "Relatar problema" : "Relatar problema · F8");
       this.layout();
     };

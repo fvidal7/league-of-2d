@@ -20,6 +20,7 @@ import {
 import type { Hero } from "@moba/shared/schema";
 import { heroFaceTexture } from "../gfx/assets";
 import { teamColor, UI_FONT } from "../theme";
+import { skillKey } from "../input/controls";
 
 const WIDTH = 470;
 const HEIGHT = 114;
@@ -89,7 +90,7 @@ export class PlayerPanel {
     }
     SKILL_SLOTS.forEach((slot, i) => {
       const cx = SKILL_X + i * (SKILL_SIZE + SKILL_GAP) + SKILL_SIZE / 2;
-      const letter = text(cx, SKILL_Y + SKILL_SIZE / 2 - 7, 20).setOrigin(0.5).setText(slot);
+      const letter = text(cx, SKILL_Y + SKILL_SIZE / 2 - 7, 20).setOrigin(0.5).setText(skillKey(slot));
       const info = text(cx, SKILL_Y + SKILL_SIZE / 2 + 11, 10, "#ffd84a").setOrigin(0.5);
       this.skills.set(slot, { letter, info });
       objects.push(letter, info);

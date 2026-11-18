@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import {
   HEROES,
   MONSTER,
+  SKILL_SLOTS,
   SKILLS,
   SKILL_RANGE,
   SKILL_UNLOCK_LEVEL,
@@ -51,6 +52,7 @@ import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { SnapshotBuffer } from "../net/SnapshotBuffer";
 import { drawTerrain } from "../gfx/terrain";
 import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
+import { keyDirection, loadControlScheme, skillKey, type ControlScheme } from "../input/controls";
 
 /** Ataques com alcance até aqui são corpo a corpo (o golpe aparece no "hit", sem projétil). */
 const MELEE_MAX_RANGE = 80;
@@ -108,6 +110,12 @@ export class MatchScene extends Phaser.Scene {
   private cursor = "";
   /** Toque: o botão da habilidade foi apertado e o próximo toque no mapa escolhe o alvo. */
   private aiming: SkillSlot | null = null;
+  /** Esquema de controle escolhido no menu (mouse ou WASD). */
+  private controls: ControlScheme = "mouse";
+  /** Teclas de andar do controle WASD (as setas também valem). */
+  private moveKeys?: Record<"up" | "down" | "left" | "right", Phaser.Input.Keyboard.Key[]>;
+  /** Última direção mandada ao servidor; só manda de novo quando muda. */
+  private sentDir = { x: 0, y: 0 };
 
   constructor() {
     super("Match");
@@ -115,6 +123,9 @@ export class MatchScene extends Phaser.Scene {
 
   init(data: { room: MatchRoom }): void {
     this.room = data.room;
+    this.controls = loadControlScheme();
+    this.moveKeys = undefined;
+    this.sentDir = { x: 0, y: 0 };
     this.heroes.clear();
     this.minions.clear();
     this.towers.clear();
@@ -171,7 +182,11 @@ export class MatchScene extends Phaser.Scene {
 
     // Conexão caiu: o SDK tenta voltar sozinho; o servidor segura o herói por alguns segundos.
     const onDrop = () => this.game.events.emit(HUD_NOTICE, "Conexão caiu, reconectando…", 0);
-    const onReconnect = () => this.game.events.emit(HUD_NOTICE, "Reconectado!");
+    const onReconnect = () => {
+      this.game.events.emit(HUD_NOTICE, "Reconectado!");
+      // O servidor esqueceu a direção quando a conexão caiu: manda de novo se a tecla seguir apertada.
+      this.sentDir = { x: 0, y: 0 };
+    };
     const onLeave = () => {
       forgetRoom();
       this.scene.stop("Hud");
@@ -225,6 +240,7 @@ export class MatchScene extends Phaser.Scene {
     }
 
     if (this.aiming && (!me || me.dead)) this.setAiming(null);
+    this.updateMoveKeys();
     this.drawOverlay();
     this.drawTargets(me?.targetId ?? "");
   }
@@ -326,7 +342,13 @@ export class MatchScene extends Phaser.Scene {
   private setupInput(): void {
     this.input.mouse?.disableContextMenu();
 
+    const wasd = this.controls === "wasd";
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
+      if (wasd && !p.wasTouch && p.leftButtonDown()) {
+        // WASD: botão esquerdo no inimigo ataca; no chão não faz nada.
+        this.attackAt(this.toWorld(p));
+        return;
+      }
       if (!p.rightButtonDown()) return;
       this.holdFollows = !this.commandAt(this.toWorld(p));
       this.lastHoldMoveAt = this.time.now;
@@ -340,11 +362,45 @@ export class MatchScene extends Phaser.Scene {
       this.lastHoldMoveAt = this.time.now;
     });
 
-    for (const slot of ["Q", "W", "R"] as const) {
-      this.input.keyboard?.on(`keydown-${slot}`, () => this.castSkill(slot, this.toWorld(this.input.activePointer)));
+    for (const slot of SKILL_SLOTS) {
+      const key = skillKey(slot, this.controls);
+      this.input.keyboard?.on(`keydown-${key}`, () => this.castSkill(slot, this.toWorld(this.input.activePointer)));
     }
-    this.input.keyboard?.on("keydown-S", () => sendCommand(this.room, "stop", {}));
-    this.input.keyboard?.on("keydown-SPACE", () => this.centerOnLocalHero());
+
+    if (!wasd) {
+      this.input.keyboard?.on("keydown-S", () => sendCommand(this.room, "stop", {}));
+      this.input.keyboard?.on("keydown-SPACE", () => this.centerOnLocalHero());
+      return;
+    }
+
+    // WASD: o herói anda enquanto as teclas estiverem apertadas e a câmera vai junto com ele.
+    // Sem captura: as teclas continuam chegando nos campos de texto (relato de problema).
+    const kb = this.input.keyboard;
+    if (kb) {
+      const K = Phaser.Input.Keyboard.KeyCodes;
+      const keys = (...codes: number[]) => codes.map((c) => kb.addKey(c, false));
+      this.moveKeys = { up: keys(K.W, K.UP), down: keys(K.S, K.DOWN), left: keys(K.A, K.LEFT), right: keys(K.D, K.RIGHT) };
+    }
+    this.camera.leftButtonPans = false;
+    this.followLocalHero();
+    // Arrastar com o botão do meio solta a câmera; Espaço prende de novo no herói.
+    this.input.keyboard?.on("keydown-SPACE", () => this.followLocalHero());
+  }
+
+  /** WASD: manda a direção das teclas quando ela muda. */
+  private updateMoveKeys(): void {
+    const keys = this.moveKeys;
+    if (!keys) return;
+    const held = (list: Phaser.Input.Keyboard.Key[]) => list.some((k) => k.isDown);
+    // Digitando num campo de texto (painel de relato): o herói para, e a tecla solta lá dentro
+    // (que não chega no jogo) não pode ficar presa como apertada.
+    const active = document.activeElement;
+    const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+    if (typing) this.input.keyboard?.resetKeys();
+    const dir = typing ? { x: 0, y: 0 } : keyDirection(held(keys.up), held(keys.down), held(keys.left), held(keys.right));
+    if (dir.x === this.sentDir.x && dir.y === this.sentDir.y) return;
+    this.sentDir = dir;
+    sendCommand(this.room, "moveDir", dir);
   }
 
   /**
@@ -402,14 +458,18 @@ export class MatchScene extends Phaser.Scene {
     this.game.events.emit(TOUCH_EVENTS.aiming, slot);
   }
 
+  /** Ataca o inimigo sob o ponto, se houver um que possa levar dano. Devolve true se atacou. */
+  private attackAt(world: { x: number; y: number }): boolean {
+    const target = this.enemyAt(world.x, world.y);
+    if (!target || target.blocked) return false;
+    sendCommand(this.room, "attack", { targetId: target.id });
+    showClickMarker(this, world.x, world.y, ATTACK_MARKER_COLOR);
+    return true;
+  }
+
   /** Clique direito ou toque no mapa: ataca o inimigo sob o ponto ou anda até lá. Devolve true se atacou. */
   private commandAt(world: { x: number; y: number }): boolean {
-    const target = this.enemyAt(world.x, world.y);
-    if (target && !target.blocked) {
-      sendCommand(this.room, "attack", { targetId: target.id });
-      showClickMarker(this, world.x, world.y, ATTACK_MARKER_COLOR);
-      return true;
-    }
+    if (this.attackAt(world)) return true;
     showClickMarker(this, world.x, world.y);
     sendCommand(this.room, "move", world);
     return false;
@@ -422,9 +482,10 @@ export class MatchScene extends Phaser.Scene {
     if (!me || state.phase !== "playing") return false;
     const blocked = skillBlockedReason(me, slot, state.time);
     const notice = (msg: string) => this.game.events.emit(HUD_NOTICE, msg);
-    if (blocked === "locked") notice(`${skillName(me.heroType, slot)} (${slot}) libera no nível ${SKILL_UNLOCK_LEVEL[slot]}`);
+    const key = skillKey(slot, this.controls);
+    if (blocked === "locked") notice(`${skillName(me.heroType, slot)} (${key}) libera no nível ${SKILL_UNLOCK_LEVEL[slot]}`);
     else if (blocked === "stunned") notice("Atordoado!");
-    else if (blocked === "cooldown") notice(`${slot} em recarga`);
+    else if (blocked === "cooldown") notice(`${key} em recarga`);
     else if (blocked === "mana") notice("Sem mana");
     if (blocked && blocked !== "dead") sfx.play("error");
     return !blocked;

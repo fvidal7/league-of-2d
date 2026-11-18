@@ -17,7 +17,8 @@ interface Pinch {
 
 /**
  * Controle de câmera e gestos.
- * - Mouse: arrastar com o botão esquerdo ou do meio, scroll para zoom (mantendo fixo o ponto sob o cursor).
+ * - Mouse: arrastar com o botão esquerdo (se `leftButtonPans`) ou do meio, scroll para zoom (mantendo
+ *   fixo o ponto sob o cursor).
  * - Toque: um dedo arrasta a câmera, dois dedos fazem pinça (zoom), e um toque curto sem arrastar
  *   vira `onTap` (a cena decide se é andar, atacar ou mirar a Q).
  * A câmera pode seguir o herói (`follow`); arrastar à mão desliga o seguir.
@@ -26,6 +27,8 @@ interface Pinch {
 export class CameraController {
   /** Toque curto no mapa (um dedo, sem arrastar). */
   onTap?: (p: Phaser.Input.Pointer) => void;
+  /** Arrastar com o botão esquerdo move a câmera (no controle WASD o esquerdo ataca e só o do meio arrasta). */
+  leftButtonPans = true;
 
   private dragging = false;
   private readonly cam: Phaser.Cameras.Scene2D.Camera;
@@ -44,7 +47,7 @@ export class CameraController {
 
     scene.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
       if (p.wasTouch) return this.touchDown(p);
-      if (p.leftButtonDown() || p.middleButtonDown()) this.dragging = true;
+      if ((p.leftButtonDown() && this.leftButtonPans) || p.middleButtonDown()) this.dragging = true;
     });
     const up = (p: Phaser.Input.Pointer) => {
       if (p.wasTouch) return this.touchUp(p);
@@ -56,6 +59,11 @@ export class CameraController {
     scene.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
       if (p.wasTouch) return this.touchMove(p);
       if (!this.dragging) return;
+      if (this.target) {
+        // Câmera presa no herói: só um arraste de verdade (não um clique tremido) solta ela.
+        if (Math.hypot(p.x - p.downX, p.y - p.downY) < TAP_SLOP) return;
+        this.target = undefined;
+      }
       this.pan(p.x - p.prevPosition.x, p.y - p.prevPosition.y);
     });
     scene.input.on(

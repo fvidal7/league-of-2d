@@ -65,6 +65,7 @@ O cliente importa os schemas de `shared` só como tipo (`import type`); o estado
 2. **Tick do servidor: 20 Hz** (`setSimulationInterval`, 50 ms). Patch de estado: 20 Hz.
 3. **O cliente envia só comandos (intenções):**
    - `move { x, y }`: clique direito no chão
+   - `moveDir { x, y }`: controle WASD, direção das teclas apertadas (`0, 0` = soltou); mandado só quando muda
    - `attack { targetId }`: clique direito em um inimigo
    - `cast { slot: "Q" | "W" | "R", x?, y?, targetId? }`
    - `stop {}`
@@ -221,10 +222,12 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 
 ## Controles e câmera (cliente)
 
+- **Esquema de controle** escolhido no menu inicial (`client/src/input/controls.ts`, salvo no `localStorage`): **Mouse** (padrão, o que vem abaixo) ou **Teclado (WASD)**.
 - **Clique direito:** mover / atacar alvo (menu de contexto do navegador desativado). Segurando o botão, o herói segue o cursor.
 - **Q / W / R:** habilidades (miram no cursor; Escudo, Golpe sísmico e Bênção saem em volta do herói).
 - **B:** abre/fecha a loja (Esc fecha).
 - **S:** parar.
+- **Controle WASD:** WASD (ou setas) anda enquanto a tecla estiver apertada; o servidor guarda a direção em `World.steer` e move o herói em `updateSteering` (`server/src/systems/movement.ts`), deslizando nas paredes. Apertar uma direção cancela caminho e alvo; clicar (esquerdo ou direito) no inimigo ataca e cancela a direção; o clique direito no chão e no minimapa continuam andando. Habilidades em **Q / E / R** (o HUD mostra as teclas do esquema), sem tecla de parar. A câmera segue o herói; arrastar com o botão do meio solta ela e **Espaço** prende de novo. Sem predição: o atraso do servidor aparece mais que no clique.
 - **Tab (segurar):** placar com todos os jogadores (nível, K/D, ouro total = ouro na mão + preço dos itens, `netWorth` em `shared/src/shop.ts`, e os itens). **M:** liga/desliga o som.
 - **F8** (ou o botão "Relatar problema" embaixo do placar): painel para relatar um problema (ver *Relatos de problema*).
 - **Arrastar com o botão esquerdo ou do meio:** mover a câmera. **Scroll:** zoom (0.5×–2×). **Espaço:** centralizar no herói.

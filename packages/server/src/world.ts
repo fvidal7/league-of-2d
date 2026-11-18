@@ -119,6 +119,8 @@ export interface World {
   grid: CollisionGrid;
   /** Caminho atual de cada herói ou minion (chave = id da unidade). */
   paths: Map<string, Vec2[]>;
+  /** Heróis andando pelo teclado: direção unitária (chave = id do herói). Substitui o caminho. */
+  steer: Map<string, Vec2>;
   heroes: Map<string, HeroRuntime>;
   minions: Map<string, MinionRuntime>;
   towers: Map<string, TowerRuntime>;
@@ -146,6 +148,7 @@ export function createWorld(state: MatchState, grid: CollisionGrid): World {
     state,
     grid,
     paths: new Map(),
+    steer: new Map(),
     heroes: new Map(),
     minions: new Map(),
     towers: new Map(),

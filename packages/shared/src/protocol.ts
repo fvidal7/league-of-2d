@@ -74,6 +74,11 @@ export interface ServerEvents {
 /** Comandos (intenções) que o cliente pode enviar. O servidor valida tudo. */
 export interface Commands {
   move: { x: number; y: number };
+  /**
+   * Controle pelo teclado (WASD): direção em que o herói anda enquanto as teclas estiverem
+   * apertadas. (0, 0) = soltou tudo. Mandado só quando a direção muda.
+   */
+  moveDir: { x: number; y: number };
   attack: { targetId: string };
   cast: { slot: "Q" | "W" | "R"; x?: number; y?: number; targetId?: string };
   /** Loja (na própria base ou morto). */

@@ -14,6 +14,14 @@ export function parseMove(msg: unknown): Commands["move"] | null {
   return { x: msg.x, y: msg.y };
 }
 
+/** Direção do teclado, normalizada. Vetor quase nulo vira (0, 0) (= parou de apertar). */
+export function parseMoveDir(msg: unknown): Commands["moveDir"] | null {
+  if (!isObject(msg) || !isFiniteNumber(msg.x) || !isFiniteNumber(msg.y)) return null;
+  const len = Math.hypot(msg.x, msg.y);
+  if (len < 0.01) return { x: 0, y: 0 };
+  return { x: msg.x / len, y: msg.y / len };
+}
+
 export function parseAttack(msg: unknown): Commands["attack"] | null {
   if (!isObject(msg) || typeof msg.targetId !== "string" || msg.targetId.length > 64) return null;
   return { targetId: msg.targetId };

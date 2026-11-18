@@ -26,6 +26,7 @@ import {
   parseLobbyReady,
   parseLobbyTeam,
   parseMove,
+  parseMoveDir,
 } from "../commands";
 import { applyDamage, isValidTarget } from "../systems/damage";
 import { createHero } from "../systems/heroLifecycle";
@@ -135,6 +136,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       hero.connected = false;
       hero.targetId = "";
       this.world.paths.delete(hero.id);
+      this.world.steer.delete(hero.id);
     }
     console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} caiu, aguardando reconexão`);
     try {
@@ -154,6 +156,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     const hero = this.state.players.get(client.sessionId);
     this.state.players.delete(client.sessionId);
     this.world.paths.delete(client.sessionId);
+    this.world.steer.delete(client.sessionId);
     this.world.heroes.delete(client.sessionId);
     this.world.dashes.delete(client.sessionId);
     console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} saiu`);
@@ -202,9 +205,26 @@ export class MatchRoom extends Room<{ state: MatchState }> {
         y: clamp(cmd.y, 0, grid.heightPx - 1),
       };
       hero.targetId = "";
+      this.world.steer.delete(hero.id);
       const path = findPath(grid, hero, target);
       if (path.length > 0) this.world.paths.set(hero.id, path);
       else this.world.paths.delete(hero.id);
+    });
+
+    // Teclado (WASD): a direção apertada substitui caminho e alvo; (0, 0) só para de andar.
+    // Vale também morto ou no meio de um deslocamento: soltar a tecla nessa hora não pode se perder,
+    // e quem segura a tecla volta a andar assim que puder (o movimento espera).
+    this.onMessage("moveDir", (client, msg: unknown) => {
+      const cmd = parseMoveDir(msg);
+      const hero = this.state.players.get(client.sessionId);
+      if (!cmd || !hero || this.state.phase !== "playing") return;
+      if (cmd.x === 0 && cmd.y === 0) {
+        this.world.steer.delete(hero.id);
+        return;
+      }
+      hero.targetId = "";
+      this.world.paths.delete(hero.id);
+      this.world.steer.set(hero.id, cmd);
     });
 
     this.onMessage("attack", (client, msg: unknown) => {
@@ -216,6 +236,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       // O sistema de combate cuida de perseguir e atacar.
       hero.targetId = target.id;
       this.world.paths.delete(hero.id);
+      this.world.steer.delete(hero.id);
     });
 
     this.onMessage("cast", (client, msg: unknown) => {
@@ -248,6 +269,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       if (!hero) return;
       hero.targetId = "";
       this.world.paths.delete(hero.id);
+      this.world.steer.delete(hero.id);
     });
 
     if (DEV_SOLO) {

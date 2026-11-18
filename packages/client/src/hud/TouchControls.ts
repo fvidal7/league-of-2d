@@ -12,6 +12,7 @@ import type { Hero } from "@moba/shared/schema";
 import { sfx } from "../audio/sfx";
 import { TOUCH_EVENTS } from "../input/touch";
 import { UI_FONT } from "../theme";
+import { skillKey } from "../input/controls";
 
 const Q_RADIUS = 46;
 /** W e R: um pouco menores, à esquerda e acima da Q. */
@@ -163,7 +164,7 @@ export class TouchControls {
     const text = (size: number, color = "#ffffff") =>
       scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color, align: "center" }).setStroke("#000000", 3).setOrigin(0.5);
     const gfx = scene.add.graphics();
-    const letter = text(big ? 30 : 22).setText(slot).setY(big ? -8 : -6);
+    const letter = text(big ? 30 : 22).setText(skillKey(slot)).setY(big ? -8 : -6);
     const timer = text(big ? 12 : 10, "#ffd84a").setY(big ? 20 : 15);
     // Área de toque um pouco maior que o desenho.
     const hit = scene.add.zone(0, 0, radius * 2 + 12, radius * 2 + 12).setInteractive();
