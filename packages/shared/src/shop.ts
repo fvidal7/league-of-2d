@@ -44,6 +44,13 @@ export function buyBlockedReason(hero: ShopperLike, itemId: string): BuyBlock | 
   return null;
 }
 
+/** Patrimônio do herói: o ouro na mão mais o preço dos itens (o que o placar mostra como ouro total). */
+export function netWorth(hero: { gold: number; items: Iterable<string> }): number {
+  let total = hero.gold;
+  for (const id of hero.items) if (isItemId(id)) total += ITEMS[id].cost;
+  return total;
+}
+
 /** Ouro devolvido ao vender o item. */
 export function sellValue(itemId: ItemId): number {
   return Math.floor(ITEMS[itemId].cost * SHOP.sellRefund);

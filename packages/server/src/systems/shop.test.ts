@@ -7,6 +7,7 @@ import {
   heroDamage,
   heroMoveSpeed,
   laneMap,
+  netWorth,
   skillCooldownMs,
 } from "@moba/shared";
 import { newWorld } from "../testing/world";
@@ -85,5 +86,15 @@ describe("loja", () => {
     expect(heroDamage(hero)).toBe(damage + 12);
     expect(heroMoveSpeed(hero)).toBe(speed + 25);
     expect(skillCooldownMs(hero, "Q")).toBeCloseTo(cooldown * 0.85);
+  });
+
+  it("patrimônio soma o ouro na mão e o preço dos itens (vender só perde a diferença)", () => {
+    const { world, hero } = setup();
+    expect(netWorth(hero)).toBe(5000);
+    buy(world, "cota");
+    buy(world, "botas");
+    expect(netWorth(hero)).toBe(5000);
+    sellItem(world, hero, 0);
+    expect(netWorth(hero)).toBe(5000 - (ITEMS.cota.cost - Math.floor(ITEMS.cota.cost * SHOP.sellRefund)));
   });
 });

@@ -224,7 +224,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - **Q / W / R:** habilidades (miram no cursor; Escudo, Golpe sísmico e Bênção saem em volta do herói).
 - **B:** abre/fecha a loja (Esc fecha).
 - **S:** parar.
-- **Tab (segurar):** placar com todos os jogadores. **M:** liga/desliga o som.
+- **Tab (segurar):** placar com todos os jogadores (nível, K/D, ouro total = ouro na mão + preço dos itens, `netWorth` em `shared/src/shop.ts`, e os itens). **M:** liga/desliga o som.
 - **F8** (ou o botão "Relatar problema" embaixo do placar): painel para relatar um problema (ver *Relatos de problema*).
 - **Arrastar com o botão esquerdo ou do meio:** mover a câmera. **Scroll:** zoom (0.5×–2×). **Espaço:** centralizar no herói.
 - **Minimapa:** botão esquerdo (ou toque) leva a câmera até o ponto, e arrastar faz ela acompanhar; botão direito manda o herói andar até lá.
