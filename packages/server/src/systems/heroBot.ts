@@ -74,6 +74,7 @@ const BUILD: Record<HeroType, ItemId[]> = {
   ninja: ["botas", "espada", "luvas", "lamina"],
   samurai: ["botas", "espada", "cota", "lamina"],
   xama: ["botas", "cristal", "amuleto", "espada"],
+  princesa: ["botas", "cota", "amuleto", "armadura"],
 };
 
 /** Cria o herói do bot e passa a controlá-lo. */
@@ -506,6 +507,8 @@ function qReach(hero: Hero): number {
       return SKILLS.corteRange + HERO_RADIUS;
     case "xama":
       return SKILLS.raioCastRange;
+    case "princesa":
+      return SKILLS.bradoRadius;
     default:
       return 0;
   }
@@ -558,29 +561,45 @@ function trySkillsOnHero(world: World, hero: Hero, enemy: Hero): boolean {
       if (d <= SKILLS.tempestadeCastRange && cast("R")) return true;
       if (d <= SKILLS.raizesCastRange && cast("W")) return true;
       break;
+    case "princesa": {
+      if (d <= SKILLS.decretoCastRange && cast("R")) return true;
+      // Só se lança com um aliado por perto (ou no alvo fraco) e longe da torre inimiga.
+      const backup = [...world.state.players.values()].some(
+        (h) => h !== hero && !h.dead && h.team === hero.team && distance(h, hero) <= BOT.engageAllyRadius,
+      );
+      const engage = backup || hpRatio(enemy) < BOT.engageBelowHp;
+      if (d > heroStats(hero).range + HERO_RADIUS && d <= SKILLS.chamadoLength && engage && !isUnsafe(world, hero, enemy) && cast("W")) {
+        return true;
+      }
+      break;
+    }
   }
   return d <= qReach(hero) && cast("Q");
 }
 
 /**
- * Fugindo com o inimigo perto: Escudo (Cavaleiro), Bênção (Monge) ou salto pela rota de fuga
- * (Passo ágil do Arqueiro, Bomba de fumaça do Ninja).
+ * Fugindo com o inimigo perto: Escudo (Cavaleiro), Bênção (Monge), salto pela rota de fuga
+ * (Passo ágil do Arqueiro, Bomba de fumaça do Ninja), Raízes no perseguidor (Xamã) ou Brado real (Princesa).
  */
 function escape(world: World, hero: Hero): void {
   const state = world.state;
   const threat = nearest(hero, state.players.values(), (h) => isValidTarget(state, hero, h) && distance(hero, h) <= BOT.fightRadius);
   // Escondido num arbusto, usar habilidade o entregaria.
-  if (!threat || hero.hidden || !ready(world, hero, "W")) return;
+  if (!threat || hero.hidden) return;
   switch (hero.heroType) {
     case "cavaleiro":
     case "monge":
       castSkill(world, hero, "W", hero);
       break;
     case "arqueiro":
-      castSkill(world, hero, "W", escapeAim(world, hero, SKILLS.passoDistance));
+      if (ready(world, hero, "W")) castSkill(world, hero, "W", escapeAim(world, hero, SKILLS.passoDistance));
       break;
     case "ninja":
-      castSkill(world, hero, "W", escapeAim(world, hero, SKILLS.fumacaDistance));
+      if (ready(world, hero, "W")) castSkill(world, hero, "W", escapeAim(world, hero, SKILLS.fumacaDistance));
+      break;
+    case "princesa":
+      // A W dela é avanço (iria para cima do perseguidor); o Brado deixa ele lento e dá escudo.
+      if (distance(hero, threat) <= SKILLS.bradoRadius && ready(world, hero, "Q")) castSkill(world, hero, "Q", hero);
       break;
     case "xama":
       // Prende quem vem atrás dele.

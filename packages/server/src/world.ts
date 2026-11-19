@@ -70,6 +70,8 @@ export interface ProjectileRuntime {
   sourceId: string;
   /** Skillshots que atravessam: quem já foi atingido não leva dano de novo. */
   hitIds?: Set<string>;
+  /** Chamado da coroa: último herói inimigo atingido (a Princesa avança até ele no fim). */
+  lastHeroId?: string;
 }
 
 /** Deslocamento rápido em andamento (Investida do Cavaleiro, Passo ágil do Arqueiro, Mil cortes do Samurai). */
@@ -107,6 +109,10 @@ export interface DelayedBlast {
   y: number;
   radius: number;
   damage: number;
+  /** Decreto real: quem estiver a até `stunRadius` do centro fica atordoado; o resto da área, lento. */
+  stunRadius?: number;
+  stunSeconds?: number;
+  slowSeconds?: number;
 }
 
 /**

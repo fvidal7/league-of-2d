@@ -6,6 +6,7 @@
 //   Ninja:     Q Shuriken · W Bomba de fumaça · R Marca da morte
 //   Samurai:   Q Corte em arco · W Sede de batalha · R Mil cortes
 //   Xamã:      Q Raio em cadeia · W Raízes · R Tempestade
+//   Princesa:  Q Brado real · W Chamado da coroa · R Decreto real
 
 import {
   HERO_RADIUS,
@@ -13,6 +14,10 @@ import {
   direction,
   distanceToSegment,
   hasLineOfSight,
+  isRooted,
+  isStunned,
+  levelMultiplier,
+  minionRadius,
   skillBlockedReason,
   skillCooldownMs,
   skillPower,
@@ -20,7 +25,7 @@ import {
   type SkillEffect,
   type Vec2,
 } from "@moba/shared";
-import { Projectile, type Hero, type Unit } from "@moba/shared/schema";
+import { Projectile, type Hero, type Minion, type Unit } from "@moba/shared/schema";
 import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type World } from "../world";
 import { applyDamage, healHero } from "./damage";
 import { damageMultiplier, heroStats } from "./heroStats";
@@ -33,7 +38,7 @@ const DASH_STEP = 4;
 /** Deslocamento mais curto que isso (encostado em obstáculo) não acontece e não gasta nada. */
 const MIN_DASH = 16;
 
-export type SkillshotKind = "fireball" | "arrow" | "cacador" | "shuriken";
+export type SkillshotKind = "fireball" | "arrow" | "cacador" | "shuriken" | "chamado";
 
 /** Tenta usar a habilidade mirando em `aim`. Devolve false se não pôde (e nada é gasto). */
 export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2): boolean {
@@ -247,7 +252,71 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     effect(world, "tempestade", hero, at, SKILLS.tempestadeRadius);
     return true;
   },
+
+  "princesa:Q": (world, hero, _aim, power) => {
+    // Escudo maior por herói inimigo pego na onda (contados antes do dano, para valer quem morrer).
+    let heroes = 0;
+    for (const { unit, radius } of skillTargets(world.state, hero.team)) {
+      if (isHero(world.state, unit) && Math.hypot(unit.x - hero.x, unit.y - hero.y) <= SKILLS.bradoRadius + radius) heroes++;
+    }
+    areaBlast(world, hero.id, hero.team, hero, SKILLS.bradoRadius, power, (unit) => slow(world, unit, SKILLS.bradoSlowSeconds));
+    const amount = (SKILLS.bradoShieldBase + SKILLS.bradoShieldPerHero * heroes) * levelMultiplier(hero.level);
+    shield(world, hero, amount, SKILLS.bradoShieldSeconds);
+    effect(world, "brado", hero, hero, SKILLS.bradoRadius);
+    return true;
+  },
+  "princesa:W": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    const target = { x: hero.x + dir.x * SKILLS.chamadoLength, y: hero.y + dir.y * SKILLS.chamadoLength };
+    spawnSkillshot(world, hero, "chamado", target, SKILLS.chamadoSpeed, power, true);
+    return true;
+  },
+  "princesa:R": (world, hero, aim, power) => {
+    const at = clampToRange(hero, aim, SKILLS.decretoCastRange);
+    world.delayed.push({
+      effect: "decreto",
+      at: world.state.time + SKILLS.decretoDelaySeconds * 1000,
+      sourceId: hero.id,
+      team: hero.team,
+      x: at.x,
+      y: at.y,
+      radius: SKILLS.decretoRadius,
+      damage: power,
+      stunRadius: SKILLS.decretoCenterRadius,
+      stunSeconds: SKILLS.decretoStunSeconds,
+      slowSeconds: SKILLS.decretoSlowSeconds,
+    });
+    effect(world, "decretoAviso", hero, at, SKILLS.decretoRadius);
+    return true;
+  },
 };
+
+/**
+ * Fim do Chamado da coroa: a Princesa avança até ficar colada no herói (para em obstáculo), e ele
+ * fica preso pelo avanço inteiro mais `chamadoRootSeconds`. Não acontece se ela morreu, está
+ * atordoada ou presa, ou já está se deslocando.
+ */
+export function pullToHero(world: World, sourceId: string, targetId: string): void {
+  const { state } = world;
+  const hero = state.players.get(sourceId);
+  const target = state.players.get(targetId);
+  if (!hero || hero.dead || !target || target.dead || world.dashes.has(hero.id)) return;
+  if (isStunned(hero, state.time) || isRooted(hero, state.time)) return;
+  const dir = direction(hero, target);
+  if (!dir) return;
+  const wanted = Math.max(0, Math.hypot(target.x - hero.x, target.y - hero.y) - HERO_RADIUS * 2);
+  const end = dashEnd(world, hero, dir, wanted);
+  const travel = Math.hypot(end.x - hero.x, end.y - hero.y);
+  root(world, target, travel / SKILLS.chamadoDashSpeed + SKILLS.chamadoRootSeconds);
+  // Igual à Marca da morte: depois de chegar, continua batendo nele.
+  hero.targetId = target.id;
+  world.paths.delete(hero.id);
+  if (travel >= DASH_STEP) {
+    world.dashes.set(hero.id, { end, speed: SKILLS.chamadoDashSpeed, damage: 0, hitIds: new Set() });
+  }
+  effect(world, "chamado", hero, end, 0);
+}
 
 /** Inimigos (heróis, minions e monstros) com o corpo dentro do cone à frente do herói. */
 export function coneTargets(world: World, hero: Hero, dir: Vec2, range: number, angleDeg: number): Unit[] {
@@ -386,7 +455,10 @@ function spawnSkillshot(
   world.projectiles.set(p.id, { damage, sourceId: hero.id, hitIds: pierce ? new Set() : undefined });
 }
 
-/** Dano em quem estiver a até `padding` do segmento percorrido, uma vez por unidade. */
+/**
+ * Dano em quem estiver a até `padding` do segmento percorrido, uma vez por unidade.
+ * Devolve quem foi atingido agora, do mais perto ao mais longe de `from`.
+ */
 export function hitAlongSegment(
   world: World,
   sourceId: string,
@@ -396,14 +468,18 @@ export function hitAlongSegment(
   padding: number,
   damage: number,
   hitIds: Set<string>,
-): void {
+): Unit[] {
+  const hit: Unit[] = [];
   for (const { unit, radius } of skillTargets(world.state, team)) {
     if (hitIds.has(unit.id)) continue;
     if (distanceToSegment(unit, from, to) <= radius + padding) {
       hitIds.add(unit.id);
-      applyDamage(world, unit, damage, sourceId);
+      hit.push(unit);
     }
   }
+  hit.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
+  for (const unit of hit) applyDamage(world, unit, damage, sourceId);
+  return hit;
 }
 
 /** Primeiro inimigo do trecho (o mais perto de `from`) que passa no filtro. */
@@ -504,7 +580,17 @@ export function updateDelayed(world: World): void {
   if (due.length === 0) return;
   world.delayed = world.delayed.filter((d) => state.time < d.at);
   for (const d of due) {
-    areaBlast(world, d.sourceId, d.team, d, d.radius, d.damage);
+    // Decreto real: atordoa quem está no centro e deixa lento o resto da área.
+    const onHit =
+      d.stunSeconds || d.slowSeconds
+        ? (unit: Hero | Minion) => {
+            const body = isHero(state, unit) ? HERO_RADIUS : minionRadius((unit as Minion).kind);
+            const centered = Math.hypot(unit.x - d.x, unit.y - d.y) <= (d.stunRadius ?? 0) + body;
+            if (centered && d.stunSeconds) stun(world, unit, d.stunSeconds);
+            else if (d.slowSeconds) slow(world, unit, d.slowSeconds);
+          }
+        : undefined;
+    areaBlast(world, d.sourceId, d.team, d, d.radius, d.damage, onHit);
     world.events.push({ type: "skill", payload: { kind: d.effect ?? "meteoro", heroId: d.sourceId, x: d.x, y: d.y, radius: d.radius } });
   }
 }

@@ -23,6 +23,7 @@ export const CHARACTER_KEYS = {
   ninja: "hero-ninja",
   samurai: "hero-samurai",
   xama: "hero-xama",
+  princesa: "hero-princesa",
   melee_blue: "minion-melee-blue",
   melee_red: "minion-melee-red",
   ranged_blue: "minion-ranged-blue",
@@ -40,6 +41,7 @@ const CHARACTER_FILES: Record<string, string> = {
   [CHARACTER_KEYS.ninja]: "heroes/ninja.png",
   [CHARACTER_KEYS.samurai]: "heroes/samurai.png",
   [CHARACTER_KEYS.xama]: "heroes/xama.png",
+  [CHARACTER_KEYS.princesa]: "heroes/princesa.png",
   [CHARACTER_KEYS.melee_blue]: "minions/melee_blue.png",
   [CHARACTER_KEYS.melee_red]: "minions/melee_red.png",
   [CHARACTER_KEYS.ranged_blue]: "minions/ranged_blue.png",
@@ -76,6 +78,7 @@ const FACE_FILES: Record<string, string> = {
   ninja: "heroes/ninja_face.png",
   samurai: "heroes/samurai_face.png",
   xama: "heroes/xama_face.png",
+  princesa: "heroes/princesa_face.png",
 };
 
 export function idleFrame(dir: Direction): number {

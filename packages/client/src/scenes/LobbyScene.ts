@@ -64,6 +64,12 @@ const HERO_INFO: Record<HeroType, { role: string } & Record<SkillSlot, string>> 
     W: `raízes numa área: fere e prende por ${SKILLS.raizesRootSeconds} s`,
     R: `tempestade por ${SKILLS.tempestadeSeconds} s: um raio na área a cada ${SKILLS.tempestadePulseMs / 1000} s`,
   },
+  princesa: {
+    role: "Corpo a corpo, suporte e tanque",
+    Q: `onda em volta que deixa lento; escudo maior por herói atingido`,
+    W: `luz em linha; se acertar um herói, ela avança até ele e o prende`,
+    R: `área com aviso: atordoa no centro e deixa lento no resto`,
+  },
 };
 
 function heroCard(type: HeroType): string {

@@ -2,15 +2,23 @@
 
 import { SKILLS } from "@moba/shared";
 import { Projectile, type Unit } from "@moba/shared/schema";
-import { findUnit, nextId, type ProjectileRuntime, type World } from "../world";
+import { findUnit, isHero, nextId, type ProjectileRuntime, type World } from "../world";
 import { applyDamage } from "./damage";
-import { explodeFireball, hitAlongSegment, hitFirstEnemy, hitFirstHero } from "./skills";
+import { explodeFireball, hitAlongSegment, hitFirstEnemy, hitFirstHero, pullToHero } from "./skills";
 
 /**
  * "basicArrow" é o ataque básico do Arqueiro; "arrow" é a Flecha perfurante (Q); "cacador", a R dele.
- * "shuriken" é a Q do Ninja.
+ * "shuriken" é a Q do Ninja; "chamado", a W da Princesa.
  */
-export type ProjectileKind = "tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken";
+export type ProjectileKind =
+  | "tower"
+  | "ranged"
+  | "basicArrow"
+  | "fireball"
+  | "arrow"
+  | "cacador"
+  | "shuriken"
+  | "chamado";
 
 export function spawnProjectile(
   world: World,
@@ -77,6 +85,13 @@ function updateSkillshot(world: World, p: Projectile, rt: ProjectileRuntime, dt:
 
   if (p.kind === "arrow" && rt.hitIds) {
     hitAlongSegment(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.arrowWidth, rt.damage, rt.hitIds);
+  }
+  if (p.kind === "chamado" && rt.hitIds) {
+    // Atravessa todos; no fim, a Princesa vai até o último herói inimigo que a luz acertou.
+    for (const unit of hitAlongSegment(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.chamadoWidth, rt.damage, rt.hitIds)) {
+      if (isHero(world.state, unit)) rt.lastHeroId = unit.id;
+    }
+    if (arrived && rt.lastHeroId) pullToHero(world, rt.sourceId, rt.lastHeroId);
   }
   if (p.kind === "cacador" && hitFirstHero(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.cacadorWidth, rt.damage)) {
     return true;

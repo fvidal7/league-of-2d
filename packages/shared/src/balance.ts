@@ -243,6 +243,9 @@ export const BOT = {
   milCortesBelowHp: 0.6,
   /** Xamã usa o Raio em cadeia nos minions só com pelo menos esta fração de mana. */
   chainFarmMana: 0.6,
+  /** Princesa só se lança com o Chamado da coroa com um aliado a até esta distância (ou no alvo fraco). */
+  engageAllyRadius: 500,
+  engageBelowHp: 0.5,
   /** Vai buscar a runa a até esta distância, se nenhum herói inimigo estiver mais perto dela. */
   runeRadius: 900,
   /**
@@ -451,9 +454,18 @@ export const REGEN = {
   baseManaFractionPerSecond: 0.08,
 } as const;
 
-export type HeroType = "cavaleiro" | "maga" | "arqueiro" | "monge" | "ninja" | "samurai" | "xama";
+export type HeroType = "cavaleiro" | "maga" | "arqueiro" | "monge" | "ninja" | "samurai" | "xama" | "princesa";
 
-export const HERO_TYPES: readonly HeroType[] = ["cavaleiro", "maga", "arqueiro", "monge", "ninja", "samurai", "xama"];
+export const HERO_TYPES: readonly HeroType[] = [
+  "cavaleiro",
+  "maga",
+  "arqueiro",
+  "monge",
+  "ninja",
+  "samurai",
+  "xama",
+  "princesa",
+];
 
 export function isHeroType(v: unknown): v is HeroType {
   return typeof v === "string" && (HERO_TYPES as readonly string[]).includes(v);
@@ -466,7 +478,7 @@ export interface SkillStats {
    * Dano no nível 1. Algumas usam como outra coisa: Escudo e Bênção, quantidade absorvida;
    * Palma curativa, cura; Santuário, cura por segundo; Bomba de fumaça, dano extra do próximo ataque;
    * Mil cortes, dano de cada passada; Tempestade, dano de cada raio. O Passo ágil e a Sede de batalha
-   * não causam dano.
+   * não causam dano. O escudo do Brado real fica em SKILLS (bradoShield*).
    */
   damage: number;
 }
@@ -581,6 +593,20 @@ export const HEROES: Record<HeroType, HeroStats> = {
       R: { cooldownSeconds: 45, manaCost: 120, damage: 50 }, // Tempestade: área com um raio a cada pulso
     },
   },
+  princesa: {
+    displayName: "Princesa",
+    hp: 620,
+    mana: 260,
+    damage: 38,
+    attacksPerSecond: 0.85,
+    range: 60,
+    speed: 140,
+    skills: {
+      Q: { cooldownSeconds: 8, manaCost: 50, damage: 60 }, // Brado real: lentidão em volta e escudo nela
+      W: { cooldownSeconds: 12, manaCost: 60, damage: 70 }, // Chamado da coroa: luz em linha que a leva até o herói atingido
+      R: { cooldownSeconds: 50, manaCost: 110, damage: 150 }, // Decreto real: área com aviso; atordoa no centro, deixa lento na borda
+    },
+  },
 };
 
 export const SKILLS = {
@@ -682,4 +708,28 @@ export const SKILLS = {
   tempestadeRadius: 160,
   tempestadeSeconds: 3,
   tempestadePulseMs: 500,
+
+  /** Princesa Q: onda em volta dela que fere e deixa lento; ela ganha um escudo maior por herói inimigo atingido. */
+  bradoRadius: 140,
+  bradoSlowSeconds: 1.5,
+  /** Escudo no nível 1 (cresce +8% por nível, como as habilidades). */
+  bradoShieldBase: 60,
+  bradoShieldPerHero: 30,
+  bradoShieldSeconds: 3,
+  /**
+   * Princesa W: luz em linha que atravessa e fere todos. Se acertou herói inimigo, ela avança até o
+   * último atingido e ele fica preso pelo avanço inteiro mais `chamadoRootSeconds`.
+   */
+  chamadoLength: 500,
+  chamadoSpeed: 1200,
+  chamadoWidth: 18,
+  chamadoDashSpeed: 1100,
+  chamadoRootSeconds: 0.5,
+  /** Princesa R: área no ponto que cai depois do aviso; o centro atordoa e o resto da área deixa lento. */
+  decretoCastRange: 600,
+  decretoRadius: 160,
+  decretoCenterRadius: 70,
+  decretoDelaySeconds: 0.6,
+  decretoStunSeconds: 1.5,
+  decretoSlowSeconds: 2,
 } as const;

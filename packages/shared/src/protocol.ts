@@ -53,6 +53,10 @@ export type SkillEffect =
   | "raizes" // Raízes do Xamã (área no ponto)
   | "tempestade" // Tempestade do Xamã começou (fica no chão SKILLS.tempestadeSeconds)
   | "trovao" // um raio da Tempestade caiu (área inteira)
+  | "brado" // Brado real da Princesa (em volta dela; radius = área)
+  | "chamado" // Chamado da coroa acertou um herói: a Princesa avança (x, y = ponto final)
+  | "decretoAviso" // marca do Decreto real no chão (radius = área; o centro que atordoa é SKILLS.decretoCenterRadius)
+  | "decreto" // o Decreto real caiu
   | "golpeAviso" // Ciclope vai bater no chão (x, y = ele; radius = área)
   | "golpe"; // Ciclope bateu no chão
 

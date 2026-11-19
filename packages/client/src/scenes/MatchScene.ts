@@ -37,6 +37,8 @@ import {
   showBladeTrail,
   showBlessing,
   showBloodlust,
+  showDecree,
+  showDecreeWarning,
   showDashTrail,
   showDeathMark,
   showExplosion,
@@ -46,6 +48,7 @@ import {
   showLightning,
   showMeteorWarning,
   showRoots,
+  showRoyalShout,
   showSanctuary,
   showShield,
   showShockwave,
@@ -602,6 +605,18 @@ export class MatchScene extends Phaser.Scene {
         showStorm(this, x, y, radius, SKILLS.tempestadeSeconds * 1000);
         this.playAt("magic", x, y);
         return;
+      case "decretoAviso":
+        // O aviso aparece na hora: é ele que dá tempo de sair.
+        showDecreeWarning(this, x, y, radius, SKILLS.decretoCenterRadius, SKILLS.decretoDelaySeconds * 1000);
+        this.playAt("magic", x, y);
+        return;
+      case "chamado": {
+        // A Princesa avança até o herói atingido.
+        const from = this.drawnPosition(skill.heroId);
+        if (from) showDashTrail(this, from.x, from.y, x, y);
+        this.playAt("dash", x, y);
+        return;
+      }
       case "milCortes": {
         // Ida (x, y = ponta) e volta (x, y = ponto de partida): cortes de onde ele está sendo desenhado.
         const from = this.drawnPosition(skill.heroId);
@@ -672,6 +687,17 @@ export class MatchScene extends Phaser.Scene {
         case "trovao":
           showThunderStrike(this, x, y, radius);
           this.playAt("tower", x, y);
+          break;
+        case "brado": {
+          const at = this.drawnPosition(skill.heroId) ?? { x, y };
+          showRoyalShout(this, at.x, at.y, radius);
+          this.playAt("ready", at.x, at.y);
+          break;
+        }
+        case "decreto":
+          showDecree(this, x, y, radius, SKILLS.decretoCenterRadius);
+          this.playAt("explosion", x, y);
+          if (this.onScreen(x, y)) this.cameras.main.shake(160, 0.004);
           break;
         default:
           showExplosion(this, x, y, radius);
@@ -908,7 +934,7 @@ export class MatchScene extends Phaser.Scene {
       return;
     }
     if (kind === "fireball") this.playAt("fireball", x, y);
-    else if (kind === "arrow" || kind === "cacador" || kind === "shuriken") this.playAt("arrow", x, y);
+    else if (kind === "arrow" || kind === "cacador" || kind === "shuriken" || kind === "chamado") this.playAt("arrow", x, y);
     else if (fromMe) sfx.play("shoot");
   }
 

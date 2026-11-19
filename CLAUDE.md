@@ -110,7 +110,7 @@ Minion extends Unit: kind ("melee" | "ranged" | "super"), lane, targetId, stunUn
 Tower extends Unit: tier ("outer" | "inner" | "nexus")
 Monster extends Unit: kind ("ciclope" | "cogumelo" | "fera" | "urso"), targetId, respawnAt   // team = "neutral"
 Rune: id, kind ("velocidade" | "cura" | "escudo" | "" = nenhuma agora), x, y, respawnAt
-Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken"),
+Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken" | "chamado"),
             x, y, targetId, targetX, targetY, ownerTeam, speed
 ```
 
@@ -157,7 +157,7 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 ### Movimento e colisão
 - A* no grid de tiles, com suavização do caminho por linha de visão.
 - Unidades não entram no A*. Elas se separam com um empurrão suave no servidor para não se empilharem.
-- Habilidades de deslocamento (Investida, Passo ágil, Bomba de fumaça, Marca da morte, Mil cortes) param ao encontrar um tile bloqueado.
+- Habilidades de deslocamento (Investida, Passo ágil, Bomba de fumaça, Marca da morte, Mil cortes, Chamado da coroa) param ao encontrar um tile bloqueado.
 
 ### Condição de vitória
 Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inner → nexus); uma torre fica invulnerável enquanto a anterior estiver de pé.
@@ -183,7 +183,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
   2. minion inimigo mais próximo;
   3. herói inimigo mais próximo.
 
-### Heróis (7)
+### Heróis (8)
 
 | Herói | Função | HP | Mana | Dano | Vel. ataque | Alcance | Vel. |
 |---|---|---|---|---|---|---|---|
@@ -194,6 +194,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 | **Ninja sombrio** | melee/assassino | 500 | 250 | 50 | 1.1/s | 50 | 150 |
 | **Samurai** | melee/lutador | 600 | 220 | 48 | 1.0/s | 55 | 145 |
 | **Xamã do trovão** | ranged/controle | 470 | 380 | 34 | 0.85/s | 175 | 135 |
+| **Princesa** | melee/suporte e tanque | 620 | 260 | 38 | 0.85/s | 60 | 140 |
 
 Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate) a partir do nível 5 (`SKILL_UNLOCK_LEVEL`).
 
@@ -206,6 +207,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 | **Ninja sombrio** | *Shuriken*: 550 px em linha, para no primeiro inimigo (herói ou minion) com 90 de dano. CD 6 s, 50 mana | *Bomba de fumaça*: teleporte até o cursor (máx. 220 px) e o próximo ataque básico em até 3 s causa +60. CD 12 s, 50 mana | *Marca da morte*: herói inimigo perto do cursor (até 150 px dele, alcance 450) — o Ninja aparece atrás dele e causa 150 + 25% do HP que falta ao alvo. CD 50 s, 100 mana |
 | **Samurai** | *Corte em arco*: leque de 110° à frente, na direção do cursor (alcance 130), 90 em todos. CD 6 s, 45 mana | *Sede de batalha*: por 4 s cura 30% do dano que causar (auto-ataque e habilidades; estrutura não conta), aura vermelha. CD 14 s, 50 mana | *Mil cortes*: avança 300 px e volta ao ponto de partida, causando 140 em cada passada (até 280 em quem ficar no caminho). CD 40 s, 100 mana |
 | **Xamã do trovão** | *Raio em cadeia*: inimigo perto do cursor (até 120 px dele, alcance 500) leva 100 e o raio salta para mais 2 inimigos a até 200 px, cada salto com 75% do anterior. CD 7 s, 70 mana | *Raízes*: área no ponto (alcance 450, raio 85), 50 de dano e prende 1,5 s. CD 12 s, 70 mana | *Tempestade*: área no ponto (alcance 600, raio 160) por 3 s; a cada 0,5 s cai um raio com 50 em todos os inimigos dentro. CD 45 s, 120 mana |
+| **Princesa** | *Brado real*: onda em volta dela (raio 140), 60 de dano e lentidão por 1,5 s; ela ganha escudo de 60 + 30 por herói inimigo atingido por 3 s. CD 8 s, 50 mana | *Chamado da coroa*: luz em linha de 500 px que atravessa e causa 70 em todos; se acertou herói, ela avança até o último atingido, que fica preso pelo avanço + 0,5 s. CD 12 s, 60 mana | *Decreto real*: área no ponto (alcance 600, raio 160) que cai 0,6 s depois com 150 de dano; atordoa 1,5 s quem está no centro (raio 70) e deixa lento por 2 s o resto. CD 50 s, 110 mana |
 
 - Regeneração: 2 HP/s e 4 mana/s para todos (mais o que os itens derem). Dentro da própria base o herói recupera também 12% do HP e 8% da mana máximos por segundo (`REGEN.baseHpFractionPerSecond` e `baseManaFractionPerSecond`).
 - Skills ferem heróis e minions inimigos, não estruturas. Dano, cura e escudo das habilidades ganham +8% por nível. Cura de habilidade aparece como "+N" verde (evento `heal`).

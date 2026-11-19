@@ -39,7 +39,14 @@ export function isRooted(unit: { rootUntil: number }, time: number): boolean {
 }
 
 /** Habilidades que movem o próprio herói (avanço, salto, teleporte): não saem com ele preso. */
-const MOBILITY_SKILLS: ReadonlySet<string> = new Set(["cavaleiro:Q", "arqueiro:W", "ninja:W", "ninja:R", "samurai:R"]);
+const MOBILITY_SKILLS: ReadonlySet<string> = new Set([
+  "cavaleiro:Q",
+  "arqueiro:W",
+  "ninja:W",
+  "ninja:R",
+  "samurai:R",
+  "princesa:W",
+]);
 
 export function isMobilitySkill(heroType: string, slot: SkillSlot): boolean {
   return MOBILITY_SKILLS.has(`${heroType}:${slot}`);
@@ -65,6 +72,7 @@ export const SKILL_NAME: Record<HeroType, Record<SkillSlot, string>> = {
   ninja: { Q: "Shuriken", W: "Bomba de fumaça", R: "Marca da morte" },
   samurai: { Q: "Corte em arco", W: "Sede de batalha", R: "Mil cortes" },
   xama: { Q: "Raio em cadeia", W: "Raízes", R: "Tempestade" },
+  princesa: { Q: "Brado real", W: "Chamado da coroa", R: "Decreto real" },
 };
 
 /** "self": usa na hora, sem mira; "point"/"direction": mira no cursor (ou no próximo toque). */
@@ -78,6 +86,7 @@ export const SKILL_TARGETING: Record<HeroType, Record<SkillSlot, SkillTargeting>
   ninja: { Q: "direction", W: "point", R: "point" },
   samurai: { Q: "direction", W: "self", R: "direction" },
   xama: { Q: "point", W: "point", R: "point" },
+  princesa: { Q: "self", W: "direction", R: "point" },
 };
 
 /** Até onde a habilidade chega (círculo da mira por toque). Habilidades em volta de si: o raio. */
@@ -89,6 +98,7 @@ export const SKILL_RANGE: Record<HeroType, Record<SkillSlot, number>> = {
   ninja: { Q: SKILLS.shurikenLength, W: SKILLS.fumacaDistance, R: SKILLS.marcaCastRange },
   samurai: { Q: SKILLS.corteRange, W: 0, R: SKILLS.milCortesDistance },
   xama: { Q: SKILLS.raioCastRange, W: SKILLS.raizesCastRange, R: SKILLS.tempestadeCastRange },
+  princesa: { Q: SKILLS.bradoRadius, W: SKILLS.chamadoLength, R: SKILLS.decretoCastRange },
 };
 
 export function skillTargeting(heroType: string, slot: SkillSlot): SkillTargeting {

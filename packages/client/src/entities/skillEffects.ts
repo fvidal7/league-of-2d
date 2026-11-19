@@ -246,3 +246,43 @@ export function showThunderStrike(scene: Phaser.Scene, x: number, y: number, rad
   const flash = scene.add.circle(x, y, radius, 0xfff6b0, 0.22).setDepth(8);
   scene.tweens.add({ targets: flash, alpha: 0, duration: 200, onComplete: () => flash.destroy() });
 }
+
+/** Brado real: onda dourada que sai da Princesa até o raio. */
+export function showRoyalShout(scene: Phaser.Scene, x: number, y: number, radius: number): void {
+  ring(scene, x, y, radius, 0xffd166, 0.22, 380);
+  ring(scene, x, y, radius * 0.6, 0xfff1c1, 0.1, 280);
+}
+
+/** Aviso do Decreto real: área dourada no chão com o centro (que atordoa) marcado, até cair. */
+export function showDecreeWarning(scene: Phaser.Scene, x: number, y: number, radius: number, center: number, ms: number): void {
+  const area = scene.add.circle(x, y, radius, 0xffd166, 0.14).setStrokeStyle(3, 0xffd166, 0.9).setDepth(7);
+  const inner = scene.add.circle(x, y, center, 0xff9f1c, 0.25).setStrokeStyle(2, 0xfff1c1, 0.95).setDepth(7);
+  const fill = scene.add.circle(x, y, radius, 0xffd166, 0.2).setDepth(7).setScale(0);
+  scene.tweens.add({ targets: fill, scale: 1, duration: ms, ease: "Linear" });
+  scene.tweens.add({ targets: [area, inner], alpha: 0.5, duration: 140, yoyo: true, repeat: -1 });
+  scene.time.delayedCall(ms, () => {
+    area.destroy();
+    inner.destroy();
+    fill.destroy();
+  });
+}
+
+/** Decreto real caiu: coroa de luz no centro e anel até a borda. */
+export function showDecree(scene: Phaser.Scene, x: number, y: number, radius: number, center: number): void {
+  ring(scene, x, y, radius, 0xffd166, 0.25, 420);
+  const flash = scene.add.circle(x, y, center, 0xfff1c1, 0.55).setDepth(39);
+  scene.tweens.add({ targets: flash, alpha: 0, scale: 1.3, duration: 450, onComplete: () => flash.destroy() });
+  const g = scene.add.graphics({ x, y: y - 10 }).setDepth(46);
+  g.fillStyle(0xffd166, 1).lineStyle(2, 0x8a5a00, 1);
+  const crown = [
+    { x: -18, y: 6 }, { x: -18, y: -10 }, { x: -9, y: -2 }, { x: 0, y: -16 },
+    { x: 9, y: -2 }, { x: 18, y: -10 }, { x: 18, y: 6 },
+  ];
+  g.beginPath();
+  g.moveTo(crown[0]!.x, crown[0]!.y);
+  for (const p of crown.slice(1)) g.lineTo(p.x, p.y);
+  g.closePath();
+  g.fillPath();
+  g.strokePath();
+  scene.tweens.add({ targets: g, y: y - 40, alpha: 0, duration: 650, ease: "Quad.Out", onComplete: () => g.destroy() });
+}
