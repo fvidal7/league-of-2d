@@ -1,6 +1,7 @@
 // Um tick da partida: todos os sistemas, sempre nesta ordem. Usado pela room e pelos testes.
 
 import type { World } from "../world";
+import { updateAttackMove } from "./attackMove";
 import { updateBots } from "./heroBot";
 import { updateHeroCombat } from "./combat";
 import { updateRegen, updateRespawn } from "./heroLifecycle";
@@ -24,6 +25,7 @@ export function simulate(world: World, dtMs: number): void {
   updateVision(world);
   updateWaves(world);
   updateBots(world);
+  updateAttackMove(world);
   updateHeroCombat(world);
   updateMinions(world);
   updateTowers(world);

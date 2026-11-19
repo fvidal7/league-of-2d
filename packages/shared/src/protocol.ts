@@ -80,6 +80,8 @@ export interface Commands {
    */
   moveDir: { x: number; y: number };
   attack: { targetId: string };
+  /** Tecla A + clique: anda até o ponto atacando o inimigo mais próximo que encontrar no caminho. */
+  attackMove: { x: number; y: number };
   cast: { slot: "Q" | "W" | "R"; x?: number; y?: number; targetId?: string };
   /** Loja (na própria base ou morto). */
   buy: { itemId: string };

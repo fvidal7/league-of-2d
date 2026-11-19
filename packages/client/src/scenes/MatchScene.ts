@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import {
+  ATTACK_MOVE,
   HEROES,
   MONSTER,
   SKILL_SLOTS,
@@ -111,6 +112,8 @@ export class MatchScene extends Phaser.Scene {
   private cursor = "";
   /** Toque: o botão da habilidade foi apertado e o próximo toque no mapa escolhe o alvo. */
   private aiming: SkillSlot | null = null;
+  /** Esquema de mouse: a tecla A foi apertada e o próximo clique esquerdo é um ataque-movimento. */
+  private attackMoveArmed = false;
   /** Esquema de controle escolhido no menu (mouse ou WASD). */
   private controls: ControlScheme = "mouse";
   /** Teclas de andar do controle WASD (as setas também valem). */
@@ -125,6 +128,7 @@ export class MatchScene extends Phaser.Scene {
   init(data: { room: MatchRoom }): void {
     this.room = data.room;
     this.controls = loadControlScheme();
+    this.attackMoveArmed = false;
     this.moveKeys = undefined;
     this.sentDir = { x: 0, y: 0 };
     this.heroes.clear();
@@ -241,6 +245,7 @@ export class MatchScene extends Phaser.Scene {
     }
 
     if (this.aiming && (!me || me.dead)) this.setAiming(null);
+    if (this.attackMoveArmed && (!me || me.dead)) this.setAttackMoveArmed(false);
     this.updateMoveKeys();
     this.drawOverlay();
     this.drawTargets(me?.targetId ?? "");
@@ -255,7 +260,7 @@ export class MatchScene extends Phaser.Scene {
     const world = this.toWorld(pointer);
     // No toque não existe "passar por cima": o último dedo não deve deixar marcador de mira.
     const hover = this.input.isOver && !pointer.wasTouch ? this.enemyAt(world.x, world.y) : undefined;
-    const cursor = !hover ? "default" : hover.blocked ? "not-allowed" : "crosshair";
+    const cursor = hover?.blocked ? "not-allowed" : hover || this.attackMoveArmed ? "crosshair" : "default";
     if (cursor !== this.cursor) {
       this.cursor = cursor;
       this.input.setDefaultCursor(cursor);
@@ -310,6 +315,12 @@ export class MatchScene extends Phaser.Scene {
     const myHero = state.players.get(myId);
     const myTeam = myHero?.team;
 
+    // Ataque-movimento armado: círculo de onde o herói pega alvo sozinho.
+    if (this.attackMoveArmed && me && myHero) {
+      const range = Math.max(HEROES[myHero.heroType as HeroType]?.range ?? 0, ATTACK_MOVE.acquireRadius);
+      g.lineStyle(2, ATTACK_MARKER_COLOR, 0.6).strokeCircle(me.view.x, me.view.y, range);
+    }
+
     if (this.aiming && me && myHero) {
       const range = SKILL_RANGE[myHero.heroType as HeroType]?.[this.aiming] ?? 0;
       g.fillStyle(0xffe066, 0.08).fillCircle(me.view.x, me.view.y, range);
@@ -350,6 +361,14 @@ export class MatchScene extends Phaser.Scene {
         this.attackAt(this.toWorld(p));
         return;
       }
+      if (this.attackMoveArmed && !p.wasTouch) {
+        // A + clique esquerdo: ataque-movimento. Clique direito desarma e segue como sempre.
+        this.setAttackMoveArmed(false);
+        if (p.leftButtonDown()) {
+          this.attackMoveAt(this.toWorld(p));
+          return;
+        }
+      }
       if (!p.rightButtonDown()) return;
       this.holdFollows = !this.commandAt(this.toWorld(p));
       this.lastHoldMoveAt = this.time.now;
@@ -369,7 +388,15 @@ export class MatchScene extends Phaser.Scene {
     }
 
     if (!wasd) {
-      this.input.keyboard?.on("keydown-S", () => sendCommand(this.room, "stop", {}));
+      this.input.keyboard?.on("keydown-A", () => {
+        const me = this.room.state.players?.get(this.room.sessionId);
+        if (me && !me.dead && this.room.state.phase === "playing") this.setAttackMoveArmed(true);
+      });
+      this.input.keyboard?.on("keydown-ESC", () => this.setAttackMoveArmed(false));
+      this.input.keyboard?.on("keydown-S", () => {
+        this.setAttackMoveArmed(false);
+        sendCommand(this.room, "stop", {});
+      });
       this.input.keyboard?.on("keydown-SPACE", () => this.centerOnLocalHero());
       return;
     }
@@ -457,6 +484,29 @@ export class MatchScene extends Phaser.Scene {
     if (this.aiming === slot) return;
     this.aiming = slot;
     this.game.events.emit(TOUCH_EVENTS.aiming, slot);
+  }
+
+  /**
+   * Arma ou desarma o ataque-movimento. Armado, o botão esquerdo não arrasta a câmera (o clique é a
+   * ordem); ao desarmar, ele volta a arrastar só depois de soltar o botão, para o clique não virar arraste.
+   */
+  private setAttackMoveArmed(armed: boolean): void {
+    if (this.attackMoveArmed === armed) return;
+    this.attackMoveArmed = armed;
+    if (armed) {
+      this.camera.leftButtonPans = false;
+      return;
+    }
+    const restore = () => (this.camera.leftButtonPans = !this.attackMoveArmed);
+    if (this.input.activePointer.isDown) this.input.once(Phaser.Input.Events.POINTER_UP, restore);
+    else restore();
+  }
+
+  /** A + clique: no inimigo ataca ele; no chão anda até lá atacando o que encontrar. */
+  private attackMoveAt(world: { x: number; y: number }): void {
+    if (this.attackAt(world)) return;
+    showClickMarker(this, world.x, world.y, ATTACK_MARKER_COLOR);
+    sendCommand(this.room, "attackMove", world);
   }
 
   /** Ataca o inimigo sob o ponto, se houver um que possa levar dano. Devolve true se atacou. */

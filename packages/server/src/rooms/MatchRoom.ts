@@ -44,6 +44,7 @@ import {
 } from "../systems/lobby";
 import { simulate } from "../systems/simulate";
 import { buyItem, sellItem } from "../systems/shop";
+import { startAttackMove } from "../systems/attackMove";
 import { castSkill } from "../systems/skills";
 import { createMonstersFromMap } from "../systems/monsters";
 import { createRunesFromMap } from "../systems/runes";
@@ -137,6 +138,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       hero.targetId = "";
       this.world.paths.delete(hero.id);
       this.world.steer.delete(hero.id);
+      this.world.attackMoves.delete(hero.id);
     }
     console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} caiu, aguardando reconexão`);
     try {
@@ -206,6 +208,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       };
       hero.targetId = "";
       this.world.steer.delete(hero.id);
+      this.world.attackMoves.delete(hero.id);
       const path = findPath(grid, hero, target);
       if (path.length > 0) this.world.paths.set(hero.id, path);
       else this.world.paths.delete(hero.id);
@@ -224,6 +227,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       }
       hero.targetId = "";
       this.world.paths.delete(hero.id);
+      this.world.attackMoves.delete(hero.id);
       this.world.steer.set(hero.id, cmd);
     });
 
@@ -237,6 +241,17 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       hero.targetId = target.id;
       this.world.paths.delete(hero.id);
       this.world.steer.delete(hero.id);
+      this.world.attackMoves.delete(hero.id);
+    });
+
+    this.onMessage("attackMove", (client, msg: unknown) => {
+      const cmd = parseMove(msg);
+      const hero = this.activeHero(client);
+      if (!cmd || !hero) return;
+      startAttackMove(this.world, hero, {
+        x: clamp(cmd.x, 0, grid.widthPx - 1),
+        y: clamp(cmd.y, 0, grid.heightPx - 1),
+      });
     });
 
     this.onMessage("cast", (client, msg: unknown) => {
@@ -270,6 +285,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       hero.targetId = "";
       this.world.paths.delete(hero.id);
       this.world.steer.delete(hero.id);
+      this.world.attackMoves.delete(hero.id);
     });
 
     if (DEV_SOLO) {

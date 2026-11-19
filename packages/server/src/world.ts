@@ -112,6 +112,11 @@ export interface Zone {
   healPerPulse: number;
 }
 
+export interface AttackMove extends Vec2 {
+  /** Precisa (re)calcular o caminho até o destino: acabou de começar ou largou um alvo. */
+  needsPath: boolean;
+}
+
 export type GameEvent = { [K in keyof ServerEvents]: { type: K; payload: ServerEvents[K] } }[keyof ServerEvents];
 
 export interface World {
@@ -121,6 +126,8 @@ export interface World {
   paths: Map<string, Vec2[]>;
   /** Heróis andando pelo teclado: direção unitária (chave = id do herói). Substitui o caminho. */
   steer: Map<string, Vec2>;
+  /** Ataque-movimento em andamento: destino (chave = id do herói). Ver systems/attackMove.ts. */
+  attackMoves: Map<string, AttackMove>;
   heroes: Map<string, HeroRuntime>;
   minions: Map<string, MinionRuntime>;
   towers: Map<string, TowerRuntime>;
@@ -149,6 +156,7 @@ export function createWorld(state: MatchState, grid: CollisionGrid): World {
     grid,
     paths: new Map(),
     steer: new Map(),
+    attackMoves: new Map(),
     heroes: new Map(),
     minions: new Map(),
     towers: new Map(),

@@ -190,6 +190,15 @@ export const RANGED_THRESHOLD = 100;
 /** Com o alvo fora de alcance, o caminho até ele é recalculado no máximo a cada X ms. */
 export const CHASE_REPATH_MS = 250;
 
+/**
+ * Ataque-movimento (tecla A + clique, no esquema de mouse): anda até o ponto e ataca o inimigo
+ * mais próximo (herói, minion ou estrutura; monstros neutros não) que chegar a até o maior entre
+ * o alcance do herói e `acquireRadius`.
+ */
+export const ATTACK_MOVE = {
+  acquireRadius: 250,
+} as const;
+
 /** Bot de desenvolvimento (DEV_SOLO): limites das decisões dele. */
 export const BOT = {
   /** Repensa o que fazer a cada X ms (não precisa ser a cada tick). */

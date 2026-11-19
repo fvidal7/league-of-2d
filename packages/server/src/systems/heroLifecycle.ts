@@ -52,6 +52,7 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.speedUntil = 0;
   world.paths.delete(hero.id);
   world.dashes.delete(hero.id);
+  world.attackMoves.delete(hero.id);
 
   // Morrer para o monstro neutro não dá ponto ao outro time.
   if (!state.monsters.has(killerId)) {

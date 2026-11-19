@@ -37,7 +37,7 @@ const RUNE_EFFECT: Record<RuneKind, string> = {
   escudo: `escudo de ${RUNE.shieldAmount} por ${RUNE.shieldSeconds} s`,
 };
 
-const HELP = "Botão direito: mover/atacar · Q/W/R: habilidades · B: loja · S: parar · Espaço: centralizar · Tab: placar · M: som";
+const HELP = "Botão direito: mover/atacar · A + clique: atacar andando · Q/W/R: habilidades · B: loja · S: parar · Espaço: centralizar · Tab: placar · M: som";
 const HELP_WASD =
   "WASD: andar · Clique no inimigo: atacar · Q/E/R: habilidades · B: loja · Botão do meio: câmera · Espaço: seguir herói · Tab: placar · M: som";
 const HELP_TOUCH = "Toque: andar/atacar · Arrastar: câmera · Pinça: zoom · Q/W/R: toque no botão e depois no alvo";
