@@ -9,6 +9,7 @@ import {
   towerStats,
   getTileLayer,
   isCampMonsterKind,
+  isMinionEmpowered,
   isTowerInvulnerable,
   laneMap,
   shopZone,
@@ -668,7 +669,7 @@ export class MatchScene extends Phaser.Scene {
         this.minions.set(id, entry);
       }
       entry.buffer.push(now, minion.x, minion.y);
-      entry.view.sync(minion, state.time);
+      entry.view.sync(minion, state.time, isMinionEmpowered(minion, state.players.values(), state.time));
     });
     for (const [id, entry] of this.minions) {
       if (!state.minions.has(id) && entry.removedAt === undefined) entry.removedAt = now;
@@ -771,7 +772,8 @@ export class MatchScene extends Phaser.Scene {
     const hero = this.room.state.players?.get(unitId);
     if (hero) return (HEROES[hero.heroType as HeroType]?.range ?? 0) <= MELEE_MAX_RANGE;
     if (this.monsters.has(unitId) || this.camps.has(unitId)) return true; // monstros acertam na hora, sem projétil
-    return this.minions.get(unitId)?.view.kind === "melee";
+    const kind = this.minions.get(unitId)?.view.kind;
+    return kind === "melee" || kind === "super";
   }
 
   private attackPose(unitId: string, toX: number, toY: number): void {

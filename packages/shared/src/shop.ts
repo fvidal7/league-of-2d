@@ -35,12 +35,28 @@ export function canUseShop(hero: ShopperLike): boolean {
 
 export type BuyBlock = "unknown" | "away" | "full" | "unique" | "gold";
 
+/**
+ * Espaço do item que a compra substitui: o de origem de uma melhoria (o primeiro, se tiver mais de
+ * um). -1 = a compra ocupa um espaço novo.
+ */
+export function upgradeSlot(items: Iterable<string>, itemId: ItemId): number {
+  const from = ITEMS[itemId].upgradeFrom;
+  return from ? [...items].indexOf(from) : -1;
+}
+
+/** Quanto a compra custa agora: o preço cheio, ou só a diferença se for melhoria de um item que já tem. */
+export function buyCost(items: Iterable<string>, itemId: ItemId): number {
+  const slot = upgradeSlot(items, itemId);
+  const from = ITEMS[itemId].upgradeFrom;
+  return slot >= 0 && from ? ITEMS[itemId].cost - ITEMS[from].cost : ITEMS[itemId].cost;
+}
+
 export function buyBlockedReason(hero: ShopperLike, itemId: string): BuyBlock | null {
   if (!isItemId(itemId)) return "unknown";
   if (!canUseShop(hero)) return "away";
-  if (hero.items.length >= SHOP.slots) return "full";
+  if (hero.items.length >= SHOP.slots && upgradeSlot(hero.items, itemId) < 0) return "full";
   if (ITEMS[itemId].unique && [...hero.items].includes(itemId)) return "unique";
-  if (hero.gold < ITEMS[itemId].cost) return "gold";
+  if (hero.gold < buyCost(hero.items, itemId)) return "gold";
   return null;
 }
 

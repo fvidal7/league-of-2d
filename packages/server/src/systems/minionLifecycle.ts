@@ -1,26 +1,36 @@
 // Ondas de minions: spawn periódico e morte.
 
-import { MINION, WAVE, getLane, laneMap, type MinionKind, type Team } from "@moba/shared";
+import { MINION, WAVE, getLane, laneMap, minionStats, type MinionKind, type Team } from "@moba/shared";
 import { Minion } from "@moba/shared/schema";
 import { nextId, type World } from "../world";
 import { rewardMinionKill } from "./rewards";
 
 export const LANE = getLane(laneMap);
 
-/** Ordem da onda: corpo a corpo na frente, à distância atrás. */
-function waveKinds(): MinionKind[] {
-  return [...Array<MinionKind>(WAVE.melee).fill("melee"), ...Array<MinionKind>(WAVE.ranged).fill("ranged")];
+/** O time já derrubou a torre interna (a segunda) do inimigo: as ondas dele trazem super minions. */
+export function hasSuperMinions(world: World, team: Team): boolean {
+  const enemyInner = world.state.towers.get(`inner_${team === "blue" ? "red" : "blue"}`);
+  return !!enemyInner?.dead;
+}
+
+/** Ordem da onda: super minion (se tiver) e corpo a corpo na frente, à distância atrás. */
+export function waveKinds(withSuper: boolean): MinionKind[] {
+  return [
+    ...Array<MinionKind>(withSuper ? WAVE.super : 0).fill("super"),
+    ...Array<MinionKind>(WAVE.melee).fill("melee"),
+    ...Array<MinionKind>(WAVE.ranged).fill("ranged"),
+  ];
 }
 
 /** Espalha a onda em leque em volta do centro da lane. */
-const OFFSETS = [0, -1, 1, -0.5, 0.5];
+const OFFSETS = [0, -1, 1, -0.5, 0.5, 0];
 
 export function spawnWave(world: World, team: Team): void {
   const { state } = world;
   const start = team === "blue" ? LANE.blue : LANE.red;
   const dir = team === "blue" ? 1 : -1;
-  waveKinds().forEach((kind, i) => {
-    const stats = MINION[kind];
+  waveKinds(hasSuperMinions(world, team)).forEach((kind, i) => {
+    const stats = minionStats(kind);
     const offset = (OFFSETS[i % OFFSETS.length] ?? 0) * MINION.laneSpread;
     const m = new Minion();
     m.id = nextId(world, "m");

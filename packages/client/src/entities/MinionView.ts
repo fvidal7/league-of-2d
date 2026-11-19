@@ -2,17 +2,22 @@ import Phaser from "phaser";
 import { isSlowed, isStunned, minionRadius } from "@moba/shared";
 import type { Minion } from "@moba/shared/schema";
 import { minionTexture } from "../gfx/assets";
-import { teamColor } from "../theme";
+import { NEUTRAL_COLOR, teamColor } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
 import { StatusFx } from "./StatusFx";
 
 const BAR_W = 22;
 const BAR_H = 3;
-/** Minions um pouco menores que os heróis. */
+/** Minions um pouco menores que os heróis; o super minion, bem maior. */
 const MINION_SCALE = 1.5;
+const SUPER_SCALE = 2.3;
+const SUPER_BAR_W = 34;
 
-/** Visual do minion: gladiador (corpo a corpo) ou ninja (à distância) na cor do time. */
+/**
+ * Visual do minion: gladiador (corpo a corpo e super minion, maior) ou ninja (à distância) na cor
+ * do time. Perto de um herói aliado com a Bênção do Ciclope ganha uma aura roxa.
+ */
 export class MinionView implements Targetable {
   readonly container: Phaser.GameObjects.Container;
   private readonly character: CharacterSprite;
@@ -20,6 +25,8 @@ export class MinionView implements Targetable {
   private readonly status: StatusFx;
   private readonly color: number;
   private readonly barY: number;
+  private readonly barW: number;
+  private readonly aura: Phaser.GameObjects.Ellipse;
   readonly radius: number;
   private lastRatio = -1;
 
@@ -30,9 +37,11 @@ export class MinionView implements Targetable {
   ) {
     this.color = teamColor(minion.team);
     this.radius = minionRadius(kind);
+    const isSuper = kind === "super";
+    this.barW = isSuper ? SUPER_BAR_W : BAR_W;
     this.character = new CharacterSprite(scene, {
       texture: minionTexture(kind, minion.team),
-      scale: MINION_SCALE,
+      scale: isSuper ? SUPER_SCALE : MINION_SCALE,
       feetY: this.radius - 1,
       ringColor: this.color,
       ringWidth: this.radius * 2,
@@ -40,8 +49,12 @@ export class MinionView implements Targetable {
     this.barY = this.character.top - 5;
     this.hpBar = scene.add.graphics();
     this.status = new StatusFx(scene, this.barY - 10, this.radius - 1, this.radius);
-    this.container = scene.add.container(minion.x, minion.y, [...this.status.objects.slice(0, 1), ...this.character.objects, ...this.status.objects.slice(1), this.hpBar]);
-    this.sync(minion, 0);
+    this.aura = scene.add
+      .ellipse(0, this.radius - 2, this.radius * 2 + 14, this.radius + 8, NEUTRAL_COLOR, 0.3)
+      .setStrokeStyle(2, NEUTRAL_COLOR, 0.85)
+      .setVisible(false);
+    this.container = scene.add.container(minion.x, minion.y, [this.aura, ...this.status.objects.slice(0, 1), ...this.character.objects, ...this.status.objects.slice(1), this.hpBar]);
+    this.sync(minion, 0, false);
   }
 
   get x(): number {
@@ -66,17 +79,18 @@ export class MinionView implements Targetable {
     this.character.attack(this.x, this.y, toX, toY);
   }
 
-  /** HP e efeitos. `time` é MatchState.time. */
-  sync(minion: Minion, time: number): void {
+  /** HP e efeitos. `time` é MatchState.time; `empowered` = perto de um aliado com a Bênção do Ciclope. */
+  sync(minion: Minion, time: number, empowered: boolean): void {
+    if (this.aura.visible !== empowered) this.aura.setVisible(empowered);
     this.status.update({ stunned: isStunned(minion, time), slowed: isSlowed(minion, time), shielded: false });
     const ratio = minion.maxHp > 0 ? Phaser.Math.Clamp(minion.hp / minion.maxHp, 0, 1) : 0;
     if (ratio === this.lastRatio) return;
     this.lastRatio = ratio;
-    const x = -BAR_W / 2;
+    const x = -this.barW / 2;
     const y = this.barY;
     this.hpBar.clear();
-    this.hpBar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, BAR_W + 2, BAR_H + 2);
-    this.hpBar.fillStyle(this.color).fillRect(x, y, BAR_W * ratio, BAR_H);
+    this.hpBar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, this.barW + 2, BAR_H + 2);
+    this.hpBar.fillStyle(this.color).fillRect(x, y, this.barW * ratio, BAR_H);
   }
 
   flash(): void {

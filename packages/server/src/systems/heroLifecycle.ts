@@ -30,8 +30,11 @@ export function createHero(id: string, name: string, team: Team, heroType: HeroT
   return hero;
 }
 
-export function respawnSeconds(level: number): number {
-  return RESPAWN.baseSeconds + RESPAWN.perLevelSeconds * level;
+/** Tempo para renascer: cresce com o nível e, depois de RESPAWN.lateStartMinutes, com o relógio. */
+export function respawnSeconds(level: number, matchTimeMs = 0): number {
+  const lateMinutes = Math.max(0, matchTimeMs / 60_000 - RESPAWN.lateStartMinutes);
+  const seconds = RESPAWN.baseSeconds + RESPAWN.perLevelSeconds * level + RESPAWN.perLateMinuteSeconds * lateMinutes;
+  return Math.min(RESPAWN.maxSeconds, seconds);
 }
 
 /** Herói morreu: conta o abate, agenda o respawn e cancela o que ele estava fazendo. */
@@ -41,7 +44,7 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.hp = 0;
   hero.targetId = "";
   hero.deaths += 1;
-  hero.respawnAt = state.time + respawnSeconds(hero.level) * 1000;
+  hero.respawnAt = state.time + respawnSeconds(hero.level, state.time) * 1000;
   hero.stunUntil = 0;
   hero.slowUntil = 0;
   hero.shieldHp = 0;

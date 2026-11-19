@@ -8,9 +8,13 @@ export function heroStats(hero: Hero) {
   return baseStats(hero.heroType);
 }
 
-/** Multiplicador de dano do momento (Bênção do Ciclope), para auto-ataque e habilidades. */
-export function damageMultiplier(hero: Hero, time: number): number {
-  return time < hero.epicBuffUntil ? 1 + MONSTER.buffDamage : 1;
+/**
+ * Multiplicador de dano do momento (Bênção do Ciclope), para auto-ataque e habilidades. Contra
+ * torre e nexus (`vsStructure`) a Bênção vale mais, para ajudar a empurrar.
+ */
+export function damageMultiplier(hero: Hero, time: number, vsStructure = false): number {
+  if (time >= hero.epicBuffUntil) return 1;
+  return 1 + (vsStructure ? MONSTER.buffStructureDamage : MONSTER.buffDamage);
 }
 
 /** Aplica HP/mana máximos do tipo, nível e itens, opcionalmente enchendo os dois. */

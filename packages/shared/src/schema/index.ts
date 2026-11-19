@@ -49,7 +49,7 @@ export type Hero = SchemaType<typeof Hero>;
 
 export const Minion = Unit.extend(
   {
-    kind: t.string().default("melee"), // "melee" | "ranged"
+    kind: t.string().default("melee"), // "melee" | "ranged" | "super"
     lane: t.string().default("mid"),
     targetId: t.string().default(""),
     stunUntil: t.number().default(0),

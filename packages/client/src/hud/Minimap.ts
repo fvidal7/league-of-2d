@@ -132,7 +132,8 @@ export class Minimap {
     state.minions.forEach((m) => {
       if (m.dead) return;
       const p = at(m);
-      g.fillStyle(color(m.team), 0.9).fillRect(p.x - 1, p.y - 1, 2, 2);
+      const size = m.kind === "super" ? 4 : 2;
+      g.fillStyle(color(m.team), 0.9).fillRect(p.x - size / 2, p.y - size / 2, size, size);
     });
 
     let timer = "";

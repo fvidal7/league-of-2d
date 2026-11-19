@@ -5,7 +5,17 @@
 // entre no raio. E um herói só é perseguido por uma distância curta; depois o minion desiste
 // dele por um tempo e volta para a lane.
 
-import { CALL_FOR_HELP_MS, MINION, PROJECTILE_SPEED, distance, findPath, isStunned } from "@moba/shared";
+import {
+  CALL_FOR_HELP_MS,
+  MINION,
+  MONSTER,
+  PROJECTILE_SPEED,
+  distance,
+  findPath,
+  isMinionEmpowered,
+  isStunned,
+  minionStats,
+} from "@moba/shared";
 import type { Hero, Minion, Unit } from "@moba/shared/schema";
 import { attackDistance, findUnit, type MinionRuntime, type World } from "../world";
 import { isValidTarget } from "./damage";
@@ -98,7 +108,7 @@ export function updateMinions(world: World): void {
   state.minions.forEach((minion) => {
     const rt = world.minions.get(minion.id);
     if (minion.dead || !rt || isStunned(minion, state.time)) return;
-    const stats = minion.kind === "ranged" ? MINION.ranged : MINION.melee;
+    const stats = minionStats(minion.kind);
 
     let target = chooseMinionTarget(world, minion);
     if (target && giveUpOnHero(world, minion, rt, target)) target = undefined;
@@ -112,7 +122,10 @@ export function updateMinions(world: World): void {
         world.paths.delete(minion.id);
         if (state.time >= rt.nextAttackAt) {
           rt.nextAttackAt = state.time + 1000 / stats.attacksPerSecond;
-          performAttack(world, minion, target, stats.damage, stats.range, PROJECTILE_SPEED.minion);
+          // Perto de um herói aliado com a Bênção do Ciclope, bate mais forte.
+          const empowered = isMinionEmpowered(minion, state.players.values(), state.time);
+          const damage = stats.damage * (empowered ? 1 + MONSTER.buffMinionDamage : 1);
+          performAttack(world, minion, target, damage, stats.range, PROJECTILE_SPEED.minion);
         }
         return;
       }

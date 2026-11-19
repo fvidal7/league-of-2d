@@ -32,9 +32,12 @@ export function levelUp(hero: Hero): void {
 export function rewardMinionKill(world: World, minion: Minion, sourceId: string): void {
   const { state } = world;
   const killer = state.players.get(sourceId);
-  if (killer && killer.team !== minion.team) giveGold(world, killer, GOLD.minionLastHit, minion);
+  const isSuper = minion.kind === "super";
+  if (killer && killer.team !== minion.team) {
+    giveGold(world, killer, isSuper ? GOLD.superMinionLastHit : GOLD.minionLastHit, minion);
+  }
 
-  const xp = minion.kind === "ranged" ? XP.minionRanged : XP.minionMelee;
+  const xp = isSuper ? XP.minionSuper : minion.kind === "ranged" ? XP.minionRanged : XP.minionMelee;
   const receivers: Hero[] = [];
   state.players.forEach((hero) => {
     if (!hero.dead && hero.team !== minion.team && distance(hero, minion) <= XP.shareRadius) receivers.push(hero);

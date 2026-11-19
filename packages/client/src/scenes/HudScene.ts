@@ -251,8 +251,16 @@ export class HudScene extends Phaser.Scene {
   private onTowerDown(e: ServerEvents["towerDown"]): void {
     const mine = this.room.state.players.get(this.room.sessionId)?.team === e.team;
     this.feed.push([[`${towerName(e.tier, e.team)} ${destroyedWord(e.tier)}`, e.team]]);
-    // O nexus encerra a partida: a tela de fim já diz tudo.
-    if (e.tier !== "nexus") this.showNotice(mine ? "Uma torre aliada caiu!" : "Torre inimiga destruída!", 1500);
+    // A torre interna libera os super minions do time que a derrubou. O nexus encerra a partida:
+    // a tela de fim já diz tudo.
+    if (e.tier === "inner") {
+      this.showNotice(
+        mine
+          ? "Uma torre aliada caiu!\nO inimigo agora tem super minions"
+          : "Torre inimiga destruída!\nSuas ondas agora trazem super minions",
+        2500,
+      );
+    } else if (e.tier !== "nexus") this.showNotice(mine ? "Uma torre aliada caiu!" : "Torre inimiga destruída!", 1500);
     sfx.play("towerDown");
   }
 
@@ -291,10 +299,12 @@ export class HudScene extends Phaser.Scene {
     ]);
     const mine = this.room.state.players.get(this.room.sessionId)?.team === e.team;
     const bonus = Math.round(MONSTER.buffDamage * 100);
+    const structure = Math.round(MONSTER.buffStructureDamage * 100);
     this.showNotice(
       mine
         ? `Seu time derrotou o ${MONSTER.name}!
-Bênção: +${bonus}% de dano por ${MONSTER.buffSeconds} s`
+Bênção: +${bonus}% de dano (+${structure}% em torres)
+e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
         : `O time inimigo derrotou o ${MONSTER.name}!`,
       2500,
     );

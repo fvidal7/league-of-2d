@@ -3,6 +3,7 @@ import {
   ITEMS,
   SHOP,
   buyBlockedReason,
+  buyCost,
   canUseShop,
   isItemId,
   itemBonusText,
@@ -16,6 +17,19 @@ import { sendCommand, type MatchRoom } from "../net/connection";
 import { $, mountHtml } from "../ui/dom";
 
 const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
+const BASIC_IDS = ITEM_IDS.filter((id) => !ITEMS[id].upgradeFrom);
+const UPGRADE_IDS = ITEM_IDS.filter((id) => ITEMS[id].upgradeFrom);
+
+function itemButton(id: ItemId): string {
+  const item = ITEMS[id];
+  const from = item.upgradeFrom ? `<span class="from">melhora ${ITEMS[item.upgradeFrom].name}</span>` : "";
+  return `<button class="shop-item" data-buy="${id}">
+    <span class="name">${item.name}${item.unique ? " <small>(único)</small>" : ""}</span>
+    <span class="cost">${item.cost}</span>
+    ${from}
+    <span class="bonus">${itemBonusText(id)}</span>
+  </button>`;
+}
 
 const BLOCK_TEXT: Record<BuyBlock, string> = {
   unknown: "Item desconhecido",
@@ -54,6 +68,8 @@ export class ShopPanel {
         </div>
         <p class="shop-where" data-where></p>
         <div class="shop-items" data-list></div>
+        <h3>Melhorias <small>(troca o item de origem pagando só a diferença)</small></h3>
+        <div class="shop-items" data-upgrades></div>
         <h3>Seus itens</h3>
         <div class="shop-slots" data-slots></div>
         <p class="hint">B ou Esc fecha · vender devolve ${Math.round(SHOP.sellRefund * 100)}% do preço</p>
@@ -64,15 +80,9 @@ export class ShopPanel {
     this.where = $(root, "[data-where]");
     this.list = $(root, "[data-list]");
     this.slots = $(root, "[data-slots]");
-    this.list.innerHTML = ITEM_IDS.map((id) => {
-      const item = ITEMS[id];
-      return `<button class="shop-item" data-buy="${id}">
-        <span class="name">${item.name}${item.unique ? " <small>(único)</small>" : ""}</span>
-        <span class="cost">${item.cost}</span>
-        <span class="bonus">${itemBonusText(id)}</span>
-      </button>`;
-    }).join("");
-    for (const button of this.list.querySelectorAll<HTMLButtonElement>("[data-buy]")) {
+    this.list.innerHTML = BASIC_IDS.map(itemButton).join("");
+    $(root, "[data-upgrades]").innerHTML = UPGRADE_IDS.map(itemButton).join("");
+    for (const button of this.panel.querySelectorAll<HTMLButtonElement>("[data-buy]")) {
       this.itemButtons.set(button.dataset.buy as ItemId, button);
     }
 
@@ -122,7 +132,14 @@ export class ShopPanel {
       const block = buyBlockedReason(me, id);
       button.classList.toggle("blocked", !!block);
       button.title = block ? BLOCK_TEXT[block] : "Comprar";
-      button.querySelector(".cost")?.classList.toggle("short", block === "gold");
+      // Melhoria de um item que já tem: mostra só a diferença a pagar.
+      const cost = buyCost(items, id);
+      const costEl = button.querySelector(".cost");
+      if (costEl) {
+        costEl.textContent = String(cost);
+        costEl.classList.toggle("short", block === "gold");
+        costEl.classList.toggle("discount", cost < ITEMS[id].cost);
+      }
     }
 
     if (!slotsChanged) return;

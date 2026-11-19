@@ -1,6 +1,6 @@
 // Dano e alvos válidos, para qualquer unidade (herói, minion, torre).
 
-import { isTowerInvulnerable } from "@moba/shared";
+import { MONSTER, isMinionEmpowered, isTowerInvulnerable } from "@moba/shared";
 import type { Hero, MatchState, Unit } from "@moba/shared/schema";
 import { isHero, isMinion, isMonster, isTower, type World } from "../world";
 import { killHero } from "./heroLifecycle";
@@ -30,7 +30,12 @@ export function isValidTarget(state: MatchState, attacker: Unit, target: Unit | 
 export function applyDamage(world: World, target: Unit, amount: number, sourceId: string): void {
   const { state } = world;
   if (target.dead || amount <= 0 || state.phase !== "playing" || isInvulnerable(state, target)) return;
-  const total = Math.round(amount);
+  // Minion perto de um herói aliado com a Bênção do Ciclope leva menos dano.
+  const reduced =
+    isMinion(state, target) && isMinionEmpowered(target, state.players.values(), state.time)
+      ? amount * (1 - MONSTER.buffMinionDamageTaken)
+      : amount;
+  const total = Math.round(reduced);
   // O escudo absorve primeiro; o número mostrado é o golpe inteiro.
   const toHp = isHero(state, target) ? absorbWithShield(world, target, total) : total;
   const dealt = Math.min(target.hp, toHp);

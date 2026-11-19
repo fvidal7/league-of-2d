@@ -277,7 +277,7 @@
       }
       /* Loja (tecla B durante a partida). */
       .panel.shop {
-        width: min(620px, calc(100vw - 32px));
+        width: min(700px, calc(100vw - 32px));
         padding: 14px 18px;
       }
       .panel.shop[hidden] {
@@ -310,8 +310,13 @@
       }
       .shop-items {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
         gap: 8px;
+      }
+      .panel.shop h3 small {
+        color: var(--muted);
+        font-weight: normal;
+        font-size: 12px;
       }
       .shop-item {
         display: grid !important;
@@ -324,8 +329,16 @@
       .shop-item .cost {
         color: var(--gold);
       }
+      .shop-item .cost.discount {
+        color: var(--ok);
+      }
       .shop-item .cost.short {
         color: var(--red);
+      }
+      .shop-item .from {
+        grid-column: 1 / -1;
+        color: var(--gold);
+        font-size: 11px;
       }
       .shop-item .bonus {
         grid-column: 1 / -1;

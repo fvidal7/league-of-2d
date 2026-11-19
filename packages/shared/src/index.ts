@@ -10,3 +10,4 @@ export * from "./units";
 export * from "./skills";
 export * from "./heroStats";
 export * from "./shop";
+export * from "./epic";

@@ -1,15 +1,20 @@
 // Loja: comprar e vender itens. Só na própria base ou morto (regras em shared/shop.ts).
 
-import { ITEMS, buyBlockedReason, canUseShop, isItemId, sellValue } from "@moba/shared";
+import { buyBlockedReason, buyCost, canUseShop, isItemId, sellValue, upgradeSlot } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import type { World } from "../world";
 import { refreshHeroStats } from "./heroStats";
 
-/** Compra o item se puder. Devolve false (e nada muda) se não puder. */
+/**
+ * Compra o item se puder. Melhoria de um item que o herói tem toma o lugar dele, pagando só a
+ * diferença. Devolve false (e nada muda) se não puder.
+ */
 export function buyItem(world: World, hero: Hero, itemId: string): boolean {
   if (world.state.phase !== "playing" || buyBlockedReason(hero, itemId) || !isItemId(itemId)) return false;
-  hero.gold -= ITEMS[itemId].cost;
-  hero.items.push(itemId);
+  hero.gold -= buyCost(hero.items, itemId);
+  const slot = upgradeSlot(hero.items, itemId);
+  if (slot >= 0) hero.items[slot] = itemId;
+  else hero.items.push(itemId);
   refreshHeroStats(hero);
   return true;
 }

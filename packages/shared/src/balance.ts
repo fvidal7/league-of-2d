@@ -30,6 +30,8 @@ export const CALL_FOR_HELP_MS = 2000;
 export const MINION = {
   melee: { hp: 300, damage: 15, range: 40, attacksPerSecond: 1.0, speed: 90 },
   ranged: { hp: 200, damage: 20, range: 160, attacksPerSecond: 0.8, speed: 90 },
+  /** Super minion: vem na frente da onda do time que derrubou a torre interna inimiga. */
+  super: { hp: 900, damage: 45, range: 45, attacksPerSecond: 0.9, speed: 90 },
   aggroRadius: 200,
   /** Distância do alvo a partir da qual o minion desiste e volta para a lane. */
   leashRadius: 280,
@@ -49,6 +51,8 @@ export const WAVE = {
   intervalSeconds: 30,
   melee: 3,
   ranged: 2,
+  /** Super minions por onda, para o time que já derrubou a torre interna (a segunda) do inimigo. */
+  super: 1,
   /** Distância entre minions da mesma onda na hora do spawn. */
   spacing: 28,
 } as const;
@@ -58,6 +62,7 @@ export const SEPARATION_STRENGTH = 0.5;
 
 export const GOLD = {
   minionLastHit: 20,
+  superMinionLastHit: 50,
   heroKill: 300,
   towerPerTeamMember: 150,
   /** Ouro que cada herói vivo ou morto ganha por segundo de partida. */
@@ -71,6 +76,7 @@ export const XP = {
   maxLevel: 8,
   minionMelee: 30,
   minionRanged: 25,
+  minionSuper: 60,
   shareRadius: 600,
   heroKillBase: 60,
   heroKillPerVictimLevel: 20,
@@ -129,6 +135,11 @@ export interface ItemDef {
   bonus: ItemBonus;
   /** Só um por herói. */
   unique?: boolean;
+  /**
+   * Melhoria: quem tem este item pode trocá-lo por esta, pagando só a diferença, no mesmo espaço
+   * (não precisa de espaço livre).
+   */
+  upgradeFrom?: ItemId;
 }
 
 export type ItemId =
@@ -139,7 +150,13 @@ export type ItemId =
   | "cristal"
   | "amuleto"
   | "lamina"
-  | "armadura";
+  | "armadura"
+  | "montante"
+  | "couraca"
+  | "manoplas"
+  | "orbe"
+  | "sabre"
+  | "egide";
 
 /** Itens da loja, na ordem em que aparecem. */
 export const ITEMS: Record<ItemId, ItemDef> = {
@@ -151,6 +168,13 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   amuleto: { name: "Amuleto do sábio", cost: 500, bonus: { cooldown: 0.15 }, unique: true },
   lamina: { name: "Lâmina longa", cost: 900, bonus: { damage: 25, attackSpeed: 0.1 } },
   armadura: { name: "Armadura pesada", cost: 950, bonus: { hp: 300, hpRegen: 4 } },
+  // Melhorias (fim de jogo): o preço é o total; com o item de origem, paga a diferença.
+  montante: { name: "Montante", cost: 1500, bonus: { damage: 40 }, upgradeFrom: "espada" },
+  couraca: { name: "Couraça encantada", cost: 1500, bonus: { hp: 450, hpRegen: 3 }, upgradeFrom: "cota" },
+  manoplas: { name: "Manoplas do vento", cost: 1500, bonus: { attackSpeed: 0.45 }, upgradeFrom: "luvas" },
+  orbe: { name: "Orbe arcano", cost: 1500, bonus: { mana: 350, manaRegen: 5, cooldown: 0.1 }, upgradeFrom: "cristal" },
+  sabre: { name: "Sabre real", cost: 2200, bonus: { damage: 50, attackSpeed: 0.25 }, upgradeFrom: "lamina" },
+  egide: { name: "Égide do titã", cost: 2300, bonus: { hp: 700, hpRegen: 8 }, upgradeFrom: "armadura" },
 };
 
 /** Velocidade dos projéteis de auto-ataque (px/s). */
@@ -231,9 +255,17 @@ export const BOT = {
   campAllyRadius: 400,
 } as const;
 
+/**
+ * Respawn: `baseSeconds + perLevelSeconds × nível` e, a partir do minuto `lateStartMinutes` da
+ * partida, mais `perLateMinuteSeconds` por minuto, até `maxSeconds` no total. Morrer no fim do jogo
+ * custa caro e abre espaço para derrubar torre.
+ */
 export const RESPAWN = {
   baseSeconds: 5,
   perLevelSeconds: 2,
+  lateStartMinutes: 8,
+  perLateMinuteSeconds: 1.5,
+  maxSeconds: 60,
 } as const;
 
 /**
@@ -279,6 +311,15 @@ export const MONSTER = {
   /** Bênção do Ciclope, para os heróis vivos desse time: +dano no auto-ataque e nas habilidades. */
   buffSeconds: 90,
   buffDamage: 0.2,
+  /** Com a Bênção, o auto-ataque em torres e no nexus ganha isto (no lugar de `buffDamage`). */
+  buffStructureDamage: 0.6,
+  /**
+   * Minions aliados a até `buffMinionRadius` de um herói vivo com a Bênção causam +`buffMinionDamage`
+   * de dano e levam `buffMinionDamageTaken` a menos.
+   */
+  buffMinionRadius: 400,
+  buffMinionDamage: 0.5,
+  buffMinionDamageTaken: 0.4,
 } as const;
 
 /** Monstros dos acampamentos da jungle (o kind é o mesmo que aparece no mapa). */

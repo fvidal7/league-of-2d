@@ -105,7 +105,7 @@ Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, g
                    kills, deaths, qReadyAt, respawnAt, targetId,
                    wReadyAt, rReadyAt, items (ArraySchema<string>), stunUntil, slowUntil,
                    shieldHp, shieldUntil, hidden, epicBuffUntil, speedUntil
-Minion extends Unit: kind ("melee" | "ranged"), lane, targetId, stunUntil, slowUntil
+Minion extends Unit: kind ("melee" | "ranged" | "super"), lane, targetId, stunUntil, slowUntil
 Tower extends Unit: tier ("outer" | "inner" | "nexus")
 Monster extends Unit: kind ("ciclope" | "cogumelo" | "fera" | "urso"), targetId, respawnAt   // team = "neutral"
 Rune: id, kind ("velocidade" | "cura" | "escudo" | "" = nenhuma agora), x, y, respawnAt
@@ -150,7 +150,7 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 - Nasce aos **3:00** (`firstSpawnSeconds`) e volta **3 min** depois de morrer. Morto, mostra no covil o tempo até voltar.
 - Só briga com heróis que o feriram nos últimos 6 s e estão a até 320 px dele; sem ninguém assim, recupera o HP rápido, mas aos poucos (20% do máximo por segundo, `MONSTER.recoverHpFractionPerSecond`), e quem voltar a bater briga com o HP que ele tiver (não dá para puxar nem bater de fora do covil). 2500 HP, 45 de dano a 0,8/s com alcance de 210 px da borda dele (mais que qualquer herói) e, a cada 7 s de briga, um **golpe no chão**: aviso no chão e, 1 s depois, 110 de dano num raio de 150.
 - Auto-ataque e habilidades acertam ele; morrer para ele não dá ponto ao outro time.
-- **Último golpe:** 150 de ouro e 150 de XP para cada herói do time (vivo ou morto) e a **Bênção do Ciclope** para os vivos: +20% de dano (auto-ataque e habilidades) por 90 s (`Hero.epicBuffUntil`, aura roxa no chão; morrer tira). Evento `monster` (`spawn`/`slain`) vira aviso e linha no feed.
+- **Último golpe:** 150 de ouro e 150 de XP para cada herói do time (vivo ou morto) e a **Bênção do Ciclope** para os vivos por 90 s (`Hero.epicBuffUntil`, aura roxa no chão; morrer tira): +20% de dano (auto-ataque e habilidades), +60% no auto-ataque em torres e no nexus, e os minions aliados a até 400 px de um herói com a Bênção causam +50% de dano e levam 40% menos (aura roxa neles; `isMinionEmpowered` em `shared/src/epic.ts`, usado pelo servidor e pelo cliente). Evento `monster` (`spawn`/`slain`) vira aviso e linha no feed.
 - Os bots ajudam um aliado (humano ou bot) que já está brigando com o Ciclope e começam junto com um aliado próximo quando os dois estão no nível 5+ com 70%+ de HP; nunca sozinhos, nem com herói inimigo à vista a até 700 px do covil (`BOT.epic*`).
 
 ### Movimento e colisão
@@ -171,10 +171,11 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 | Minion ranged | 200 | 20 | 160 | 0.8/s | 90 px/s |
 
 - Ondas de minions: a cada **30 s**, 3 melee + 2 ranged por time.
-- Ouro: 20 por last hit em minion, 300 por kill de herói, 150 por torre (para o time inteiro) e 1 por segundo para todos (vivos ou mortos). Gasto na loja.
-- XP: minion melee 30, ranged 25, dividido entre os heróis aliados num raio de 600 px de onde ele morreu. Kill de herói: 60 + 20 × nível da vítima para quem matou.
+- **Super minion:** depois que um time derruba a torre interna (a segunda) do inimigo, toda onda dele traz na frente 1 super minion (900 HP, 45 de dano corpo a corpo, `MINION.super`; desenhado como o melee, bem maior). Aviso para os dois times quando a torre cai.
+- Ouro: 20 por last hit em minion (50 no super minion), 300 por kill de herói, 150 por torre (para o time inteiro) e 1 por segundo para todos (vivos ou mortos). Gasto na loja.
+- XP: minion melee 30, ranged 25, super 60, dividido entre os heróis aliados num raio de 600 px de onde ele morreu. Kill de herói: 60 + 20 × nível da vítima para quem matou.
 - Nível: do 1 para o 2 custa 100 de XP e cada nível seguinte pede 60 a mais (100, 160, 220...; `xpToNextLevel`). Nível máximo 8. Cada nível dá +8% de HP, mana e dano (auto-ataque e habilidades).
-- Respawn de herói: `5 s + 2 s × nível`.
+- Respawn de herói: `5 s + 2 s × nível` e, a partir dos **8 min** de partida, mais 1,5 s por minuto, até 60 s (`RESPAWN`, `respawnSeconds` em `server/src/systems/heroLifecycle.ts`). No fim do jogo uma morte abre espaço para derrubar torre.
 - O nexus também atira, com as mesmas regras de alvo das torres (números em `NEXUS`; `towerStats(tier)` em `shared/src/towers.ts` escolhe os da estrutura). Os bots evitam o alcance dele como o de uma torre.
 - Torre prioriza, nesta ordem:
   1. herói inimigo que atacou um herói aliado dentro do alcance da torre;
@@ -209,6 +210,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - Só dá para comprar e vender dentro da própria base (o retângulo atrás do muro, contornado em dourado no mapa) ou morto. Tecla **B** (ou botão "Loja" no toque).
 - 4 espaços por herói. Vender devolve 50% do preço. Itens marcados como únicos só uma vez por herói.
 - Itens (em `ITEMS` no `balance.ts`): Espada curta 350 (+12 dano), Cota de malha 400 (+150 HP), Botas 300 (+25 velocidade, único), Luvas ágeis 450 (+20% vel. de ataque), Cristal de mana 400 (+150 mana, +2 mana/s), Amuleto do sábio 500 (-15% recarga, único), Lâmina longa 900 (+25 dano, +10% vel. de ataque), Armadura pesada 950 (+300 HP, +4 HP/s).
+- **Melhorias** (para gastar o ouro do fim do jogo; `upgradeFrom` no item): quem tem o item de origem troca por ela no mesmo espaço pagando só a diferença (não precisa de espaço livre); sem ele, paga o preço cheio num espaço livre. Montante 1500 (de Espada curta: +40 dano), Couraça encantada 1500 (de Cota: +450 HP, +3 HP/s), Manoplas do vento 1500 (de Luvas: +45% vel. de ataque), Orbe arcano 1500 (de Cristal: +350 mana, +5 mana/s, -10% recarga), Sabre real 2200 (de Lâmina longa: +50 dano, +25% vel. de ataque), Égide do titã 2300 (de Armadura pesada: +700 HP, +8 HP/s). A loja mostra o preço a pagar (em verde quando é só a diferença). Os bots, com a lista de compra completa e os espaços cheios, melhoram os itens na ordem dos espaços.
 - Redução de recarga somada limitada a 40%. HP/mana ganhos ao comprar entram também no atual.
 - Atributos com nível e itens ficam em `shared/src/heroStats.ts` (servidor simula, cliente mostra); regras de compra em `shared/src/shop.ts`.
 

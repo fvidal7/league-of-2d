@@ -21,6 +21,8 @@ import {
   BOT,
   CAMP_MONSTERS,
   HERO_RADIUS,
+  ITEMS,
+  SHOP,
   SKILLS,
   towerStats,
   distance,
@@ -501,12 +503,25 @@ function tryFireballFarm(world: World, hero: Hero, minions: Minion[]): boolean {
   return false;
 }
 
-/** Na base ou morto: compra o próximo item da lista que der para pagar. */
+/** Melhorias de cada item (a do item de origem). */
+const UPGRADE_OF = new Map<string, ItemId>(
+  (Object.keys(ITEMS) as ItemId[]).flatMap((id) => {
+    const from = ITEMS[id].upgradeFrom;
+    return from ? [[from, id] as const] : [];
+  }),
+);
+
+/**
+ * Na base ou morto: compra o próximo item da lista que der para pagar. Com a lista completa, repete
+ * o último enquanto houver espaço e, com os espaços cheios, melhora os itens na ordem dos espaços.
+ */
 function shop(world: World, hero: Hero): void {
   if (!canUseShop(hero)) return;
   const build = BUILD[hero.heroType as HeroType] ?? BUILD.cavaleiro;
   const owned = [...hero.items];
-  // Próximo da lista que ainda não tem; com a lista completa, repete o último.
-  const next = build.find((id) => !owned.includes(id)) ?? build[build.length - 1]!;
-  if (!buyBlockedReason(hero, next)) buyItem(world, hero, next);
+  const missing = build.find((id) => !owned.includes(id));
+  let next: ItemId | undefined = missing;
+  if (!next && owned.length < SHOP.slots) next = build[build.length - 1];
+  if (!next) next = owned.map((id) => UPGRADE_OF.get(id)).find((id) => id !== undefined);
+  if (next && !buyBlockedReason(hero, next)) buyItem(world, hero, next);
 }

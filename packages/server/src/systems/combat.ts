@@ -10,7 +10,7 @@ import {
   isStunned,
 } from "@moba/shared";
 import type { Hero, Unit } from "@moba/shared/schema";
-import { attackDistance, findUnit, heroRuntime, type World } from "../world";
+import { attackDistance, findUnit, heroRuntime, isTower, type World } from "../world";
 import { applyDamage, isValidTarget } from "./damage";
 import { revealHero } from "./vision";
 import { damageMultiplier, heroDamage, heroStats } from "./heroStats";
@@ -64,7 +64,7 @@ export function updateHeroCombat(world: World): void {
         const haste = state.time < rt.hasteUntil ? SKILLS.passoAttackSpeed : 0;
         rt.nextAttackAt = state.time + 1000 / heroAttacksPerSecond(hero, haste);
         revealHero(world, hero.id);
-        performAttack(world, hero, target, heroDamage(hero) * damageMultiplier(hero, state.time) + takeEmpowered(world, hero), stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero));
+        performAttack(world, hero, target, heroDamage(hero) * damageMultiplier(hero, state.time, isTower(state, target)) + takeEmpowered(world, hero), stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero));
       }
       return;
     }
