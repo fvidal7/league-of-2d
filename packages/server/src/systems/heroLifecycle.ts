@@ -47,6 +47,8 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.respawnAt = state.time + respawnSeconds(hero.level, state.time) * 1000;
   hero.stunUntil = 0;
   hero.slowUntil = 0;
+  hero.rootUntil = 0;
+  hero.lifestealUntil = 0;
   hero.shieldHp = 0;
   hero.epicBuffUntil = 0;
   hero.speedUntil = 0;

@@ -11,9 +11,10 @@ export interface CasterLike {
   wReadyAt: number;
   rReadyAt: number;
   stunUntil: number;
+  rootUntil: number;
 }
 
-export type CastBlock = "dead" | "locked" | "stunned" | "cooldown" | "mana";
+export type CastBlock = "dead" | "locked" | "stunned" | "rooted" | "cooldown" | "mana";
 
 export function isSkillSlot(v: unknown): v is SkillSlot {
   return v === "Q" || v === "W" || v === "R";
@@ -32,11 +33,24 @@ export function isSlowed(unit: { slowUntil: number }, time: number): boolean {
   return time < unit.slowUntil;
 }
 
+/** Preso (Raízes do Xamã): não anda nem usa deslocamento, mas ataca e usa as outras habilidades. */
+export function isRooted(unit: { rootUntil: number }, time: number): boolean {
+  return time < unit.rootUntil;
+}
+
+/** Habilidades que movem o próprio herói (avanço, salto, teleporte): não saem com ele preso. */
+const MOBILITY_SKILLS: ReadonlySet<string> = new Set(["cavaleiro:Q", "arqueiro:W", "ninja:W", "ninja:R", "samurai:R"]);
+
+export function isMobilitySkill(heroType: string, slot: SkillSlot): boolean {
+  return MOBILITY_SKILLS.has(`${heroType}:${slot}`);
+}
+
 /** Motivo de não poder usar a habilidade agora, ou null se pode. `time` é MatchState.time. */
 export function skillBlockedReason(hero: CasterLike, slot: SkillSlot, time: number): CastBlock | null {
   if (hero.dead) return "dead";
   if (hero.level < SKILL_UNLOCK_LEVEL[slot]) return "locked";
   if (isStunned(hero, time)) return "stunned";
+  if (isRooted(hero, time) && isMobilitySkill(hero.heroType, slot)) return "rooted";
   if (time < skillReadyAt(hero, slot)) return "cooldown";
   if (hero.mana < baseStats(hero.heroType).skills[slot].manaCost) return "mana";
   return null;
@@ -49,6 +63,8 @@ export const SKILL_NAME: Record<HeroType, Record<SkillSlot, string>> = {
   arqueiro: { Q: "Flecha perfurante", W: "Passo ágil", R: "Flecha do caçador" },
   monge: { Q: "Palma curativa", W: "Bênção", R: "Santuário" },
   ninja: { Q: "Shuriken", W: "Bomba de fumaça", R: "Marca da morte" },
+  samurai: { Q: "Corte em arco", W: "Sede de batalha", R: "Mil cortes" },
+  xama: { Q: "Raio em cadeia", W: "Raízes", R: "Tempestade" },
 };
 
 /** "self": usa na hora, sem mira; "point"/"direction": mira no cursor (ou no próximo toque). */
@@ -60,6 +76,8 @@ export const SKILL_TARGETING: Record<HeroType, Record<SkillSlot, SkillTargeting>
   arqueiro: { Q: "direction", W: "direction", R: "direction" },
   monge: { Q: "point", W: "self", R: "point" },
   ninja: { Q: "direction", W: "point", R: "point" },
+  samurai: { Q: "direction", W: "self", R: "direction" },
+  xama: { Q: "point", W: "point", R: "point" },
 };
 
 /** Até onde a habilidade chega (círculo da mira por toque). Habilidades em volta de si: o raio. */
@@ -69,6 +87,8 @@ export const SKILL_RANGE: Record<HeroType, Record<SkillSlot, number>> = {
   arqueiro: { Q: SKILLS.arrowLength, W: SKILLS.passoDistance, R: SKILLS.cacadorLength },
   monge: { Q: SKILLS.palmaCastRange, W: SKILLS.bencaoRadius, R: SKILLS.santuarioCastRange },
   ninja: { Q: SKILLS.shurikenLength, W: SKILLS.fumacaDistance, R: SKILLS.marcaCastRange },
+  samurai: { Q: SKILLS.corteRange, W: 0, R: SKILLS.milCortesDistance },
+  xama: { Q: SKILLS.raioCastRange, W: SKILLS.raizesCastRange, R: SKILLS.tempestadeCastRange },
 };
 
 export function skillTargeting(heroType: string, slot: SkillSlot): SkillTargeting {

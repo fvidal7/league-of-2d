@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { isSlowed, isStunned, minionRadius } from "@moba/shared";
+import { isRooted, isSlowed, isStunned, minionRadius } from "@moba/shared";
 import type { Minion } from "@moba/shared/schema";
 import { minionTexture } from "../gfx/assets";
 import { NEUTRAL_COLOR, teamColor } from "../theme";
@@ -53,7 +53,7 @@ export class MinionView implements Targetable {
       .ellipse(0, this.radius - 2, this.radius * 2 + 14, this.radius + 8, NEUTRAL_COLOR, 0.3)
       .setStrokeStyle(2, NEUTRAL_COLOR, 0.85)
       .setVisible(false);
-    this.container = scene.add.container(minion.x, minion.y, [this.aura, ...this.status.objects.slice(0, 1), ...this.character.objects, ...this.status.objects.slice(1), this.hpBar]);
+    this.container = scene.add.container(minion.x, minion.y, [this.aura, ...this.status.ground, ...this.character.objects, ...this.status.overlay, this.hpBar]);
     this.sync(minion, 0, false);
   }
 
@@ -82,7 +82,12 @@ export class MinionView implements Targetable {
   /** HP e efeitos. `time` é MatchState.time; `empowered` = perto de um aliado com a Bênção do Ciclope. */
   sync(minion: Minion, time: number, empowered: boolean): void {
     if (this.aura.visible !== empowered) this.aura.setVisible(empowered);
-    this.status.update({ stunned: isStunned(minion, time), slowed: isSlowed(minion, time), shielded: false });
+    this.status.update({
+      stunned: isStunned(minion, time),
+      slowed: isSlowed(minion, time),
+      shielded: false,
+      rooted: isRooted(minion, time),
+    });
     const ratio = minion.maxHp > 0 ? Phaser.Math.Clamp(minion.hp / minion.maxHp, 0, 1) : 0;
     if (ratio === this.lastRatio) return;
     this.lastRatio = ratio;

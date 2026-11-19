@@ -42,6 +42,8 @@ export const Hero = Unit.extend(
     hidden: t.boolean().default(false), // num arbusto, invisível para o time inimigo (BUSH)
     epicBuffUntil: t.number().default(0), // Bênção do Ciclope (MONSTER.buffDamage) até este MatchState.time
     speedUntil: t.number().default(0), // runa de velocidade (RUNE.speedBonus) até este MatchState.time
+    rootUntil: t.number().default(0), // preso (Raízes do Xamã) até este MatchState.time
+    lifestealUntil: t.number().default(0), // Sede de batalha do Samurai até este MatchState.time
   },
   "Hero",
 );
@@ -54,6 +56,7 @@ export const Minion = Unit.extend(
     targetId: t.string().default(""),
     stunUntil: t.number().default(0),
     slowUntil: t.number().default(0),
+    rootUntil: t.number().default(0),
   },
   "Minion",
 );

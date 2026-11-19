@@ -72,13 +72,15 @@ export interface ProjectileRuntime {
   hitIds?: Set<string>;
 }
 
-/** Deslocamento rápido em andamento (Investida do Cavaleiro, Passo ágil do Arqueiro). */
+/** Deslocamento rápido em andamento (Investida do Cavaleiro, Passo ágil do Arqueiro, Mil cortes do Samurai). */
 export interface Dash {
   end: Vec2;
   speed: number;
   /** 0 = não fere ninguém no caminho. */
   damage: number;
   hitIds: Set<string>;
+  /** Ao chegar em `end`, volta até aqui (Mil cortes), ferindo de novo quem estiver no caminho. */
+  returnTo?: Vec2;
 }
 
 /** Monstro neutro: ritmo de ataque, golpe no chão e quem bateu nele. */
@@ -107,8 +109,12 @@ export interface DelayedBlast {
   damage: number;
 }
 
-/** Área que fica no chão e age em pulsos (Santuário do Monge). */
+/**
+ * Área que fica no chão e age em pulsos: Santuário do Monge (cura aliados e deixa inimigos lentos)
+ * ou Tempestade do Xamã (um raio que fere os inimigos dentro).
+ */
 export interface Zone {
+  kind: "santuario" | "tempestade";
   sourceId: string;
   team: string;
   x: number;
@@ -116,8 +122,11 @@ export interface Zone {
   radius: number;
   until: number; // MatchState.time
   nextPulseAt: number;
+  pulseMs: number;
   /** Cura em cada pulso nos heróis aliados dentro da área. */
   healPerPulse: number;
+  /** Dano em cada pulso nos inimigos dentro da área. */
+  damagePerPulse: number;
 }
 
 export interface AttackMove extends Vec2 {

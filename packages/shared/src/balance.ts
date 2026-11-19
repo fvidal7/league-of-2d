@@ -239,6 +239,10 @@ export const BOT = {
   healBelowHp: 0.6,
   /** Ninja usa a Marca da morte quando o alvo está abaixo desta fração de HP. */
   markBelowHp: 0.6,
+  /** Samurai usa os Mil cortes quando o alvo está abaixo desta fração de HP (ou ele mesmo está brigando bem). */
+  milCortesBelowHp: 0.6,
+  /** Xamã usa o Raio em cadeia nos minions só com pelo menos esta fração de mana. */
+  chainFarmMana: 0.6,
   /** Vai buscar a runa a até esta distância, se nenhum herói inimigo estiver mais perto dela. */
   runeRadius: 900,
   /**
@@ -447,9 +451,9 @@ export const REGEN = {
   baseManaFractionPerSecond: 0.08,
 } as const;
 
-export type HeroType = "cavaleiro" | "maga" | "arqueiro" | "monge" | "ninja";
+export type HeroType = "cavaleiro" | "maga" | "arqueiro" | "monge" | "ninja" | "samurai" | "xama";
 
-export const HERO_TYPES: readonly HeroType[] = ["cavaleiro", "maga", "arqueiro", "monge", "ninja"];
+export const HERO_TYPES: readonly HeroType[] = ["cavaleiro", "maga", "arqueiro", "monge", "ninja", "samurai", "xama"];
 
 export function isHeroType(v: unknown): v is HeroType {
   return typeof v === "string" && (HERO_TYPES as readonly string[]).includes(v);
@@ -460,8 +464,9 @@ export interface SkillStats {
   manaCost: number;
   /**
    * Dano no nível 1. Algumas usam como outra coisa: Escudo e Bênção, quantidade absorvida;
-   * Palma curativa, cura; Santuário, cura por segundo; Bomba de fumaça, dano extra do próximo ataque.
-   * O Passo ágil não causa dano.
+   * Palma curativa, cura; Santuário, cura por segundo; Bomba de fumaça, dano extra do próximo ataque;
+   * Mil cortes, dano de cada passada; Tempestade, dano de cada raio. O Passo ágil e a Sede de batalha
+   * não causam dano.
    */
   damage: number;
 }
@@ -548,6 +553,34 @@ export const HEROES: Record<HeroType, HeroStats> = {
       R: { cooldownSeconds: 50, manaCost: 100, damage: 150 }, // Marca da morte: aparece atrás do herói alvo
     },
   },
+  samurai: {
+    displayName: "Samurai",
+    hp: 600,
+    mana: 220,
+    damage: 48,
+    attacksPerSecond: 1.0,
+    range: 55,
+    speed: 145,
+    skills: {
+      Q: { cooldownSeconds: 6, manaCost: 45, damage: 90 }, // Corte em arco: cone à frente
+      W: { cooldownSeconds: 14, manaCost: 50, damage: 0 }, // Sede de batalha: roubo de vida por alguns segundos
+      R: { cooldownSeconds: 40, manaCost: 100, damage: 140 }, // Mil cortes: vai e volta numa linha, fere nas duas passadas
+    },
+  },
+  xama: {
+    displayName: "Xamã do trovão",
+    hp: 470,
+    mana: 380,
+    damage: 34,
+    attacksPerSecond: 0.85,
+    range: 175,
+    speed: 135,
+    skills: {
+      Q: { cooldownSeconds: 7, manaCost: 70, damage: 100 }, // Raio em cadeia: salta para mais inimigos
+      W: { cooldownSeconds: 12, manaCost: 70, damage: 50 }, // Raízes: área que prende
+      R: { cooldownSeconds: 45, manaCost: 120, damage: 50 }, // Tempestade: área com um raio a cada pulso
+    },
+  },
 };
 
 export const SKILLS = {
@@ -621,4 +654,32 @@ export const SKILLS = {
   marcaMissingHpFraction: 0.25,
   /** Distância atrás do alvo onde o Ninja aparece. */
   marcaBehind: 36,
+
+  /** Samurai Q: cone à frente, na direção do cursor (alcance a partir do centro dele, abertura total em graus). */
+  corteRange: 130,
+  corteAngle: 110,
+  /** Samurai W: por este tempo, cura esta fração do dano que causar (auto-ataque e habilidades; estruturas não contam). */
+  sedeSeconds: 4,
+  sedeLifesteal: 0.3,
+  /** Samurai R: avança até esta distância (para em obstáculo) e volta ao ponto de partida, ferindo nas duas passadas. */
+  milCortesDistance: 300,
+  milCortesSpeed: 1100,
+
+  /** Xamã Q: inimigo mais perto do ponto mirado (até `raioSearchRadius` dele), a até `raioCastRange` do Xamã. */
+  raioCastRange: 500,
+  raioSearchRadius: 120,
+  /** Depois do primeiro, salta para até `raioJumps` inimigos, cada um a até `raioJumpRadius` do anterior. */
+  raioJumps: 2,
+  raioJumpRadius: 200,
+  /** Cada salto causa esta fração do dano do anterior. */
+  raioJumpFalloff: 0.75,
+  /** Xamã W: área no ponto que fere e prende (não anda nem usa deslocamento, mas ataca e usa habilidades). */
+  raizesCastRange: 450,
+  raizesRadius: 85,
+  raizesRootSeconds: 1.5,
+  /** Xamã R: área no ponto; a cada pulso cai um raio que fere todos os inimigos dentro. */
+  tempestadeCastRange: 600,
+  tempestadeRadius: 160,
+  tempestadeSeconds: 3,
+  tempestadePulseMs: 500,
 } as const;

@@ -11,6 +11,8 @@ Origem de cada arquivo (pasta do pacote → arquivo aqui):
 - `Actor/Character/Hunter` → `heroes/arqueiro*.png`
 - `Actor/Character/Monk` → `heroes/monge*.png`
 - `Actor/Character/NinjaDark` → `heroes/ninja*.png`
+- `Actor/Character/Samurai` → `heroes/samurai*.png`
+- `Actor/Character/Shaman` → `heroes/xama*.png`
 - `Actor/Character/GladiatorBlue`, `RedGladiator` → `minions/melee_*.png`
 - `Actor/Character/NinjaBlue`, `NinjaRed` → `minions/ranged_*.png`
 - `Actor/Boss/DemonCyclop/Idle.png` → `monsters/ciclope_idle.png`

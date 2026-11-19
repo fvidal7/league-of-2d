@@ -105,8 +105,8 @@ Unit (base): id, team, x, y, hp, maxHp, dead
 Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, gold,
                    kills, deaths, qReadyAt, respawnAt, targetId,
                    wReadyAt, rReadyAt, items (ArraySchema<string>), stunUntil, slowUntil,
-                   shieldHp, shieldUntil, hidden, epicBuffUntil, speedUntil
-Minion extends Unit: kind ("melee" | "ranged" | "super"), lane, targetId, stunUntil, slowUntil
+                   shieldHp, shieldUntil, hidden, epicBuffUntil, speedUntil, rootUntil, lifestealUntil
+Minion extends Unit: kind ("melee" | "ranged" | "super"), lane, targetId, stunUntil, slowUntil, rootUntil
 Tower extends Unit: tier ("outer" | "inner" | "nexus")
 Monster extends Unit: kind ("ciclope" | "cogumelo" | "fera" | "urso"), targetId, respawnAt   // team = "neutral"
 Rune: id, kind ("velocidade" | "cura" | "escudo" | "" = nenhuma agora), x, y, respawnAt
@@ -157,7 +157,7 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 ### Movimento e colisão
 - A* no grid de tiles, com suavização do caminho por linha de visão.
 - Unidades não entram no A*. Elas se separam com um empurrão suave no servidor para não se empilharem.
-- Habilidades de deslocamento (Investida, Passo ágil, Bomba de fumaça, Marca da morte) param ao encontrar um tile bloqueado.
+- Habilidades de deslocamento (Investida, Passo ágil, Bomba de fumaça, Marca da morte, Mil cortes) param ao encontrar um tile bloqueado.
 
 ### Condição de vitória
 Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inner → nexus); uma torre fica invulnerável enquanto a anterior estiver de pé.
@@ -183,7 +183,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
   2. minion inimigo mais próximo;
   3. herói inimigo mais próximo.
 
-### Heróis (5)
+### Heróis (7)
 
 | Herói | Função | HP | Mana | Dano | Vel. ataque | Alcance | Vel. |
 |---|---|---|---|---|---|---|---|
@@ -192,6 +192,8 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 | **Arqueiro** | ranged/dps | 480 | 300 | 40 | 1.0/s | 200 | 145 |
 | **Monge** | ranged/suporte | 520 | 350 | 30 | 0.9/s | 170 | 135 |
 | **Ninja sombrio** | melee/assassino | 500 | 250 | 50 | 1.1/s | 50 | 150 |
+| **Samurai** | melee/lutador | 600 | 220 | 48 | 1.0/s | 55 | 145 |
+| **Xamã do trovão** | ranged/controle | 470 | 380 | 34 | 0.85/s | 175 | 135 |
 
 Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate) a partir do nível 5 (`SKILL_UNLOCK_LEVEL`).
 
@@ -202,10 +204,12 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 | **Arqueiro** | *Flecha perfurante*: linha de 300 px, 90 em todos atingidos. CD 7 s, 60 mana | *Passo ágil*: salto de 130 px (sem dano) e +40% de vel. de ataque por 3 s. CD 10 s, 40 mana | *Flecha do caçador*: flecha de 1600 px que atravessa minions e para no primeiro herói: 250 de dano e atordoa 1 s. CD 45 s, 100 mana |
 | **Monge** | *Palma curativa*: área no ponto (alcance 450, raio 90) que cura 100 os heróis aliados (ele incluso) e causa 60% disso aos inimigos. CD 7 s, 60 mana | *Bênção*: escudo de 100 por 3 s nele e nos aliados a até 250 px. CD 14 s, 70 mana | *Santuário*: área no ponto (alcance 500, raio 170) por 4 s; a cada 0,5 s cura aliados (50 HP/s) e deixa inimigos lentos. CD 45 s, 120 mana |
 | **Ninja sombrio** | *Shuriken*: 550 px em linha, para no primeiro inimigo (herói ou minion) com 90 de dano. CD 6 s, 50 mana | *Bomba de fumaça*: teleporte até o cursor (máx. 220 px) e o próximo ataque básico em até 3 s causa +60. CD 12 s, 50 mana | *Marca da morte*: herói inimigo perto do cursor (até 150 px dele, alcance 450) — o Ninja aparece atrás dele e causa 150 + 25% do HP que falta ao alvo. CD 50 s, 100 mana |
+| **Samurai** | *Corte em arco*: leque de 110° à frente, na direção do cursor (alcance 130), 90 em todos. CD 6 s, 45 mana | *Sede de batalha*: por 4 s cura 30% do dano que causar (auto-ataque e habilidades; estrutura não conta), aura vermelha. CD 14 s, 50 mana | *Mil cortes*: avança 300 px e volta ao ponto de partida, causando 140 em cada passada (até 280 em quem ficar no caminho). CD 40 s, 100 mana |
+| **Xamã do trovão** | *Raio em cadeia*: inimigo perto do cursor (até 120 px dele, alcance 500) leva 100 e o raio salta para mais 2 inimigos a até 200 px, cada salto com 75% do anterior. CD 7 s, 70 mana | *Raízes*: área no ponto (alcance 450, raio 85), 50 de dano e prende 1,5 s. CD 12 s, 70 mana | *Tempestade*: área no ponto (alcance 600, raio 160) por 3 s; a cada 0,5 s cai um raio com 50 em todos os inimigos dentro. CD 45 s, 120 mana |
 
 - Regeneração: 2 HP/s e 4 mana/s para todos (mais o que os itens derem). Dentro da própria base o herói recupera também 12% do HP e 8% da mana máximos por segundo (`REGEN.baseHpFractionPerSecond` e `baseManaFractionPerSecond`).
 - Skills ferem heróis e minions inimigos, não estruturas. Dano, cura e escudo das habilidades ganham +8% por nível. Cura de habilidade aparece como "+N" verde (evento `heal`).
-- Efeitos de status (`server/src/systems/status.ts`): **atordoado** não anda, não ataca e não usa habilidade (as ordens continuam valendo quando passa); **lento** anda 40% mais devagar (com a runa de velocidade junto, os dois se multiplicam); **escudo** absorve dano antes do HP. Morrer limpa todos.
+- Efeitos de status (`server/src/systems/status.ts`): **atordoado** não anda, não ataca e não usa habilidade (as ordens continuam valendo quando passa); **preso** (Raízes) não anda nem usa habilidade de deslocamento (`isMobilitySkill` em `shared/src/skills.ts`), mas ataca e usa as outras; **lento** anda 40% mais devagar (com a runa de velocidade junto, os dois se multiplicam); **escudo** absorve dano antes do HP. Morrer limpa todos.
 
 ### Loja e itens
 - Só dá para comprar e vender dentro da própria base (o retângulo atrás do muro, contornado em dourado no mapa) ou morto. Tecla **B** (ou botão "Loja" no toque).
@@ -242,7 +246,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 ## HUD
 - Nome e barra de HP (vermelho/azul por time) acima de cada herói, como na referência, com o nível numa caixinha à esquerda da barra; barra de mana abaixo para o próprio herói.
 - Barrinha de HP em minions e torres.
-- Barra de HP com o escudo em branco; estrelas acima da cabeça (atordoado) e gelo no chão (lento) em heróis e minions.
+- Barra de HP com o escudo em branco; estrelas acima da cabeça (atordoado), gelo no chão (lento) e raízes nos pés (preso) em heróis e minions.
 - Canto inferior: retrato, nível, HP (+escudo)/mana/XP, ouro, K/D, os 4 espaços de item e Q/W/R com recarga (W e R mostram o nível em que liberam).
 - Loja em HTML por cima do jogo (`hud/ShopPanel.ts`).
 - Topo: placar de kills e relógio da partida.

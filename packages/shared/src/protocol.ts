@@ -46,6 +46,13 @@ export type SkillEffect =
   | "santuario" // Santuário do Monge começou (fica no chão SKILLS.santuarioSeconds)
   | "fumaca" // Bomba de fumaça do Ninja (x, y = onde ele aparece)
   | "marca" // Marca da morte: o Ninja apareceu atrás do alvo (x, y = alvo)
+  | "corte" // Corte em arco do Samurai (x, y = ponta da mira; radius = alcance)
+  | "sede" // Sede de batalha do Samurai ligou (x, y = ele)
+  | "milCortes" // Mil cortes: o Samurai saiu (x, y = ponto mais longe; volta depois)
+  | "raio" // um salto do Raio em cadeia (fromX, fromY → x, y)
+  | "raizes" // Raízes do Xamã (área no ponto)
+  | "tempestade" // Tempestade do Xamã começou (fica no chão SKILLS.tempestadeSeconds)
+  | "trovao" // um raio da Tempestade caiu (área inteira)
   | "golpeAviso" // Ciclope vai bater no chão (x, y = ele; radius = área)
   | "golpe"; // Ciclope bateu no chão
 
@@ -58,7 +65,7 @@ export interface ServerEvents {
   /** Um herói ganhou ouro por last hit, abate ou torre (mostrado como "+20" no lugar). */
   reward: { heroId: string; gold: number; x: number; y: number };
   /** Efeito visual de habilidade (explosão, investida, aviso do meteoro...). */
-  skill: { kind: SkillEffect; heroId: string; x: number; y: number; radius: number };
+  skill: { kind: SkillEffect; heroId: string; x: number; y: number; radius: number; fromX?: number; fromY?: number };
   /** Herói abatido (killerId pode ser torre ou minion). Vai para o feed de abates. */
   kill: { killerId: string; victimId: string };
   /** Estrutura destruída. */

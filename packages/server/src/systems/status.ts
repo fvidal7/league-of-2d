@@ -1,7 +1,7 @@
-// Efeitos de status: atordoamento, lentidão e escudo. Ficam no estado como horário (stunUntil...),
+// Efeitos de status: atordoamento, raízes, lentidão e escudo. Ficam no estado como horário (stunUntil...),
 // então não geram patch a cada tick; o cliente compara com MatchState.time para desenhar.
 
-import { RUNE, STATUS, heroMoveSpeed, isSlowed, isStunned, minionStats } from "@moba/shared";
+import { RUNE, STATUS, heroMoveSpeed, isRooted, isSlowed, isStunned, minionStats } from "@moba/shared";
 import type { Hero, Minion } from "@moba/shared/schema";
 import type { World } from "../world";
 
@@ -10,6 +10,12 @@ type Affectable = Hero | Minion;
 export function stun(world: World, unit: Affectable, seconds: number): void {
   const until = world.state.time + seconds * 1000;
   if (until > unit.stunUntil) unit.stunUntil = until;
+}
+
+/** Preso: não anda nem usa deslocamento, mas continua atacando e usando as outras habilidades. */
+export function root(world: World, unit: Affectable, seconds: number): void {
+  const until = world.state.time + seconds * 1000;
+  if (until > unit.rootUntil) unit.rootUntil = until;
 }
 
 export function slow(world: World, unit: Affectable, seconds: number): void {
@@ -31,9 +37,9 @@ export function absorbWithShield(world: World, hero: Hero, amount: number): numb
   return amount - absorbed;
 }
 
-/** Velocidade de movimento atual (px/s), com itens e lentidão. Atordoado não anda. */
+/** Velocidade de movimento atual (px/s), com itens e lentidão. Atordoado ou preso não anda. */
 export function currentSpeed(time: number, unit: Affectable, isHero: boolean): number {
-  if (isStunned(unit, time)) return 0;
+  if (isStunned(unit, time) || isRooted(unit, time)) return 0;
   const base = isHero
     ? heroMoveSpeed(unit as Hero)
     : minionStats((unit as Minion).kind).speed;

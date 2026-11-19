@@ -4,6 +4,8 @@
 //   Arqueiro:  Q Flecha perfurante · W Passo ágil · R Flecha do caçador
 //   Monge:     Q Palma curativa · W Bênção · R Santuário
 //   Ninja:     Q Shuriken · W Bomba de fumaça · R Marca da morte
+//   Samurai:   Q Corte em arco · W Sede de batalha · R Mil cortes
+//   Xamã:      Q Raio em cadeia · W Raízes · R Tempestade
 
 import {
   HERO_RADIUS,
@@ -22,7 +24,7 @@ import { Projectile, type Hero, type Unit } from "@moba/shared/schema";
 import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type World } from "../world";
 import { applyDamage, healHero } from "./damage";
 import { damageMultiplier, heroStats } from "./heroStats";
-import { shield, slow, stun } from "./status";
+import { root, shield, slow, stun } from "./status";
 import { revealHero } from "./vision";
 
 /** Folga lateral do deslocamento contra paredes (um pouco menor que o corpo do herói). */
@@ -129,6 +131,7 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     const at = clampToRange(hero, aim, SKILLS.santuarioCastRange);
     const now = world.state.time;
     world.zones.push({
+      kind: "santuario",
       sourceId: hero.id,
       team: hero.team,
       x: at.x,
@@ -136,7 +139,9 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
       radius: SKILLS.santuarioRadius,
       until: now + SKILLS.santuarioSeconds * 1000,
       nextPulseAt: now,
+      pulseMs: SKILLS.santuarioPulseMs,
       healPerPulse: (power * SKILLS.santuarioPulseMs) / 1000,
+      damagePerPulse: 0,
     });
     effect(world, "santuario", hero, at, SKILLS.santuarioRadius);
     return true;
@@ -176,7 +181,121 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     hero.targetId = target.dead ? "" : target.id;
     return true;
   },
+
+  "samurai:Q": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    for (const unit of coneTargets(world, hero, dir, SKILLS.corteRange, SKILLS.corteAngle)) applyDamage(world, unit, power, hero.id);
+    const tip = { x: hero.x + dir.x * SKILLS.corteRange, y: hero.y + dir.y * SKILLS.corteRange };
+    effect(world, "corte", hero, tip, SKILLS.corteRange, hero);
+    return true;
+  },
+  "samurai:W": (world, hero) => {
+    hero.lifestealUntil = world.state.time + SKILLS.sedeSeconds * 1000;
+    effect(world, "sede", hero, hero, 0);
+    return true;
+  },
+  "samurai:R": (world, hero, aim, power) => {
+    const start = { x: hero.x, y: hero.y };
+    if (!startDash(world, hero, aim, SKILLS.milCortesDistance, power, "milCortes", SKILLS.milCortesSpeed)) return false;
+    // Volta para onde estava: quem ficou no caminho leva o corte das duas passadas.
+    const dash = world.dashes.get(hero.id);
+    if (dash) dash.returnTo = start;
+    return true;
+  },
+
+  "xama:Q": (world, hero, aim, power) => {
+    const first = chainStart(world, hero, aim);
+    if (!first) return false;
+    const hit = new Set<string>();
+    let from: Vec2 = { x: hero.x, y: hero.y };
+    let unit: Unit | undefined = first;
+    let damage = power;
+    for (let i = 0; unit && i <= SKILLS.raioJumps; i++) {
+      hit.add(unit.id);
+      const at = { x: unit.x, y: unit.y };
+      effect(world, "raio", hero, at, 0, from);
+      applyDamage(world, unit, damage, hero.id);
+      from = at;
+      damage *= SKILLS.raioJumpFalloff;
+      unit = nearestEnemy(world, hero.team, at, SKILLS.raioJumpRadius, (u) => !hit.has(u.id));
+    }
+    return true;
+  },
+  "xama:W": (world, hero, aim, power) => {
+    const at = clampToRange(hero, aim, SKILLS.raizesCastRange);
+    areaBlast(world, hero.id, hero.team, at, SKILLS.raizesRadius, power, (unit) => root(world, unit, SKILLS.raizesRootSeconds));
+    effect(world, "raizes", hero, at, SKILLS.raizesRadius);
+    return true;
+  },
+  "xama:R": (world, hero, aim, power) => {
+    const at = clampToRange(hero, aim, SKILLS.tempestadeCastRange);
+    const now = world.state.time;
+    world.zones.push({
+      kind: "tempestade",
+      sourceId: hero.id,
+      team: hero.team,
+      x: at.x,
+      y: at.y,
+      radius: SKILLS.tempestadeRadius,
+      until: now + SKILLS.tempestadeSeconds * 1000,
+      nextPulseAt: now,
+      pulseMs: SKILLS.tempestadePulseMs,
+      healPerPulse: 0,
+      damagePerPulse: power,
+    });
+    effect(world, "tempestade", hero, at, SKILLS.tempestadeRadius);
+    return true;
+  },
 };
+
+/** Inimigos (heróis, minions e monstros) com o corpo dentro do cone à frente do herói. */
+export function coneTargets(world: World, hero: Hero, dir: Vec2, range: number, angleDeg: number): Unit[] {
+  const halfCos = Math.cos(((angleDeg / 2) * Math.PI) / 180);
+  const out: Unit[] = [];
+  for (const { unit, radius } of skillTargets(world.state, hero.team)) {
+    const dx = unit.x - hero.x;
+    const dy = unit.y - hero.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > range + radius) continue;
+    // Colado no Samurai conta mesmo um pouco fora do ângulo.
+    if (dist > radius && (dx * dir.x + dy * dir.y) / dist < halfCos) continue;
+    out.push(unit);
+  }
+  return out;
+}
+
+/** Inimigo mais perto de `at` (até `radius` + corpo dele), sem contar herói escondido em arbusto. */
+function nearestEnemy(
+  world: World,
+  team: string,
+  at: Vec2,
+  radius: number,
+  accept: (u: Unit) => boolean = () => true,
+): Unit | undefined {
+  let best: Unit | undefined;
+  let bestDist = Infinity;
+  for (const { unit, radius: r } of skillTargets(world.state, team)) {
+    if (!accept(unit) || (isHero(world.state, unit) && unit.hidden)) continue;
+    const d = Math.hypot(unit.x - at.x, unit.y - at.y);
+    if (d <= radius + r && d < bestDist) {
+      bestDist = d;
+      best = unit;
+    }
+  }
+  return best;
+}
+
+/** Raio em cadeia: primeiro alvo, o inimigo mais perto do ponto mirado que esteja ao alcance do Xamã. */
+export function chainStart(world: World, hero: Hero, aim: Vec2): Unit | undefined {
+  return nearestEnemy(
+    world,
+    hero.team,
+    aim,
+    SKILLS.raioSearchRadius,
+    (u) => Math.hypot(u.x - hero.x, u.y - hero.y) <= SKILLS.raioCastRange + HERO_RADIUS,
+  );
+}
 
 /** Marca da morte: herói inimigo vivo mais perto do ponto mirado, ao alcance do Ninja. */
 export function markTarget(world: World, hero: Hero, aim: Vec2): Hero | undefined {
@@ -201,8 +320,9 @@ function teleport(world: World, hero: Hero, to: Vec2): void {
   world.paths.delete(hero.id);
 }
 
-function effect(world: World, kind: SkillEffect, hero: Hero, at: Vec2, radius: number): void {
-  world.events.push({ type: "skill", payload: { kind, heroId: hero.id, x: at.x, y: at.y, radius } });
+function effect(world: World, kind: SkillEffect, hero: Hero, at: Vec2, radius: number, from?: Vec2): void {
+  const payload = { kind, heroId: hero.id, x: at.x, y: at.y, radius };
+  world.events.push({ type: "skill", payload: from ? { ...payload, fromX: from.x, fromY: from.y } : payload });
 }
 
 /** Mira além do alcance: vale o ponto no alcance máximo, na mesma direção. */
@@ -229,7 +349,8 @@ function startDash(
   aim: Vec2,
   distance: number,
   damage: number,
-  kind: "investida" | "passo",
+  kind: "investida" | "passo" | "milCortes",
+  speed: number = SKILLS.investidaSpeed,
 ): boolean {
   const dir = direction(hero, aim);
   if (!dir) return false;
@@ -238,7 +359,7 @@ function startDash(
   // O deslocamento substitui qualquer ordem anterior.
   hero.targetId = "";
   world.paths.delete(hero.id);
-  world.dashes.set(hero.id, { end, speed: SKILLS.investidaSpeed, damage, hitIds: new Set() });
+  world.dashes.set(hero.id, { end, speed, damage, hitIds: new Set() });
   effect(world, kind, hero, end, 0);
   return true;
 }
@@ -388,13 +509,24 @@ export function updateDelayed(world: World): void {
   }
 }
 
-/** Áreas no chão (Santuário): a cada pulso curam os heróis aliados e deixam lentos os inimigos dentro. */
+/**
+ * Áreas no chão, em pulsos. Santuário: cura os heróis aliados e deixa lentos os inimigos dentro.
+ * Tempestade: cai um raio que fere os inimigos dentro.
+ */
 export function updateZones(world: World): void {
   const { state } = world;
   if (world.zones.length === 0) return;
   for (const zone of world.zones) {
     while (zone.nextPulseAt <= state.time && zone.nextPulseAt < zone.until) {
-      zone.nextPulseAt += SKILLS.santuarioPulseMs;
+      zone.nextPulseAt += zone.pulseMs;
+      if (zone.kind === "tempestade") {
+        areaBlast(world, zone.sourceId, zone.team, zone, zone.radius, zone.damagePerPulse);
+        world.events.push({
+          type: "skill",
+          payload: { kind: "trovao", heroId: zone.sourceId, x: zone.x, y: zone.y, radius: zone.radius },
+        });
+        continue;
+      }
       for (const ally of alliedHeroes(state, zone.team, zone, zone.radius)) healHero(world, ally, zone.healPerPulse, zone.sourceId);
       for (const { unit, radius } of skillTargets(state, zone.team)) {
         if (Math.hypot(unit.x - zone.x, unit.y - zone.y) > zone.radius + radius) continue;
@@ -406,7 +538,7 @@ export function updateZones(world: World): void {
   world.zones = world.zones.filter((z) => state.time < z.until);
 }
 
-/** Avança os deslocamentos em andamento; a Investida atropela os inimigos no caminho. */
+/** Avança os deslocamentos em andamento; a Investida e os Mil cortes ferem os inimigos no caminho. */
 export function updateDashes(world: World, dt: number): void {
   const { state } = world;
   for (const [heroId, dash] of world.dashes) {
@@ -426,6 +558,15 @@ export function updateDashes(world: World, dt: number): void {
     if (dash.damage > 0) {
       hitAlongSegment(world, heroId, hero.team, from, to, HERO_RADIUS + SKILLS.investidaHitPadding, dash.damage, dash.hitIds);
     }
-    if (to === dash.end) world.dashes.delete(heroId);
+    if (to !== dash.end) continue;
+    if (dash.returnTo) {
+      // Mil cortes: chegou na ponta e volta; cada inimigo pode levar o corte de novo.
+      dash.end = dash.returnTo;
+      dash.returnTo = undefined;
+      dash.hitIds = new Set();
+      world.events.push({ type: "skill", payload: { kind: "milCortes", heroId, x: dash.end.x, y: dash.end.y, radius: 0 } });
+    } else {
+      world.dashes.delete(heroId);
+    }
   }
 }

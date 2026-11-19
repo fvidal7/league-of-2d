@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { HERO_RADIUS, isSlowed, isStunned } from "@moba/shared";
+import { HERO_RADIUS, isRooted, isSlowed, isStunned } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { heroTexture } from "../gfx/assets";
 import { PIXEL_SCALE } from "../gfx/terrain";
@@ -15,6 +15,8 @@ const MANA_H = 3;
 const LEVEL_W = 13;
 /** Pés do herói um pouco abaixo do centro do círculo de colisão. */
 const FEET_Y = 10;
+/** Aura da Sede de batalha do Samurai. */
+const LIFESTEAL_COLOR = 0xe0403a;
 
 /** Visual do herói: sprite animado, anel do time no chão, nome, nível e barra de HP acima da cabeça. */
 export class HeroView implements Targetable {
@@ -65,7 +67,7 @@ export class HeroView implements Targetable {
       .setStrokeStyle(2, NEUTRAL_COLOR, 0.9)
       .setVisible(false);
     scene.tweens.add({ targets: this.buffAura, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });
-    this.container = scene.add.container(hero.x, hero.y, [this.buffAura, ...this.status.objects.slice(0, 1), ...this.character.objects, ...this.status.objects.slice(1), this.hpBar, this.levelText, this.label]);
+    this.container = scene.add.container(hero.x, hero.y, [this.buffAura, ...this.status.ground, ...this.character.objects, ...this.status.overlay, this.hpBar, this.levelText, this.label]);
     this.container.setDepth(10);
     this.syncStats(hero, 0, hero.team);
   }
@@ -110,13 +112,14 @@ export class HeroView implements Targetable {
     if (this.levelText.text !== level) this.levelText.setText(level);
     const epic = time < hero.epicBuffUntil;
     const fast = time < hero.speedUntil;
-    if (epic || fast) {
-      const color = epic ? NEUTRAL_COLOR : RUNE_COLOR.velocidade;
+    const thirst = time < hero.lifestealUntil;
+    if (epic || fast || thirst) {
+      const color = epic ? NEUTRAL_COLOR : fast ? RUNE_COLOR.velocidade : LIFESTEAL_COLOR;
       this.buffAura.setFillStyle(color, 0.35).setStrokeStyle(2, color, 0.9);
     }
-    this.buffAura.setVisible(epic || fast);
+    this.buffAura.setVisible(epic || fast || thirst);
     const shielded = hero.shieldHp > 0 && time < hero.shieldUntil;
-    this.status.update({ stunned: isStunned(hero, time), slowed: isSlowed(hero, time), shielded });
+    this.status.update({ stunned: isStunned(hero, time), slowed: isSlowed(hero, time), shielded, rooted: isRooted(hero, time) });
     const hp = hero.maxHp > 0 ? Phaser.Math.Clamp(hero.hp / hero.maxHp, 0, 1) : 0;
     const shield = shielded && hero.maxHp > 0 ? Math.min(1 - hp, hero.shieldHp / hero.maxHp) : 0;
     const mana = hero.maxMana > 0 ? Phaser.Math.Clamp(hero.mana / hero.maxMana, 0, 1) : 0;

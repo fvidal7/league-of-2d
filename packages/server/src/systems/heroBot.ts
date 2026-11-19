@@ -72,6 +72,8 @@ const BUILD: Record<HeroType, ItemId[]> = {
   arqueiro: ["botas", "luvas", "espada", "lamina"],
   monge: ["botas", "cristal", "amuleto", "cota"],
   ninja: ["botas", "espada", "luvas", "lamina"],
+  samurai: ["botas", "espada", "cota", "lamina"],
+  xama: ["botas", "cristal", "amuleto", "espada"],
 };
 
 /** Cria o herói do bot e passa a controlá-lo. */
@@ -166,7 +168,7 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
       !(cautious && enemy && distance(m, enemy) < threatRange(enemy)),
   );
   if (minions.length > 0) {
-    tryFireballFarm(world, hero, minions);
+    if (!tryFireballFarm(world, hero, minions)) tryChainFarm(world, hero, minions);
     const damage = heroDamage(hero);
     const lastHit = minions.filter((m) => m.hp <= damage).sort((a, b) => distance(hero, a) - distance(hero, b))[0];
     const weakest = [...minions].sort((a, b) => a.hp - b.hp)[0]!;
@@ -500,6 +502,10 @@ function qReach(hero: Hero): number {
       return SKILLS.palmaCastRange;
     case "ninja":
       return SKILLS.shurikenLength;
+    case "samurai":
+      return SKILLS.corteRange + HERO_RADIUS;
+    case "xama":
+      return SKILLS.raioCastRange;
     default:
       return 0;
   }
@@ -543,6 +549,15 @@ function trySkillsOnHero(world: World, hero: Hero, enemy: Hero): boolean {
       // Longe demais para bater: some na fumaça e aparece do lado dele.
       if (d > heroStats(hero).range + HERO_RADIUS && d <= SKILLS.fumacaDistance && cast("W")) return true;
       break;
+    case "samurai":
+      // Mil cortes para acabar com quem está fraco; a Sede de batalha quando já está trocando golpes.
+      if (d <= SKILLS.milCortesDistance && hpRatio(enemy) < BOT.milCortesBelowHp && cast("R")) return true;
+      if (d <= heroStats(hero).range + HERO_RADIUS * 2 && cast("W", hero)) return true;
+      break;
+    case "xama":
+      if (d <= SKILLS.tempestadeCastRange && cast("R")) return true;
+      if (d <= SKILLS.raizesCastRange && cast("W")) return true;
+      break;
   }
   return d <= qReach(hero) && cast("Q");
 }
@@ -567,7 +582,23 @@ function escape(world: World, hero: Hero): void {
     case "ninja":
       castSkill(world, hero, "W", escapeAim(world, hero, SKILLS.fumacaDistance));
       break;
+    case "xama":
+      // Prende quem vem atrás dele.
+      if (distance(hero, threat) <= SKILLS.raizesCastRange) castSkill(world, hero, "W", { x: threat.x, y: threat.y });
+      break;
   }
+}
+
+/** Xamã: Raio em cadeia num minion com outros por perto (o raio salta), se sobrar mana. */
+function tryChainFarm(world: World, hero: Hero, minions: Minion[]): boolean {
+  if (hero.heroType !== "xama" || hero.maxMana <= 0) return false;
+  if (hero.mana / hero.maxMana < BOT.chainFarmMana || !ready(world, hero, "Q")) return false;
+  for (const first of minions) {
+    if (distance(hero, first) > SKILLS.raioCastRange) continue;
+    const near = minions.filter((m) => m !== first && distance(m, first) <= SKILLS.raioJumpRadius).length;
+    if (near >= SKILLS.raioJumps) return castSkill(world, hero, "Q", { x: first.x, y: first.y });
+  }
+  return false;
 }
 
 /** Maga: bola de fogo no meio de um bolo de minions, se sobrar mana. */

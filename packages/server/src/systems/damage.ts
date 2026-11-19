@@ -1,6 +1,6 @@
 // Dano e alvos válidos, para qualquer unidade (herói, minion, torre).
 
-import { MONSTER, isMinionEmpowered, isTowerInvulnerable } from "@moba/shared";
+import { MONSTER, SKILLS, isMinionEmpowered, isTowerInvulnerable } from "@moba/shared";
 import type { Hero, MatchState, Unit } from "@moba/shared/schema";
 import { isHero, isMinion, isMonster, isTower, type World } from "../world";
 import { killHero } from "./heroLifecycle";
@@ -40,10 +40,16 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   const toHp = isHero(state, target) ? absorbWithShield(world, target, total) : total;
   const dealt = Math.min(target.hp, toHp);
   target.hp -= dealt;
-  world.events.push({ type: "hit", payload: { targetId: target.id, sourceId, amount: total - toHp + dealt } });
+  const landed = total - toHp + dealt;
+  world.events.push({ type: "hit", payload: { targetId: target.id, sourceId, amount: landed } });
+
+  const source = state.players.get(sourceId);
+  // Sede de batalha (Samurai): cura parte do dano causado; bater em estrutura não conta.
+  if (source && state.time < source.lifestealUntil && !isTower(state, target)) {
+    healHero(world, source, landed * SKILLS.sedeLifesteal, source.id);
+  }
 
   // Herói batendo em herói: as torres do time da vítima ficam sabendo.
-  const source = state.players.get(sourceId);
   if (source && isHero(state, target)) world.aggression.set(source.id, { victimId: target.id, at: state.time });
 
   if (isMonster(state, target)) recordMonsterHit(world, target, sourceId);

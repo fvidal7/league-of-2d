@@ -34,18 +34,25 @@ import { MonsterView } from "../entities/MonsterView";
 import { RuneView } from "../entities/RuneView";
 import { ProjectileView } from "../entities/ProjectileView";
 import {
+  showBladeTrail,
   showBlessing,
+  showBloodlust,
   showDashTrail,
   showDeathMark,
   showExplosion,
   showFrost,
   showHealBurst,
   showHunterHit,
+  showLightning,
   showMeteorWarning,
+  showRoots,
   showSanctuary,
   showShield,
   showShockwave,
+  showSlashArc,
   showSmokeBomb,
+  showStorm,
+  showThunderStrike,
 } from "../entities/skillEffects";
 import { HUD_NOTICE } from "./HudScene";
 import { TargetMarker } from "../entities/TargetMarker";
@@ -536,6 +543,7 @@ export class MatchScene extends Phaser.Scene {
     const key = skillKey(slot, this.controls);
     if (blocked === "locked") notice(`${skillName(me.heroType, slot)} (${key}) libera no nível ${SKILL_UNLOCK_LEVEL[slot]}`);
     else if (blocked === "stunned") notice("Atordoado!");
+    else if (blocked === "rooted") notice("Preso!");
     else if (blocked === "cooldown") notice(`${key} em recarga`);
     else if (blocked === "mana") notice("Sem mana");
     if (blocked && blocked !== "dead") sfx.play("error");
@@ -590,6 +598,17 @@ export class MatchScene extends Phaser.Scene {
         showSanctuary(this, x, y, radius, SKILLS.santuarioSeconds * 1000);
         this.playAt("magic", x, y);
         return;
+      case "tempestade":
+        showStorm(this, x, y, radius, SKILLS.tempestadeSeconds * 1000);
+        this.playAt("magic", x, y);
+        return;
+      case "milCortes": {
+        // Ida (x, y = ponta) e volta (x, y = ponto de partida): cortes de onde ele está sendo desenhado.
+        const from = this.drawnPosition(skill.heroId);
+        if (from) showBladeTrail(this, from.x, from.y, x, y);
+        this.playAt("dash", x, y);
+        return;
+      }
     }
     // Os outros acontecem no mesmo atraso em que as unidades estão sendo desenhadas.
     this.time.delayedCall(REMOTE_DELAY_MS, () => {
@@ -629,6 +648,31 @@ export class MatchScene extends Phaser.Scene {
           this.playAt("magic", at.x, at.y);
           break;
         }
+        case "corte": {
+          const ox = skill.fromX ?? x;
+          const oy = skill.fromY ?? y;
+          showSlashArc(this, ox, oy, x - ox, y - oy, radius, SKILLS.corteAngle);
+          this.playAt("arrow", ox, oy);
+          break;
+        }
+        case "sede": {
+          const at = this.drawnPosition(skill.heroId) ?? { x, y };
+          showBloodlust(this, at.x, at.y);
+          this.playAt("ready", at.x, at.y);
+          break;
+        }
+        case "raio":
+          showLightning(this, skill.fromX ?? x, skill.fromY ?? y, x, y);
+          this.playAt("magic", x, y);
+          break;
+        case "raizes":
+          showRoots(this, x, y, radius);
+          this.playAt("hit", x, y);
+          break;
+        case "trovao":
+          showThunderStrike(this, x, y, radius);
+          this.playAt("tower", x, y);
+          break;
         default:
           showExplosion(this, x, y, radius);
           this.playAt("explosion", x, y);

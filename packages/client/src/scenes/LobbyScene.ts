@@ -52,6 +52,18 @@ const HERO_INFO: Record<HeroType, { role: string } & Record<SkillSlot, string>> 
     W: `teleporte curto; o próximo ataque causa +${HEROES.ninja.skills.W.damage}`,
     R: `aparece atrás de um herói e fere mais quanto menos vida ele tiver`,
   },
+  samurai: {
+    role: "Corpo a corpo, lutador",
+    Q: `corte em arco à frente que fere todos no alcance`,
+    W: `por ${SKILLS.sedeSeconds} s cura ${Math.round(SKILLS.sedeLifesteal * 100)}% do dano que causar`,
+    R: `atravessa ${SKILLS.milCortesDistance} px e volta, ferindo na ida e na volta`,
+  },
+  xama: {
+    role: "À distância, controle",
+    Q: `raio que salta para mais ${SKILLS.raioJumps} inimigos próximos`,
+    W: `raízes numa área: fere e prende por ${SKILLS.raizesRootSeconds} s`,
+    R: `tempestade por ${SKILLS.tempestadeSeconds} s: um raio na área a cada ${SKILLS.tempestadePulseMs / 1000} s`,
+  },
 };
 
 function heroCard(type: HeroType): string {

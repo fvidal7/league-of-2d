@@ -128,3 +128,121 @@ export function showDeathMark(scene: Phaser.Scene, x: number, y: number): void {
   scene.tweens.add({ targets: g, alpha: 0, duration: 500, delay: 150, onComplete: () => g.destroy() });
   ring(scene, x, y, 30, 0xb04dff, 0.25, 350);
 }
+
+/** Corte em arco: leque prateado à frente do Samurai, do tamanho do alcance. */
+export function showSlashArc(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  dirX: number,
+  dirY: number,
+  range: number,
+  angleDeg: number,
+): void {
+  const g = scene.add.graphics({ x, y }).setDepth(39);
+  const mid = Math.atan2(dirY, dirX);
+  const half = (angleDeg / 2) * (Math.PI / 180);
+  g.fillStyle(0xe8eef5, 0.3).slice(0, 0, range, mid - half, mid + half).fillPath();
+  g.lineStyle(4, 0xffffff, 0.95).beginPath().arc(0, 0, range * 0.92, mid - half, mid + half).strokePath();
+  g.lineStyle(2, 0xc9d6e3, 0.8).beginPath().arc(0, 0, range * 0.7, mid - half * 0.8, mid + half * 0.8).strokePath();
+  scene.tweens.add({ targets: g, alpha: 0, duration: 260, ease: "Quad.In", onComplete: () => g.destroy() });
+}
+
+/** Sede de batalha: anel vermelho que fecha no Samurai. */
+export function showBloodlust(scene: Phaser.Scene, x: number, y: number): void {
+  const c = scene.add.circle(x, y, 46, 0xe0403a, 0.1).setStrokeStyle(3, 0xff6a5f, 0.95).setDepth(39);
+  scene.tweens.add({ targets: c, scale: 0.4, alpha: 0, duration: 380, ease: "Cubic.In", onComplete: () => c.destroy() });
+}
+
+/** Rastro dos Mil cortes: linha de cortes cruzados entre os dois pontos. */
+export function showBladeTrail(scene: Phaser.Scene, fromX: number, fromY: number, toX: number, toY: number): void {
+  const g = scene.add.graphics().setDepth(39);
+  const len = Math.hypot(toX - fromX, toY - fromY);
+  const steps = Math.max(2, Math.round(len / 40));
+  g.lineStyle(3, 0xffffff, 0.9);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cx = fromX + (toX - fromX) * t;
+    const cy = fromY + (toY - fromY) * t;
+    const s = i % 2 === 0 ? 12 : -12;
+    g.lineBetween(cx - 12, cy - s, cx + 12, cy + s);
+  }
+  g.lineStyle(2, 0xc9d6e3, 0.6).lineBetween(fromX, fromY, toX, toY);
+  scene.tweens.add({ targets: g, alpha: 0, duration: 320, onComplete: () => g.destroy() });
+}
+
+/** Linha quebrada entre dois pontos (raio). */
+function bolt(g: Phaser.GameObjects.Graphics, x1: number, y1: number, x2: number, y2: number, jitter: number): void {
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const nx = -(y2 - y1) / len;
+  const ny = (x2 - x1) / len;
+  const segs = Math.max(3, Math.round(len / 22));
+  const pts: { x: number; y: number }[] = [{ x: x1, y: y1 }];
+  for (let i = 1; i < segs; i++) {
+    const t = i / segs;
+    const off = (Math.random() * 2 - 1) * jitter;
+    pts.push({ x: x1 + (x2 - x1) * t + nx * off, y: y1 + (y2 - y1) * t + ny * off });
+  }
+  pts.push({ x: x2, y: y2 });
+  g.beginPath();
+  g.moveTo(pts[0]!.x, pts[0]!.y);
+  for (const p of pts.slice(1)) g.lineTo(p.x, p.y);
+  g.strokePath();
+}
+
+/** Um salto do Raio em cadeia: raio amarelo de um ponto ao outro e um clarão no alvo. */
+export function showLightning(scene: Phaser.Scene, fromX: number, fromY: number, toX: number, toY: number): void {
+  const g = scene.add.graphics().setDepth(46);
+  g.lineStyle(6, 0x7fb8ff, 0.35);
+  bolt(g, fromX, fromY - 10, toX, toY - 10, 10);
+  g.lineStyle(2.5, 0xfff6b0, 1);
+  bolt(g, fromX, fromY - 10, toX, toY - 10, 8);
+  scene.tweens.add({ targets: g, alpha: 0, duration: 280, delay: 60, onComplete: () => g.destroy() });
+  ring(scene, toX, toY, 24, 0xfff6b0, 0.3, 260);
+}
+
+/** Raízes: círculo de cipós no chão onde prendeu. */
+export function showRoots(scene: Phaser.Scene, x: number, y: number, radius: number): void {
+  const g = scene.add.graphics({ x, y }).setDepth(7);
+  g.fillStyle(0x4f8a2b, 0.35).fillCircle(0, 0, radius);
+  g.lineStyle(3, 0x6b4a22, 0.95).strokeCircle(0, 0, radius);
+  g.lineStyle(3, 0x5fa83a, 1);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const r1 = radius * (0.35 + Math.random() * 0.5);
+    const bx = Math.cos(a) * r1;
+    const by = Math.sin(a) * r1;
+    g.lineBetween(bx, by, bx + Math.cos(a + 0.6) * 10, by - 14);
+  }
+  g.setScale(0.3);
+  scene.tweens.add({ targets: g, scale: 1, duration: 140, ease: "Back.Out" });
+  scene.tweens.add({ targets: g, alpha: 0, delay: 700, duration: 500, onComplete: () => g.destroy() });
+}
+
+/** Tempestade: nuvem escura no chão pelo tempo que dura. */
+export function showStorm(scene: Phaser.Scene, x: number, y: number, radius: number, ms: number): void {
+  const area = scene.add.circle(x, y, radius, 0x2d3a5c, 0.28).setStrokeStyle(3, 0x9fc2ff, 0.8).setDepth(7);
+  const shade = scene.tweens.add({ targets: area, alpha: 0.6, duration: 250, yoyo: true, repeat: -1 });
+  scene.time.delayedCall(ms, () => {
+    shade.stop();
+    scene.tweens.add({ targets: area, alpha: 0, duration: 250, onComplete: () => area.destroy() });
+  });
+}
+
+/** Um raio da Tempestade: dois raios caindo do céu dentro da área e um clarão. */
+export function showThunderStrike(scene: Phaser.Scene, x: number, y: number, radius: number): void {
+  const g = scene.add.graphics().setDepth(46);
+  for (let i = 0; i < 2; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.random() * radius * 0.8;
+    const tx = x + Math.cos(a) * r;
+    const ty = y + Math.sin(a) * r;
+    g.lineStyle(6, 0x7fb8ff, 0.35);
+    bolt(g, tx + 20, ty - 220, tx, ty, 14);
+    g.lineStyle(2.5, 0xfff6b0, 1);
+    bolt(g, tx + 20, ty - 220, tx, ty, 10);
+  }
+  scene.tweens.add({ targets: g, alpha: 0, duration: 220, delay: 60, onComplete: () => g.destroy() });
+  const flash = scene.add.circle(x, y, radius, 0xfff6b0, 0.22).setDepth(8);
+  scene.tweens.add({ targets: flash, alpha: 0, duration: 200, onComplete: () => flash.destroy() });
+}
