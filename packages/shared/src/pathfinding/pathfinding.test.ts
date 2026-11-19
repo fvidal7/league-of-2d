@@ -4,6 +4,7 @@ import { getSpawnPoint, laneMap } from "../map";
 import type { Vec2 } from "../math";
 import { findTilePath } from "./astar";
 import { findPath, hasLineOfSight, nearestWalkable } from "./findPath";
+import { DistanceField } from "./distanceField";
 
 const T = 32;
 
@@ -135,5 +136,65 @@ describe("findPath em pixels", () => {
     const path = findPath(grid, from, to);
     expect(path.at(-1)).toEqual(to);
     expect(walkable(grid, from, path)).toBe(true);
+  });
+});
+
+describe("custo extra no caminho", () => {
+  // Sala aberta: o caminho reto passa pelo meio, onde fica a área cara.
+  const grid = gridFrom([
+    "..........",
+    "..........",
+    "..........",
+    "..........",
+    "..........",
+  ]);
+  const cost = new Float64Array(grid.width * grid.height);
+  for (let row = 1; row <= 3; row++) for (let col = 3; col <= 6; col++) cost[row * grid.width + col] = 10;
+
+  it("sem custo vai reto; com custo contorna a área cara", () => {
+    const from = center(0, 2);
+    const to = center(9, 2);
+    expect(findPath(grid, from, to)).toEqual([to]);
+    const path = findPath(grid, from, to, { extraCost: cost });
+    expect(path.length).toBeGreaterThan(1);
+    // Nenhum trecho cruza tile caro.
+    let prev = from;
+    for (const p of path) {
+      for (let t = 0; t <= 1; t += 0.05) {
+        const col = Math.floor((prev.x + (p.x - prev.x) * t) / T);
+        const row = Math.floor((prev.y + (p.y - prev.y) * t) / T);
+        expect(cost[row * grid.width + col]).toBe(0);
+      }
+      prev = p;
+    }
+  });
+});
+
+describe("campo de distância a pé", () => {
+  const grid = gridFrom([
+    "..........",
+    "#########.",
+    "..........",
+  ]);
+
+  it("mede a distância contornando a parede e desce o caminho até o objetivo", () => {
+    const field = new DistanceField(grid, center(0, 2));
+    expect(field.at(center(0, 2))).toBe(0);
+    // Do outro lado da parede: precisa dar a volta pela ponta direita.
+    expect(field.at(center(1, 0))).toBeGreaterThan(9 * T);
+    const route = field.route(center(1, 0), Infinity);
+    expect(route[route.length - 1]).toEqual(center(0, 2));
+    // Passo curto: em linha reta e sem atravessar a parede.
+    const step = field.stepToward(center(1, 0), 3 * T);
+    expect(hasLineOfSight(grid, center(1, 0), step, 0)).toBe(true);
+  });
+
+  it("no mapa da partida, de qualquer ponto da lane dá para chegar à base", () => {
+    const real = CollisionGrid.fromMap(laneMap);
+    const spawn = getSpawnPoint(laneMap, "blue");
+    const field = new DistanceField(real, spawn);
+    const far = getSpawnPoint(laneMap, "red");
+    expect(field.at(far)).toBeGreaterThanOrEqual(Math.abs(far.x - spawn.x) - T);
+    expect(field.at(far)).toBeLessThan(Infinity);
   });
 });

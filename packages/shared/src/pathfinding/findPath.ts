@@ -63,15 +63,39 @@ export function nearestWalkable(grid: CollisionGrid, p: Vec2): Vec2 | null {
   return best;
 }
 
+/** Custo extra do tile no ponto (0 sem mapa de custo ou fora dele). */
+function costAt(grid: CollisionGrid, cost: ArrayLike<number> | undefined, p: Vec2): number {
+  if (!cost) return 0;
+  const t = toTile(grid, p);
+  return grid.inBounds(t.col, t.row) ? cost[t.row * grid.width + t.col]! : 0;
+}
+
+/**
+ * Dá para ir de `a` a `b` em linha reta? Além da linha de visão, com custo extra o atalho não pode
+ * passar por tile mais caro que as duas pontas (senão cortaria a área que o A* contornou).
+ */
+function canShortcut(grid: CollisionGrid, a: Vec2, b: Vec2, cost?: ArrayLike<number>): boolean {
+  if (!hasLineOfSight(grid, a, b)) return false;
+  if (!cost) return true;
+  const limit = Math.max(costAt(grid, cost, a), costAt(grid, cost, b));
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  const steps = Math.max(1, Math.ceil(len / (grid.tileSize / 2)));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (costAt(grid, cost, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }) > limit) return false;
+  }
+  return true;
+}
+
 /** Remove pontos intermediários que dá para pular em linha reta. */
-function smooth(grid: CollisionGrid, points: Vec2[]): Vec2[] {
+function smooth(grid: CollisionGrid, points: Vec2[], cost?: ArrayLike<number>): Vec2[] {
   if (points.length <= 2) return points;
   const out: Vec2[] = [points[0]!];
   let anchor = 0;
   while (anchor < points.length - 1) {
     let next = anchor + 1;
     for (let i = points.length - 1; i > anchor + 1; i--) {
-      if (hasLineOfSight(grid, points[anchor]!, points[i]!)) {
+      if (canShortcut(grid, points[anchor]!, points[i]!, cost)) {
         next = i;
         break;
       }
@@ -82,19 +106,25 @@ function smooth(grid: CollisionGrid, points: Vec2[]): Vec2[] {
   return out;
 }
 
+export interface PathOptions {
+  /** Custo extra (em tiles) para entrar em cada tile, índice `row * width + col`. Ver findTilePath. */
+  extraCost?: ArrayLike<number>;
+}
+
 /**
  * Pontos (px) a percorrer de `from` até `to`, sem incluir `from`.
  * Vazio se não houver para onde andar.
  */
-export function findPath(grid: CollisionGrid, from: Vec2, to: Vec2): Vec2[] {
+export function findPath(grid: CollisionGrid, from: Vec2, to: Vec2, options: PathOptions = {}): Vec2[] {
+  const { extraCost } = options;
   const goal = nearestWalkable(grid, to);
   if (!goal) return [];
   if (Math.hypot(goal.x - from.x, goal.y - from.y) <= 0.5) return [];
 
   // Caminho livre em linha reta: não precisa de A*.
-  if (hasLineOfSight(grid, from, goal)) return [goal];
+  if (canShortcut(grid, from, goal, extraCost)) return [goal];
 
-  const tiles = findTilePath(grid, toTile(grid, from), toTile(grid, goal));
+  const tiles = findTilePath(grid, toTile(grid, from), toTile(grid, goal), extraCost);
   if (!tiles || tiles.length === 0) return [];
 
   const lastTile = tiles[tiles.length - 1]!;
@@ -106,7 +136,7 @@ export function findPath(grid: CollisionGrid, from: Vec2, to: Vec2): Vec2[] {
   for (let i = 1; i < tiles.length - 1; i++) points.push(tileCenter(grid, tiles[i]!));
   if (tiles.length > 1 || reached) points.push(reached ? goal : tileCenter(grid, lastTile));
 
-  const smoothed = smooth(grid, points);
+  const smoothed = smooth(grid, points, extraCost);
   smoothed.shift();
   // Descarta passos minúsculos (clique em cima da própria unidade).
   return smoothed.filter((p, i) => i > 0 || Math.hypot(p.x - from.x, p.y - from.y) > 0.5);

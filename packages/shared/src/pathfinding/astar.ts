@@ -1,5 +1,7 @@
 // A* no grid de tiles, com 8 direções (sem cortar quina de parede).
 // Se o destino for inalcançável, devolve o caminho até o tile mais próximo dele que foi alcançado.
+// Opcionalmente, cada tile pode ter um custo extra para entrar (ex.: perto de uma torre inimiga),
+// e o caminho contorna essas áreas quando o desvio sai mais barato.
 
 import type { CollisionGrid } from "../map/collision";
 
@@ -10,7 +12,7 @@ export interface TilePos {
 
 const SQRT2 = Math.SQRT2;
 
-const DIRS: readonly [number, number, number][] = [
+export const DIRS: readonly [number, number, number][] = [
   [1, 0, 1],
   [-1, 0, 1],
   [0, 1, 1],
@@ -28,8 +30,14 @@ function octile(dc: number, dr: number): number {
   return Math.max(a, b) + (SQRT2 - 1) * Math.min(a, b);
 }
 
+/** Pode ir do tile (col, row) para o vizinho (col + dc, row + dr)? Diagonal não corta quina de parede. */
+export function canStep(grid: CollisionGrid, col: number, row: number, dc: number, dr: number): boolean {
+  if (grid.isBlocked(col + dc, row + dr)) return false;
+  return dc === 0 || dr === 0 || (!grid.isBlocked(col + dc, row) && !grid.isBlocked(col, row + dr));
+}
+
 /** Heap binário mínimo de índices de tile, ordenado por f. */
-class MinHeap {
+export class MinHeap {
   private readonly items: number[] = [];
   constructor(private readonly f: Float64Array) {}
 
@@ -76,8 +84,14 @@ class MinHeap {
 /**
  * Caminho de `start` até `goal` (inclusive os dois). `null` se o início estiver fora do mapa.
  * O tile inicial pode estar bloqueado (unidade encostada numa parede); os demais não.
+ * `extraCost[row * width + col]` (≥ 0, em tiles) soma ao custo de entrar no tile.
  */
-export function findTilePath(grid: CollisionGrid, start: TilePos, goal: TilePos): TilePos[] | null {
+export function findTilePath(
+  grid: CollisionGrid,
+  start: TilePos,
+  goal: TilePos,
+  extraCost?: ArrayLike<number>,
+): TilePos[] | null {
   const { width, height } = grid;
   if (!grid.inBounds(start.col, start.row)) return null;
   const size = width * height;
@@ -113,14 +127,12 @@ export function findTilePath(grid: CollisionGrid, start: TilePos, goal: TilePos)
     }
 
     for (const [dc, dr, cost] of DIRS) {
+      if (!canStep(grid, col, row, dc, dr)) continue;
       const nc = col + dc;
       const nr = row + dr;
-      if (grid.isBlocked(nc, nr)) continue;
-      // Diagonal só se os dois vizinhos ortogonais estiverem livres.
-      if (dc !== 0 && dr !== 0 && (grid.isBlocked(col + dc, row) || grid.isBlocked(col, row + dr))) continue;
       const ni = nr * width + nc;
       if (closed[ni]) continue;
-      const ng = g[cur]! + cost;
+      const ng = g[cur]! + cost + (extraCost ? extraCost[ni]! : 0);
       if (ng < g[ni]!) {
         g[ni] = ng;
         parent[ni] = cur;

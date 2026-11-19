@@ -262,6 +262,31 @@ export const BOT = {
   campMinHp: 0.6,
   campEnemyRadius: 600,
   campAllyRadius: 400,
+  /** Lembra por até X ms onde viu um herói inimigo que sumiu num arbusto (e conta com ele ali). */
+  memoryMs: 5000,
+  /** Não espera num arbusto a até X px de onde um herói inimigo sumiu. */
+  lurkRadius: 250,
+  /**
+   * Rotas: custo extra (em tiles, por tile) para passar debaixo de uma torre inimiga sem minions
+   * aliados na frente e, fugindo ou machucado, perto de um herói inimigo (até o alcance dele +
+   * `heroDangerMargin`, mais caro quanto mais perto). O caminho dá a volta quando compensa.
+   */
+  towerDangerCost: 8,
+  heroDangerCost: 6,
+  heroDangerMargin: 200,
+  /** Fugindo, recalcula a rota (os inimigos andam) a cada X ms. */
+  dangerRepathMs: 750,
+  /**
+   * Fugindo de um herói inimigo a até `jukeChaseRadius`, passa por um arbusto a até `jukeRadius`
+   * px que não o afaste mais que `jukeDetour` px da base e onde ele chegue com `jukeLead` px de
+   * vantagem: lá dentro some, e quem o perseguia perde o alvo.
+   */
+  jukeChaseRadius: 450,
+  jukeRadius: 260,
+  jukeDetour: 64,
+  jukeLead: 120,
+  /** Escondido no arbusto com o perseguidor por perto, espera até X ms antes de seguir. */
+  jukeHoldMs: 3000,
 } as const;
 
 /**

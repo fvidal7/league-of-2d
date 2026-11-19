@@ -266,5 +266,64 @@ describe("bot", () => {
       expect(gameBushes.regionAt(bot.x, bot.y)).toBeGreaterThanOrEqual(0);
       expect(bot.hidden).toBe(true);
     });
+
+    /** Menor distância entre o caminho (de `from` passando pelos pontos) e `p`. */
+    function closestApproach(from: { x: number; y: number }, path: { x: number; y: number }[], p: { x: number; y: number }) {
+      let best = Infinity;
+      let prev = from;
+      for (const q of path) {
+        for (let t = 0; t <= 1; t += 0.02) best = Math.min(best, distance({ x: prev.x + (q.x - prev.x) * t, y: prev.y + (q.y - prev.y) * t }, p));
+        prev = q;
+      }
+      return best;
+    }
+
+    it("fugindo, a rota até a base dá a volta no herói inimigo que está no caminho", () => {
+      const { world, bot } = mapSetup(1300);
+      bot.hp = Math.round(bot.maxHp * (BOT.fleeHp - 0.05));
+      // Do outro lado da ponte, bem no caminho do bot até a base vermelha.
+      const enemy = createHero("p", "P", "blue", "cavaleiro", 1800, LANE_Y);
+      world.state.players.set("p", enemy);
+      tick(world);
+      const path = world.paths.get("bot")!;
+      expect(path.length).toBeGreaterThan(1);
+      expect(closestApproach(bot, path, enemy)).toBeGreaterThan(150);
+    });
+
+    it("fugindo de um perseguidor, se esconde num arbusto e ele perde o alvo", () => {
+      const { world, bot } = mapSetup(1400);
+      bot.hp = Math.round(bot.maxHp * (BOT.fleeHp - 0.05));
+      const enemy = createHero("p", "P", "blue", "cavaleiro", 1150, LANE_Y);
+      enemy.targetId = "bot";
+      world.state.players.set("p", enemy);
+      run(world, 2000);
+      expect(gameBushes.regionAt(bot.x, bot.y)).toBeGreaterThanOrEqual(0);
+      expect(bot.hidden).toBe(true);
+      expect(enemy.targetId).toBe("");
+      expect(bot.dead).toBe(false);
+    });
+
+    it("lembra do inimigo que sumiu num arbusto: não vai na runa enquanto conta com ele mais perto", () => {
+      const { world, rune } = mapSetup();
+      // Minion aliado parado: o bot espera perto da ponte, a uns 450 px a pé da runa.
+      addMinion(world, "aliado", "red", 1710);
+      world.minions.delete("aliado");
+      rune.kind = "escudo";
+      // Na passarela azul da runa: à vista e bem mais perto dela que o bot.
+      const enemy = createHero("p", "P", "blue", "maga", 1500, rune.y);
+      world.state.players.set("p", enemy);
+      const rt = world.bots.get("bot")!;
+      const goingToRune = () => !!rt.moveTo && distance(rt.moveTo, rune) < 5;
+      tick(world);
+      expect(goingToRune()).toBe(false); // à vista e mais perto da runa
+
+      enemy.x = 1424; // entra no arbusto da entrada da passarela
+      run(world, 1000);
+      expect(enemy.hidden).toBe(true);
+      expect(goingToRune()).toBe(false); // sumiu, mas o bot lembra dele ali
+
+      run(world, BOT.memoryMs);
+      expect(goingToRune()).toBe(true); // esqueceu: vai buscar
+    });
   });
 });

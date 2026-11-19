@@ -45,6 +45,14 @@ export interface BotRuntime {
   retreating: boolean;
   /** Último destino de movimento pedido (evita recalcular o A* à toa). */
   moveTo?: Vec2;
+  /** Rota que desvia de heróis inimigos: recalcula a partir deste MatchState.time (eles andam). */
+  repathAt?: number;
+  /** Onde viu cada herói inimigo pela última vez (chave = id). Ver botMap.ts. */
+  seen?: Map<string, { x: number; y: number; at: number }>;
+  /** Fugindo: arbusto (região e ponto) onde vai se esconder para despistar, e até quando espera nele. */
+  juke?: { region: number; spot: Vec2; holdUntil?: number };
+  /** Já despistou (ou tentou) nesta fuga: segue direto para a base. */
+  jukeDone?: boolean;
 }
 
 export interface TowerRuntime {

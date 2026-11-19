@@ -2,7 +2,8 @@
 // de um 2v2) e serve para testar sozinho (DEV_SOLO).
 // Ele usa as mesmas ações de um jogador (andar, atacar, Q/W/R, loja) e decide a cada BOT.thinkMs,
 // nesta ordem de prioridade:
-//   1. recuar  — vida muito baixa (vai para a base até recuperar um pouco), debaixo da torre
+//   1. recuar  — vida muito baixa (vai para a base até recuperar um pouco, pela rota que desvia
+//                dos inimigos e, se alguém o persegue, despistando num arbusto), debaixo da torre
 //                inimiga sem minions aliados na frente, apanhando de minions inimigos, ou
 //                machucado e perto do herói inimigo;
 //   2. lutar   — herói inimigo por perto, se a vida permitir (e usa R, W e Q nele; o Monge cura a si mesmo);
@@ -15,6 +16,9 @@
 //   9. acompanhar a onda — logo atrás do minion aliado mais à frente (ou na própria torre),
 //      de preferência escondido num arbusto ali do lado.
 // Machucado (abaixo de BOT.cautiousHp) ele não briga nem empurra: só farma de longe.
+// O mapa ele lê por botMap.ts: distâncias são a pé (contornando rio e paredes), recuar é andar pela
+// rota até a base, os caminhos evitam torre inimiga desprotegida e ele lembra por um tempo do
+// inimigo que sumiu num arbusto (conta com ele ali e não espera naquele arbusto).
 // Na base ou morto, compra o próximo item da lista do herói que der para pagar.
 
 import {
@@ -28,6 +32,7 @@ import {
   distance,
   findPath,
   getSpawnPoint,
+  hasLineOfSight,
   buyBlockedReason,
   heroAttacksPerSecond,
   isCampMonsterKind,
@@ -44,6 +49,7 @@ import {
 import type { Hero, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
 import { gameBushes } from "../grid";
 import { attackDistance, type BotRuntime, type World } from "../world";
+import { baseField, dangerCosts, updateEnemyMemory, walkDistance, walkField, type KnownEnemy } from "./botMap";
 import { campHome, campOf } from "./camps";
 import { isValidTarget } from "./damage";
 import { createHero } from "./heroLifecycle";
@@ -94,28 +100,31 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   const { state } = world;
   const team = hero.team as Team;
   const hp = hpRatio(hero);
+  const known = updateEnemyMemory(world, hero, (rt.seen ??= new Map()));
 
   // 1. Recuar.
   if (hp < BOT.fleeHp) rt.retreating = true;
   else if (hp >= BOT.resumeHp) rt.retreating = false;
   if (rt.retreating) {
+    moveTo(world, hero, rt, juke(world, hero, rt, known) ?? getSpawnPoint(laneMap, team), known);
     escape(world, hero);
-    moveTo(world, hero, rt, getSpawnPoint(laneMap, team));
     return;
   }
+  rt.juke = undefined;
+  rt.jukeDone = false;
   if (isUnsafe(world, hero, hero)) {
-    moveTo(world, hero, rt, stepTowardBase(hero, team, TOWER_BACKOFF));
+    moveTo(world, hero, rt, backOff(world, hero, TOWER_BACKOFF));
     return;
   }
   const cautious = hp < BOT.cautiousHp;
   if (minionsOnMe(world, hero) >= (cautious ? 1 : BOT.minionAggroLimit)) {
-    moveTo(world, hero, rt, stepTowardBase(hero, team, TOWER_BACKOFF));
+    moveTo(world, hero, rt, backOff(world, hero, TOWER_BACKOFF));
     return;
   }
   const enemy = nearest(hero, state.players.values(), (h) => isValidTarget(state, hero, h) && distance(hero, h) <= BOT.fightRadius);
   const finishing = !!enemy && hpRatio(enemy) < Math.min(hp, BOT.finishHp);
   if (cautious && enemy && !finishing && distance(hero, enemy) < threatRange(enemy)) {
-    moveTo(world, hero, rt, stepTowardBase(hero, team, TOWER_BACKOFF));
+    moveTo(world, hero, rt, backOff(world, hero, TOWER_BACKOFF), known);
     return;
   }
 
@@ -128,14 +137,14 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   }
 
   // 3. Runa.
-  const rune = runeToTake(world, hero);
+  const rune = runeToTake(world, hero, known);
   if (rune) {
     moveTo(world, hero, rt, rune);
     return;
   }
 
   // 4. Ciclope.
-  const monster = cautious ? undefined : epicTarget(world, hero);
+  const monster = cautious ? undefined : epicTarget(world, hero, known);
   if (monster) {
     attack(world, hero, rt, monster);
     return;
@@ -175,7 +184,7 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   }
 
   // 8. Jungle: sem minion para farmar nem torre para empurrar, limpa um acampamento por perto.
-  const camp = cautious ? undefined : campToClear(world, hero);
+  const camp = cautious ? undefined : campToClear(world, hero, known);
   if (camp) {
     attack(world, hero, rt, camp);
     return;
@@ -183,22 +192,17 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
 
   // 9. Acompanhar a onda, escondido num arbusto se houver um ali do lado.
   const spot = waitingSpot(world, team);
-  moveTo(world, hero, rt, bushNear(world, hero, spot) ?? spot);
+  moveTo(world, hero, rt, bushNear(world, hero, spot, known) ?? spot);
 }
 
-/** Herói inimigo vivo e visível (o escondido em arbusto o bot não vê). */
-function visibleEnemies(world: World, hero: Hero): Hero[] {
-  return [...world.state.players.values()].filter((h) => !h.dead && !h.hidden && h.team !== hero.team);
-}
-
-/** Runa a até BOT.runeRadius, segura e sem herói inimigo mais perto dela. */
-function runeToTake(world: World, hero: Hero): Vec2 | undefined {
-  const enemies = visibleEnemies(world, hero);
+/** Runa a até BOT.runeRadius a pé, segura e sem herói inimigo (conhecido) que chegue antes nela. */
+function runeToTake(world: World, hero: Hero, known: readonly KnownEnemy[]): Vec2 | undefined {
   for (const rune of world.state.runes.values()) {
     if (!rune.kind) continue;
-    const d = distance(hero, rune);
+    const field = walkField(world, rune);
+    const d = field.at(hero);
     if (d > BOT.runeRadius || isUnsafe(world, hero, rune)) continue;
-    if (enemies.some((e) => distance(e, rune) < d)) continue;
+    if (known.some((e) => field.at(e) < d)) continue;
     return { x: rune.x, y: rune.y };
   }
   return undefined;
@@ -208,14 +212,13 @@ function runeToTake(world: World, hero: Hero): Vec2 | undefined {
  * Ciclope a enfrentar agora: um aliado já está brigando com ele, ou o bot e um aliado por perto
  * têm nível e vida para começar. Nunca sozinho, nem com herói inimigo à vista perto do covil.
  */
-function epicTarget(world: World, hero: Hero): Monster | undefined {
+function epicTarget(world: World, hero: Hero, enemies: readonly KnownEnemy[]): Monster | undefined {
   const { state } = world;
   if (hpRatio(hero) < BOT.epicMinHp) return undefined;
-  const enemies = visibleEnemies(world, hero);
   const allies = [...state.players.values()].filter((h) => !h.dead && h.team === hero.team && h.id !== hero.id);
   for (const monster of state.monsters.values()) {
     if (isCampMonsterKind(monster.kind)) continue;
-    if (monster.dead || distance(hero, monster) > BOT.epicJoinRadius) continue;
+    if (monster.dead || walkDistance(world, hero, monster) > BOT.epicJoinRadius) continue;
     if (enemies.some((e) => distance(e, monster) <= BOT.epicEnemyRadius)) continue;
     const allyFighting = allies.some((a) => a.targetId === monster.id || monster.targetId === a.id);
     if (allyFighting) return monster;
@@ -239,8 +242,8 @@ function campFight(world: World, hero: Hero): Monster | undefined {
   return best;
 }
 
-/** Acampamento a limpar agora: perto, seguro e que dá para aguentar. Devolve o monstro mais fraco dele. */
-function campToClear(world: World, hero: Hero): Monster | undefined {
+/** Acampamento a limpar agora: perto (a pé), seguro e que dá para aguentar. Devolve o monstro mais fraco dele. */
+function campToClear(world: World, hero: Hero, enemies: readonly KnownEnemy[]): Monster | undefined {
   const { state } = world;
   if (hpRatio(hero) < BOT.campMinHp) return undefined;
   const camps = new Map<string, Monster[]>();
@@ -249,12 +252,11 @@ function campToClear(world: World, hero: Hero): Monster | undefined {
     const id = campOf(m);
     camps.set(id, [...(camps.get(id) ?? []), m]);
   }
-  const enemies = visibleEnemies(world, hero);
   let best: Monster | undefined;
   let bestDist: number = BOT.campRadius;
   for (const monsters of camps.values()) {
     const home = campHome(monsters[0]!);
-    const d = distance(hero, home);
+    const d = walkDistance(world, hero, home);
     if (d > bestDist || isUnsafe(world, hero, home)) continue;
     if (enemies.some((e) => distance(e, home) <= BOT.campEnemyRadius)) continue;
     if (!canClearCamp(world, hero, monsters)) continue;
@@ -286,13 +288,17 @@ export function canClearCamp(world: World, hero: Hero, monsters: Monster[]): boo
   return expected < hero.hp - hero.maxHp * BOT.resumeHp;
 }
 
-/** Ponto dentro do arbusto mais perto de `spot` (a até BOT.bushWaitRadius), fora do alcance de torre inimiga. */
-function bushNear(world: World, hero: Hero, spot: Vec2): Vec2 | undefined {
+/**
+ * Ponto dentro do arbusto mais perto de `spot` (a até BOT.bushWaitRadius), fora do alcance de torre
+ * inimiga e longe de onde um herói inimigo sumiu (ele pode estar lá dentro).
+ */
+function bushNear(world: World, hero: Hero, spot: Vec2, known: readonly KnownEnemy[]): Vec2 | undefined {
   let best: Vec2 | undefined;
   let bestDist: number = BOT.bushWaitRadius;
   for (const c of gameBushes.tileCenters()) {
     const d = distance(c, spot);
     if (d > bestDist || isUnsafe(world, hero, c)) continue;
+    if (known.some((e) => !e.visible && distance(e, c) <= BOT.lurkRadius)) continue;
     bestDist = d;
     best = { x: c.x, y: c.y };
   }
@@ -336,8 +342,74 @@ function forward(team: Team): number {
   return team === "blue" ? 1 : -1;
 }
 
-function stepTowardBase(from: Vec2, team: Team, amount: number): Vec2 {
-  return { x: from.x - forward(team) * amount, y: LANE.blue.y };
+/** Uns passos (até `amount` px) pela rota até a base, sem bater em parede nem cair no rio. */
+function backOff(world: World, hero: Hero, amount: number): Vec2 {
+  return baseField(world, hero.team as Team).stepToward(hero, amount);
+}
+
+/**
+ * Para onde mirar um salto de fuga de até `maxPx`: o ponto mais longe do caminho atual (que já
+ * desvia dos inimigos) que dá para alcançar em linha reta; sem caminho, pela rota até a base.
+ */
+function escapeAim(world: World, hero: Hero, maxPx: number): Vec2 {
+  const path = world.paths.get(hero.id);
+  const first = path?.[0];
+  if (!path || !first) return backOff(world, hero, maxPx);
+  let best: Vec2 | undefined;
+  let walked = 0;
+  let prev: Vec2 = hero;
+  for (const p of path) {
+    walked += distance(prev, p);
+    if (walked > maxPx) break;
+    if (hasLineOfSight(world.grid, hero, p)) best = p;
+    prev = p;
+  }
+  if (best && distance(hero, best) >= maxPx / 2) return best;
+  // O primeiro ponto do caminho está à vista (o caminho é suavizado): segue reto na direção dele.
+  const d = distance(hero, first);
+  if (d <= 0) return backOff(world, hero, maxPx);
+  return { x: hero.x + ((first.x - hero.x) / d) * maxPx, y: hero.y + ((first.y - hero.y) / d) * maxPx };
+}
+
+/**
+ * Fugindo com um herói inimigo atrás: um arbusto ali perto, no caminho da base, onde o bot chegue
+ * bem antes dele. Lá dentro some (o perseguidor perde o alvo) e espera escondido enquanto o
+ * inimigo estiver por perto, por até BOT.jukeHoldMs; depois (ou se for descoberto) segue para a base.
+ */
+function juke(world: World, hero: Hero, rt: BotRuntime, known: readonly KnownEnemy[]): Vec2 | undefined {
+  if (rt.jukeDone) return undefined;
+  const now = world.state.time;
+  const chasers = known.filter((e) => e.visible && distance(e, hero) <= BOT.jukeChaseRadius);
+  const current = rt.juke;
+  if (current && gameBushes.regionAt(hero.x, hero.y) === current.region) {
+    current.holdUntil ??= now + BOT.jukeHoldMs;
+    // Recém-revelado por ter atacado ainda conta: some assim que o revelado acabar.
+    const concealed = hero.hidden || (world.revealedUntil.get(hero.id) ?? 0) > now;
+    if (concealed && chasers.length > 0 && now < current.holdUntil) return current.spot;
+    rt.jukeDone = true;
+    return undefined;
+  }
+  if (chasers.length === 0) {
+    rt.juke = undefined;
+    return undefined;
+  }
+  const field = baseField(world, hero.team as Team);
+  const fromHere = field.at(hero);
+  let best: { x: number; y: number; region: number } | undefined;
+  let bestToBase = Infinity;
+  for (const c of gameBushes.tileCenters()) {
+    const d = distance(hero, c);
+    if (d > BOT.jukeRadius) continue;
+    const toBase = field.at(c);
+    if (toBase > fromHere + BOT.jukeDetour || toBase >= bestToBase) continue;
+    // Chega bem antes de qualquer inimigo (e não entra onde um deles sumiu).
+    if (known.some((e) => distance(e, c) - d < BOT.jukeLead)) continue;
+    if (isUnsafe(world, hero, c) || !hasLineOfSight(world.grid, hero, c)) continue;
+    best = c;
+    bestToBase = toBase;
+  }
+  rt.juke = best ? { region: best.region, spot: { x: best.x, y: best.y } } : undefined;
+  return rt.juke?.spot;
 }
 
 /** Minions aliados dentro do alcance da torre inimiga (são eles que ela ataca primeiro). */
@@ -386,16 +458,23 @@ function waitingSpot(world: World, team: Team): Vec2 {
   return getSpawnPoint(laneMap, team);
 }
 
-function moveTo(world: World, hero: Hero, rt: BotRuntime, to: Vec2): void {
+/**
+ * Anda até `to`. O caminho evita torre inimiga desprotegida e, com `avoid` (fugindo ou machucado),
+ * passa longe desses heróis inimigos; nesse caso é refeito de tempos em tempos, porque eles andam.
+ */
+function moveTo(world: World, hero: Hero, rt: BotRuntime, to: Vec2, avoid: readonly KnownEnemy[] = []): void {
   hero.targetId = "";
   if (distance(hero, to) <= ARRIVED) {
     world.paths.delete(hero.id);
     rt.moveTo = undefined;
     return;
   }
-  if (rt.moveTo && distance(rt.moveTo, to) < SAME_DESTINATION && world.paths.has(hero.id)) return;
+  const now = world.state.time;
+  const stale = avoid.length > 0 && now >= (rt.repathAt ?? 0);
+  if (!stale && rt.moveTo && distance(rt.moveTo, to) < SAME_DESTINATION && world.paths.has(hero.id)) return;
   rt.moveTo = { x: to.x, y: to.y };
-  const path = findPath(world.grid, hero, to);
+  rt.repathAt = now + BOT.dangerRepathMs;
+  const path = findPath(world.grid, hero, to, { extraCost: dangerCosts(world, hero, avoid) });
   if (path.length > 0) world.paths.set(hero.id, path);
   else world.paths.delete(hero.id);
 }
@@ -448,7 +527,7 @@ function trySkillsOnHero(world: World, hero: Hero, enemy: Hero): boolean {
     case "arqueiro":
       if (d <= BOT.hunterArrowRange && cast("R")) return true;
       // Inimigo colado: salta para trás (e ganha velocidade de ataque).
-      if (d <= BOT.kiteDistance && cast("W", stepTowardBase(hero, hero.team as Team, SKILLS.passoDistance))) return true;
+      if (d <= BOT.kiteDistance && cast("W", backOff(world, hero, SKILLS.passoDistance))) return true;
       break;
     case "monge": {
       // Santuário entre ele e o inimigo: cura um e deixa o outro lento.
@@ -469,24 +548,24 @@ function trySkillsOnHero(world: World, hero: Hero, enemy: Hero): boolean {
 }
 
 /**
- * Fugindo com o inimigo perto: Escudo (Cavaleiro), Bênção (Monge) ou salto na direção da base
+ * Fugindo com o inimigo perto: Escudo (Cavaleiro), Bênção (Monge) ou salto pela rota de fuga
  * (Passo ágil do Arqueiro, Bomba de fumaça do Ninja).
  */
 function escape(world: World, hero: Hero): void {
   const state = world.state;
   const threat = nearest(hero, state.players.values(), (h) => isValidTarget(state, hero, h) && distance(hero, h) <= BOT.fightRadius);
-  if (!threat || !ready(world, hero, "W")) return;
-  const team = hero.team as Team;
+  // Escondido num arbusto, usar habilidade o entregaria.
+  if (!threat || hero.hidden || !ready(world, hero, "W")) return;
   switch (hero.heroType) {
     case "cavaleiro":
     case "monge":
       castSkill(world, hero, "W", hero);
       break;
     case "arqueiro":
-      castSkill(world, hero, "W", stepTowardBase(hero, team, SKILLS.passoDistance));
+      castSkill(world, hero, "W", escapeAim(world, hero, SKILLS.passoDistance));
       break;
     case "ninja":
-      castSkill(world, hero, "W", stepTowardBase(hero, team, SKILLS.fumacaDistance));
+      castSkill(world, hero, "W", escapeAim(world, hero, SKILLS.fumacaDistance));
       break;
   }
 }
