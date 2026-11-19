@@ -7,11 +7,14 @@ import {
   SKILLS,
   SKILL_RANGE,
   SKILL_UNLOCK_LEVEL,
+  towerRadius,
   towerStats,
   getTileLayer,
   isCampMonsterKind,
   isMinionEmpowered,
+  isMobilitySkill,
   isTowerInvulnerable,
+  monsterRadius,
   laneMap,
   shopZone,
   skillBlockedReason,
@@ -21,7 +24,7 @@ import {
   type ServerEvents,
   type SkillSlot,
 } from "@moba/shared";
-import type { MatchState } from "@moba/shared/schema";
+import type { Hero, MatchState } from "@moba/shared/schema";
 import { sfx, type SoundName } from "../audio/sfx";
 import { CameraController } from "../camera/CameraController";
 import { showClickMarker } from "../entities/clickMarker";
@@ -63,7 +66,16 @@ import { TowerView } from "../entities/TowerView";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { SnapshotBuffer } from "../net/SnapshotBuffer";
 import { drawTerrain } from "../gfx/terrain";
-import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
+import { isTouchMode, onTouchMode, TOUCH_EVENTS, type TouchAttackKind } from "../input/touch";
+import {
+  aimPoint,
+  pickAttackTarget,
+  pickLastHitTarget,
+  pickSkillTarget,
+  unit,
+  type Candidate,
+  type Vec,
+} from "../input/autoTarget";
 import { keyDirection, loadControlScheme, skillKey, type ControlScheme } from "../input/controls";
 
 /** Ataques com alcance até aqui são corpo a corpo (o golpe aparece no "hit", sem projétil). */
@@ -83,6 +95,10 @@ const CLICK_SLOP = 8;
 const ATTACK_MARKER_COLOR = 0xff5050;
 /** O alcance da torre inimiga aparece quando o herói chega a esta distância da borda dele. */
 const SHOW_TOWER_RANGE_MARGIN = 150;
+/** Toque: habilidades de cura que, tocadas sem inimigo no alcance, saem em cima do próprio herói. */
+const QUICK_CAST_ON_SELF = new Set(["monge:Q", "monge:R"]);
+/** Toque: "Nenhum alvo" aparece no máximo uma vez neste intervalo. */
+const NO_TARGET_NOTICE_MS = 1500;
 
 interface Tracked<V> {
   view: V;
@@ -120,8 +136,12 @@ export class MatchScene extends Phaser.Scene {
   private targetMarker!: TargetMarker;
   /** Último cursor aplicado, para não trocar o cursor do navegador a cada quadro. */
   private cursor = "";
-  /** Toque: o botão da habilidade foi apertado e o próximo toque no mapa escolhe o alvo. */
-  private aiming: SkillSlot | null = null;
+  /** Toque: habilidade sendo mirada (arrastando o botão) e o arraste (tamanho 0 a 1; null = cancelando). */
+  private touchAim: { slot: SkillSlot; drag: Vec | null } | null = null;
+  /** Para onde o próprio herói está virado (última direção em que andou): mira do toque sem alvo. */
+  private facing: Vec = { x: 1, y: 0 };
+  private lastHeroPos?: Vec;
+  private noTargetNoticeAt = 0;
   /** Esquema de mouse: a tecla A foi apertada e o próximo clique esquerdo é um ataque-movimento. */
   private attackMoveArmed = false;
   /** Esquema de controle escolhido no menu (mouse ou WASD). */
@@ -141,6 +161,8 @@ export class MatchScene extends Phaser.Scene {
     this.attackMoveArmed = false;
     this.moveKeys = undefined;
     this.sentDir = { x: 0, y: 0 };
+    this.touchAim = null;
+    this.lastHeroPos = undefined;
     this.heroes.clear();
     this.minions.clear();
     this.towers.clear();
@@ -254,7 +276,8 @@ export class MatchScene extends Phaser.Scene {
       if (pos) entry.view.setPosition(pos.x, pos.y);
     }
 
-    if (this.aiming && (!me || me.dead)) this.setAiming(null);
+    if (this.touchAim && (!me || me.dead)) this.touchAim = null;
+    this.updateFacing();
     if (this.attackMoveArmed && (!me || me.dead)) this.setAttackMoveArmed(false);
     this.updateMoveKeys();
     this.drawOverlay();
@@ -331,10 +354,24 @@ export class MatchScene extends Phaser.Scene {
       g.lineStyle(2, ATTACK_MARKER_COLOR, 0.6).strokeCircle(me.view.x, me.view.y, range);
     }
 
-    if (this.aiming && me && myHero) {
-      const range = SKILL_RANGE[myHero.heroType as HeroType]?.[this.aiming] ?? 0;
+    // Toque: mira arrastada da habilidade (alcance e onde vai cair, ou a linha da direção).
+    if (this.touchAim && me && myHero) {
+      const { slot, drag } = this.touchAim;
+      const range = SKILL_RANGE[myHero.heroType as HeroType]?.[slot] ?? 0;
+      const kind = skillTargeting(myHero.heroType, slot);
       g.fillStyle(0xffe066, 0.08).fillCircle(me.view.x, me.view.y, range);
-      g.lineStyle(2, 0xffe066, 0.7).strokeCircle(me.view.x, me.view.y, range);
+      g.lineStyle(2, drag ? 0xffe066 : 0x888888, 0.7).strokeCircle(me.view.x, me.view.y, range);
+      if (drag && kind !== "self" && Math.hypot(drag.x, drag.y) > 0.05) {
+        const at = aimPoint({ x: me.view.x, y: me.view.y }, drag, range, kind);
+        if (kind === "direction") {
+          g.lineStyle(14, 0xffe066, 0.3).lineBetween(me.view.x, me.view.y, at.x, at.y);
+          g.lineStyle(2, 0xffe066, 0.9).lineBetween(me.view.x, me.view.y, at.x, at.y);
+        } else {
+          g.lineStyle(1, 0xffe066, 0.5).lineBetween(me.view.x, me.view.y, at.x, at.y);
+          g.fillStyle(0xffe066, 0.25).fillCircle(at.x, at.y, 26);
+          g.lineStyle(2, 0xffe066, 0.9).strokeCircle(at.x, at.y, 26);
+        }
+      }
     }
 
     // Base do próprio time: é onde a loja funciona.
@@ -428,7 +465,8 @@ export class MatchScene extends Phaser.Scene {
   /** WASD: manda a direção das teclas quando ela muda. */
   private updateMoveKeys(): void {
     const keys = this.moveKeys;
-    if (!keys) return;
+    // No toque quem manda a direção é o joystick (as teclas soltas mandariam "parar").
+    if (!keys || isTouchMode()) return;
     const held = (list: Phaser.Input.Keyboard.Key[]) => list.some((k) => k.isDown);
     // Digitando num campo de texto (painel de relato): o herói para, e a tecla solta lá dentro
     // (que não chega no jogo) não pode ficar presa como apertada.
@@ -436,64 +474,154 @@ export class MatchScene extends Phaser.Scene {
     const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
     if (typing) this.input.keyboard?.resetKeys();
     const dir = typing ? { x: 0, y: 0 } : keyDirection(held(keys.up), held(keys.down), held(keys.left), held(keys.right));
-    if (dir.x === this.sentDir.x && dir.y === this.sentDir.y) return;
-    this.sentDir = dir;
-    sendCommand(this.room, "moveDir", dir);
+    this.sendDir(dir);
   }
 
   /**
-   * Toque: um toque curto no mapa anda/ataca (ou escolhe o alvo da Q, se a mira estiver ligada);
-   * arrastar move a câmera; pinça dá zoom. A câmera segue o herói até o jogador arrastá-la.
+   * Toque (esquema de MOBA de celular, controles em `hud/TouchControls.ts`): o joystick manda a
+   * direção (`moveDir`, o mesmo do WASD), os botões de ataque escolhem o alvo sozinhos e as
+   * habilidades saem no alvo automático (tocadas) ou na mira arrastada. A câmera fica presa no
+   * herói; arrastar no mapa não a move (o minimapa espia). Tocar num inimigo no mapa ataca ele.
    */
   private setupTouch(): void {
-    this.camera.onTap = (p) => {
-      const world = this.toWorld(p);
-      if (this.aiming) {
-        const slot = this.aiming;
-        this.setAiming(null);
-        this.castSkill(slot, world);
-        return;
-      }
-      this.commandAt(world);
-    };
+    this.camera.onTap = (p) => this.attackAt(this.toWorld(p));
 
     const events = this.game.events;
-    const onSkill = (slot: SkillSlot) => {
-      if (this.aiming === slot) return this.setAiming(null);
-      if (!this.skillUsable(slot)) return;
-      const me = this.room.state.players.get(this.room.sessionId);
-      // Habilidade em volta de si (Escudo, Golpe sísmico) sai na hora, sem mira.
-      if (me && skillTargeting(me.heroType, slot) === "self") {
-        this.setAiming(null);
-        this.castSkill(slot, { x: me.x, y: me.y });
-      } else {
-        this.setAiming(slot);
-      }
+    const onMove = (dir: Vec) => this.sendDir(dir);
+    const onAttack = (kind: TouchAttackKind, repeat: boolean) => this.touchAttack(kind, repeat);
+    const onAim = (slot: SkillSlot | null, drag: Vec | null) => {
+      this.touchAim = slot ? { slot, drag } : null;
     };
-    const onStop = () => {
-      this.setAiming(null);
-      sendCommand(this.room, "stop", {});
-    };
+    const onCast = (slot: SkillSlot, drag: Vec | null) => this.touchCast(slot, drag);
     const onCenter = () => this.followLocalHero();
-    events.on(TOUCH_EVENTS.skill, onSkill);
-    events.on(TOUCH_EVENTS.stop, onStop);
+    events.on(TOUCH_EVENTS.move, onMove);
+    events.on(TOUCH_EVENTS.attack, onAttack);
+    events.on(TOUCH_EVENTS.aim, onAim);
+    events.on(TOUCH_EVENTS.cast, onCast);
     events.on(TOUCH_EVENTS.center, onCenter);
 
-    if (isTouchMode()) this.followLocalHero();
-    const offTouchMode = onTouchMode(() => this.followLocalHero());
+    const applyTouchMode = () => {
+      this.camera.touchPans = false;
+      this.followLocalHero();
+    };
+    if (isTouchMode()) applyTouchMode();
+    const offTouchMode = onTouchMode(applyTouchMode);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      events.off(TOUCH_EVENTS.skill, onSkill);
-      events.off(TOUCH_EVENTS.stop, onStop);
+      events.off(TOUCH_EVENTS.move, onMove);
+      events.off(TOUCH_EVENTS.attack, onAttack);
+      events.off(TOUCH_EVENTS.aim, onAim);
+      events.off(TOUCH_EVENTS.cast, onCast);
       events.off(TOUCH_EVENTS.center, onCenter);
       offTouchMode();
     });
   }
 
-  private setAiming(slot: SkillSlot | null): void {
-    if (this.aiming === slot) return;
-    this.aiming = slot;
-    this.game.events.emit(TOUCH_EVENTS.aiming, slot);
+  /** Manda a direção de andar (joystick ou WASD) quando ela muda. */
+  private sendDir(dir: Vec): void {
+    if (dir.x === this.sentDir.x && dir.y === this.sentDir.y) return;
+    this.sentDir = dir;
+    sendCommand(this.room, "moveDir", dir);
+  }
+
+  /** Para onde o próprio herói está virado: a última direção em que ele andou. */
+  private updateFacing(): void {
+    const me = this.heroes.get(this.room.sessionId)?.view;
+    if (!me) return;
+    if (!this.lastHeroPos) {
+      // Começa virado para a base inimiga.
+      this.facing = { x: this.room.state.players.get(this.room.sessionId)?.team === "red" ? -1 : 1, y: 0 };
+    } else {
+      const dx = me.x - this.lastHeroPos.x;
+      const dy = me.y - this.lastHeroPos.y;
+      if (Math.hypot(dx, dy) > 0.5) this.facing = unit({ x: dx, y: dy });
+    }
+    this.lastHeroPos = { x: me.x, y: me.y };
+  }
+
+  /** Inimigos que os botões de toque podem escolher agora, nas posições desenhadas. */
+  private touchCandidates(): Candidate[] {
+    const state = this.room.state;
+    const me = state.players.get(this.room.sessionId);
+    if (!me) return [];
+    const out: Candidate[] = [];
+    for (const [id, entry] of this.heroes) {
+      const hero = state.players.get(id);
+      if (!hero || hero.team === me.team || !this.isDrawn(id)) continue;
+      out.push({ id, kind: "hero", x: entry.view.x, y: entry.view.y, hp: hero.hp, maxHp: hero.maxHp, radius: 0 });
+    }
+    for (const [id, entry] of this.minions) {
+      const minion = state.minions.get(id);
+      if (!minion || minion.dead || minion.team === me.team || entry.removedAt !== undefined) continue;
+      out.push({ id, kind: "minion", x: entry.view.x, y: entry.view.y, hp: minion.hp, maxHp: minion.maxHp, radius: 0 });
+    }
+    state.monsters?.forEach((monster, id) => {
+      if (monster.dead) return;
+      const view = this.camps.get(id)?.view ?? this.monsters.get(id);
+      if (!view) return;
+      out.push({ id, kind: "monster", x: view.x, y: view.y, hp: monster.hp, maxHp: monster.maxHp, radius: monsterRadius(monster.kind) });
+    });
+    state.towers.forEach((tower, id) => {
+      if (tower.dead || tower.team === me.team || isTowerInvulnerable(state.towers.values(), tower)) return;
+      out.push({ id, kind: "tower", x: tower.x, y: tower.y, hp: tower.hp, maxHp: tower.maxHp, radius: towerRadius(tower.tier) });
+    });
+    return out;
+  }
+
+  /** O próprio herói vivo na partida e onde ele está desenhado (os botões contam alcance dali). */
+  private touchOrigin(): { hero: Hero; at: Vec } | undefined {
+    const state = this.room.state;
+    const hero = state.players?.get(this.room.sessionId);
+    const view = this.heroes.get(this.room.sessionId)?.view;
+    if (!hero || !view || hero.dead || state.phase !== "playing") return undefined;
+    return { hero, at: { x: view.x, y: view.y } };
+  }
+
+  /** Botão de ataque (ou de minion): escolhe o alvo e ataca; segurando, troca quando o alvo some. */
+  private touchAttack(kind: TouchAttackKind, repeat: boolean): void {
+    const origin = this.touchOrigin();
+    if (!origin) return;
+    const { hero, at } = origin;
+    const range = HEROES[hero.heroType as HeroType]?.range ?? 0;
+    const acquire = Math.max(range, ATTACK_MOVE.acquireRadius);
+    const candidates = this.touchCandidates();
+    const target =
+      kind === "minion" ? pickLastHitTarget(at, candidates, range, acquire) : pickAttackTarget(at, candidates, range, acquire);
+    if (!target) {
+      if (!repeat && this.time.now >= this.noTargetNoticeAt) {
+        this.noTargetNoticeAt = this.time.now + NO_TARGET_NOTICE_MS;
+        this.game.events.emit(HUD_NOTICE, kind === "minion" ? "Nenhum minion por perto" : "Nenhum alvo por perto");
+      }
+      return;
+    }
+    if (target.id === hero.targetId) return;
+    sendCommand(this.room, "attack", { targetId: target.id });
+    showClickMarker(this, target.x, target.y, ATTACK_MARKER_COLOR);
+  }
+
+  /**
+   * Soltou o botão da habilidade. Arrastado: sai na mira. Tocado: deslocamento vai na direção do
+   * joystick (se apertado); o resto vai no herói inimigo mais perto no alcance (ou minion), senão
+   * para onde o herói está virado (as curas do Monge, em cima dele).
+   */
+  private touchCast(slot: SkillSlot, drag: Vec | null): void {
+    this.touchAim = null;
+    if (!this.skillUsable(slot)) return;
+    const origin = this.touchOrigin();
+    if (!origin) return;
+    const { hero, at } = origin;
+    const kind = skillTargeting(hero.heroType, slot);
+    const send = (p: Vec) => sendCommand(this.room, "cast", { slot, x: Math.round(p.x), y: Math.round(p.y) });
+    if (kind === "self") return send(at);
+    const range = SKILL_RANGE[hero.heroType as HeroType]?.[slot] ?? 0;
+    if (drag) return send(aimPoint(at, drag, range, kind));
+
+    const stick = this.sentDir.x !== 0 || this.sentDir.y !== 0 ? this.sentDir : undefined;
+    if (stick && isMobilitySkill(hero.heroType, slot)) return send(aimPoint(at, stick, range, "direction"));
+    const target = pickSkillTarget(at, this.touchCandidates(), range);
+    if (target) return send(target);
+    if (QUICK_CAST_ON_SELF.has(`${hero.heroType}:${slot}`)) return send(at);
+    send(aimPoint(at, stick ?? this.facing, range, "direction"));
   }
 
   /**

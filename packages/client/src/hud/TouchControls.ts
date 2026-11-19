@@ -1,40 +1,57 @@
 import Phaser from "phaser";
 import {
   HEROES,
+  SKILL_SLOTS,
   SKILL_UNLOCK_LEVEL,
   skillBlockedReason,
   skillCooldownMs,
   skillReadyAt,
+  skillTargeting,
   type HeroType,
   type SkillSlot,
 } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { sfx } from "../audio/sfx";
-import { TOUCH_EVENTS } from "../input/touch";
+import { joystickDirection, type Vec } from "../input/autoTarget";
+import { TOUCH_EVENTS, type TouchAttackKind } from "../input/touch";
 import { UI_FONT } from "../theme";
-import { skillKey } from "../input/controls";
+import type { Insets } from "./safeArea";
 
-const Q_RADIUS = 46;
-/** W e R: um pouco menores, à esquerda e acima da Q. */
-const SKILL_RADIUS = 34;
-const SKILL_RING = 100;
-const BUTTON_RADIUS = 25;
-/** Distância dos botões pequenos até o centro da Q (num arco por fora das habilidades). */
-const RING = 165;
-/** Margem da Q até o canto inferior direito. */
-const CORNER = 78;
-/** Largura ocupada pelo bloco de botões, para o resto do HUD saber quanto espaço sobra. */
-export const TOUCH_CONTROLS_WIDTH = CORNER + RING + BUTTON_RADIUS + 8;
+/** Joystick: raio da base, do pino e margem até o canto inferior esquerdo. */
+const JOY_RADIUS = 56;
+const KNOB_RADIUS = 24;
+const JOY_MARGIN = 22;
+/** Área que pega o polegar esquerdo: bem maior que a base desenhada (o polegar erra pouco). */
+const JOY_ZONE = JOY_RADIUS * 2.6;
 
-interface Button {
-  container: Phaser.GameObjects.Container;
-  bg: Phaser.GameObjects.Arc;
-  label: Phaser.GameObjects.Text;
-}
+/** Botão de ataque (o maior) e margem até o canto inferior direito. */
+const ATTACK_RADIUS = 42;
+const ATTACK_MARGIN = 20;
+/** Botão de minion: pequeno, à esquerda e abaixo do ataque. */
+const MINION_RADIUS = 21;
+const MINION_OFFSET = { x: -84, y: 26 };
+/** Q/W/R num arco em volta do ataque (graus: 180 = esquerda, 270 = cima). */
+const SKILL_RADIUS = 30;
+const SKILL_RING = 102;
+const SKILL_ANGLE: Record<SkillSlot, number> = { Q: 200, W: 240, R: 281 };
+/** Arraste máximo da mira (px de tela) e quanto o dedo pode andar e ainda ser "tocou". */
+const AIM_DRAG = 90;
+const TAP_SLOP = 14;
+/** Área de cancelar a mira: aparece acima do arco enquanto mira. */
+const CANCEL_RADIUS = 27;
+const CANCEL_OFFSET = { x: -30, y: -190 };
+/** Segurando o ataque, a escolha do alvo é refeita neste intervalo (o alvo pode morrer). */
+const ATTACK_REPEAT_MS = 250;
+
+/** Botões do canto superior direito. */
+const TOP_BUTTON = { width: 54, height: 30, gap: 6, margin: 10 };
+const MENU_WIDTH = 136;
+/** Botões de cima e o menu ficam por cima do feed de abates e dos avisos. */
+const TOP_DEPTH = 20;
+
 
 interface SkillButton {
   slot: SkillSlot;
-  radius: number;
   gfx: Phaser.GameObjects.Graphics;
   letter: Phaser.GameObjects.Text;
   timer: Phaser.GameObjects.Text;
@@ -42,56 +59,146 @@ interface SkillButton {
   lastKey: string;
 }
 
+interface TextButton {
+  container: Phaser.GameObjects.Container;
+  bg: Phaser.GameObjects.Rectangle;
+  label: Phaser.GameObjects.Text;
+}
+
+/** Um dedo preso a um controle (joystick, ataque ou habilidade) até ser solto. */
+interface Grab {
+  kind: "joystick" | "attack" | "skill";
+  /** Habilidade sendo mirada. */
+  slot?: SkillSlot;
+  attack?: TouchAttackKind;
+  /** Centro do controle na tela (o arraste conta a partir dele). */
+  originX: number;
+  originY: number;
+  /** O dedo saiu da área de "toque" (virou mira). */
+  dragged: boolean;
+  nextRepeatAt: number;
+}
+
 /**
- * Botões de toque no canto inferior direito: Q grande, W e R ao lado (toque liga a mira, o próximo
- * toque no mapa lança; as que não miram saem na hora) e, num arco por fora, parar, voltar a câmera
- * para o herói, placar, loja, som e tela cheia. Só aparecem no modo toque.
+ * Controles de toque (esquema de MOBA de celular): joystick fixo à esquerda, botão grande de ataque
+ * à direita com o de minion ao lado e Q/W/R em arco (tocar lança no alvo automático, arrastar mira,
+ * soltar na área de cancelar desiste) e, no canto de cima, Loja, Placar e um menu com som, tela
+ * cheia e relato de problema. Cada dedo fica preso ao controle em que encostou, então dá para andar
+ * e lançar ao mesmo tempo. Só aparecem no modo toque.
  */
 export class TouchControls {
   /** Placar aberto pelo botão (no teclado é o Tab segurado). */
   boardOpen = false;
 
   private readonly root: Phaser.GameObjects.Container;
+  private readonly joyBase: Phaser.GameObjects.Graphics;
+  private readonly joyKnob: Phaser.GameObjects.Arc;
+  private readonly joyZone: Phaser.GameObjects.Zone;
+  private readonly attack: Phaser.GameObjects.Container;
+  private readonly minion: Phaser.GameObjects.Container;
   private readonly skills: SkillButton[];
-  private readonly hero: Button;
-  private readonly board: Button;
-  private readonly shop: Button;
-  private readonly sound: Button;
-  private aiming: SkillSlot | null = null;
+  private readonly aimKnob: Phaser.GameObjects.Arc;
+  private readonly cancel: Phaser.GameObjects.Container;
+  private readonly cancelBg: Phaser.GameObjects.Arc;
+  private readonly shop: TextButton;
+  private readonly board: TextButton;
+  private readonly menu: TextButton;
+  private readonly menuItems: TextButton[];
+  private readonly sound: TextButton;
+  private readonly grabs = new Map<number, Grab>();
+  private joyCenter = { x: 0, y: 0 };
+  private attackCenter = { x: 0, y: 0 };
+  private sentDir: Vec = { x: 0, y: 0 };
+  private me?: Hero;
+  private time = 0;
   private shopOpen = false;
+  private menuOpen = false;
 
   constructor(private readonly scene: Phaser.Scene) {
-    this.skills = [
-      this.skillButton("Q", Q_RADIUS, 0, 0),
-      this.skillButton("W", SKILL_RADIUS, -SKILL_RING, 0),
-      this.skillButton("R", SKILL_RADIUS, 0, -SKILL_RING),
-    ];
+    // Joystick: base desenhada e área de toque maior, ambas presas ao canto inferior esquerdo.
+    this.joyBase = scene.add.graphics();
+    this.joyBase.fillStyle(0xffffff, 0.12).fillCircle(0, 0, JOY_RADIUS);
+    this.joyBase.lineStyle(2, 0xffffff, 0.45).strokeCircle(0, 0, JOY_RADIUS);
+    this.joyKnob = scene.add.circle(0, 0, KNOB_RADIUS, 0xffffff, 0.7).setStrokeStyle(2, 0x0b1020, 0.6);
+    this.joyZone = scene.add.zone(0, 0, JOY_ZONE * 2, JOY_ZONE * 2).setInteractive();
+    this.joyZone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (p: Phaser.Input.Pointer) =>
+      this.grab(p, { kind: "joystick", originX: this.joyCenter.x, originY: this.joyCenter.y }),
+    );
 
-    const stop = this.button("Parar", 165, () => scene.game.events.emit(TOUCH_EVENTS.stop));
-    this.hero = this.button("Herói", 189, () => scene.game.events.emit(TOUCH_EVENTS.center));
-    this.board = this.button("Placar", 213, () => {
+    this.attack = this.roundButton("Atacar", ATTACK_RADIUS, 0x7a2020, 14, (p) => this.pressAttack(p, "any", 0, 0));
+    this.minion = this.roundButton("Minion", MINION_RADIUS, 0x5a3a14, 10, (p) =>
+      this.pressAttack(p, "minion", MINION_OFFSET.x, MINION_OFFSET.y),
+    );
+    this.minion.setPosition(MINION_OFFSET.x, MINION_OFFSET.y);
+
+    this.skills = SKILL_SLOTS.map((slot) => this.skillButton(slot));
+    this.aimKnob = scene.add.circle(0, 0, 14, 0xffe066, 0.85).setStrokeStyle(2, 0x000000, 0.6).setVisible(false);
+
+    this.cancelBg = scene.add.circle(0, 0, CANCEL_RADIUS, 0x501313, 0.85).setStrokeStyle(2, 0xff8080);
+    const cancelText = scene.add
+      .text(0, 0, "Cancelar", { fontFamily: UI_FONT, fontSize: "10px", color: "#ffffff" })
+      .setStroke("#000000", 3)
+      .setOrigin(0.5);
+    this.cancel = scene.add.container(CANCEL_OFFSET.x, CANCEL_OFFSET.y, [this.cancelBg, cancelText]).setVisible(false);
+
+    // O bloco da direita fica preso ao canto inferior direito (posição em `layout`).
+    this.root = scene.add.container(0, 0, [
+      this.attack,
+      this.minion,
+      ...this.skills.map((s) => s.container),
+      this.aimKnob,
+      this.cancel,
+    ]);
+
+    // Canto de cima: Loja, Placar e o menu "···" (som, tela cheia e relato).
+    this.shop = this.textButton("Loja", () => scene.game.events.emit(TOUCH_EVENTS.shop));
+    this.board = this.textButton("Placar", () => {
       this.boardOpen = !this.boardOpen;
       sfx.play("click");
     });
-    this.shop = this.button("Loja", 237, () => scene.game.events.emit(TOUCH_EVENTS.shop));
-    this.sound = this.button("Som", 261, () => sfx.toggleMute());
-    const buttons = [stop, this.hero, this.board, this.shop, this.sound];
+    this.menu = this.textButton("···", () => this.setMenuOpen(!this.menuOpen));
+    this.sound = this.textButton("Som", () => sfx.toggleMute(), MENU_WIDTH);
+    this.menuItems = [this.sound];
     // Tela cheia some com a barra do navegador; o iPhone não deixa, então o botão nem aparece.
     if (scene.scale.fullscreen.available) {
-      buttons.push(this.button("Tela\ncheia", 285, () => {
-        if (scene.scale.isFullscreen) scene.scale.stopFullscreen();
-        else scene.scale.startFullscreen();
-      }));
+      this.menuItems.push(
+        this.textButton("Tela cheia", () => {
+          if (scene.scale.isFullscreen) scene.scale.stopFullscreen();
+          else scene.scale.startFullscreen();
+          this.setMenuOpen(false);
+        }, MENU_WIDTH),
+      );
     }
+    this.menuItems.push(
+      this.textButton("Relatar problema", () => {
+        scene.game.events.emit(TOUCH_EVENTS.report);
+        this.setMenuOpen(false);
+      }, MENU_WIDTH),
+    );
+    this.setMenuOpen(false);
 
-    this.root = scene.add.container(0, 0, [...this.skills.map((s) => s.container), ...buttons.map((b) => b.container)]);
+    const input = scene.input;
+    const onMove = (p: Phaser.Input.Pointer) => this.dragMove(p);
+    const onUp = (p: Phaser.Input.Pointer) => this.release(p);
+    input.on(Phaser.Input.Events.POINTER_MOVE, onMove);
+    input.on(Phaser.Input.Events.POINTER_UP, onUp);
+    input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, onUp);
+    // Perdeu o foco (trocou de app, notificação): nenhum dedo fica "apertado".
+    const onBlur = () => this.releaseAll();
+    scene.game.events.on(Phaser.Core.Events.BLUR, onBlur);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.game.events.off(Phaser.Core.Events.BLUR, onBlur));
+  }
 
-    const onAiming = (slot: SkillSlot | null) => {
-      this.aiming = slot;
-      for (const s of this.skills) s.lastKey = "";
-    };
-    scene.game.events.on(TOUCH_EVENTS.aiming, onAiming);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.game.events.off(TOUCH_EVENTS.aiming, onAiming));
+  private get all(): Phaser.GameObjects.GameObject[] {
+    return [
+      this.root,
+      this.joyBase,
+      this.joyKnob,
+      this.joyZone,
+      this.shop.container,
+      this.board.container,
+      this.menu.container,
+    ];
   }
 
   get visible(): boolean {
@@ -99,8 +206,12 @@ export class TouchControls {
   }
 
   setVisible(visible: boolean): void {
-    this.root.setVisible(visible);
-    if (!visible) this.boardOpen = false;
+    for (const obj of this.all) (obj as unknown as Phaser.GameObjects.Components.Visible).setVisible(visible);
+    if (!visible) {
+      this.boardOpen = false;
+      this.setMenuOpen(false);
+      this.releaseAll();
+    }
   }
 
   /** Loja aberta (para acender o botão). */
@@ -108,34 +219,176 @@ export class TouchControls {
     this.shopOpen = open;
   }
 
-  /** Posiciona o bloco no canto inferior direito da tela. */
-  layout(width: number, height: number): void {
-    this.root.setPosition(width - CORNER, height - CORNER);
+  /** Posiciona os controles nos cantos, respeitando as margens do aparelho (entalhe). */
+  layout(width: number, height: number, insets: Insets): void {
+    this.joyCenter = { x: insets.left + JOY_MARGIN + JOY_RADIUS, y: height - insets.bottom - JOY_MARGIN - JOY_RADIUS };
+    this.joyBase.setPosition(this.joyCenter.x, this.joyCenter.y);
+    this.joyKnob.setPosition(this.joyCenter.x, this.joyCenter.y);
+    this.joyZone.setPosition(this.joyCenter.x, this.joyCenter.y);
+
+    this.attackCenter = {
+      x: width - insets.right - ATTACK_MARGIN - ATTACK_RADIUS,
+      y: height - insets.bottom - ATTACK_MARGIN - ATTACK_RADIUS,
+    };
+    this.root.setPosition(this.attackCenter.x, this.attackCenter.y);
+
+    const { width: w, height: h, gap, margin } = TOP_BUTTON;
+    const top = Math.max(margin, insets.top);
+    let right = width - Math.max(margin, insets.right);
+    for (const b of [this.menu, this.board, this.shop]) {
+      b.container.setPosition(right - w / 2, top + h / 2);
+      right -= w + gap;
+    }
+    // O menu abre embaixo do "···", alinhado à direita.
+    const menuRight = width - Math.max(margin, insets.right);
+    this.menuItems.forEach((b, i) => b.container.setPosition(menuRight - b.bg.width / 2, top + h + gap + i * (h + gap) + h / 2));
   }
 
-  update(me: Hero, time: number, following: boolean): void {
+  /** Quanto o canto de cima ocupa (para o feed de abates descer para baixo dele). */
+  get topButtonsBottom(): number {
+    return this.menu.container.y + TOP_BUTTON.height / 2;
+  }
+
+  update(me: Hero, time: number): void {
+    this.me = me;
+    this.time = time;
     if (!this.root.visible) return;
-    this.highlight(this.hero, !following);
     this.highlight(this.board, this.boardOpen);
     this.highlight(this.shop, this.shopOpen);
-    this.sound.label.setText(sfx.muted ? "Mudo" : "Som");
-    for (const s of this.skills) this.drawSkill(s, me, time);
+    this.highlight(this.menu, this.menuOpen);
+    this.sound.label.setText(sfx.muted ? "Som: desligado" : "Som: ligado");
+    const aimingSlot = [...this.grabs.values()].find((g) => g.kind === "skill")?.slot;
+    for (const s of this.skills) this.drawSkill(s, me, time, aimingSlot === s.slot);
+    // Segurando o ataque: escolhe o alvo de novo de tempos em tempos.
+    const now = this.scene.time.now;
+    for (const g of this.grabs.values()) {
+      if (g.kind !== "attack" || now < g.nextRepeatAt) continue;
+      g.nextRepeatAt = now + ATTACK_REPEAT_MS;
+      this.scene.game.events.emit(TOUCH_EVENTS.attack, g.attack, true);
+    }
   }
 
-  private drawSkill(s: SkillButton, me: Hero, time: number): void {
+  private grab(p: Phaser.Input.Pointer, g: Omit<Grab, "dragged" | "nextRepeatAt">): void {
+    if (this.grabs.has(p.id)) return;
+    this.grabs.set(p.id, { ...g, dragged: false, nextRepeatAt: this.scene.time.now + ATTACK_REPEAT_MS });
+    this.setMenuOpen(false);
+    if (g.kind === "joystick") this.dragMove(p);
+  }
+
+  private pressAttack(p: Phaser.Input.Pointer, kind: TouchAttackKind, dx: number, dy: number): void {
+    this.grab(p, { kind: "attack", attack: kind, originX: this.attackCenter.x + dx, originY: this.attackCenter.y + dy });
+    this.scene.game.events.emit(TOUCH_EVENTS.attack, kind, false);
+  }
+
+  private pressSkill(p: Phaser.Input.Pointer, slot: SkillSlot, x: number, y: number): void {
+    const me = this.me;
+    if (!me) return;
+    // Bloqueada (recarga, sem mana, nível) ou em volta de si: sai na hora; a partida avisa o motivo.
+    if (skillBlockedReason(me, slot, this.time) || skillTargeting(me.heroType, slot) === "self") {
+      this.scene.game.events.emit(TOUCH_EVENTS.cast, slot, null);
+      return;
+    }
+    // Uma mira por vez.
+    if ([...this.grabs.values()].some((g) => g.kind === "skill")) return;
+    this.grab(p, { kind: "skill", slot, originX: this.attackCenter.x + x, originY: this.attackCenter.y + y });
+    this.scene.game.events.emit(TOUCH_EVENTS.aim, slot, { x: 0, y: 0 });
+  }
+
+  private dragMove(p: Phaser.Input.Pointer): void {
+    const g = this.grabs.get(p.id);
+    if (!g) return;
+    const dx = p.x - g.originX;
+    const dy = p.y - g.originY;
+    if (g.kind === "joystick") {
+      const len = Math.hypot(dx, dy);
+      const k = len > JOY_RADIUS ? JOY_RADIUS / len : 1;
+      this.joyKnob.setPosition(this.joyCenter.x + dx * k, this.joyCenter.y + dy * k);
+      this.sendDir(joystickDirection({ x: dx, y: dy }, JOY_RADIUS));
+      return;
+    }
+    if (g.kind !== "skill" || !g.slot) return;
+    if (!g.dragged && Math.hypot(dx, dy) < TAP_SLOP) return;
+    g.dragged = true;
+    const len = Math.hypot(dx, dy);
+    const k = len > AIM_DRAG ? AIM_DRAG / len : 1;
+    this.aimKnob
+      .setPosition(g.originX - this.attackCenter.x + dx * k, g.originY - this.attackCenter.y + dy * k)
+      .setVisible(true);
+    const cancelling = this.overCancel(p);
+    this.cancel.setVisible(true);
+    this.cancelBg.setFillStyle(cancelling ? 0xa32d2d : 0x501313, 0.9);
+    this.aimKnob.setFillStyle(cancelling ? 0x888888 : 0xffe066, 0.85);
+    this.scene.game.events.emit(TOUCH_EVENTS.aim, g.slot, cancelling ? null : { x: (dx * k) / AIM_DRAG, y: (dy * k) / AIM_DRAG });
+  }
+
+  private release(p: Phaser.Input.Pointer): void {
+    const g = this.grabs.get(p.id);
+    if (!g) return;
+    this.grabs.delete(p.id);
+    if (g.kind === "joystick") {
+      this.joyKnob.setPosition(this.joyCenter.x, this.joyCenter.y);
+      this.sendDir({ x: 0, y: 0 });
+      return;
+    }
+    if (g.kind !== "skill" || !g.slot) return;
+    this.aimKnob.setVisible(false);
+    this.cancel.setVisible(false);
+    const events = this.scene.game.events;
+    events.emit(TOUCH_EVENTS.aim, null, null);
+    if (g.dragged && this.overCancel(p)) {
+      sfx.play("click");
+      return;
+    }
+    const dx = p.x - g.originX;
+    const dy = p.y - g.originY;
+    const len = Math.max(1, Math.hypot(dx, dy));
+    const k = len > AIM_DRAG ? AIM_DRAG / len : 1;
+    events.emit(TOUCH_EVENTS.cast, g.slot, g.dragged ? { x: (dx * k) / AIM_DRAG, y: (dy * k) / AIM_DRAG } : null);
+  }
+
+  private releaseAll(): void {
+    for (const id of [...this.grabs.keys()]) {
+      const g = this.grabs.get(id)!;
+      this.grabs.delete(id);
+      if (g.kind === "skill") this.scene.game.events.emit(TOUCH_EVENTS.aim, null, null);
+    }
+    this.aimKnob.setVisible(false);
+    this.cancel.setVisible(false);
+    this.joyKnob.setPosition(this.joyCenter.x, this.joyCenter.y);
+    this.sendDir({ x: 0, y: 0 });
+  }
+
+  private overCancel(p: Phaser.Input.Pointer): boolean {
+    const cx = this.attackCenter.x + CANCEL_OFFSET.x;
+    const cy = this.attackCenter.y + CANCEL_OFFSET.y;
+    return Math.hypot(p.x - cx, p.y - cy) <= CANCEL_RADIUS + 12;
+  }
+
+  private sendDir(dir: Vec): void {
+    if (dir.x === this.sentDir.x && dir.y === this.sentDir.y) return;
+    this.sentDir = dir;
+    this.scene.game.events.emit(TOUCH_EVENTS.move, dir);
+  }
+
+  private setMenuOpen(open: boolean): void {
+    this.menuOpen = open;
+    const show = open && this.root?.visible !== false;
+    for (const b of this.menuItems ?? []) b.container.setVisible(show);
+  }
+
+  private drawSkill(s: SkillButton, me: Hero, time: number, aiming: boolean): void {
     const sk = HEROES[me.heroType as HeroType]?.skills[s.slot];
     const left = Math.max(0, skillReadyAt(me, s.slot) - time);
     const blocked = skillBlockedReason(me, s.slot, time);
-    const aiming = this.aiming === s.slot;
     const key = [Math.ceil(left / 100), blocked, aiming, me.heroType].join("|");
     if (key === s.lastKey) return;
     s.lastKey = key;
 
     const locked = blocked === "locked";
     const g = s.gfx;
-    const r = s.radius;
+    const r = SKILL_RADIUS;
     g.clear();
-    g.fillStyle(locked ? 0x1a1f2c : blocked === "mana" ? 0x5a2430 : aiming ? 0x6b5a1f : 0x2d3c63, 0.92).fillCircle(0, 0, r);
+    g.fillStyle(locked ? 0x1a1f2c : blocked === "mana" ? 0x5a2430 : aiming ? 0x6b5a1f : 0x2d3c63, 0.9).fillCircle(0, 0, r);
     // Recarga: uma fatia escura que diminui no sentido horário.
     const total = skillCooldownMs(me, s.slot);
     if (!locked && left > 0 && total > 0) {
@@ -146,49 +399,57 @@ export class TouchControls {
     g.lineStyle(aiming ? 4 : 3, blocked ? 0x666666 : 0xffe066).strokeCircle(0, 0, r);
     s.letter.setAlpha(blocked ? 0.5 : 1);
     s.timer.setText(
-      locked
-        ? `nv ${SKILL_UNLOCK_LEVEL[s.slot]}`
-        : left > 0
-          ? (left / 1000).toFixed(1)
-          : aiming
-            ? "mirando"
-            : sk
-              ? `${sk.manaCost}`
-              : "",
+      locked ? `nv ${SKILL_UNLOCK_LEVEL[s.slot]}` : left > 0 ? (left / 1000).toFixed(1) : sk ? `${sk.manaCost}` : "",
     );
   }
 
-  private skillButton(slot: SkillSlot, radius: number, x: number, y: number): SkillButton {
+  private skillButton(slot: SkillSlot): SkillButton {
     const scene = this.scene;
-    const big = radius >= Q_RADIUS;
+    const rad = Phaser.Math.DegToRad(SKILL_ANGLE[slot]);
+    const x = Math.round(Math.cos(rad) * SKILL_RING);
+    const y = Math.round(Math.sin(rad) * SKILL_RING);
     const text = (size: number, color = "#ffffff") =>
       scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color, align: "center" }).setStroke("#000000", 3).setOrigin(0.5);
     const gfx = scene.add.graphics();
-    const letter = text(big ? 30 : 22).setText(skillKey(slot)).setY(big ? -8 : -6);
-    const timer = text(big ? 12 : 10, "#ffd84a").setY(big ? 20 : 15);
+    const letter = text(22).setText(slot).setY(-6);
+    const timer = text(10, "#ffd84a").setY(15);
     // Área de toque um pouco maior que o desenho.
-    const hit = scene.add.zone(0, 0, radius * 2 + 12, radius * 2 + 12).setInteractive();
-    hit.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => scene.game.events.emit(TOUCH_EVENTS.skill, slot));
+    const hit = scene.add.zone(0, 0, SKILL_RADIUS * 2 + 12, SKILL_RADIUS * 2 + 12).setInteractive();
+    hit.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (p: Phaser.Input.Pointer) => this.pressSkill(p, slot, x, y));
     const container = scene.add.container(x, y, [gfx, letter, timer, hit]);
-    return { slot, radius, gfx, letter, timer, container, lastKey: "" };
+    return { slot, gfx, letter, timer, container, lastKey: "" };
   }
 
-  /** Botão redondo pequeno no arco por fora das habilidades, no ângulo dado (graus; 180 = esquerda, 270 = cima). */
-  private button(label: string, angle: number, onPress: () => void): Button {
+  private roundButton(
+    label: string,
+    radius: number,
+    color: number,
+    fontSize: number,
+    onPress: (p: Phaser.Input.Pointer) => void,
+  ): Phaser.GameObjects.Container {
     const scene = this.scene;
-    const rad = Phaser.Math.DegToRad(angle);
-    const bg = scene.add.circle(0, 0, BUTTON_RADIUS, 0x2d3c63, 0.9).setStrokeStyle(2, 0x3a4a6a);
-    bg.setInteractive(new Phaser.Geom.Circle(BUTTON_RADIUS, BUTTON_RADIUS, BUTTON_RADIUS + 4), Phaser.Geom.Circle.Contains);
-    bg.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, onPress);
+    const bg = scene.add.circle(0, 0, radius, color, 0.9).setStrokeStyle(3, 0xffe066);
     const text = scene.add
-      .text(0, 0, label, { fontFamily: UI_FONT, fontSize: "11px", color: "#ffffff", align: "center" })
+      .text(0, 0, label, { fontFamily: UI_FONT, fontSize: `${fontSize}px`, color: "#ffffff" })
       .setStroke("#000000", 3)
       .setOrigin(0.5);
-    const container = scene.add.container(Math.cos(rad) * RING, Math.sin(rad) * RING, [bg, text]);
-    return { container, bg, label: text };
+    const hit = scene.add.zone(0, 0, radius * 2 + 12, radius * 2 + 12).setInteractive();
+    hit.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, onPress);
+    return scene.add.container(0, 0, [bg, text, hit]);
   }
 
-  private highlight(button: Button, on: boolean): void {
+  private textButton(label: string, onPress: () => void, width = TOP_BUTTON.width): TextButton {
+    const scene = this.scene;
+    const bg = scene.add.rectangle(0, 0, width, TOP_BUTTON.height, 0x0b1020, 0.85).setStrokeStyle(2, 0x3a4a6a).setInteractive();
+    bg.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, onPress);
+    const text = scene.add
+      .text(0, 0, label, { fontFamily: UI_FONT, fontSize: "12px", color: "#ffffff" })
+      .setStroke("#000000", 3)
+      .setOrigin(0.5);
+    return { container: scene.add.container(0, 0, [bg, text]).setDepth(TOP_DEPTH), bg, label: text };
+  }
+
+  private highlight(button: TextButton, on: boolean): void {
     button.bg.setStrokeStyle(2, on ? 0xffe066 : 0x3a4a6a);
   }
 }

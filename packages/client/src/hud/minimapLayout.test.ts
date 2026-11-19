@@ -22,11 +22,13 @@ describe("minimapa", () => {
     expect(tiny.corner).toBe("top");
   });
 
-  it("no toque fica em cima, sem invadir a barra do placar", () => {
-    const r = minimapRect({ width: 900, height: 420 }, WORLD, { touch: true, panelWidth: 300 });
-    expect(r.corner).toBe("top");
+  it("no toque fica em cima à esquerda, depois do entalhe", () => {
+    const r = minimapRect({ width: 844, height: 390 }, WORLD, { touch: true, panelWidth: 0, insetLeft: 44 });
+    expect(r.corner).toBe("topLeft");
+    expect(r.x).toBe(12 + 44);
     expect(r.y).toBe(12);
-    expect(r.x).toBeGreaterThanOrEqual(900 / 2 + 170);
+    expect(r.width).toBeGreaterThanOrEqual(130);
+    expect(r.width).toBeLessThanOrEqual(200);
   });
 
   it("converte entre mundo e minimapa nos dois sentidos, preso dentro do mapa", () => {

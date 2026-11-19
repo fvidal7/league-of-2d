@@ -243,16 +243,22 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - **Arrastar com o botão esquerdo ou do meio:** mover a câmera. **Scroll:** zoom (0.5×–2×). **Espaço:** centralizar no herói.
 - **Minimapa:** botão esquerdo (ou toque) leva a câmera até o ponto, e arrastar faz ela acompanhar; botão direito manda o herói andar até lá.
 - Indicador visual de clique no chão.
-- **Toque (celular/tablet):** liga sozinho em tela de toque (`client/src/input/touch.ts`). Toque curto no mapa anda/ataca; arrastar com um dedo move a câmera; pinça dá zoom. A câmera segue o herói até o jogador arrastá-la (o botão "Herói" religa). Botões no canto inferior direito (`hud/TouchControls.ts`): Q, W e R (toque liga a mira e o próximo toque no mapa lança; as que não miram saem na hora) e, num arco por fora, Parar, Herói, Placar, Loja, Som e Tela cheia (quando o navegador deixa). Com o celular em pé aparece um aviso para girar.
+- **Toque (celular/tablet):** liga sozinho em tela de toque (`client/src/input/touch.ts`; o menu inicial esconde a escolha mouse/WASD). Esquema de MOBA de celular, controles em `hud/TouchControls.ts` (cada dedo fica preso ao controle em que encostou, então dá para andar e lançar juntos):
+  - **Joystick fixo** no canto inferior esquerdo: manda `moveDir` (o mesmo do WASD), em 32 direções e só quando muda; soltar para o herói.
+  - **Atacar** (botão grande, canto inferior direito): herói inimigo no alcance (o com menos HP proporcional) > unidade mais perto no alcance (minion, estrutura, monstro) > herói até 250 px > minion/estrutura até 250 px (monstro neutro só no alcance). Segurando, escolhe de novo a cada 0,25 s. **Minion** (botão pequeno ao lado): minion ou monstro no alcance com menos HP (último golpe). Regras em `input/autoTarget.ts` (testadas); o servidor valida como sempre.
+  - **Q/W/R** em arco em volta do ataque: **tocar** lança no herói inimigo mais perto no alcance (senão minion; deslocamento vai na direção do joystick, se apertado; sem alvo, para onde o herói está virado; as curas do Monge saem nele mesmo); **arrastar** mostra a mira no mapa (área ou linha) e lança ao soltar; soltar em **Cancelar** (aparece acima do arco) desiste. As que saem em volta de si lançam no toque.
+  - **Câmera presa no herói**: arrastar no mapa não a move; pinça dá zoom; arrastar o dedo no minimapa espia e, ao soltar, ela volta. Tocar num inimigo no mapa ataca ele.
+  - Canto superior direito: Loja, Placar e "···" (som, tela cheia quando o navegador deixa, relatar problema). Margens do entalhe do iPhone em `hud/safeArea.ts`. Com o celular em pé aparece um aviso para girar.
 
 ## HUD
 - Nome e barra de HP (vermelho/azul por time) acima de cada herói, como na referência, com o nível numa caixinha à esquerda da barra; barra de mana abaixo para o próprio herói.
 - Barrinha de HP em minions e torres.
 - Barra de HP com o escudo em branco; estrelas acima da cabeça (atordoado), gelo no chão (lento) e raízes nos pés (preso) em heróis e minions.
 - Canto inferior: retrato, nível, HP (+escudo)/mana/XP, ouro, K/D, os 4 espaços de item e Q/W/R com recarga (W e R mostram o nível em que liberam).
+- No toque o painel grande dá lugar a `hud/TouchStatus.ts`: quadro compacto (retrato, nível, HP/mana/XP, ouro, K/D) perto do minimapa e os 4 itens embaixo, no meio (tocar abre a loja); a recarga fica nos botões. A barra do placar encolhe e os textos de ajuda somem.
 - Loja em HTML por cima do jogo (`hud/ShopPanel.ts`).
 - Topo: placar de kills e relógio da partida.
-- **Minimapa** (`hud/Minimap.ts`, contas em `hud/minimapLayout.ts`): chão do mapa, torres, minions, heróis (inimigo escondido em arbusto não aparece; o próprio com borda amarela), Ciclope (com o tempo até voltar quando está morto), monstros vivos dos acampamentos (pontinhos roxos), a runa (quadrado da cor do tipo, quando há uma) e o retângulo da câmera. Fica no canto inferior direito, ao lado do painel; no toque (ou se não couber), no canto superior direito, e o feed de abates desce para baixo dele.
+- **Minimapa** (`hud/Minimap.ts`, contas em `hud/minimapLayout.ts`): chão do mapa, torres, minions, heróis (inimigo escondido em arbusto não aparece; o próprio com borda amarela), Ciclope (com o tempo até voltar quando está morto), monstros vivos dos acampamentos (pontinhos roxos), a runa (quadrado da cor do tipo, quando há uma) e o retângulo da câmera. Fica no canto inferior direito, ao lado do painel (se não couber, no canto superior direito, e o feed de abates desce para baixo dele); no toque, no canto superior esquerdo, com o feed embaixo dos botões da direita.
 - Overlay de morte com contador de respawn; tela de vitória/derrota.
 
 ## Relatos de problema (testes entre amigos)

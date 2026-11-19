@@ -21,7 +21,9 @@ import { PlayerPanel } from "../hud/PlayerPanel";
 import { ReportPanel } from "../hud/ReportPanel";
 import { Scoreboard } from "../hud/Scoreboard";
 import { ShopPanel } from "../hud/ShopPanel";
-import { TOUCH_CONTROLS_WIDTH, TouchControls } from "../hud/TouchControls";
+import { safeAreaInsets } from "../hud/safeArea";
+import { TouchControls } from "../hud/TouchControls";
+import { TOUCH_STATUS_WIDTH, TouchStatus } from "../hud/TouchStatus";
 import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
 import type { MatchRoom } from "../net/connection";
 import { UI_FONT } from "../theme";
@@ -40,7 +42,9 @@ const RUNE_EFFECT: Record<RuneKind, string> = {
 const HELP = "Botão direito: mover/atacar · A + clique: atacar andando · Q/W/R: habilidades · B: loja · S: parar · Espaço: centralizar · Tab: placar · M: som";
 const HELP_WASD =
   "WASD: andar · Clique no inimigo: atacar · Q/E/R: habilidades · B: loja · Botão do meio: câmera · Espaço: seguir herói · Tab: placar · M: som";
-const HELP_TOUCH = "Toque: andar/atacar · Arrastar: câmera · Pinça: zoom · Q/W/R: toque no botão e depois no alvo";
+/** Barra do placar no topo: no toque, menor (só o placar e o relógio). */
+const TOP_BAR = { width: 340, height: 54 };
+const TOP_BAR_TOUCH = { width: 150, height: 42 };
 
 /** HUD numa cena própria, com câmera sem zoom, por cima da partida. */
 export class HudScene extends Phaser.Scene {
@@ -66,6 +70,8 @@ export class HudScene extends Phaser.Scene {
   private endButton!: Phaser.GameObjects.Text;
   private tabKey?: Phaser.Input.Keyboard.Key;
   private touch!: TouchControls;
+  /** No toque, no lugar do painel grande: quadro compacto perto do minimapa e itens embaixo. */
+  private touchStatus!: TouchStatus;
   /** Celular em pé: pede para girar (o mapa é largo e baixo). */
   private rotateShade!: Phaser.GameObjects.Rectangle;
   private rotateText!: Phaser.GameObjects.Text;
@@ -117,6 +123,7 @@ export class HudScene extends Phaser.Scene {
         void this.room.leave();
       });
 
+    this.touchStatus = new TouchStatus(this);
     this.touch = new TouchControls(this);
     this.shop = new ShopPanel(this, this.room, (msg) => this.showNotice(msg));
     this.report = new ReportPanel(this, this.room, () => this.clientInfo(), (msg) => this.showNotice(msg, 1200));
@@ -131,12 +138,17 @@ export class HudScene extends Phaser.Scene {
       .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => this.reportButton.setColor("#c9d4e8"))
       .on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => this.report.toggle());
     // Interativo para engolir os toques: com o aviso na tela, nada chega no mapa nem nos botões.
-    this.rotateShade = this.add.rectangle(0, 0, 10, 10, 0x05080f, 0.92).setOrigin(0).setVisible(false).setInteractive();
-    this.rotateText = text(20).setText("Gire o celular\npara jogar deitado").setOrigin(0.5).setVisible(false);
+    this.rotateShade = this.add.rectangle(0, 0, 10, 10, 0x05080f, 0.92).setOrigin(0).setVisible(false).setInteractive().setDepth(100);
+    this.rotateText = text(20).setText("Gire o celular\npara jogar deitado").setOrigin(0.5).setVisible(false).setDepth(101);
     const applyTouchMode = () => {
-      this.touch.setVisible(isTouchMode());
-      this.help.setText(isTouchMode() ? HELP_TOUCH : loadControlScheme() === "wasd" ? HELP_WASD : HELP);
-      this.reportButton.setText(isTouchMode() ? "Relatar problema" : "Relatar problema · F8");
+      const touch = isTouchMode();
+      this.touch.setVisible(touch);
+      this.touchStatus.setVisible(touch);
+      // No toque: sem painel grande, sem textos de ajuda; o relato fica no menu "···".
+      this.panel.container.setVisible(!touch);
+      this.info.setVisible(!touch);
+      this.help.setVisible(!touch).setText(loadControlScheme() === "wasd" ? HELP_WASD : HELP);
+      this.reportButton.setVisible(!touch).setText("Relatar problema · F8");
       this.layout();
     };
     applyTouchMode();
@@ -156,12 +168,15 @@ export class HudScene extends Phaser.Scene {
 
     const onNotice = (msg: string, holdMs?: number) => this.showNotice(msg, holdMs);
     const onShop = () => this.toggleShop();
+    const onReport = () => this.report.toggle();
     this.game.events.on(HUD_NOTICE, onNotice);
     this.game.events.on(TOUCH_EVENTS.shop, onShop);
+    this.game.events.on(TOUCH_EVENTS.report, onReport);
     const offs = [
       offTouchMode,
       () => this.game.events.off(HUD_NOTICE, onNotice),
       () => this.game.events.off(TOUCH_EVENTS.shop, onShop),
+      () => this.game.events.off(TOUCH_EVENTS.report, onReport),
       this.room.onMessage("kill", (e: ServerEvents["kill"]) => this.onKill(e)),
       this.room.onMessage("towerDown", (e: ServerEvents["towerDown"]) => this.onTowerDown(e)),
       this.room.onMessage("levelUp", (e: ServerEvents["levelUp"]) => this.onLevelUp(e)),
@@ -179,7 +194,9 @@ export class HudScene extends Phaser.Scene {
     if (!state.players) return;
     const { width, height } = this.scale;
 
-    this.score.setText(`Azul ${state.killsBlue}  ×  ${state.killsRed} Vermelho`);
+    this.score.setText(
+      this.touch.visible ? `${state.killsBlue} × ${state.killsRed}` : `Azul ${state.killsBlue}  ×  ${state.killsRed} Vermelho`,
+    );
     this.clockText.setText(clock(state.time));
     this.info.setText(`Sala ${this.room.roomId} · zoom ${this.camera.zoom.toFixed(1)}× · som ${sfx.muted ? "desligado" : "ligado"}`);
     // Em tela estreita a linha de informações quebra; a ajuda vem logo abaixo dela.
@@ -190,9 +207,10 @@ export class HudScene extends Phaser.Scene {
     const me = state.players.get(this.room.sessionId);
     if (!me) return;
     this.panel.update(me, state.time);
+    this.touchStatus.update(me, state.time);
     this.shop.update(me);
     this.touch.setShopOpen(this.shop.open);
-    this.touch.update(me, state.time, this.camera.following);
+    this.touch.update(me, state.time);
 
     if (state.phase === "ended") {
       const won = state.winner === me.team;
@@ -207,6 +225,7 @@ export class HudScene extends Phaser.Scene {
       this.endTitle.setText(won ? "Vitória!" : "Derrota").setColor(won ? "#7dff7d" : "#ff6b6b").setVisible(true);
       this.endButton.setVisible(true);
       this.touch.setVisible(false);
+      this.touchStatus.setVisible(false);
       this.minimap.setVisible(false);
       this.shop.setOpen(false);
       this.scoreboard.setVisible(true);
@@ -354,29 +373,51 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
 
   private layout(): void {
     const { width, height } = this.scale;
+    const touch = this.touch.visible;
+    const insets = touch ? safeAreaInsets() : { top: 0, right: 0, bottom: 0, left: 0 };
+    const bar = touch ? TOP_BAR_TOUCH : TOP_BAR;
+    const barTop = touch ? Math.max(6, insets.top) : 6;
     this.topBar.clear();
-    this.topBar.fillStyle(0x0b1020, 0.85).fillRoundedRect(width / 2 - 170, 6, 340, 54, 8);
-    this.topBar.lineStyle(2, 0x3a4a6a).strokeRoundedRect(width / 2 - 170, 6, 340, 54, 8);
-    this.score.setPosition(width / 2, 10);
-    this.clockText.setPosition(width / 2, 38);
+    this.topBar.fillStyle(0x0b1020, 0.85).fillRoundedRect(width / 2 - bar.width / 2, barTop, bar.width, bar.height, 8);
+    this.topBar.lineStyle(2, 0x3a4a6a).strokeRoundedRect(width / 2 - bar.width / 2, barTop, bar.width, bar.height, 8);
+    this.score.setPosition(width / 2, barTop + 4).setFontSize(touch ? 18 : 22);
+    this.clockText.setPosition(width / 2, barTop + (touch ? 25 : 32)).setFontSize(touch ? 12 : 14);
     this.reportButton.setPosition(width / 2, 66);
     this.info.setPosition(12, 10);
-    // No toque, o painel encolhe para não encostar nos botões do canto direito.
-    const touchWidth = this.touch.visible ? TOUCH_CONTROLS_WIDTH : 0;
-    this.panel.fitWidth(width - 24 - touchWidth);
-    this.panel.setPosition(12, height - this.panel.height - 12);
-    // Minimapa embaixo à direita (ao lado do painel) ou, no toque, em cima à direita; aí o feed desce.
     const world = { width: laneMap.width * laneMap.tilewidth, height: laneMap.height * laneMap.tileheight };
-    const mini = minimapRect({ width, height }, world, { touch: this.touch.visible, panelWidth: this.panel.width });
-    this.minimap.layout(mini);
-    this.feed.setPosition(width - 12, mini.corner === "top" ? mini.y + mini.height + 10 : 10);
-    this.touch.layout(width, height);
+
+    if (touch) {
+      // Minimapa no canto de cima à esquerda; o quadro do herói ao lado dele (ou embaixo, se não
+      // couber antes da barra do placar); itens embaixo no meio; feed embaixo dos botões da direita.
+      const mini = minimapRect({ width, height }, world, {
+        touch: true,
+        panelWidth: 0,
+        insetLeft: insets.left,
+        insetTop: insets.top,
+      });
+      this.minimap.layout(mini);
+      const besideX = mini.x + mini.width + 10;
+      const fits = besideX + TOUCH_STATUS_WIDTH <= width / 2 - bar.width / 2 - 8;
+      const statusX = fits ? besideX : mini.x;
+      const statusY = fits ? mini.y : mini.y + mini.height + 10;
+      this.touchStatus.layout(statusX, statusY, width / 2, height - insets.bottom - 10);
+      this.touch.layout(width, height, insets);
+      this.feed.setPosition(width - Math.max(12, insets.right), this.touch.topButtonsBottom + 10);
+      this.notice.setPosition(width / 2, Math.round(height * 0.62));
+    } else {
+      this.panel.fitWidth(width - 24);
+      this.panel.setPosition(12, height - this.panel.height - 12);
+      // Minimapa embaixo à direita, ao lado do painel (se não couber, em cima à direita; aí o feed desce).
+      const mini = minimapRect({ width, height }, world, { touch: false, panelWidth: this.panel.width });
+      this.minimap.layout(mini);
+      this.feed.setPosition(width - 12, mini.corner === "top" ? mini.y + mini.height + 10 : 10);
+      this.notice.setPosition(width / 2, height - 150);
+    }
     // Ajuda no canto superior esquerdo, embaixo da linha de informações, para não brigar com o painel.
     const leftWidth = Math.max(120, width / 2 - 190);
     this.info.setWordWrapWidth(leftWidth);
     this.help.setWordWrapWidth(leftWidth);
     this.help.setPosition(12, 28);
-    this.notice.setPosition(width / 2, height - 150);
     this.shade.setSize(width, height);
     this.death.setPosition(width / 2, height / 2 - 40);
     this.endTitle.setPosition(width / 2, height * 0.18);

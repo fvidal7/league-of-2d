@@ -28,16 +28,25 @@ export function onTouchMode(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
-/** Eventos entre os botões de toque (HUD) e a cena da partida, via `game.events`. */
+/** Eventos entre os controles de toque (HUD) e a cena da partida, via `game.events`. */
 export const TOUCH_EVENTS = {
-  /** HUD → partida: botão de habilidade (liga/desliga a mira ou usa na hora). Arg: "Q" | "W" | "R". */
-  skill: "touch:skill",
+  /** HUD → partida: direção do joystick, vetor unitário ({ x: 0, y: 0 } = soltou). */
+  move: "touch:move",
+  /** HUD → partida: botão de ataque apertado (repete enquanto segurado). Arg: "any" | "minion". */
+  attack: "touch:attack",
+  /**
+   * HUD → partida: mira arrastada da habilidade. Args: slot e o arraste dividido pelo máximo
+   * (tamanho de 0 a 1), ou slot null quando a mira some (lançou ou cancelou).
+   */
+  aim: "touch:aim",
+  /** HUD → partida: soltou a habilidade. Args: slot e o arraste (como em `aim`) ou null = tocou sem mirar. */
+  cast: "touch:cast",
   /** HUD → HUD: abrir/fechar a loja. */
   shop: "touch:shop",
-  /** HUD → partida: botão de parar. */
-  stop: "touch:stop",
-  /** HUD → partida: centralizar e seguir o herói. */
+  /** HUD → HUD: abrir/fechar o relato de problema. */
+  report: "touch:report",
+  /** HUD → partida: prender a câmera no herói de novo (depois de espiar pelo minimapa). */
   center: "touch:center",
-  /** Partida → HUD: habilidade sendo mirada, ou null quando a mira desliga. */
-  aiming: "touch:aiming",
 } as const;
+
+export type TouchAttackKind = "any" | "minion";

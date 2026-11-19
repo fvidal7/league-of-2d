@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import {
+  aimPoint,
+  joystickDirection,
+  pickAttackTarget,
+  pickLastHitTarget,
+  pickSkillTarget,
+  type Candidate,
+} from "./autoTarget";
+
+const ME = { x: 0, y: 0 };
+
+function unit(id: string, kind: Candidate["kind"], x: number, hp = 100, maxHp = 100, radius = 0): Candidate {
+  return { id, kind, x, y: 0, hp, maxHp, radius };
+}
+
+describe("botão de ataque", () => {
+  it("herói no alcance vem antes de minion mais perto", () => {
+    const list = [unit("m", "minion", 40), unit("h", "hero", 150)];
+    expect(pickAttackTarget(ME, list, 160, 250)?.id).toBe("h");
+  });
+
+  it("entre heróis no alcance, o com menos HP proporcional", () => {
+    const list = [unit("cheio", "hero", 50, 600, 600), unit("fraco", "hero", 150, 200, 500)];
+    expect(pickAttackTarget(ME, list, 180, 250)?.id).toBe("fraco");
+  });
+
+  it("sem herói no alcance, a unidade mais perto no alcance (torre conta da borda)", () => {
+    const list = [unit("m", "minion", 120), unit("t", "tower", 100, 2000, 2000, 22), unit("h", "hero", 240)];
+    expect(pickAttackTarget(ME, list, 150, 250)?.id).toBe("t");
+  });
+
+  it("fora do alcance, vai atrás do herói antes do minion", () => {
+    const list = [unit("m", "minion", 200), unit("h", "hero", 240)];
+    expect(pickAttackTarget(ME, list, 50, 250)?.id).toBe("h");
+  });
+
+  it("monstro neutro só no alcance; nada perto devolve undefined", () => {
+    expect(pickAttackTarget(ME, [unit("urso", "monster", 200)], 50, 250)).toBeUndefined();
+    expect(pickAttackTarget(ME, [unit("urso", "monster", 60)], 50, 250)?.id).toBe("urso");
+    expect(pickAttackTarget(ME, [unit("m", "minion", 400)], 50, 250)).toBeUndefined();
+  });
+});
+
+describe("botão de minion", () => {
+  it("o minion com menos HP no alcance, nunca herói nem torre", () => {
+    const list = [unit("cheio", "minion", 30, 300), unit("quase", "minion", 150, 20), unit("h", "hero", 10, 1), unit("t", "tower", 20)];
+    expect(pickLastHitTarget(ME, list, 160, 250)?.id).toBe("quase");
+  });
+
+  it("sem minion no alcance, o mais perto até o raio de busca", () => {
+    const list = [unit("longe", "minion", 240), unit("perto", "minion", 210)];
+    expect(pickLastHitTarget(ME, list, 50, 250)?.id).toBe("perto");
+    expect(pickLastHitTarget(ME, [unit("h", "hero", 30)], 50, 250)).toBeUndefined();
+  });
+});
+
+describe("habilidade tocada", () => {
+  it("herói mais perto no alcance; sem herói, minion; torre nunca", () => {
+    expect(pickSkillTarget(ME, [unit("m", "minion", 100), unit("h", "hero", 400)], 500)?.id).toBe("h");
+    expect(pickSkillTarget(ME, [unit("m", "minion", 100), unit("h", "hero", 700)], 500)?.id).toBe("m");
+    expect(pickSkillTarget(ME, [unit("t", "tower", 100)], 500)).toBeUndefined();
+  });
+});
+
+describe("mira arrastada", () => {
+  it("em ponto, cai na fração do alcance; em direção, vai até o alcance", () => {
+    expect(aimPoint(ME, { x: 0.5, y: 0 }, 600, "point")).toEqual({ x: 300, y: 0 });
+    expect(aimPoint(ME, { x: 0.5, y: 0 }, 600, "direction")).toEqual({ x: 600, y: 0 });
+    expect(aimPoint(ME, { x: 0, y: 2 }, 600, "point")).toEqual({ x: 0, y: 600 });
+  });
+});
+
+describe("joystick", () => {
+  it("zona morta é parado; fora dela, vetor unitário", () => {
+    expect(joystickDirection({ x: 5, y: 0 }, 60)).toEqual({ x: 0, y: 0 });
+    expect(joystickDirection({ x: 50, y: 0 }, 60)).toEqual({ x: 1, y: 0 });
+    const d = joystickDirection({ x: 30, y: 30 }, 60);
+    expect(Math.hypot(d.x, d.y)).toBeCloseTo(1, 2);
+  });
+
+  it("pequenas mudanças de ângulo dão a mesma direção (não manda mensagem à toa)", () => {
+    expect(joystickDirection({ x: 50, y: 1 }, 60)).toEqual(joystickDirection({ x: 50, y: -1 }, 60));
+  });
+});

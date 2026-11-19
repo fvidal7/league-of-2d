@@ -4,6 +4,7 @@ import { createRoom, describeJoinError, joinRoom, type MatchRoom } from "../net/
 import { sfx } from "../audio/sfx";
 import { $, mountHtml } from "../ui/dom";
 import { CONTROL_SCHEME_LABEL, isControlScheme, loadControlScheme, saveControlScheme, type ControlScheme } from "../input/controls";
+import { isTouchMode } from "../input/touch";
 import { enterRoom } from "./routing";
 
 const NAME_KEY = "moba:nome";
@@ -37,10 +38,12 @@ export class MenuScene extends Phaser.Scene {
         <h1>MOBA 2D</h1>
         <label for="nome">Seu nome</label>
         <input id="nome" data-name maxlength="${LOBBY.maxNameLength}" autocomplete="off" />
-        <label style="margin-top: 12px">Controles</label>
-        <div class="controls-options">${(Object.keys(CONTROL_SCHEME_LABEL) as ControlScheme[])
-          .map((s) => `<button data-controls="${s}">${CONTROL_SCHEME_LABEL[s]}</button>`)
-          .join("")}</div>
+        <div data-controls-box${isTouchMode() ? " hidden" : ""}>
+          <label style="margin-top: 12px">Controles</label>
+          <div class="controls-options">${(Object.keys(CONTROL_SCHEME_LABEL) as ControlScheme[])
+            .map((s) => `<button data-controls="${s}">${CONTROL_SCHEME_LABEL[s]}</button>`)
+            .join("")}</div>
+        </div>
         <div class="row"><button class="primary" data-create>Criar sala</button></div>
         <div class="divider">ou entre na sala de um amigo</div>
         <div class="row">

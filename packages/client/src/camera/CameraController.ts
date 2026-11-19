@@ -29,6 +29,11 @@ export class CameraController {
   onTap?: (p: Phaser.Input.Pointer) => void;
   /** Arrastar com o botão esquerdo move a câmera (no controle WASD o esquerdo ataca e só o do meio arrasta). */
   leftButtonPans = true;
+  /**
+   * Um dedo arrastando no mapa move a câmera. Com o joystick a câmera fica presa no herói e o
+   * arraste não faz nada (só o minimapa espia); a pinça continua dando zoom.
+   */
+  touchPans = true;
 
   private dragging = false;
   private readonly cam: Phaser.Cameras.Scene2D.Camera;
@@ -154,8 +159,9 @@ export class CameraController {
       if (Math.hypot(p.x - p.downX, p.y - p.downY) < TAP_SLOP) return;
       // Virou arraste: a câmera passa a ser do jogador até ele pedir para centralizar de novo.
       this.gesture = "drag";
-      this.target = undefined;
+      if (this.touchPans) this.target = undefined;
     }
+    if (!this.touchPans) return;
     // Depois de uma pinça, o dedo que ficou continua arrastando.
     if (this.target) return;
     this.pan(p.x - p.prevPosition.x, p.y - p.prevPosition.y);
@@ -171,7 +177,7 @@ export class CameraController {
     }
     this.zoomAt((this.pinch.zoom * dist) / this.pinch.dist, midX, midY);
     // Arrastar os dois dedos juntos também move a câmera (se ela não estiver presa no herói).
-    if (!this.target) this.pan(midX - this.pinch.midX, midY - this.pinch.midY);
+    if (!this.target && this.touchPans) this.pan(midX - this.pinch.midX, midY - this.pinch.midY);
     this.pinch.midX = midX;
     this.pinch.midY = midY;
   }

@@ -3,6 +3,7 @@ import { getTileLayer, isCampMonsterKind, isRuneKind, laneMap, type TiledMap } f
 import type { MatchState } from "@moba/shared/schema";
 import type { CameraController } from "../camera/CameraController";
 import { sendCommand, type MatchRoom } from "../net/connection";
+import { TOUCH_EVENTS } from "../input/touch";
 import { NEUTRAL_COLOR, RUNE_COLOR, TEAM_COLOR, UI_FONT } from "../theme";
 import { MINIMAP_TILE_COLOR, minimapToWorld, worldToMinimap, type Rect } from "./minimapLayout";
 import { clock } from "./names";
@@ -31,7 +32,8 @@ function buildTerrain(scene: Phaser.Scene, map: TiledMap): void {
  * Minimapa do HUD: chão, torres, minions, heróis (inimigo escondido em arbusto não aparece),
  * Ciclope (com o tempo até voltar), monstros vivos dos acampamentos, a runa (quando há uma) e o
  * retângulo da câmera.
- * Botão esquerdo (ou toque): leva a câmera até o ponto (arrastando, ela acompanha).
+ * Botão esquerdo (ou toque): leva a câmera até o ponto (arrastando, ela acompanha). No toque é só
+ * uma espiada: ao soltar o dedo, a câmera volta para o herói.
  * Botão direito: manda o herói andar até lá.
  */
 export class Minimap {
@@ -42,7 +44,8 @@ export class Minimap {
   private readonly zone: Phaser.GameObjects.Zone;
   private readonly world: { width: number; height: number };
   private rect: Rect = { x: 0, y: 0, width: 1, height: 1 };
-  private dragging = false;
+  /** Ponteiro arrastando a câmera pelo minimapa (os outros dedos, no joystick, não contam). */
+  private dragPointer: number | null = null;
   private nextDrawAt = 0;
 
   constructor(
@@ -68,13 +71,17 @@ export class Minimap {
         sendCommand(this.room, "move", at);
         return;
       }
-      this.dragging = true;
+      this.dragPointer = p.id;
       this.lookAt(at);
     });
     scene.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
-      if (this.dragging && p.isDown) this.lookAt(minimapToWorld(p, this.rect, this.world));
+      if (this.dragPointer === p.id && p.isDown) this.lookAt(minimapToWorld(p, this.rect, this.world));
     });
-    const stop = () => (this.dragging = false);
+    const stop = (p: Phaser.Input.Pointer) => {
+      if (this.dragPointer !== p.id) return;
+      this.dragPointer = null;
+      if (p.wasTouch) scene.game.events.emit(TOUCH_EVENTS.center);
+    };
     scene.input.on(Phaser.Input.Events.POINTER_UP, stop);
     scene.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, stop);
   }

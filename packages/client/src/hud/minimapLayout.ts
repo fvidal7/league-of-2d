@@ -18,19 +18,29 @@ const MARGIN = 12;
 /** Metade da largura da barra do placar, no topo e no centro. */
 const TOP_BAR_HALF = 170;
 
+/** No toque, largura do minimapa em relação à tela (com limites). */
+const TOUCH_WIDTH_FRACTION = 0.2;
+const TOUCH_MIN_WIDTH = 130;
+const TOUCH_MAX_WIDTH = 200;
+
 /**
- * Onde o minimapa fica. No mouse, no canto inferior direito, ao lado do painel do herói.
- * No toque (os botões ocupam esse canto), ou se não couber, no canto superior direito, sem
- * encostar na barra do placar.
+ * Onde o minimapa fica. No mouse, no canto inferior direito, ao lado do painel do herói; se não
+ * couber, no canto superior direito, sem encostar na barra do placar. No toque, no canto superior
+ * esquerdo (o direito tem os botões), depois da margem do aparelho (`insetLeft`, entalhe).
  */
 export function minimapRect(
   screen: { width: number; height: number },
   world: { width: number; height: number },
-  options: { touch: boolean; panelWidth: number },
-): Rect & { corner: "top" | "bottom" } {
+  options: { touch: boolean; panelWidth: number; insetLeft?: number; insetTop?: number },
+): Rect & { corner: "top" | "bottom" | "topLeft" } {
   const aspect = world.height / world.width;
+  if (options.touch) {
+    const width = Math.round(Math.min(TOUCH_MAX_WIDTH, Math.max(TOUCH_MIN_WIDTH, screen.width * TOUCH_WIDTH_FRACTION)));
+    const height = Math.round(width * aspect);
+    return { corner: "topLeft", x: MARGIN + (options.insetLeft ?? 0), y: Math.max(MARGIN, options.insetTop ?? 0), width, height };
+  }
   const bottomRoom = screen.width - options.panelWidth - MARGIN * 3;
-  if (!options.touch && bottomRoom >= MINIMAP_MIN_WIDTH) {
+  if (bottomRoom >= MINIMAP_MIN_WIDTH) {
     const width = Math.min(MINIMAP_MAX_WIDTH, bottomRoom);
     const height = Math.round(width * aspect);
     return { corner: "bottom", x: screen.width - MARGIN - width, y: screen.height - MARGIN - height, width, height };
