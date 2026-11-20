@@ -262,7 +262,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
   - **Joystick fixo** no canto inferior esquerdo: manda `moveDir` (o mesmo do WASD), em 32 direções e só quando muda; soltar para o herói.
   - **Atacar** (botão grande, canto inferior direito): herói inimigo no alcance (o com menos HP proporcional) > unidade mais perto no alcance (minion, estrutura, monstro) > herói até 250 px > minion/estrutura até 250 px (monstro neutro só no alcance). Segurando, escolhe de novo a cada 0,25 s. **Minion** (botão pequeno ao lado): minion ou monstro no alcance com menos HP (último golpe). Regras em `input/autoTarget.ts` (testadas); o servidor valida como sempre.
   - **Q/W/R** em arco em volta do ataque: **tocar** lança no herói inimigo mais perto no alcance (senão minion; deslocamento vai na direção do joystick, se apertado; sem alvo, para onde o herói está virado; as curas do Monge saem nele mesmo); **arrastar** mostra a mira no mapa (área ou linha) e lança ao soltar; soltar em **Cancelar** (aparece acima do arco) desiste. As que saem em volta de si lançam no toque.
-  - **Câmera presa no herói**: arrastar no mapa não a move; pinça dá zoom; arrastar o dedo no minimapa espia e, ao soltar, ela volta. Tocar num inimigo no mapa ataca ele.
+  - **Câmera presa no herói**: arrastar o dedo no mapa (num lugar sem botão) ou no minimapa espia e, ao soltar, ela volta (`touchDrag = "peek"` no `CameraController`); pinça dá zoom. Tocar num inimigo no mapa ataca ele.
   - Canto superior direito: Loja, Placar e "···" (som, tela cheia quando o navegador deixa, relatar problema). Margens do entalhe do iPhone em `hud/safeArea.ts`. Com o celular em pé aparece um aviso para girar.
 
 ## HUD

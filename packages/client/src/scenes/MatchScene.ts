@@ -493,7 +493,8 @@ export class MatchScene extends Phaser.Scene {
    * Toque (esquema de MOBA de celular, controles em `hud/TouchControls.ts`): o joystick manda a
    * direção (`moveDir`, o mesmo do WASD), os botões de ataque escolhem o alvo sozinhos e as
    * habilidades saem no alvo automático (tocadas) ou na mira arrastada. A câmera fica presa no
-   * herói; arrastar no mapa não a move (o minimapa espia). Tocar num inimigo no mapa ataca ele.
+   * herói; arrastar o dedo no mapa (ou no minimapa) espia e, ao soltar, ela volta. Tocar num inimigo
+   * no mapa ataca ele.
    */
   private setupTouch(): void {
     this.camera.onTap = (p) => this.attackAt(this.toWorld(p));
@@ -513,7 +514,7 @@ export class MatchScene extends Phaser.Scene {
     events.on(TOUCH_EVENTS.center, onCenter);
 
     const applyTouchMode = () => {
-      this.camera.touchPans = false;
+      this.camera.touchDrag = "peek";
       this.followLocalHero();
     };
     if (isTouchMode()) applyTouchMode();
