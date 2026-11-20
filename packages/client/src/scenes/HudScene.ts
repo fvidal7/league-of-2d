@@ -228,8 +228,9 @@ export class HudScene extends Phaser.Scene {
       this.touchStatus.setVisible(false);
       this.minimap.setVisible(false);
       this.shop.setOpen(false);
+      this.scoreboard.setEndScreen(true);
       this.scoreboard.setVisible(true);
-      this.scoreboard.update(state, this.room.sessionId, width / 2, height / 2 + 10);
+      this.scoreboard.update(state, this.room.sessionId);
       return;
     }
 
@@ -245,7 +246,7 @@ export class HudScene extends Phaser.Scene {
 
     const showBoard = !!this.tabKey?.isDown || this.touch.boardOpen;
     this.scoreboard.setVisible(showBoard);
-    if (showBoard) this.scoreboard.update(state, this.room.sessionId, width / 2, height / 2);
+    if (showBoard) this.scoreboard.update(state, this.room.sessionId);
   }
 
   private onKill(e: ServerEvents["kill"]): void {

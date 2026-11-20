@@ -35,5 +35,11 @@ Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.
 - `Ui/Theme/Theme Wood/nine_path_panel`, `button_normal`, `button_hover`, `button_pressed`, `button_disabled`, `inventory_cell` → `ui/panel.png`, `ui/button*.png`, `ui/cell.png`
 - `Ui/Font/NormalFont.ttf` → `ui/NormalFont.ttf`
 - `Items/Treasure/GoldCoin` → `ui/coin.png`
-- `Ui/Skill Icon/Spell/AttackUpgrade`, `MagicWeapon`, `Cut`, `DefenseUpgrade`, `Counter`, `Camouflage`, `OrbWater`, `OrbDarkness` → `ui/items/espada`, `lamina`, `sabre`, `couraca`, `egide`, `capa`, `cristal`, `orbe`
-- `Ui/Skill Icon/Items & Weapon/Guard`, `Kunai`, `Shuriken`, `Armor`, `Helmet`, `Boot`, `Amulet` → `ui/items/montante`, `luvas`, `manoplas`, `cota`, `armadura`, `botas`, `amuleto`
+- `Ui/Skill Icon/Spell/AttackUpgrade`, `MagicWeapon`, `Cut`, `Upgrade`, `BookWind`, `DefenseUpgrade`, `Counter`, `BookRock`, `OrbWater`, `OrbDarkness` → `ui/items/espada`, `lamina`, `sabre`, `luvas`, `manoplas`, `couraca`, `egide`, `capa`, `cristal`, `orbe`
+- `Ui/Skill Icon/Items & Weapon/Guard`, `Armor`, `Helmet`, `Boot`, `Amulet` → `ui/items/montante`, `cota`, `armadura`, `botas`, `amuleto`
+- `Ui/Skill Icon/*` → `ui/skills/<herói>_<Q|W|R>.png` (ícones das habilidades na tela da sala):
+  Cavaleiro `Job & Action/Punch`, `Spell/DefenseUpgrade`, `Spell/RockSpike`; Maga `Spell/Fireball`, `Meteo/Snow`, `Spell/Explosion`;
+  Arqueiro `Items & Weapon/Arrow`, `Items & Weapon/Boot`, `Spell/Vision`; Monge `Spell/Heal`, `Spell/LuckUpgrade`, `Meteo/Sun`;
+  Ninja `Items & Weapon/Shuriken`, `Spell/Mist`, `Spell/Death`; Samurai `Spell/Cut`, `Spell/OrbFire`, `Items & Weapon/Kunai`;
+  Xamã `Spell/BookThunder`, `Job & Action/Harvest`, `Meteo/Rain`; Princesa `Job & Action/Sing`, `Spell/BookLight`, `Items & Weapon/Scroll`;
+  Envenenador `Job & Action/Potion`, `Spell/Camouflage`, `Spell/OrbPlant`; Berserker `Spell/Downgrade`, `Job & Action/Talk`, `Spell/Necromancy`

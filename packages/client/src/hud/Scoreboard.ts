@@ -1,66 +1,76 @@
 import type Phaser from "phaser";
 import { HEROES, ITEMS, SHOP, isItemId, netWorth, type HeroType } from "@moba/shared";
-import type { MatchState } from "@moba/shared/schema";
-import { UI_FONT } from "../theme";
+import type { Hero, MatchState } from "@moba/shared/schema";
+import { $, escapeHtml, mountHtml } from "../ui/dom";
+import { COIN_ICON, heroFace, itemIcon } from "../ui/icons";
 
 const TEAM_TITLE: Record<string, string> = { blue: "Time azul", red: "Time vermelho" };
-const TEAM_COLOR: Record<string, string> = { blue: "#6fa8ff", red: "#ff7070" };
-/** Largura de cada item na coluna de itens (nome curto, ex.: "Espada"). */
-const ITEM_COL = 9;
 
-/** Os itens do herói pelo nome curto, com "-" nos espaços vazios. */
-function itemsColumn(items: Iterable<string>): string {
-  const names = [...items].map((id) => (isItemId(id) ? ITEMS[id].name.split(" ")[0]! : "?"));
-  while (names.length < SHOP.slots) names.push("-");
-  return names.map((n) => n.slice(0, ITEM_COL - 1).padEnd(ITEM_COL)).join("");
+function itemCells(items: Iterable<string>): string {
+  const ids = [...items];
+  const cells: string[] = [];
+  for (let i = 0; i < SHOP.slots; i++) {
+    const id = ids[i];
+    cells.push(
+      id && isItemId(id)
+        ? `<span class="cell small" title="${ITEMS[id].name}"><img src="${itemIcon(id)}" alt="" /></span>`
+        : `<span class="cell small empty"></span>`,
+    );
+  }
+  return cells.join("");
 }
 
-/** Placar com todos os jogadores (Tab durante a partida e na tela de fim). */
+function row(h: Hero, myId: string): string {
+  const heroName = HEROES[h.heroType as HeroType]?.displayName ?? h.heroType;
+  // Ouro total = patrimônio (ouro na mão + preço dos itens), para comparar quem está mais forte.
+  return `<div class="board-row${h.id === myId ? " me" : ""}${h.dead ? " dead" : ""}">
+    <span class="board-face"><img src="${heroFace(h.heroType)}" alt="" /><b>${h.level}</b></span>
+    <span class="board-name">${escapeHtml(h.name)}<small>${heroName}</small></span>
+    <span class="board-kd">${h.kills} / ${h.deaths}</span>
+    <span class="board-gold"><img class="coin" src="${COIN_ICON}" alt="" />${netWorth(h)}</span>
+    <span class="board-items">${itemCells(h.items)}</span>
+  </div>`;
+}
+
+/** Placar com todos os jogadores, em HTML por cima do jogo (Tab durante a partida e na tela de fim). */
 export class Scoreboard {
-  readonly container: Phaser.GameObjects.Container;
-  private readonly bg: Phaser.GameObjects.Graphics;
-  private readonly blue: Phaser.GameObjects.Text;
-  private readonly red: Phaser.GameObjects.Text;
+  private readonly panel: HTMLElement;
+  private readonly body: HTMLElement;
   private lastKey = "";
 
   constructor(scene: Phaser.Scene) {
-    const style = { fontFamily: UI_FONT, fontSize: "14px", color: "#ffffff", lineSpacing: 6 };
-    this.bg = scene.add.graphics();
-    this.blue = scene.add.text(0, 0, "", style).setStroke("#000000", 3);
-    this.red = scene.add.text(0, 0, "", style).setStroke("#000000", 3);
-    this.container = scene.add.container(0, 0, [this.bg, this.blue, this.red]).setVisible(false);
+    const root = mountHtml(scene, `<div class="panel scoreboard" hidden><div data-board></div></div>`);
+    this.panel = $(root, ".scoreboard");
+    this.body = $(root, "[data-board]");
   }
 
   setVisible(visible: boolean): void {
-    this.container.setVisible(visible);
+    if (this.panel.hidden === !visible) return;
+    this.panel.hidden = !visible;
+    this.lastKey = "";
   }
 
-  /** Desenha centralizado em (cx, cy). */
-  update(state: MatchState, myId: string, cx: number, cy: number): void {
-    // Ouro total = patrimônio (ouro na mão + preço dos itens), para comparar quem está mais forte.
-    const header = `${"Jogador".padEnd(18)}${"Herói".padEnd(14)}${"Nv".padStart(3)}${"K/D".padStart(7)}${"Ouro total".padStart(12)}   ${"Itens"}`;
-    const rows: Record<string, string[]> = { blue: [], red: [] };
-    state.players.forEach((h) => {
-      const name = (h.id === myId ? `> ${h.name}` : h.name).slice(0, 17).padEnd(18);
-      const hero = (HEROES[h.heroType as HeroType]?.displayName ?? h.heroType).padEnd(14);
-      const kd = `${h.kills}/${h.deaths}`.padStart(7);
-      const gold = String(netWorth(h)).padStart(12);
-      rows[h.team]?.push(`${name}${hero}${String(h.level).padStart(3)}${kd}${gold}   ${itemsColumn(h.items).trimEnd()}`);
-    });
-    const key = `${cx}|${cy}|${rows.blue!.join()}|${rows.red!.join()}`;
-    if (key === this.lastKey) return;
-    this.lastKey = key;
+  /** No fim da partida o placar fica mais baixo (o título e o botão do Phaser ficam em volta). */
+  setEndScreen(end: boolean): void {
+    this.panel.classList.toggle("end", end);
+  }
 
-    this.blue.setText([TEAM_TITLE.blue!, header, ...rows.blue!]).setColor(TEAM_COLOR.blue!);
-    this.red.setText([TEAM_TITLE.red!, header, ...rows.red!]).setColor(TEAM_COLOR.red!);
-    const width = Math.max(this.blue.width, this.red.width) + 32;
-    const height = this.blue.height + this.red.height + 48;
-    const left = cx - width / 2;
-    const top = cy - height / 2;
-    this.blue.setPosition(left + 16, top + 16);
-    this.red.setPosition(left + 16, top + 32 + this.blue.height);
-    this.bg.clear();
-    this.bg.fillStyle(0x0b1020, 0.92).fillRoundedRect(left, top, width, height, 8);
-    this.bg.lineStyle(2, 0x3a4a6a).strokeRoundedRect(left, top, width, height, 8);
+  update(state: MatchState, myId: string): void {
+    if (this.panel.hidden) return;
+    const teams: Record<string, Hero[]> = { blue: [], red: [] };
+    state.players.forEach((h) => teams[h.team]?.push(h));
+    const kills: Record<string, number> = { blue: state.killsBlue, red: state.killsRed };
+    const html = (["blue", "red"] as const)
+      .map(
+        (team) => `<section class="board-team ${team}">
+          <h3>${TEAM_TITLE[team]} <span>${kills[team]} abates</span></h3>
+          <div class="board-row head"><span></span><span>Jogador</span><span>K / D</span><span>Ouro total</span><span>Itens</span></div>
+          ${teams[team]!.map((h) => row(h, myId)).join("")}
+        </section>`,
+      )
+      .join("");
+    if (html === this.lastKey) return;
+    this.lastKey = html;
+    this.body.innerHTML = html;
   }
 }

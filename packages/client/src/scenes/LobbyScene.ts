@@ -7,6 +7,7 @@ import {
   SKILL_NAME,
   SKILL_SLOTS,
   SKILL_UNLOCK_LEVEL,
+  isHeroType,
   type HeroType,
   type SkillSlot,
   type Team,
@@ -15,8 +16,9 @@ import type { MatchState } from "@moba/shared/schema";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { sfx } from "../audio/sfx";
 import { $, copyText, escapeHtml, mountHtml } from "../ui/dom";
+import { heroFace, heroSheet, skillIcon } from "../ui/icons";
 
-const TEAM_LABEL: Record<Team, string> = { blue: "Azul", red: "Vermelho" };
+const TEAM_LABEL: Record<Team, string> = { blue: "Time azul", red: "Time vermelho" };
 /** Formatos que dá para escolher: 1v1 até 5v5. */
 const FORMATS = Array.from({ length: LOBBY.maxPerTeam }, (_, i) => i + 1);
 
@@ -86,25 +88,47 @@ const HERO_INFO: Record<HeroType, { role: string; passive?: string } & Record<Sk
   },
 };
 
-function heroCard(type: HeroType): string {
+/** Retrato de herói para a grade de escolha. */
+function heroPick(type: HeroType): string {
+  return `<button class="hero-pick" data-hero="${type}" title="${HEROES[type].displayName}">
+    <img src="${heroFace(type)}" alt="" />
+    <span>${HEROES[type].displayName}</span>
+  </button>`;
+}
+
+/** Detalhe do herói: boneco andando, função, atributos, passiva e Q/W/R com ícone. */
+function heroDetail(type: HeroType): string {
   const s = HEROES[type];
   const info = HERO_INFO[type];
   const skills = SKILL_SLOTS.map((slot) => {
     const sk = s.skills[slot];
-    const unlock = SKILL_UNLOCK_LEVEL[slot] > 1 ? `, nível ${SKILL_UNLOCK_LEVEL[slot]}` : "";
-    return `${slot}: <b>${SKILL_NAME[type][slot]}</b> — ${info[slot]} (${sk.cooldownSeconds} s, ${sk.manaCost} mana${unlock})`;
+    const unlock = SKILL_UNLOCK_LEVEL[slot] > 1 ? ` · nível ${SKILL_UNLOCK_LEVEL[slot]}` : "";
+    return `<li>
+      <img class="skill-icon" src="${skillIcon(type, slot)}" alt="" />
+      <div><b><span class="key">${slot}</span> ${SKILL_NAME[type][slot]}</b>
+      <small>${sk.cooldownSeconds} s · ${sk.manaCost} mana${unlock}</small>
+      <p>${info[slot]}</p></div>
+    </li>`;
   });
-  return `<button class="hero-card" data-hero="${type}">
-    <strong>${s.displayName}</strong><br />
-    <span class="role">${info.role}</span><br />
-    HP ${s.hp} · Dano ${s.damage} · Alcance ${s.range}<br />
-    ${info.passive ? `Passiva: ${info.passive}<br />` : ""}${skills.join("<br />")}
-  </button>`;
+  const stat = (label: string, value: string | number) => `<span><small>${label}</small>${value}</span>`;
+  return `<div class="hero-side">
+      <div class="hero-stage"><div class="hero-sprite" style="background-image:url('${heroSheet(type)}')"></div></div>
+      <h2>${s.displayName}</h2>
+      <span class="role">${info.role}</span>
+      <div class="hero-stats">${stat("HP", s.hp)}${stat("Mana", s.mana)}${stat("Dano", s.damage)}${stat("Atq/s", s.attacksPerSecond)}${stat("Alcance", s.range)}${stat("Vel.", s.speed)}</div>
+    </div>
+    <div class="hero-info">
+      ${info.passive ? `<p class="passive">Passiva: ${info.passive}</p>` : ""}
+      <ul class="hero-skills">${skills.join("")}</ul>
+    </div>`;
 }
 
 /** Sala antes da partida: código para compartilhar, times, escolha de herói e "Pronto". */
 export class LobbyScene extends Phaser.Scene {
   private room!: MatchRoom;
+  /** Herói mostrado no detalhe agora (o escolhido, ou o que está sob o mouse). */
+  private shownHero = "";
+  private hoverHero?: HeroType;
 
   constructor() {
     super("Lobby");
@@ -112,27 +136,39 @@ export class LobbyScene extends Phaser.Scene {
 
   init(data: { room: MatchRoom }): void {
     this.room = data.room;
+    this.shownHero = "";
+    this.hoverHero = undefined;
   }
 
   create(): void {
     const room = this.room;
+    const team = (t: Team) =>
+      `<div class="team ${t}">
+        <h4>${TEAM_LABEL[t]} <span data-count="${t}"></span></h4>
+        <ul data-list="${t}"></ul>
+        <button data-team="${t}">Entrar no ${TEAM_LABEL[t].toLowerCase()}</button>
+      </div>`;
     const root = mountHtml(
       this,
-      `<div class="panel">
-        <div class="code-line">
-          <div>Sala <span class="code-value">${escapeHtml(room.roomId)}</span></div>
-          <button data-copy>Copiar link</button>
+      `<div class="panel lobby">
+        <div class="lobby-head">
+          <div class="code-line">
+            <div>Sala <span class="code-value">${escapeHtml(room.roomId)}</span></div>
+            <button data-copy>Copiar link</button>
+          </div>
+          <div class="format">
+            <span>Formato</span>
+            <div class="format-options">${FORMATS.map((n) => `<button data-format="${n}">${n}v${n}</button>`).join("")}</div>
+          </div>
         </div>
-        <div class="format">
-          <span>Formato</span>
-          <div class="format-options">${FORMATS.map((n) => `<button data-format="${n}">${n}v${n}</button>`).join("")}</div>
+        <div class="lobby-body">
+          ${team("blue")}
+          <div class="lobby-center">
+            <div class="hero-grid" data-grid>${HERO_TYPES.map(heroPick).join("")}</div>
+            <div class="hero-detail" data-detail></div>
+          </div>
+          ${team("red")}
         </div>
-        <div class="teams">
-          <div class="team blue"><h4>${TEAM_LABEL.blue} <span data-count="blue"></span></h4><ul data-list="blue"></ul><button data-team="blue">Entrar no azul</button></div>
-          <div class="team red"><h4>${TEAM_LABEL.red} <span data-count="red"></span></h4><ul data-list="red"></ul><button data-team="red">Entrar no vermelho</button></div>
-        </div>
-        <h3>Escolha seu herói</h3>
-        <div class="heroes">${HERO_TYPES.map(heroCard).join("")}</div>
         <div class="row">
           <button class="primary" data-ready>Pronto</button>
           <button data-leave>Sair</button>
@@ -160,12 +196,22 @@ export class LobbyScene extends Phaser.Scene {
         sendCommand(room, "lobby:format", { teamSize: Number(btn.dataset.format) });
       }),
     );
-    root.querySelectorAll<HTMLButtonElement>("[data-hero]").forEach((btn) =>
+    root.querySelectorAll<HTMLButtonElement>("[data-hero]").forEach((btn) => {
       btn.addEventListener("click", () => {
         sfx.play("click");
         sendCommand(room, "lobby:hero", { heroType: btn.dataset.hero! });
-      }),
-    );
+      });
+      // Passar o mouse mostra o herói no detalhe sem escolher (no toque, tocar já escolhe).
+      btn.addEventListener("pointerenter", (e) => {
+        if (e.pointerType !== "mouse") return;
+        this.hoverHero = btn.dataset.hero as HeroType;
+        this.renderDetail(root);
+      });
+    });
+    $(root, "[data-grid]").addEventListener("pointerleave", () => {
+      this.hoverHero = undefined;
+      this.renderDetail(root);
+    });
     $(root, "[data-ready]").addEventListener("click", () => {
       const me = room.state.players.get(room.sessionId);
       if (!me) return;
@@ -197,6 +243,15 @@ export class LobbyScene extends Phaser.Scene {
     this.render(root, room.state);
   }
 
+  /** Mostra no detalhe o herói sob o mouse ou, sem ele, o escolhido. */
+  private renderDetail(root: HTMLElement): void {
+    const mine = this.room.state.players?.get(this.room.sessionId)?.heroType;
+    const type = this.hoverHero ?? (isHeroType(mine) ? mine : HERO_TYPES[0]!);
+    if (type === this.shownHero) return;
+    this.shownHero = type;
+    $(root, "[data-detail]").innerHTML = heroDetail(type);
+  }
+
   private render(root: HTMLElement, state: MatchState): void {
     if (!state.players) return;
     const myId = this.room.sessionId;
@@ -204,12 +259,14 @@ export class LobbyScene extends Phaser.Scene {
     const count: Record<Team, number> = { blue: 0, red: 0 };
     const size = state.teamSize;
     const isHost = state.hostId === myId;
+    const picked: Record<Team, Set<string>> = { blue: new Set(), red: new Set() };
 
     for (const team of ["blue", "red"] as const) {
       const items: string[] = [];
       state.players.forEach((hero) => {
         if (hero.team !== team) return;
         count[team]++;
+        picked[team].add(hero.heroType);
         const name = escapeHtml(hero.name);
         const heroName = HEROES[hero.heroType as HeroType]?.displayName ?? hero.heroType;
         const status = !hero.connected
@@ -219,11 +276,15 @@ export class LobbyScene extends Phaser.Scene {
             : `<span class="off">escolhendo</span>`;
         const host = hero.id === state.hostId ? ` <span class="host" title="Dono da sala">★</span>` : "";
         items.push(
-          `<li>${hero.id === myId ? `<span class="me">${name} (você)</span>` : name}${host} — ${heroName} ${status}</li>`,
+          `<li class="${hero.ready ? "is-ready" : ""}"><img class="face" src="${heroFace(hero.heroType)}" alt="" />
+            <div><span><span class="${hero.id === myId ? "me" : ""}">${name}${hero.id === myId ? " (você)" : ""}</span>${host}</span>
+            <small>${heroName} · ${status}</small></div></li>`,
         );
       });
       // Vagas que ninguém ocupou viram bots quando a partida começar.
-      for (let i = count[team]; i < size; i++) items.push(`<li class="slot">vaga livre · bot</li>`);
+      for (let i = count[team]; i < size; i++) {
+        items.push(`<li class="slot"><span class="face empty"></span><div>Vaga livre<small>vira bot</small></div></li>`);
+      }
       $(root, `[data-list="${team}"]`).innerHTML = items.join("");
       $(root, `[data-count="${team}"]`).textContent = `${count[team]}/${size}`;
     }
@@ -240,8 +301,13 @@ export class LobbyScene extends Phaser.Scene {
       btn.disabled = !me || me.team === team || count[team] >= size;
     });
     root.querySelectorAll<HTMLButtonElement>("[data-hero]").forEach((btn) => {
-      btn.classList.toggle("selected", btn.dataset.hero === me?.heroType);
+      const type = btn.dataset.hero!;
+      btn.classList.toggle("selected", type === me?.heroType);
+      // Marquinha do time de quem já escolheu esse herói.
+      btn.classList.toggle("taken-blue", picked.blue.has(type));
+      btn.classList.toggle("taken-red", picked.red.has(type));
     });
+    this.renderDetail(root);
 
     const readyBtn = $<HTMLButtonElement>(root, "[data-ready]");
     readyBtn.textContent = me?.ready ? "Cancelar pronto" : "Pronto";
