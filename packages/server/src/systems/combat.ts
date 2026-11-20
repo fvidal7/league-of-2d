@@ -7,7 +7,8 @@ import {
   SKILLS,
   findPath,
   heroAttacksPerSecond,
-  isStunned,
+  isIncapacitated,
+  rageLevel,
 } from "@moba/shared";
 import type { Hero, Unit } from "@moba/shared/schema";
 import { attackDistance, findUnit, heroRuntime, isTower, type World } from "../world";
@@ -20,7 +21,8 @@ export { heroDamage } from "./heroStats";
 
 /** Projétil do ataque básico de cada herói à distância (só muda o desenho no cliente). */
 function basicProjectile(hero: Hero): ProjectileKind {
-  return hero.heroType === "arqueiro" ? "basicArrow" : "ranged";
+  if (hero.heroType === "arqueiro") return "basicArrow";
+  return hero.heroType === "envenenador" ? "cuspe" : "ranged";
 }
 
 /** Dano extra guardado pela Bomba de fumaça do Ninja; é gasto neste ataque. */
@@ -49,7 +51,7 @@ export function performAttack(
 export function updateHeroCombat(world: World): void {
   const { state } = world;
   state.players.forEach((hero) => {
-    if (hero.dead || !hero.targetId || isStunned(hero, state.time)) return;
+    if (hero.dead || !hero.targetId || isIncapacitated(hero, state.time)) return;
     const target = findUnit(state, hero.targetId);
     if (!isValidTarget(state, hero, target)) {
       hero.targetId = "";
@@ -61,7 +63,7 @@ export function updateHeroCombat(world: World): void {
     if (attackDistance(state, hero, target) <= stats.range) {
       world.paths.delete(hero.id);
       if (state.time >= rt.nextAttackAt) {
-        const haste = state.time < rt.hasteUntil ? SKILLS.passoAttackSpeed : 0;
+        const haste = (state.time < rt.hasteUntil ? SKILLS.passoAttackSpeed : 0) + SKILLS.furiaAttackSpeed * rageLevel(hero);
         rt.nextAttackAt = state.time + 1000 / heroAttacksPerSecond(hero, haste);
         revealHero(world, hero.id);
         performAttack(world, hero, target, heroDamage(hero) * damageMultiplier(hero, state.time, isTower(state, target)) + takeEmpowered(world, hero), stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero));

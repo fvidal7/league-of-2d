@@ -172,6 +172,14 @@ export class Minimap {
       g.lineStyle(1, 0x000000, 0.8).strokeRect(p.x - 3, p.y - 3, 6, 6);
     });
 
+    // Casca da Troca de pele: para o time inimigo, é o herói ali parado.
+    state.decoys?.forEach((d) => {
+      if (d.team === myTeam) return;
+      const p = at(d);
+      g.fillStyle(color(d.team), 1).fillCircle(p.x, p.y, 4);
+      g.lineStyle(1, 0xffffff, 0.95).strokeCircle(p.x, p.y, 4);
+    });
+
     // Heróis por último, por cima de tudo; o próprio herói com borda amarela.
     state.players.forEach((h) => {
       if (h.dead || (h.hidden && h.team !== myTeam)) return;

@@ -13,7 +13,7 @@ import {
   distance,
   findPath,
   isMinionEmpowered,
-  isStunned,
+  isIncapacitated,
   minionStats,
 } from "@moba/shared";
 import type { Hero, Minion, Unit } from "@moba/shared/schema";
@@ -107,7 +107,7 @@ export function updateMinions(world: World): void {
   const { state } = world;
   state.minions.forEach((minion) => {
     const rt = world.minions.get(minion.id);
-    if (minion.dead || !rt || isStunned(minion, state.time)) return;
+    if (minion.dead || !rt || isIncapacitated(minion, state.time)) return;
     const stats = minionStats(minion.kind);
 
     let target = chooseMinionTarget(world, minion);

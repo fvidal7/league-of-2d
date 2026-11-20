@@ -4,6 +4,7 @@ import {
   ITEMS,
   REGEN,
   SHOP,
+  SKILLS,
   levelMultiplier,
   type HeroStats,
   type HeroType,
@@ -56,6 +57,16 @@ export function heroDamage(hero: HeroLike): number {
 /** Ataques por segundo. `extra`: bônus temporário (ex.: Passo ágil), na mesma fração dos itens. */
 export function heroAttacksPerSecond(hero: HeroLike, extra = 0): number {
   return baseStats(hero.heroType).attacksPerSecond * (1 + itemBonus(hero.items).attackSpeed + extra);
+}
+
+/**
+ * Fúria do Berserker (passiva): 0 com o HP cheio, 1 com `SKILLS.furiaFullHp` do HP ou menos,
+ * em linha reta no meio. Outros heróis: sempre 0.
+ */
+export function rageLevel(hero: { heroType: string; hp: number; maxHp: number }): number {
+  if (hero.heroType !== "berserker" || hero.maxHp <= 0) return 0;
+  const missing = 1 - hero.hp / hero.maxHp;
+  return Math.max(0, Math.min(1, missing / (1 - SKILLS.furiaFullHp)));
 }
 
 /** Velocidade de movimento sem efeitos de status (px/s). */

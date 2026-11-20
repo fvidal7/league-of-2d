@@ -44,6 +44,11 @@ export const Hero = Unit.extend(
     speedUntil: t.number().default(0), // runa de velocidade (RUNE.speedBonus) até este MatchState.time
     rootUntil: t.number().default(0), // preso (Raízes do Xamã) até este MatchState.time
     lifestealUntil: t.number().default(0), // Sede de batalha do Samurai até este MatchState.time
+    poisonUntil: t.number().default(0), // envenenado (Envenenador) até este MatchState.time
+    woundUntil: t.number().default(0), // recebe menos cura (SKILLS.woundHealReduction) até este MatchState.time
+    fearUntil: t.number().default(0), // com medo (Grito do Berserker): foge até este MatchState.time
+    undyingUntil: t.number().default(0), // Fúria imortal: o HP não cai abaixo de 1 até este MatchState.time
+    rushUntil: t.number().default(0), // mais rápido (Grito do Berserker, SKILLS.gritoHaste) até este MatchState.time
   },
   "Hero",
 );
@@ -57,6 +62,8 @@ export const Minion = Unit.extend(
     stunUntil: t.number().default(0),
     slowUntil: t.number().default(0),
     rootUntil: t.number().default(0),
+    poisonUntil: t.number().default(0),
+    fearUntil: t.number().default(0),
   },
   "Minion",
 );
@@ -74,7 +81,7 @@ export type Tower = SchemaType<typeof Tower>;
 export const Projectile = schema(
   {
     id: t.string().default(""),
-    kind: t.string().default("tower"), // "tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken" | "chamado"
+    kind: t.string().default("tower"), // "tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken" | "chamado" | "cuspe" | "cuspeVenenoso"
     x: t.number().default(0),
     y: t.number().default(0),
     targetId: t.string().default(""),
@@ -111,6 +118,19 @@ export const Rune = schema(
 );
 export type Rune = SchemaType<typeof Rune>;
 
+/**
+ * Casca da Troca de pele: para o time inimigo, parece o Envenenador parado (o cliente desenha com o
+ * nome, nível e HP do dono). Um ataque básico estoura ela; some sozinha em `until`.
+ */
+export const Decoy = Unit.extend(
+  {
+    ownerId: t.string().default(""), // sessionId do herói que deixou a casca
+    until: t.number().default(0), // MatchState.time em que estoura sozinha
+  },
+  "Decoy",
+);
+export type Decoy = SchemaType<typeof Decoy>;
+
 export const MatchState = schema(
   {
     phase: t.string().default("lobby"), // Phase
@@ -126,6 +146,7 @@ export const MatchState = schema(
     hostId: t.string().default(""), // sessionId de quem manda na sala (muda o formato)
     monsters: t.map(Monster),
     runes: t.map(Rune),
+    decoys: t.map(Decoy),
   },
   "MatchState",
 );

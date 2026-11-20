@@ -8,15 +8,26 @@ import type { Hero } from "@moba/shared/schema";
 import { gameBushes } from "../grid";
 import type { World } from "../world";
 
-/** Atacou ou usou habilidade: aparece por BUSH.revealMs, mesmo no arbusto. */
+/**
+ * Atacou ou usou habilidade: aparece por BUSH.revealMs, mesmo no arbusto. Também desfaz a
+ * camuflagem da Troca de pele (a não ser no próprio tick em que ela começou).
+ */
 export function revealHero(world: World, heroId: string): void {
   world.revealedUntil.set(heroId, world.state.time + BUSH.revealMs);
+  const rt = world.heroes.get(heroId);
+  if (rt && rt.camoUntil > world.state.time && world.state.time > rt.camoFrom) rt.camoUntil = 0;
+}
+
+/** Camuflado pela Troca de pele: some para o inimigo mesmo de perto ou no alcance de torre. */
+export function isCamouflaged(world: World, heroId: string): boolean {
+  return (world.heroes.get(heroId)?.camoUntil ?? 0) > world.state.time;
 }
 
 /** O herói está escondido do time inimigo agora? */
 export function isConcealed(world: World, hero: Hero): boolean {
   const { state } = world;
   if (hero.dead) return false;
+  if (isCamouflaged(world, hero.id)) return true;
   const bush = gameBushes.regionAt(hero.x, hero.y);
   if (bush < 0) return false;
   if ((world.revealedUntil.get(hero.id) ?? 0) > state.time) return false;

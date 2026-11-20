@@ -72,6 +72,16 @@ export class CharacterSprite {
     return { left: -half, right: half, top: this.top + scale, bottom: feetY + scale };
   }
 
+  /** Para onde está virado (a casca da Troca de pele copia do dono). */
+  get direction(): Direction {
+    return this.facing;
+  }
+
+  set direction(dir: Direction) {
+    this.facing = dir;
+    this.refresh(this.scene.time.now);
+  }
+
   /** Chamado a cada quadro com a posição desenhada: decide direção e animação. */
   track(x: number, y: number): void {
     const now = this.scene.time.now;

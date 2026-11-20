@@ -100,17 +100,22 @@ MatchState
   hostId: string                     // sessionId do dono da sala (muda o formato)
   monsters: MapSchema<Monster>       // Ciclope (chave = "ciclope") e monstros dos acampamentos (ex.: "urso_baixo_azul_1")
   runes: MapSchema<Rune>             // ponto de runa da ilha do rio de baixo (chave = "runa")
+  decoys: MapSchema<Decoy>           // cascas da Troca de pele do Envenenador
 
 Unit (base): id, team, x, y, hp, maxHp, dead
 Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, gold,
                    kills, deaths, qReadyAt, respawnAt, targetId,
                    wReadyAt, rReadyAt, items (ArraySchema<string>), stunUntil, slowUntil,
-                   shieldHp, shieldUntil, hidden, epicBuffUntil, speedUntil, rootUntil, lifestealUntil
-Minion extends Unit: kind ("melee" | "ranged" | "super"), lane, targetId, stunUntil, slowUntil, rootUntil
+                   shieldHp, shieldUntil, hidden, epicBuffUntil, speedUntil, rootUntil, lifestealUntil,
+                   poisonUntil, woundUntil, fearUntil, undyingUntil, rushUntil
+Minion extends Unit: kind ("melee" | "ranged" | "super"), lane, targetId, stunUntil, slowUntil, rootUntil,
+                     poisonUntil, fearUntil
 Tower extends Unit: tier ("outer" | "inner" | "nexus")
 Monster extends Unit: kind ("ciclope" | "cogumelo" | "fera" | "urso"), targetId, respawnAt   // team = "neutral"
 Rune: id, kind ("velocidade" | "cura" | "escudo" | "" = nenhuma agora), x, y, respawnAt
-Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken" | "chamado"),
+Decoy extends Unit: ownerId, until   // o cliente desenha com nome, nível e HP do dono
+Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken" | "chamado"
+                      | "cuspe" | "cuspeVenenoso"),
             x, y, targetId, targetX, targetY, ownerTeam, speed
 ```
 
@@ -157,7 +162,7 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 ### Movimento e colisão
 - A* no grid de tiles, com suavização do caminho por linha de visão.
 - Unidades não entram no A*. Elas se separam com um empurrão suave no servidor para não se empilharem.
-- Habilidades de deslocamento (Investida, Passo ágil, Bomba de fumaça, Marca da morte, Mil cortes, Chamado da coroa) param ao encontrar um tile bloqueado.
+- Habilidades de deslocamento (Investida, Passo ágil, Bomba de fumaça, Marca da morte, Mil cortes, Chamado da coroa, Troca de pele, Salto brutal) param ao encontrar um tile bloqueado.
 
 ### Condição de vitória
 Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inner → nexus); uma torre fica invulnerável enquanto a anterior estiver de pé.
@@ -183,7 +188,7 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
   2. minion inimigo mais próximo;
   3. herói inimigo mais próximo.
 
-### Heróis (8)
+### Heróis (10)
 
 | Herói | Função | HP | Mana | Dano | Vel. ataque | Alcance | Vel. |
 |---|---|---|---|---|---|---|---|
@@ -195,6 +200,10 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 | **Samurai** | melee/lutador | 600 | 220 | 48 | 1.0/s | 55 | 145 |
 | **Xamã do trovão** | ranged/controle | 470 | 380 | 34 | 0.85/s | 175 | 135 |
 | **Princesa** | melee/suporte e tanque | 620 | 260 | 38 | 0.85/s | 60 | 140 |
+| **Envenenador** | ranged/desgaste e anti-cura | 480 | 340 | 32 | 0.9/s | 170 | 135 |
+| **Berserker** | melee/lutador | 640 | 180 | 46 | 0.95/s | 55 | 145 |
+
+O Envenenador (Snake2) e o Berserker (Beast) usam folha de **monstro** do pacote (só andar, sem pose de ataque): o ataque vira um bote para a frente (`heroIsMonster` em `client/src/gfx/assets.ts`). Outros monstros podem virar herói do mesmo jeito.
 
 Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate) a partir do nível 5 (`SKILL_UNLOCK_LEVEL`).
 
@@ -208,10 +217,16 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 | **Samurai** | *Corte em arco*: leque de 110° à frente, na direção do cursor (alcance 130), 90 em todos. CD 6 s, 45 mana | *Sede de batalha*: por 4 s cura 30% do dano que causar (auto-ataque e habilidades; estrutura não conta), aura vermelha. CD 14 s, 50 mana | *Mil cortes*: avança 300 px e volta ao ponto de partida, causando 140 em cada passada (até 280 em quem ficar no caminho). CD 40 s, 100 mana |
 | **Xamã do trovão** | *Raio em cadeia*: inimigo perto do cursor (até 120 px dele, alcance 500) leva 100 e o raio salta para mais 2 inimigos a até 200 px, cada salto com 75% do anterior. CD 7 s, 70 mana | *Raízes*: área no ponto (alcance 450, raio 85), 50 de dano e prende 1,5 s. CD 12 s, 70 mana | *Tempestade*: área no ponto (alcance 600, raio 160) por 3 s; a cada 0,5 s cai um raio com 50 em todos os inimigos dentro. CD 45 s, 120 mana |
 | **Princesa** | *Brado real*: onda em volta dela (raio 140), 60 de dano e lentidão por 1,5 s; ela ganha escudo de 60 + 30 por herói inimigo atingido por 3 s. CD 8 s, 50 mana | *Chamado da coroa*: luz em linha de 500 px que atravessa e causa 70 em todos; se acertou herói, ela avança até o último atingido, que fica preso pelo avanço + 0,5 s. CD 12 s, 60 mana | *Decreto real*: área no ponto (alcance 600, raio 160) que cai 0,6 s depois com 150 de dano; atordoa 1,5 s quem está no centro (raio 70) e deixa lento por 2 s o resto. CD 50 s, 110 mana |
+| **Envenenador** | *Cuspe venenoso*: 600 px em linha, para no primeiro inimigo com 50 de dano e veneno de 20/s por 4 s. CD 7 s, 60 mana | *Troca de pele*: avança 200 px e fica camuflado 1,5 s; no ponto de partida fica a casca (ver *Casca*). CD 14 s, 60 mana | *Erupção*: detona o veneno de todos os inimigos envenenados a até 800 px: 120 + 1,5 × o veneno que faltava, e cura reduzida por 6 s. Sem ninguém envenenado não sai. CD 45 s, 110 mana |
+| **Berserker** | *Salto brutal*: salta até o ponto (máx. 350 px) e, ao cair, causa 90 num raio de 100 e deixa lento 1 s. CD 9 s, 50 mana | *Grito aterrorizante*: inimigos a até 170 px ficam com medo (heróis 1 s, minions 2 s) e ele ganha +20% de velocidade por 2 s. CD 13 s, 60 mana | *Fúria imortal*: por 5 s o HP dele não cai abaixo de 1. CD 60 s, 100 mana |
+
+- **Passivas:** *Toxina* (Envenenador): o cuspe (ataque básico) em alvo envenenado garante pelo menos 1,5 s de veneno. *Fúria* (Berserker): até +25% de dano (auto-ataque e habilidades) e +40% de vel. de ataque, crescendo em linha reta do HP cheio até 25% do HP (`rageLevel` em `shared/src/heroStats.ts`; aura vermelha que cresce).
+- **Veneno** (`server/src/systems/poison.ts`, números em `SKILLS.poison*`/`cuspe*`): dano por segundo em pulsos de 0,5 s, que dá abate e ouro ao Envenenador. Não acumula: fica o mais forte, sem encurtar o que já havia. Envenenado recebe 40% menos de toda cura (habilidades, regeneração, roubo de vida, runa; `woundUntil`). Não pega em torres nem em monstros neutros. Não revela quem está no arbusto.
+- **Casca** (`server/src/systems/decoys.ts`, `Decoy` no estado): para o time inimigo é o Envenenador parado (mesmo nome, nível, HP; também no minimapa); os aliados a veem apagada. Quem o atacava passa a atacar a casca. Heróis podem clicar e atacar nela (`findUnit` acha cascas); o primeiro golpe estoura. Torres, minions, monstros e habilidades não a enxergam. Estoura com o golpe ou em 2,5 s, soltando uma nuvem de veneno (raio 90 por 2 s; quem sai fica envenenado mais 2 s). A **camuflagem** (`HeroRuntime.camoUntil`) esconde o herói até de perto e no alcance de torre; atacar ou usar habilidade a desfaz.
 
 - Regeneração: 2 HP/s e 4 mana/s para todos (mais o que os itens derem). Dentro da própria base o herói recupera também 12% do HP e 8% da mana máximos por segundo (`REGEN.baseHpFractionPerSecond` e `baseManaFractionPerSecond`).
 - Skills ferem heróis e minions inimigos, não estruturas. Dano, cura e escudo das habilidades ganham +8% por nível. Cura de habilidade aparece como "+N" verde (evento `heal`).
-- Efeitos de status (`server/src/systems/status.ts`): **atordoado** não anda, não ataca e não usa habilidade (as ordens continuam valendo quando passa); **preso** (Raízes) não anda nem usa habilidade de deslocamento (`isMobilitySkill` em `shared/src/skills.ts`), mas ataca e usa as outras; **lento** anda 40% mais devagar (com a runa de velocidade junto, os dois se multiplicam); **escudo** absorve dano antes do HP. Morrer limpa todos.
+- Efeitos de status (`server/src/systems/status.ts`): **atordoado** não anda, não ataca e não usa habilidade (as ordens continuam valendo quando passa); **preso** (Raízes) não anda nem usa habilidade de deslocamento (`isMobilitySkill` em `shared/src/skills.ts`), mas ataca e usa as outras; **lento** anda 40% mais devagar (com a runa de velocidade junto, os dois se multiplicam); **escudo** absorve dano antes do HP; **com medo** (Grito, `server/src/systems/fear.ts`) foge de quem gritou, deslizando nas paredes, sem atacar nem usar habilidade (`isIncapacitated` = atordoado ou com medo; as ordens voltam quando passa); **envenenado** perde HP aos poucos e recebe menos cura. Morrer limpa todos.
 
 ### Loja e itens
 - Só dá para comprar e vender dentro da própria base (o retângulo atrás do muro, contornado em dourado no mapa) ou morto. Tecla **B** (ou botão "Loja" no toque).
@@ -253,7 +268,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 ## HUD
 - Nome e barra de HP (vermelho/azul por time) acima de cada herói, como na referência, com o nível numa caixinha à esquerda da barra; barra de mana abaixo para o próprio herói.
 - Barrinha de HP em minions e torres.
-- Barra de HP com o escudo em branco; estrelas acima da cabeça (atordoado), gelo no chão (lento) e raízes nos pés (preso) em heróis e minions.
+- Barra de HP com o escudo em branco; estrelas acima da cabeça (atordoado), gelo no chão (lento), raízes nos pés (preso), bolhas verdes (envenenado) e "!" roxo (com medo) em heróis e minions.
 - Canto inferior: retrato, nível, HP (+escudo)/mana/XP, ouro, K/D, os 4 espaços de item e Q/W/R com recarga (W e R mostram o nível em que liberam).
 - No toque o painel grande dá lugar a `hud/TouchStatus.ts`: quadro compacto (retrato, nível, HP/mana/XP, ouro, K/D) perto do minimapa e os 4 itens embaixo, no meio (tocar abre a loja); a recarga fica nos botões. A barra do placar encolhe e os textos de ajuda somem.
 - Loja em HTML por cima do jogo (`hud/ShopPanel.ts`).

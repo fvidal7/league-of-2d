@@ -1,7 +1,7 @@
 import Phaser from "phaser";
-import { HERO_RADIUS, isRooted, isSlowed, isStunned } from "@moba/shared";
+import { HERO_RADIUS, isFeared, isPoisoned, isRooted, isSlowed, isStunned, rageLevel } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
-import { heroTexture } from "../gfx/assets";
+import { heroIsMonster, heroTexture, type Direction } from "../gfx/assets";
 import { PIXEL_SCALE } from "../gfx/terrain";
 import { NEUTRAL_COLOR, RUNE_COLOR, teamColor, UI_FONT } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
@@ -17,6 +17,71 @@ const LEVEL_W = 13;
 const FEET_Y = 10;
 /** Aura da Sede de batalha do Samurai. */
 const LIFESTEAL_COLOR = 0xe0403a;
+/** Brilho da Fúria imortal do Berserker. */
+const UNDYING_COLOR = 0xff5a1f;
+/** Aura da Fúria (passiva do Berserker), mais forte quanto menos vida. */
+const RAGE_COLOR = 0xc0392b;
+
+/** O que a view precisa de um herói: o próprio Hero ou a casca da Troca de pele, que imita o dono. */
+export type HeroLook = Pick<
+  Hero,
+  | "heroType"
+  | "x"
+  | "y"
+  | "team"
+  | "name"
+  | "connected"
+  | "dead"
+  | "hidden"
+  | "level"
+  | "hp"
+  | "maxHp"
+  | "mana"
+  | "maxMana"
+  | "shieldHp"
+  | "shieldUntil"
+  | "stunUntil"
+  | "slowUntil"
+  | "rootUntil"
+  | "epicBuffUntil"
+  | "speedUntil"
+  | "lifestealUntil"
+  | "poisonUntil"
+  | "fearUntil"
+  | "undyingUntil"
+  | "rushUntil"
+>;
+
+/** A casca vista pelos inimigos: o dono parado, vivo, sem nenhum efeito (HP do dono agora). */
+export function decoyLook(owner: Hero, at: { x: number; y: number }): HeroLook {
+  return {
+    heroType: owner.heroType,
+    x: at.x,
+    y: at.y,
+    team: owner.team,
+    name: owner.name,
+    connected: true,
+    dead: false,
+    hidden: false,
+    level: owner.level,
+    hp: owner.hp,
+    maxHp: owner.maxHp,
+    mana: owner.mana,
+    maxMana: owner.maxMana,
+    shieldHp: 0,
+    shieldUntil: 0,
+    stunUntil: 0,
+    slowUntil: 0,
+    rootUntil: 0,
+    epicBuffUntil: 0,
+    speedUntil: 0,
+    lifestealUntil: 0,
+    poisonUntil: 0,
+    fearUntil: 0,
+    undyingUntil: 0,
+    rushUntil: 0,
+  };
+}
 
 /** Visual do herói: sprite animado, anel do time no chão, nome, nível e barra de HP acima da cabeça. */
 export class HeroView implements Targetable {
@@ -28,13 +93,15 @@ export class HeroView implements Targetable {
   private readonly status: StatusFx;
   /** Brilho no chão: roxo com a Bênção do Ciclope, amarelo com a runa de velocidade. */
   private readonly buffAura: Phaser.GameObjects.Ellipse;
+  /** Fúria do Berserker: cresce e fica mais forte conforme ele perde vida. */
+  private readonly rageAura: Phaser.GameObjects.Ellipse;
   private readonly baseColor: number;
   private readonly barY: number;
   private lastBars = "";
 
   constructor(
     scene: Phaser.Scene,
-    hero: Hero,
+    hero: HeroLook,
     private readonly isLocal: boolean,
   ) {
     this.baseColor = teamColor(hero.team);
@@ -45,6 +112,7 @@ export class HeroView implements Targetable {
       ringColor: this.baseColor,
       ringStroke: isLocal ? 0xffe066 : undefined,
       ringWidth: HERO_RADIUS * 2 + 4,
+      lunge: heroIsMonster(hero.heroType),
     });
     this.barY = this.character.top - 8;
     this.label = scene.add
@@ -67,7 +135,11 @@ export class HeroView implements Targetable {
       .setStrokeStyle(2, NEUTRAL_COLOR, 0.9)
       .setVisible(false);
     scene.tweens.add({ targets: this.buffAura, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });
-    this.container = scene.add.container(hero.x, hero.y, [this.buffAura, ...this.status.ground, ...this.character.objects, ...this.status.overlay, this.hpBar, this.levelText, this.label]);
+    this.rageAura = scene.add
+      .ellipse(0, FEET_Y - 2, HERO_RADIUS * 2 + 10, HERO_RADIUS + 6, RAGE_COLOR, 0.3)
+      .setStrokeStyle(2, RAGE_COLOR, 0.8)
+      .setVisible(false);
+    this.container = scene.add.container(hero.x, hero.y, [this.rageAura, this.buffAura, ...this.status.ground, ...this.character.objects, ...this.status.overlay, this.hpBar, this.levelText, this.label]);
     this.container.setDepth(10);
     this.syncStats(hero, 0, hero.team);
   }
@@ -91,6 +163,15 @@ export class HeroView implements Targetable {
     this.character.track(x, y);
   }
 
+  /** Para onde o boneco está virado. */
+  get direction(): Direction {
+    return this.character.direction;
+  }
+
+  set direction(dir: Direction) {
+    this.character.direction = dir;
+  }
+
   /** Pose de ataque virada para o ponto (posição desenhada do alvo). */
   attack(toX: number, toY: number): void {
     this.character.attack(this.x, this.y, toX, toY);
@@ -101,7 +182,7 @@ export class HeroView implements Targetable {
    * interpolação). `time` é MatchState.time, para saber quais efeitos ainda valem.
    * `viewerTeam` é o time de quem está jogando: inimigo escondido num arbusto não aparece.
    */
-  syncStats(hero: Hero, time: number, viewerTeam: string): void {
+  syncStats(hero: HeroLook, time: number, viewerTeam: string): void {
     const enemyHidden = hero.hidden && hero.team !== viewerTeam;
     this.container.setVisible(!hero.dead && !enemyHidden);
     // Conexão caída: herói apagado até ele voltar. Escondido no arbusto: os aliados o veem translúcido.
@@ -113,13 +194,25 @@ export class HeroView implements Targetable {
     const epic = time < hero.epicBuffUntil;
     const fast = time < hero.speedUntil;
     const thirst = time < hero.lifestealUntil;
-    if (epic || fast || thirst) {
-      const color = epic ? NEUTRAL_COLOR : fast ? RUNE_COLOR.velocidade : LIFESTEAL_COLOR;
+    const undying = time < hero.undyingUntil;
+    const rushing = time < hero.rushUntil;
+    if (epic || fast || thirst || undying || rushing) {
+      const color = undying ? UNDYING_COLOR : epic ? NEUTRAL_COLOR : fast || rushing ? RUNE_COLOR.velocidade : LIFESTEAL_COLOR;
       this.buffAura.setFillStyle(color, 0.35).setStrokeStyle(2, color, 0.9);
     }
-    this.buffAura.setVisible(epic || fast || thirst);
+    this.buffAura.setVisible(epic || fast || thirst || undying || rushing);
+    const rage = rageLevel(hero);
+    this.rageAura.setVisible(rage > 0.05);
+    if (rage > 0.05) this.rageAura.setScale(0.8 + rage * 0.6).setFillStyle(RAGE_COLOR, 0.1 + rage * 0.35);
     const shielded = hero.shieldHp > 0 && time < hero.shieldUntil;
-    this.status.update({ stunned: isStunned(hero, time), slowed: isSlowed(hero, time), shielded, rooted: isRooted(hero, time) });
+    this.status.update({
+      stunned: isStunned(hero, time),
+      slowed: isSlowed(hero, time),
+      shielded,
+      rooted: isRooted(hero, time),
+      poisoned: isPoisoned(hero, time),
+      feared: isFeared(hero, time),
+    });
     const hp = hero.maxHp > 0 ? Phaser.Math.Clamp(hero.hp / hero.maxHp, 0, 1) : 0;
     const shield = shielded && hero.maxHp > 0 ? Math.min(1 - hp, hero.shieldHp / hero.maxHp) : 0;
     const mana = hero.maxMana > 0 ? Phaser.Math.Clamp(hero.mana / hero.maxMana, 0, 1) : 0;

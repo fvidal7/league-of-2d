@@ -7,15 +7,18 @@
 //   Samurai:   Q Corte em arco · W Sede de batalha · R Mil cortes
 //   Xamã:      Q Raio em cadeia · W Raízes · R Tempestade
 //   Princesa:  Q Brado real · W Chamado da coroa · R Decreto real
+//   Envenenador: Q Cuspe venenoso · W Troca de pele · R Erupção (passiva Toxina, em projectiles.ts)
+//   Berserker: Q Salto brutal · W Grito aterrorizante · R Fúria imortal (passiva Fúria, em heroStats.ts)
 
 import {
   HERO_RADIUS,
   SKILLS,
+  baseStats,
   direction,
   distanceToSegment,
   hasLineOfSight,
+  isIncapacitated,
   isRooted,
-  isStunned,
   levelMultiplier,
   minionRadius,
   skillBlockedReason,
@@ -26,9 +29,12 @@ import {
   type Vec2,
 } from "@moba/shared";
 import { Projectile, type Hero, type Minion, type Unit } from "@moba/shared/schema";
-import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type World } from "../world";
+import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type Dash, type World } from "../world";
 import { applyDamage, healHero } from "./damage";
+import { createDecoy } from "./decoys";
+import { fear } from "./fear";
 import { damageMultiplier, heroStats } from "./heroStats";
+import { applyPoison, clearPoison, remainingPoison } from "./poison";
 import { root, shield, slow, stun } from "./status";
 import { revealHero } from "./vision";
 
@@ -38,7 +44,7 @@ const DASH_STEP = 4;
 /** Deslocamento mais curto que isso (encostado em obstáculo) não acontece e não gasta nada. */
 const MIN_DASH = 16;
 
-export type SkillshotKind = "fireball" | "arrow" | "cacador" | "shuriken" | "chamado";
+export type SkillshotKind = "fireball" | "arrow" | "cacador" | "shuriken" | "chamado" | "cuspeVenenoso";
 
 /** Tenta usar a habilidade mirando em `aim`. Devolve false se não pôde (e nada é gasto). */
 export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2): boolean {
@@ -290,7 +296,112 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     effect(world, "decretoAviso", hero, at, SKILLS.decretoRadius);
     return true;
   },
+
+  "envenenador:Q": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    const target = { x: hero.x + dir.x * SKILLS.cuspeLength, y: hero.y + dir.y * SKILLS.cuspeLength };
+    const id = spawnSkillshot(world, hero, "cuspeVenenoso", target, SKILLS.cuspeSpeed, power, false);
+    const rt = world.projectiles.get(id);
+    if (rt) rt.poisonDps = SKILLS.cuspePoisonDps * skillScale(hero, "Q", power);
+    return true;
+  },
+  "envenenador:W": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    const end = dashEnd(world, hero, dir, SKILLS.trocaDistance);
+    if (Math.hypot(end.x - hero.x, end.y - hero.y) < MIN_DASH) return false;
+    const start = { x: hero.x, y: hero.y };
+    const decoy = createDecoy(world, hero, power);
+    // Quem estava batendo nele passa a bater na casca (é o que ele vê).
+    world.state.players.forEach((h) => {
+      if (h.targetId === hero.id && h.team !== hero.team) h.targetId = decoy.id;
+    });
+    hero.targetId = "";
+    world.paths.delete(hero.id);
+    world.dashes.set(hero.id, { end, speed: SKILLS.trocaSpeed, damage: 0, hitIds: new Set() });
+    const rt = heroRuntime(world, hero.id);
+    rt.camoFrom = world.state.time;
+    rt.camoUntil = world.state.time + SKILLS.trocaCamoSeconds * 1000;
+    hero.hidden = true; // já no mesmo patch em que a casca aparece
+    effect(world, "troca", hero, end, 0, start);
+    return true;
+  },
+  "envenenador:R": (world, hero, _aim, power) => {
+    const { state } = world;
+    const targets: (Hero | Minion)[] = [];
+    for (const { unit, radius } of skillTargets(state, hero.team)) {
+      if (remainingPoison(world, unit.id) <= 0) continue;
+      if (Math.hypot(unit.x - hero.x, unit.y - hero.y) > SKILLS.erupcaoRange + radius) continue;
+      const affected = state.players.get(unit.id) ?? state.minions.get(unit.id);
+      if (affected) targets.push(affected);
+    }
+    // Ninguém envenenado por perto: não sai (e não gasta nada).
+    if (targets.length === 0) return false;
+    for (const unit of targets) {
+      const damage = power + SKILLS.erupcaoRemaining * remainingPoison(world, unit.id);
+      clearPoison(world, unit);
+      // Inimigo escondido num arbusto não aparece pelo efeito.
+      if (!(isHero(state, unit) && unit.hidden)) effect(world, "erupcao", hero, unit, 0, hero);
+      applyDamage(world, unit, damage, hero.id);
+      if (isHero(state, unit) && !unit.dead) unit.woundUntil = Math.max(unit.woundUntil, state.time + SKILLS.erupcaoWoundSeconds * 1000);
+    }
+    return true;
+  },
+
+  "berserker:Q": (world, hero, aim, power) => {
+    const landing = { radius: SKILLS.saltoRadius, damage: power, slowSeconds: SKILLS.saltoSlowSeconds };
+    const dir = direction(hero, aim);
+    const wanted = Math.min(SKILLS.saltoDistance, Math.hypot(aim.x - hero.x, aim.y - hero.y));
+    const end = dir ? dashEnd(world, hero, dir, wanted) : { x: hero.x, y: hero.y };
+    hero.targetId = "";
+    world.paths.delete(hero.id);
+    if (Math.hypot(end.x - hero.x, end.y - hero.y) < MIN_DASH) {
+      // Mira colada nele (ou parede na frente): bate no chão ali mesmo.
+      land(world, hero, landing);
+      return true;
+    }
+    world.dashes.set(hero.id, { end, speed: SKILLS.saltoSpeed, damage: 0, hitIds: new Set(), landing });
+    effect(world, "salto", hero, end, SKILLS.saltoRadius);
+    return true;
+  },
+  "berserker:W": (world, hero) => {
+    const { state } = world;
+    for (const { unit, radius } of skillTargets(state, hero.team)) {
+      if (Math.hypot(unit.x - hero.x, unit.y - hero.y) > SKILLS.gritoRadius + radius) continue;
+      const h = state.players.get(unit.id);
+      const m = h ? undefined : state.minions.get(unit.id);
+      if (h) fear(world, h, SKILLS.gritoFearSeconds, hero.id, hero);
+      else if (m) fear(world, m, SKILLS.gritoMinionFearSeconds, hero.id, hero);
+    }
+    hero.rushUntil = state.time + SKILLS.gritoHasteSeconds * 1000;
+    effect(world, "grito", hero, hero, SKILLS.gritoRadius);
+    return true;
+  },
+  "berserker:R": (world, hero) => {
+    hero.undyingUntil = world.state.time + SKILLS.imortalSeconds * 1000;
+    effect(world, "imortal", hero, hero, 0);
+    return true;
+  },
 };
+
+/** Quanto a habilidade cresceu desde o nível 1 (nível e Bênção), para números que ficam em SKILLS. */
+function skillScale(hero: Hero, slot: SkillSlot, power: number): number {
+  const base = baseStats(hero.heroType).skills[slot].damage;
+  return base > 0 ? power / base : 1;
+}
+
+/** Cuspe venenoso acertou: envenena (heróis e minions; monstros neutros e torres não). */
+export function spitPoison(world: World, sourceId: string, unit: Unit, dps: number): void {
+  const affected = world.state.players.get(unit.id) ?? world.state.minions.get(unit.id);
+  if (affected && !affected.dead) applyPoison(world, affected, dps, SKILLS.cuspePoisonSeconds, sourceId);
+}
+
+/** Salto brutal caiu: dano em volta e lentidão. */
+function land(world: World, hero: Hero, landing: NonNullable<Dash["landing"]>): void {
+  areaBlast(world, hero.id, hero.team, hero, landing.radius, landing.damage, (unit) => slow(world, unit, landing.slowSeconds));
+  effect(world, "saltoImpacto", hero, hero, landing.radius);
+}
 
 /**
  * Fim do Chamado da coroa: a Princesa avança até ficar colada no herói (para em obstáculo), e ele
@@ -302,7 +413,7 @@ export function pullToHero(world: World, sourceId: string, targetId: string): vo
   const hero = state.players.get(sourceId);
   const target = state.players.get(targetId);
   if (!hero || hero.dead || !target || target.dead || world.dashes.has(hero.id)) return;
-  if (isStunned(hero, state.time) || isRooted(hero, state.time)) return;
+  if (isIncapacitated(hero, state.time) || isRooted(hero, state.time)) return;
   const dir = direction(hero, target);
   if (!dir) return;
   const wanted = Math.max(0, Math.hypot(target.x - hero.x, target.y - hero.y) - HERO_RADIUS * 2);
@@ -441,7 +552,7 @@ function spawnSkillshot(
   speed: number,
   damage: number,
   pierce: boolean,
-): void {
+): string {
   const p = new Projectile();
   p.id = nextId(world, "p");
   p.kind = kind;
@@ -453,6 +564,7 @@ function spawnSkillshot(
   p.speed = speed;
   world.state.projectiles.set(p.id, p);
   world.projectiles.set(p.id, { damage, sourceId: hero.id, hitIds: pierce ? new Set() : undefined });
+  return p.id;
 }
 
 /**
@@ -505,7 +617,7 @@ function firstAlongSegment(
   return best;
 }
 
-/** Shuriken: para no primeiro inimigo do trecho (herói ou minion). Devolve true se acertou. */
+/** Shuriken e Cuspe venenoso: param no primeiro inimigo do trecho. Devolve quem foi atingido. */
 export function hitFirstEnemy(
   world: World,
   sourceId: string,
@@ -514,11 +626,11 @@ export function hitFirstEnemy(
   to: Vec2,
   padding: number,
   damage: number,
-): boolean {
+): Unit | undefined {
   const unit = firstAlongSegment(world, team, from, to, padding, () => true);
-  if (!unit) return false;
+  if (!unit) return undefined;
   applyDamage(world, unit, damage, sourceId);
-  return true;
+  return unit;
 }
 
 /**
@@ -605,6 +717,15 @@ export function updateZones(world: World): void {
   for (const zone of world.zones) {
     while (zone.nextPulseAt <= state.time && zone.nextPulseAt < zone.until) {
       zone.nextPulseAt += zone.pulseMs;
+      if (zone.kind === "nuvem") {
+        // Nuvem da casca: envenena quem está dentro; o veneno dura um pouco depois de sair.
+        for (const { unit, radius } of skillTargets(state, zone.team)) {
+          if (Math.hypot(unit.x - zone.x, unit.y - zone.y) > zone.radius + radius) continue;
+          const affected = state.players.get(unit.id) ?? state.minions.get(unit.id);
+          if (affected) applyPoison(world, affected, zone.poisonDps ?? 0, SKILLS.cascaPoisonSeconds, zone.sourceId);
+        }
+        continue;
+      }
       if (zone.kind === "tempestade") {
         areaBlast(world, zone.sourceId, zone.team, zone, zone.radius, zone.damagePerPulse);
         world.events.push({
@@ -645,7 +766,10 @@ export function updateDashes(world: World, dt: number): void {
       hitAlongSegment(world, heroId, hero.team, from, to, HERO_RADIUS + SKILLS.investidaHitPadding, dash.damage, dash.hitIds);
     }
     if (to !== dash.end) continue;
-    if (dash.returnTo) {
+    if (dash.landing) {
+      world.dashes.delete(heroId);
+      land(world, hero, dash.landing);
+    } else if (dash.returnTo) {
       // Mil cortes: chegou na ponta e volta; cada inimigo pode levar o corte de novo.
       dash.end = dash.returnTo;
       dash.returnTo = undefined;

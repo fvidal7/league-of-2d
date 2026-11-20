@@ -1,4 +1,4 @@
-import { MONSTER, baseStats, heroMaxHp, heroMaxMana } from "@moba/shared";
+import { MONSTER, SKILLS, baseStats, heroMaxHp, heroMaxMana, rageLevel } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 
 export { heroDamage } from "@moba/shared";
@@ -9,12 +9,13 @@ export function heroStats(hero: Hero) {
 }
 
 /**
- * Multiplicador de dano do momento (Bênção do Ciclope), para auto-ataque e habilidades. Contra
- * torre e nexus (`vsStructure`) a Bênção vale mais, para ajudar a empurrar.
+ * Multiplicador de dano do momento, para auto-ataque e habilidades: Bênção do Ciclope (contra torre
+ * e nexus, `vsStructure`, ela vale mais, para ajudar a empurrar) e Fúria do Berserker.
  */
 export function damageMultiplier(hero: Hero, time: number, vsStructure = false): number {
-  if (time >= hero.epicBuffUntil) return 1;
-  return 1 + (vsStructure ? MONSTER.buffStructureDamage : MONSTER.buffDamage);
+  const rage = 1 + SKILLS.furiaDamage * rageLevel(hero);
+  if (time >= hero.epicBuffUntil) return rage;
+  return rage * (1 + (vsStructure ? MONSTER.buffStructureDamage : MONSTER.buffDamage));
 }
 
 /** Aplica HP/mana máximos do tipo, nível e itens, opcionalmente enchendo os dois. */

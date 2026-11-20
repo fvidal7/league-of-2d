@@ -21,7 +21,7 @@ const TEAM_LABEL: Record<Team, string> = { blue: "Azul", red: "Vermelho" };
 const FORMATS = Array.from({ length: LOBBY.maxPerTeam }, (_, i) => i + 1);
 
 /** Textos da tela de escolha: função e descrição das habilidades de cada herói. */
-const HERO_INFO: Record<HeroType, { role: string } & Record<SkillSlot, string>> = {
+const HERO_INFO: Record<HeroType, { role: string; passive?: string } & Record<SkillSlot, string>> = {
   cavaleiro: {
     role: "Corpo a corpo, tanque",
     Q: `avança ${SKILLS.investidaDistance} px e fere quem atropelar`,
@@ -70,6 +70,20 @@ const HERO_INFO: Record<HeroType, { role: string } & Record<SkillSlot, string>> 
     W: `luz em linha; se acertar um herói, ela avança até ele e o prende`,
     R: `área com aviso: atordoa no centro e deixa lento no resto`,
   },
+  envenenador: {
+    role: "À distância, desgaste e anti-cura",
+    passive: `<b>Toxina</b> — o cuspe mantém o veneno no alvo; envenenado recebe ${SKILLS.woundHealReduction * 100}% menos cura`,
+    Q: `cuspe que para no primeiro inimigo e envenena por ${SKILLS.cuspePoisonSeconds} s`,
+    W: `avança, some por ${SKILLS.trocaCamoSeconds} s e deixa a casca, que estoura em veneno`,
+    R: `detona o veneno de todos os inimigos envenenados por perto`,
+  },
+  berserker: {
+    role: "Corpo a corpo, lutador",
+    passive: `<b>Fúria</b> — quanto menos vida, mais dano e mais rápido ataca`,
+    Q: `salta até o ponto e, ao cair, fere e deixa lento em volta`,
+    W: `inimigos em volta fogem dele por ${SKILLS.gritoFearSeconds} s; ele fica mais rápido`,
+    R: `por ${SKILLS.imortalSeconds} s o HP não cai abaixo de 1`,
+  },
 };
 
 function heroCard(type: HeroType): string {
@@ -84,7 +98,7 @@ function heroCard(type: HeroType): string {
     <strong>${s.displayName}</strong><br />
     <span class="role">${info.role}</span><br />
     HP ${s.hp} · Dano ${s.damage} · Alcance ${s.range}<br />
-    ${skills.join("<br />")}
+    ${info.passive ? `Passiva: ${info.passive}<br />` : ""}${skills.join("<br />")}
   </button>`;
 }
 

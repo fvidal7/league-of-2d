@@ -45,6 +45,16 @@ export class ProjectileView {
         this.sprite = scene.add.sprite(x, y, FX.energyball).setScale(2.2).setTint(0xffd166).play(FX.energyball);
         this.angleOffset = POINTS_UP;
         break;
+      case "cuspeVenenoso":
+        // Cuspe venenoso (Q do Envenenador): bola verde grande.
+        this.sprite = scene.add.sprite(x, y, FX.energyball).setScale(2).setTint(0x7bd64a).play(FX.energyball);
+        this.angleOffset = POINTS_UP;
+        break;
+      case "cuspe":
+        // Ataque básico do Envenenador: cuspe verde.
+        this.sprite = scene.add.sprite(x, y, FX.energyball).setScale(1.25).setTint(0x9be86a).play(FX.energyball);
+        this.angleOffset = POINTS_UP;
+        break;
       case "shuriken":
         // Shuriken do Ninja (Q): gira no ar.
         this.sprite = scene.add.sprite(x, y, FX.shuriken).setScale(2).play(FX.shuriken);

@@ -5,11 +5,17 @@ export interface StatusFlags {
   slowed: boolean;
   shielded: boolean;
   rooted: boolean;
+  poisoned: boolean;
+  feared: boolean;
 }
+
+/** Cor do veneno (igual à dos efeitos do Envenenador). */
+const POISON = 0x7bd64a;
 
 /**
  * Marcas de efeito de status em volta de uma unidade: estrelas girando acima da cabeça
- * (atordoado), gelo no chão (lento), raízes nos pés (preso) e bolha azul-clara (escudo).
+ * (atordoado), gelo no chão (lento), raízes nos pés (preso), bolha azul-clara (escudo),
+ * bolhas verdes subindo (envenenado) e "!" roxo pulando (com medo).
  * Os objetos vão no container da view: `ground` embaixo do boneco e `overlay` por cima.
  */
 export class StatusFx {
@@ -19,7 +25,10 @@ export class StatusFx {
   private readonly ice: Phaser.GameObjects.Ellipse;
   private readonly roots: Phaser.GameObjects.Graphics;
   private readonly bubble: Phaser.GameObjects.Arc;
+  private readonly poison: Phaser.GameObjects.Container;
+  private readonly fear: Phaser.GameObjects.Text;
   private readonly spin: Phaser.Tweens.Tween;
+  private readonly loops: Phaser.Tweens.Tween[] = [];
   private last = "";
 
   /** `headY`: altura das estrelas; `feetY`: chão; `radius`: tamanho do corpo. */
@@ -59,15 +68,34 @@ export class StatusFx {
       this.roots.lineBetween(bx, by, bx * 0.8, by - 12);
       this.roots.lineBetween(bx * 0.8, by - 12, bx * 0.95, by - 18);
     }
+    // Veneno: três bolhas verdes subindo do corpo, em ciclo.
+    const bubbles: Phaser.GameObjects.Arc[] = [];
+    for (let i = 0; i < 3; i++) {
+      const b = scene.add.circle((i - 1) * radius * 0.6, 0, 2.5 + (i % 2), POISON, 0.9).setStrokeStyle(1, 0xe8ffd0, 0.9);
+      bubbles.push(b);
+      this.loops.push(
+        scene.tweens.add({ targets: b, y: -radius * 1.6, alpha: 0, duration: 700, delay: i * 230, repeat: -1 }),
+      );
+    }
+    this.poison = scene.add.container(0, feetY - 4, bubbles).setVisible(false);
+    // Medo: "!" roxo pulando acima da cabeça.
+    this.fear = scene.add
+      .text(0, headY, "!", { fontFamily: "monospace", fontSize: "20px", fontStyle: "bold", color: "#c86bff" })
+      .setOrigin(0.5, 0.5)
+      .setStroke("#000000", 3)
+      .setVisible(false);
+    this.loops.push(scene.tweens.add({ targets: this.fear, y: headY - 5, duration: 160, yoyo: true, repeat: -1 }));
     this.ground = [this.ice, this.roots];
-    this.overlay = [this.bubble, this.stars];
+    this.overlay = [this.bubble, this.poison, this.stars, this.fear];
   }
 
   update(flags: StatusFlags): void {
-    const key = `${flags.stunned}|${flags.slowed}|${flags.shielded}|${flags.rooted}`;
+    const key = `${flags.stunned}|${flags.slowed}|${flags.shielded}|${flags.rooted}|${flags.poisoned}|${flags.feared}`;
     if (key === this.last) return;
     this.last = key;
     this.stars.setVisible(flags.stunned);
+    this.poison.setVisible(flags.poisoned);
+    this.fear.setVisible(flags.feared);
     this.ice.setVisible(flags.slowed);
     this.bubble.setVisible(flags.shielded);
     this.roots.setVisible(flags.rooted);
@@ -76,5 +104,6 @@ export class StatusFx {
   /** Chamar antes de destruir o container (para a animação das estrelas). */
   destroy(): void {
     this.spin.stop();
+    this.loops.forEach((t) => t.stop());
   }
 }

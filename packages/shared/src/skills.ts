@@ -12,9 +12,10 @@ export interface CasterLike {
   rReadyAt: number;
   stunUntil: number;
   rootUntil: number;
+  fearUntil: number;
 }
 
-export type CastBlock = "dead" | "locked" | "stunned" | "rooted" | "cooldown" | "mana";
+export type CastBlock = "dead" | "locked" | "stunned" | "feared" | "rooted" | "cooldown" | "mana";
 
 export function isSkillSlot(v: unknown): v is SkillSlot {
   return v === "Q" || v === "W" || v === "R";
@@ -33,6 +34,21 @@ export function isSlowed(unit: { slowUntil: number }, time: number): boolean {
   return time < unit.slowUntil;
 }
 
+/** Com medo (Grito do Berserker): foge sozinho e não ataca nem usa habilidade. */
+export function isFeared(unit: { fearUntil: number }, time: number): boolean {
+  return time < unit.fearUntil;
+}
+
+/** Atordoado ou com medo: não decide nada (não ataca, não usa habilidade, ordens esperam). */
+export function isIncapacitated(unit: { stunUntil: number; fearUntil: number }, time: number): boolean {
+  return isStunned(unit, time) || isFeared(unit, time);
+}
+
+/** Envenenado (Envenenador): perde HP aos poucos e recebe menos cura. */
+export function isPoisoned(unit: { poisonUntil: number }, time: number): boolean {
+  return time < unit.poisonUntil;
+}
+
 /** Preso (Raízes do Xamã): não anda nem usa deslocamento, mas ataca e usa as outras habilidades. */
 export function isRooted(unit: { rootUntil: number }, time: number): boolean {
   return time < unit.rootUntil;
@@ -46,6 +62,8 @@ const MOBILITY_SKILLS: ReadonlySet<string> = new Set([
   "ninja:R",
   "samurai:R",
   "princesa:W",
+  "envenenador:W",
+  "berserker:Q",
 ]);
 
 export function isMobilitySkill(heroType: string, slot: SkillSlot): boolean {
@@ -57,6 +75,7 @@ export function skillBlockedReason(hero: CasterLike, slot: SkillSlot, time: numb
   if (hero.dead) return "dead";
   if (hero.level < SKILL_UNLOCK_LEVEL[slot]) return "locked";
   if (isStunned(hero, time)) return "stunned";
+  if (isFeared(hero, time)) return "feared";
   if (isRooted(hero, time) && isMobilitySkill(hero.heroType, slot)) return "rooted";
   if (time < skillReadyAt(hero, slot)) return "cooldown";
   if (hero.mana < baseStats(hero.heroType).skills[slot].manaCost) return "mana";
@@ -73,6 +92,8 @@ export const SKILL_NAME: Record<HeroType, Record<SkillSlot, string>> = {
   samurai: { Q: "Corte em arco", W: "Sede de batalha", R: "Mil cortes" },
   xama: { Q: "Raio em cadeia", W: "Raízes", R: "Tempestade" },
   princesa: { Q: "Brado real", W: "Chamado da coroa", R: "Decreto real" },
+  envenenador: { Q: "Cuspe venenoso", W: "Troca de pele", R: "Erupção" },
+  berserker: { Q: "Salto brutal", W: "Grito aterrorizante", R: "Fúria imortal" },
 };
 
 /** "self": usa na hora, sem mira; "point"/"direction": mira no cursor (ou no próximo toque). */
@@ -87,6 +108,8 @@ export const SKILL_TARGETING: Record<HeroType, Record<SkillSlot, SkillTargeting>
   samurai: { Q: "direction", W: "self", R: "direction" },
   xama: { Q: "point", W: "point", R: "point" },
   princesa: { Q: "self", W: "direction", R: "point" },
+  envenenador: { Q: "direction", W: "direction", R: "self" },
+  berserker: { Q: "point", W: "self", R: "self" },
 };
 
 /** Até onde a habilidade chega (círculo da mira por toque). Habilidades em volta de si: o raio. */
@@ -99,6 +122,8 @@ export const SKILL_RANGE: Record<HeroType, Record<SkillSlot, number>> = {
   samurai: { Q: SKILLS.corteRange, W: 0, R: SKILLS.milCortesDistance },
   xama: { Q: SKILLS.raioCastRange, W: SKILLS.raizesCastRange, R: SKILLS.tempestadeCastRange },
   princesa: { Q: SKILLS.bradoRadius, W: SKILLS.chamadoLength, R: SKILLS.decretoCastRange },
+  envenenador: { Q: SKILLS.cuspeLength, W: SKILLS.trocaDistance, R: SKILLS.erupcaoRange },
+  berserker: { Q: SKILLS.saltoDistance, W: SKILLS.gritoRadius, R: 0 },
 };
 
 export function skillTargeting(heroType: string, slot: SkillSlot): SkillTargeting {

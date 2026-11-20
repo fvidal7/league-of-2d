@@ -2,12 +2,15 @@
 
 import type { World } from "../world";
 import { updateAttackMove } from "./attackMove";
+import { updateDecoys } from "./decoys";
+import { updateFear } from "./fear";
 import { updateBots } from "./heroBot";
 import { updateHeroCombat } from "./combat";
 import { updateRegen, updateRespawn } from "./heroLifecycle";
 import { updateMinions } from "./minionAI";
 import { updateWaves } from "./minionLifecycle";
 import { updateMovement, updateSteering } from "./movement";
+import { updatePoison } from "./poison";
 import { updateProjectiles } from "./projectiles";
 import { updateSeparation } from "./separation";
 import { updateDashes, updateDelayed, updateZones } from "./skills";
@@ -33,10 +36,13 @@ export function simulate(world: World, dtMs: number): void {
   updateRunes(world);
   updateMovement(world.state, world.paths, dt);
   updateSteering(world, dt);
+  updateFear(world, dt);
   updateDashes(world, dt);
   updateSeparation(world);
   updateProjectiles(world, dt);
   updateDelayed(world);
   updateZones(world);
+  updatePoison(world);
+  updateDecoys(world);
   updateRegen(world);
 }

@@ -243,6 +243,10 @@ export const BOT = {
   milCortesBelowHp: 0.6,
   /** Xamã usa o Raio em cadeia nos minions só com pelo menos esta fração de mana. */
   chainFarmMana: 0.6,
+  /** Berserker liga a Fúria imortal brigando com herói e com o HP abaixo desta fração. */
+  imortalBelowHp: 0.3,
+  /** Envenenador detona a Erupção com 2+ heróis envenenados ou quando ela mata um. */
+  erupcaoMinHeroes: 2,
   /** Princesa só se lança com o Chamado da coroa com um aliado a até esta distância (ou no alvo fraco). */
   engageAllyRadius: 500,
   engageBelowHp: 0.5,
@@ -454,7 +458,17 @@ export const REGEN = {
   baseManaFractionPerSecond: 0.08,
 } as const;
 
-export type HeroType = "cavaleiro" | "maga" | "arqueiro" | "monge" | "ninja" | "samurai" | "xama" | "princesa";
+export type HeroType =
+  | "cavaleiro"
+  | "maga"
+  | "arqueiro"
+  | "monge"
+  | "ninja"
+  | "samurai"
+  | "xama"
+  | "princesa"
+  | "envenenador"
+  | "berserker";
 
 export const HERO_TYPES: readonly HeroType[] = [
   "cavaleiro",
@@ -465,6 +479,8 @@ export const HERO_TYPES: readonly HeroType[] = [
   "samurai",
   "xama",
   "princesa",
+  "envenenador",
+  "berserker",
 ];
 
 export function isHeroType(v: unknown): v is HeroType {
@@ -479,6 +495,8 @@ export interface SkillStats {
    * Palma curativa, cura; Santuário, cura por segundo; Bomba de fumaça, dano extra do próximo ataque;
    * Mil cortes, dano de cada passada; Tempestade, dano de cada raio. O Passo ágil e a Sede de batalha
    * não causam dano. O escudo do Brado real fica em SKILLS (bradoShield*).
+   * Envenenador: Cuspe venenoso, dano na hora (o veneno fica em SKILLS); Troca de pele, veneno por
+   * segundo da nuvem da casca; Erupção, dano base da detonação. Grito e Fúria imortal não causam dano.
    */
   damage: number;
 }
@@ -607,6 +625,34 @@ export const HEROES: Record<HeroType, HeroStats> = {
       R: { cooldownSeconds: 50, manaCost: 110, damage: 150 }, // Decreto real: área com aviso; atordoa no centro, deixa lento na borda
     },
   },
+  envenenador: {
+    displayName: "Envenenador",
+    hp: 480,
+    mana: 340,
+    damage: 32,
+    attacksPerSecond: 0.9,
+    range: 170,
+    speed: 135,
+    skills: {
+      Q: { cooldownSeconds: 7, manaCost: 60, damage: 50 }, // Cuspe venenoso: para no primeiro inimigo e envenena
+      W: { cooldownSeconds: 14, manaCost: 60, damage: 20 }, // Troca de pele: avança, some e deixa a casca (veneno/s da nuvem)
+      R: { cooldownSeconds: 45, manaCost: 110, damage: 120 }, // Erupção: detona o veneno de todos os inimigos envenenados
+    },
+  },
+  berserker: {
+    displayName: "Berserker",
+    hp: 640,
+    mana: 180,
+    damage: 46,
+    attacksPerSecond: 0.95,
+    range: 55,
+    speed: 145,
+    skills: {
+      Q: { cooldownSeconds: 9, manaCost: 50, damage: 90 }, // Salto brutal: salta até o ponto e fere em volta ao cair
+      W: { cooldownSeconds: 13, manaCost: 60, damage: 0 }, // Grito aterrorizante: inimigos em volta fogem dele
+      R: { cooldownSeconds: 60, manaCost: 100, damage: 0 }, // Fúria imortal: o HP não cai abaixo de 1
+    },
+  },
 };
 
 export const SKILLS = {
@@ -732,4 +778,62 @@ export const SKILLS = {
   decretoDelaySeconds: 0.6,
   decretoStunSeconds: 1.5,
   decretoSlowSeconds: 2,
+
+  /**
+   * Veneno (Envenenador): dano por segundo em pulsos de `poisonTickMs`. Não acumula: fica o mais
+   * forte. Enquanto dura, o alvo recebe `woundHealReduction` a menos de toda cura (habilidades,
+   * regeneração, roubo de vida, runa). Não pega em torres nem em monstros neutros.
+   */
+  poisonTickMs: 500,
+  woundHealReduction: 0.4,
+  /** Passiva Toxina: o cuspe (ataque básico) em alvo envenenado garante pelo menos isto de veneno. */
+  toxinaRenewSeconds: 1.5,
+  /** Envenenador Q: cuspe em linha que para no primeiro inimigo (herói ou minion) e envenena. */
+  cuspeLength: 600,
+  cuspeSpeed: 900,
+  cuspeWidth: 14,
+  /** Veneno por segundo no nível 1 (cresce +8% por nível, como as habilidades). */
+  cuspePoisonDps: 20,
+  cuspePoisonSeconds: 4,
+  /**
+   * Envenenador W: avança na direção do cursor e fica camuflado (some até para quem está perto;
+   * atacar ou usar habilidade revela). No ponto de partida fica a casca, que os inimigos veem como
+   * ele parado; ela estoura num ataque básico ou no fim do tempo, soltando uma nuvem de veneno.
+   */
+  trocaDistance: 200,
+  trocaSpeed: 1000,
+  trocaCamoSeconds: 1.5,
+  cascaSeconds: 2.5,
+  cascaCloudRadius: 90,
+  cascaCloudSeconds: 2,
+  /** Quem sai da nuvem fica envenenado mais este tempo. */
+  cascaPoisonSeconds: 2,
+  /**
+   * Envenenador R: detona o veneno de todos os inimigos envenenados a até `erupcaoRange`: causa o
+   * dano base mais `erupcaoRemaining` × o veneno que ainda faltava, e corta a cura por `erupcaoWoundSeconds`.
+   */
+  erupcaoRange: 800,
+  erupcaoRemaining: 1.5,
+  erupcaoWoundSeconds: 6,
+
+  /**
+   * Berserker, passiva Fúria: cresce em linha reta conforme o HP cai, até o máximo com
+   * `furiaFullHp` do HP ou menos. Vale para auto-ataque e habilidades (dano) e ritmo de ataque.
+   */
+  furiaFullHp: 0.25,
+  furiaDamage: 0.25,
+  furiaAttackSpeed: 0.4,
+  /** Berserker Q: salto até o ponto; ao cair, fere em volta e deixa lento. Para em obstáculo. */
+  saltoDistance: 350,
+  saltoSpeed: 800,
+  saltoRadius: 100,
+  saltoSlowSeconds: 1,
+  /** Berserker W: inimigos em volta fogem dele (não atacam nem usam habilidade); ele fica mais rápido. */
+  gritoRadius: 170,
+  gritoFearSeconds: 1,
+  gritoMinionFearSeconds: 2,
+  gritoHasteSeconds: 2,
+  gritoHaste: 0.2,
+  /** Berserker R: por este tempo o HP dele não cai abaixo de 1. */
+  imortalSeconds: 5,
 } as const;

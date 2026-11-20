@@ -37,9 +37,10 @@ import {
   heroAttacksPerSecond,
   isCampMonsterKind,
   canUseShop,
-  isStunned,
+  isIncapacitated,
   laneMap,
   skillBlockedReason,
+  skillPower,
   type HeroType,
   type ItemId,
   type SkillSlot,
@@ -53,7 +54,8 @@ import { baseField, dangerCosts, updateEnemyMemory, walkDistance, walkField, typ
 import { campHome, campOf } from "./camps";
 import { isValidTarget } from "./damage";
 import { createHero } from "./heroLifecycle";
-import { heroDamage, heroStats } from "./heroStats";
+import { damageMultiplier, heroDamage, heroStats } from "./heroStats";
+import { remainingPoison } from "./poison";
 import { buyItem } from "./shop";
 import { castSkill } from "./skills";
 import { LANE } from "./minionLifecycle";
@@ -75,6 +77,8 @@ const BUILD: Record<HeroType, ItemId[]> = {
   samurai: ["botas", "espada", "cota", "lamina"],
   xama: ["botas", "cristal", "amuleto", "espada"],
   princesa: ["botas", "cota", "amuleto", "armadura"],
+  envenenador: ["botas", "cristal", "luvas", "amuleto"],
+  berserker: ["botas", "espada", "luvas", "lamina"],
 };
 
 /** Cria o herói do bot e passa a controlá-lo. */
@@ -94,7 +98,7 @@ export function updateBots(world: World): void {
     if (!hero || state.time < rt.nextThinkAt) continue;
     rt.nextThinkAt = state.time + BOT.thinkMs;
     shop(world, hero);
-    if (hero.dead || world.dashes.has(id) || isStunned(hero, state.time)) continue;
+    if (hero.dead || world.dashes.has(id) || isIncapacitated(hero, state.time)) continue;
     think(world, hero, rt);
   }
 }
@@ -509,6 +513,10 @@ function qReach(hero: Hero): number {
       return SKILLS.raioCastRange;
     case "princesa":
       return SKILLS.bradoRadius;
+    case "envenenador":
+      return SKILLS.cuspeLength;
+    case "berserker":
+      return SKILLS.saltoDistance;
     default:
       return 0;
   }
@@ -573,13 +581,41 @@ function trySkillsOnHero(world: World, hero: Hero, enemy: Hero): boolean {
       }
       break;
     }
+    case "envenenador":
+      // Erupção com vários heróis envenenados ou quando ela mata um.
+      if (eruptionWorthIt(world, hero) && cast("R", hero)) return true;
+      break;
+    case "berserker":
+      // Fúria imortal na briga já machucado; o Grito afasta quem está em cima dele quando aperta.
+      if (d <= heroStats(hero).range + HERO_RADIUS * 3 && hpRatio(hero) < BOT.imortalBelowHp && cast("R", hero)) return true;
+      if (d <= SKILLS.gritoRadius && hpRatio(hero) < BOT.shieldBelowHp && cast("W", hero)) return true;
+      // Não salta para debaixo da torre inimiga.
+      if (isUnsafe(world, hero, enemy)) return false;
+      break;
   }
   return d <= qReach(hero) && cast("Q");
 }
 
+/** Envenenador: a Erupção agora pega `BOT.erupcaoMinHeroes` heróis envenenados ou mata algum? */
+function eruptionWorthIt(world: World, hero: Hero): boolean {
+  const { state } = world;
+  if (!ready(world, hero, "R")) return false;
+  const power = skillPower(hero, "R") * damageMultiplier(hero, state.time);
+  let heroes = 0;
+  for (const enemy of state.players.values()) {
+    if (enemy.dead || enemy.team === hero.team || distance(hero, enemy) > SKILLS.erupcaoRange) continue;
+    const left = remainingPoison(world, enemy.id);
+    if (left <= 0) continue;
+    heroes++;
+    if (enemy.hp + (state.time < enemy.shieldUntil ? enemy.shieldHp : 0) <= power + SKILLS.erupcaoRemaining * left) return true;
+  }
+  return heroes >= BOT.erupcaoMinHeroes;
+}
+
 /**
  * Fugindo com o inimigo perto: Escudo (Cavaleiro), Bênção (Monge), salto pela rota de fuga
- * (Passo ágil do Arqueiro, Bomba de fumaça do Ninja), Raízes no perseguidor (Xamã) ou Brado real (Princesa).
+ * (Passo ágil do Arqueiro, Bomba de fumaça do Ninja, Troca de pele do Envenenador), Raízes no
+ * perseguidor (Xamã), Brado real (Princesa) ou Grito e Fúria imortal (Berserker).
  */
 function escape(world: World, hero: Hero): void {
   const state = world.state;
@@ -604,6 +640,14 @@ function escape(world: World, hero: Hero): void {
     case "xama":
       // Prende quem vem atrás dele.
       if (distance(hero, threat) <= SKILLS.raizesCastRange) castSkill(world, hero, "W", { x: threat.x, y: threat.y });
+      break;
+    case "envenenador":
+      // Some e deixa a casca para trás (quem o perseguia passa a bater nela).
+      if (ready(world, hero, "W")) castSkill(world, hero, "W", escapeAim(world, hero, SKILLS.trocaDistance));
+      break;
+    case "berserker":
+      if (distance(hero, threat) <= SKILLS.gritoRadius && ready(world, hero, "W")) castSkill(world, hero, "W", hero);
+      else if (hpRatio(hero) < BOT.imortalBelowHp && ready(world, hero, "R")) castSkill(world, hero, "R", hero);
       break;
   }
 }

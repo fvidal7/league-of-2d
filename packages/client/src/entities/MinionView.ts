@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { isRooted, isSlowed, isStunned, minionRadius } from "@moba/shared";
+import { isFeared, isPoisoned, isRooted, isSlowed, isStunned, minionRadius } from "@moba/shared";
 import type { Minion } from "@moba/shared/schema";
 import { minionTexture } from "../gfx/assets";
 import { NEUTRAL_COLOR, teamColor } from "../theme";
@@ -84,6 +84,8 @@ export class MinionView implements Targetable {
     if (this.aura.visible !== empowered) this.aura.setVisible(empowered);
     this.status.update({
       stunned: isStunned(minion, time),
+      poisoned: isPoisoned(minion, time),
+      feared: isFeared(minion, time),
       slowed: isSlowed(minion, time),
       shielded: false,
       rooted: isRooted(minion, time),

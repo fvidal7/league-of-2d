@@ -14,6 +14,8 @@ Origem de cada arquivo (pasta do pacote → arquivo aqui):
 - `Actor/Character/Samurai` → `heroes/samurai*.png`
 - `Actor/Character/Shaman` → `heroes/xama*.png`
 - `Actor/Character/Princess` → `heroes/princesa*.png`
+- `Actor/Monster/Snake2` → `heroes/envenenador*.png` (herói feito de monstro: folha 64×64, só andar)
+- `Actor/Monster/Beast` → `heroes/berserker*.png` (idem)
 - `Actor/Character/GladiatorBlue`, `RedGladiator` → `minions/melee_*.png`
 - `Actor/Character/NinjaBlue`, `NinjaRed` → `minions/ranged_*.png`
 - `Actor/Boss/DemonCyclop/Idle.png` → `monsters/ciclope_idle.png`

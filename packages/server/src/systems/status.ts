@@ -1,7 +1,7 @@
 // Efeitos de status: atordoamento, raízes, lentidão e escudo. Ficam no estado como horário (stunUntil...),
 // então não geram patch a cada tick; o cliente compara com MatchState.time para desenhar.
 
-import { RUNE, STATUS, heroMoveSpeed, isRooted, isSlowed, isStunned, minionStats } from "@moba/shared";
+import { RUNE, SKILLS, STATUS, heroMoveSpeed, isFeared, isRooted, isSlowed, isStunned, minionStats } from "@moba/shared";
 import type { Hero, Minion } from "@moba/shared/schema";
 import type { World } from "../world";
 
@@ -37,13 +37,24 @@ export function absorbWithShield(world: World, hero: Hero, amount: number): numb
   return amount - absorbed;
 }
 
-/** Velocidade de movimento atual (px/s), com itens e lentidão. Atordoado ou preso não anda. */
+/**
+ * Velocidade de movimento atual (px/s), com itens e lentidão. Atordoado ou preso não anda; com medo
+ * não segue o caminho (quem move é o sistema do medo, com `fleeSpeed`).
+ */
 export function currentSpeed(time: number, unit: Affectable, isHero: boolean): number {
+  if (isFeared(unit, time)) return 0;
+  return fleeSpeed(time, unit, isHero);
+}
+
+/** Velocidade sem contar o medo: a de fugir. */
+export function fleeSpeed(time: number, unit: Affectable, isHero: boolean): number {
   if (isStunned(unit, time) || isRooted(unit, time)) return 0;
   const base = isHero
     ? heroMoveSpeed(unit as Hero)
     : minionStats((unit as Minion).kind).speed;
-  // Runa de velocidade e lentidão se somam: +40% e -40% dá 1,4 × 0,6.
-  const hasted = isHero && time < (unit as Hero).speedUntil ? base * (1 + RUNE.speedBonus) : base;
-  return isSlowed(unit, time) ? hasted * (1 - STATUS.slowFraction) : hasted;
+  // Runa de velocidade, Grito e lentidão se multiplicam: +40% e -40% dá 1,4 × 0,6.
+  let speed = base;
+  if (isHero && time < (unit as Hero).speedUntil) speed *= 1 + RUNE.speedBonus;
+  if (isHero && time < (unit as Hero).rushUntil) speed *= 1 + SKILLS.gritoHaste;
+  return isSlowed(unit, time) ? speed * (1 - STATUS.slowFraction) : speed;
 }

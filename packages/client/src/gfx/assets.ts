@@ -5,6 +5,7 @@ import { SOUND_NAMES, soundKey } from "../audio/sfx";
 // Sprites do Ninja Adventure Asset Pack (CC0), em public/assets/ninja.
 // Personagens: folha 64×112 com quadros de 16×16, 4 colunas (direções) × 7 linhas:
 //   linhas 0–3 = andar (a linha 0 também serve de parado), 4 = ataque, 5 = pulo, 6 = extras.
+// Monstros: folha 64×64, só as 4 linhas de andar (sem pose de ataque: o ataque vira um bote).
 
 const BASE = "assets/ninja";
 
@@ -24,6 +25,8 @@ export const CHARACTER_KEYS = {
   samurai: "hero-samurai",
   xama: "hero-xama",
   princesa: "hero-princesa",
+  envenenador: "hero-envenenador",
+  berserker: "hero-berserker",
   melee_blue: "minion-melee-blue",
   melee_red: "minion-melee-red",
   ranged_blue: "minion-ranged-blue",
@@ -42,6 +45,9 @@ const CHARACTER_FILES: Record<string, string> = {
   [CHARACTER_KEYS.samurai]: "heroes/samurai.png",
   [CHARACTER_KEYS.xama]: "heroes/xama.png",
   [CHARACTER_KEYS.princesa]: "heroes/princesa.png",
+  // Heróis feitos de monstro (folha 64×64): Snake2 e Beast.
+  [CHARACTER_KEYS.envenenador]: "heroes/envenenador.png",
+  [CHARACTER_KEYS.berserker]: "heroes/berserker.png",
   [CHARACTER_KEYS.melee_blue]: "minions/melee_blue.png",
   [CHARACTER_KEYS.melee_red]: "minions/melee_red.png",
   [CHARACTER_KEYS.ranged_blue]: "minions/ranged_blue.png",
@@ -54,7 +60,14 @@ const CHARACTER_FILES: Record<string, string> = {
 
 /** Textura do personagem de um herói (cai no cavaleiro se o tipo for desconhecido). */
 export function heroTexture(heroType: string): string {
-  return CHARACTER_KEYS[heroType as HeroType] ?? CHARACTER_KEYS.cavaleiro;
+  return (CHARACTER_KEYS as Record<string, string>)[heroType] ?? CHARACTER_KEYS.cavaleiro;
+}
+
+/** Heróis desenhados com folha de monstro: sem pose de ataque, atacam com um bote. */
+const MONSTER_HEROES: ReadonlySet<HeroType> = new Set(["envenenador", "berserker"]);
+
+export function heroIsMonster(heroType: string): boolean {
+  return MONSTER_HEROES.has(heroType as HeroType);
 }
 
 export function minionTexture(kind: string, team: string): string {
@@ -79,6 +92,8 @@ const FACE_FILES: Record<string, string> = {
   samurai: "heroes/samurai_face.png",
   xama: "heroes/xama_face.png",
   princesa: "heroes/princesa_face.png",
+  envenenador: "heroes/envenenador_face.png",
+  berserker: "heroes/berserker_face.png",
 };
 
 export function idleFrame(dir: Direction): number {

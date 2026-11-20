@@ -4,11 +4,13 @@ import { SKILLS } from "@moba/shared";
 import { Projectile, type Unit } from "@moba/shared/schema";
 import { findUnit, isHero, nextId, type ProjectileRuntime, type World } from "../world";
 import { applyDamage } from "./damage";
-import { explodeFireball, hitAlongSegment, hitFirstEnemy, hitFirstHero, pullToHero } from "./skills";
+import { renewPoison } from "./poison";
+import { explodeFireball, hitAlongSegment, hitFirstEnemy, hitFirstHero, pullToHero, spitPoison } from "./skills";
 
 /**
  * "basicArrow" é o ataque básico do Arqueiro; "arrow" é a Flecha perfurante (Q); "cacador", a R dele.
- * "shuriken" é a Q do Ninja; "chamado", a W da Princesa.
+ * "shuriken" é a Q do Ninja; "chamado", a W da Princesa. "cuspe" é o ataque básico do Envenenador
+ * (renova o veneno: passiva Toxina); "cuspeVenenoso", a Q dele.
  */
 export type ProjectileKind =
   | "tower"
@@ -18,7 +20,9 @@ export type ProjectileKind =
   | "arrow"
   | "cacador"
   | "shuriken"
-  | "chamado";
+  | "chamado"
+  | "cuspe"
+  | "cuspeVenenoso";
 
 export function spawnProjectile(
   world: World,
@@ -59,6 +63,10 @@ export function updateProjectiles(world: World, dt: number): void {
     const step = p.speed * dt;
     if (dist <= step) {
       applyDamage(world, target, rt.damage, rt.sourceId);
+      if (p.kind === "cuspe") {
+        const poisoned = state.players.get(target.id) ?? state.minions.get(target.id);
+        if (poisoned) renewPoison(world, poisoned, SKILLS.toxinaRenewSeconds);
+      }
       removeProjectile(world, id);
     } else {
       p.x += (dx / dist) * step;
@@ -98,6 +106,13 @@ function updateSkillshot(world: World, p: Projectile, rt: ProjectileRuntime, dt:
   }
   if (p.kind === "shuriken" && hitFirstEnemy(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.shurikenWidth, rt.damage)) {
     return true;
+  }
+  if (p.kind === "cuspeVenenoso") {
+    const hit = hitFirstEnemy(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.cuspeWidth, rt.damage);
+    if (hit) {
+      spitPoison(world, rt.sourceId, hit, rt.poisonDps ?? 0);
+      return true;
+    }
   }
   if (arrived && p.kind === "fireball") explodeFireball(world, rt.sourceId, p.ownerTeam, end, rt.damage);
   return arrived;

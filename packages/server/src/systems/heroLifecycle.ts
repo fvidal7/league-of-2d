@@ -13,6 +13,7 @@ import {
 } from "@moba/shared";
 import { Hero } from "@moba/shared/schema";
 import type { World } from "../world";
+import { woundedHeal } from "./damage";
 import { applyHeroStats } from "./heroStats";
 import { giveGold, grantXp, heroKillXp } from "./rewards";
 
@@ -49,12 +50,21 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.slowUntil = 0;
   hero.rootUntil = 0;
   hero.lifestealUntil = 0;
+  hero.poisonUntil = 0;
+  hero.woundUntil = 0;
+  hero.fearUntil = 0;
+  hero.undyingUntil = 0;
+  hero.rushUntil = 0;
   hero.shieldHp = 0;
   hero.epicBuffUntil = 0;
   hero.speedUntil = 0;
   world.paths.delete(hero.id);
   world.dashes.delete(hero.id);
   world.attackMoves.delete(hero.id);
+  world.poisons.delete(hero.id);
+  world.fears.delete(hero.id);
+  const rt = world.heroes.get(hero.id);
+  if (rt) rt.camoUntil = 0;
 
   // Morrer para o monstro neutro não dá ponto ao outro time.
   if (!state.monsters.has(killerId)) {
@@ -103,7 +113,8 @@ export function updateRegen(world: World): void {
     const inBase = inShopZone(hero.team, hero.x, hero.y);
     const baseHp = inBase ? hero.maxHp * REGEN.baseHpFractionPerSecond : 0;
     const baseMana = inBase ? hero.maxMana * REGEN.baseManaFractionPerSecond : 0;
-    if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + regen.hp + baseHp);
+    // Envenenado regenera menos, como qualquer cura.
+    if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + woundedHeal(hero, regen.hp + baseHp, state.time));
     if (hero.mana < hero.maxMana) hero.mana = Math.min(hero.maxMana, hero.mana + regen.mana + baseMana);
   });
 }

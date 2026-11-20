@@ -57,6 +57,13 @@ export type SkillEffect =
   | "chamado" // Chamado da coroa acertou um herói: a Princesa avança (x, y = ponto final)
   | "decretoAviso" // marca do Decreto real no chão (radius = área; o centro que atordoa é SKILLS.decretoCenterRadius)
   | "decreto" // o Decreto real caiu
+  | "troca" // Troca de pele: o Envenenador avança e some (fromX, fromY = onde ficou a casca; x, y = ponto final)
+  | "casca" // a casca estourou numa nuvem de veneno (radius = área; fica SKILLS.cascaCloudSeconds)
+  | "erupcao" // Erupção detonou o veneno de um inimigo (fromX, fromY = Envenenador; x, y = alvo)
+  | "salto" // Salto brutal do Berserker começou (x, y = onde vai cair)
+  | "saltoImpacto" // o Berserker caiu (radius = área)
+  | "grito" // Grito aterrorizante (em volta dele; radius = área)
+  | "imortal" // Fúria imortal ligou (x, y = ele)
   | "golpeAviso" // Ciclope vai bater no chão (x, y = ele; radius = área)
   | "golpe"; // Ciclope bateu no chão
 

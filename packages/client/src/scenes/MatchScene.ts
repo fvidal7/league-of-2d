@@ -29,7 +29,7 @@ import { sfx, type SoundName } from "../audio/sfx";
 import { CameraController } from "../camera/CameraController";
 import { showClickMarker } from "../entities/clickMarker";
 import { showFloatingText } from "../entities/floatingText";
-import { HeroView } from "../entities/HeroView";
+import { decoyLook, HeroView } from "../entities/HeroView";
 import { bodyHit, type Targetable } from "../entities/hitArea";
 import { MinionView } from "../entities/MinionView";
 import { CampMonsterView } from "../entities/CampMonsterView";
@@ -44,21 +44,28 @@ import {
   showDecreeWarning,
   showDashTrail,
   showDeathMark,
+  showEruption,
   showExplosion,
   showFrost,
   showHealBurst,
   showHunterHit,
+  showLeapImpact,
+  showLeapTarget,
   showLightning,
   showMeteorWarning,
+  showPoisonCloud,
   showRoots,
   showRoyalShout,
   showSanctuary,
   showShield,
   showShockwave,
+  showSkinShed,
   showSlashArc,
   showSmokeBomb,
   showStorm,
   showThunderStrike,
+  showUndying,
+  showWarCry,
 } from "../entities/skillEffects";
 import { HUD_NOTICE } from "./HudScene";
 import { TargetMarker } from "../entities/TargetMarker";
@@ -127,6 +134,8 @@ export class MatchScene extends Phaser.Scene {
   private readonly camps = new Map<string, Tracked<CampMonsterView>>();
   private readonly runes = new Map<string, RuneView>();
   private readonly projectiles = new Map<string, Tracked<ProjectileView>>();
+  /** Cascas da Troca de pele: para o inimigo, o Envenenador parado (não andam: sem interpolação). */
+  private readonly decoys = new Map<string, HeroView>();
   private lastHoldMoveAt = 0;
   /**
    * O botão direito foi apertado no chão (andar). Só então segurar o botão faz o herói seguir o
@@ -170,6 +179,7 @@ export class MatchScene extends Phaser.Scene {
     this.camps.clear();
     this.runes.clear();
     this.projectiles.clear();
+    this.decoys.clear();
   }
 
   create(): void {
@@ -315,7 +325,7 @@ export class MatchScene extends Phaser.Scene {
     if (monster) return state.monsters.get(id)?.dead ? undefined : monster;
     const camp = this.camps.get(id);
     if (camp) return state.monsters.get(id)?.dead ? undefined : camp.view;
-    return undefined;
+    return this.decoys.get(id);
   }
 
   /** Herói vivo e visível para mim (inimigo escondido num arbusto não conta). */
@@ -334,6 +344,8 @@ export class MatchScene extends Phaser.Scene {
     if (minion) return { x: minion.view.x, y: minion.view.y };
     const camp = this.camps.get(id);
     if (camp) return { x: camp.view.x, y: camp.view.y };
+    const decoy = this.decoys.get(id);
+    if (decoy) return { x: decoy.x, y: decoy.y };
     return undefined;
   }
 
@@ -550,6 +562,12 @@ export class MatchScene extends Phaser.Scene {
       if (!hero || hero.team === me.team || !this.isDrawn(id)) continue;
       out.push({ id, kind: "hero", x: entry.view.x, y: entry.view.y, hp: hero.hp, maxHp: hero.maxHp, radius: 0 });
     }
+    // A casca é, para o inimigo, o próprio herói: conta como herói.
+    state.decoys?.forEach((decoy, id) => {
+      const view = this.decoys.get(id);
+      if (!view || decoy.team === me.team) return;
+      out.push({ id, kind: "hero", x: view.x, y: view.y, hp: decoy.hp, maxHp: decoy.maxHp, radius: 0 });
+    });
     for (const [id, entry] of this.minions) {
       const minion = state.minions.get(id);
       if (!minion || minion.dead || minion.team === me.team || entry.removedAt !== undefined) continue;
@@ -675,6 +693,7 @@ export class MatchScene extends Phaser.Scene {
     if (blocked === "locked") notice(`${skillName(me.heroType, slot)} (${key}) libera no nível ${SKILL_UNLOCK_LEVEL[slot]}`);
     else if (blocked === "stunned") notice("Atordoado!");
     else if (blocked === "rooted") notice("Preso!");
+    else if (blocked === "feared") notice("Com medo!");
     else if (blocked === "cooldown") notice(`${key} em recarga`);
     else if (blocked === "mana") notice("Sem mana");
     if (blocked && blocked !== "dead") sfx.play("error");
@@ -743,6 +762,25 @@ export class MatchScene extends Phaser.Scene {
         const from = this.drawnPosition(skill.heroId);
         if (from) showDashTrail(this, from.x, from.y, x, y);
         this.playAt("dash", x, y);
+        return;
+      }
+      case "troca": {
+        // A casca aparece na hora (no mesmo patch em que ele some): as escamas também.
+        showSkinShed(this, skill.fromX ?? x, skill.fromY ?? y, x, y);
+        this.playAt("smoke", skill.fromX ?? x, skill.fromY ?? y);
+        return;
+      }
+      case "casca":
+        // Junto com a casca sumindo do estado.
+        showPoisonCloud(this, x, y, radius, SKILLS.cascaCloudSeconds * 1000);
+        this.playAt("smoke", x, y);
+        return;
+      case "salto": {
+        // Marca onde ele vai cair, pelo tempo do salto.
+        const from = this.drawnPosition(skill.heroId) ?? { x, y };
+        const ms = (Math.hypot(x - from.x, y - from.y) / SKILLS.saltoSpeed) * 1000 + REMOTE_DELAY_MS;
+        showLeapTarget(this, x, y, radius, ms);
+        this.playAt("dash", from.x, from.y);
         return;
       }
       case "milCortes": {
@@ -827,6 +865,29 @@ export class MatchScene extends Phaser.Scene {
           this.playAt("explosion", x, y);
           if (this.onScreen(x, y)) this.cameras.main.shake(160, 0.004);
           break;
+        case "erupcao": {
+          const from = this.drawnPosition(skill.heroId) ?? { x: skill.fromX ?? x, y: skill.fromY ?? y };
+          showEruption(this, from.x, from.y, x, y);
+          this.playAt("magic", x, y);
+          break;
+        }
+        case "saltoImpacto":
+          showLeapImpact(this, x, y, radius);
+          this.playAt("explosion", x, y);
+          if (this.onScreen(x, y)) this.cameras.main.shake(120, 0.003);
+          break;
+        case "grito": {
+          const at = this.drawnPosition(skill.heroId) ?? { x, y };
+          showWarCry(this, at.x, at.y, radius);
+          this.playAt("hurt", at.x, at.y);
+          break;
+        }
+        case "imortal": {
+          const at = this.drawnPosition(skill.heroId) ?? { x, y };
+          showUndying(this, at.x, at.y);
+          this.playAt("ready", at.x, at.y);
+          break;
+        }
         default:
           showExplosion(this, x, y, radius);
           this.playAt("explosion", x, y);
@@ -874,6 +935,9 @@ export class MatchScene extends Phaser.Scene {
     }
     for (const [id, entry] of this.camps) {
       if (state.monsters.get(id)?.dead === false) consider(id, entry.view);
+    }
+    for (const [id, view] of this.decoys) {
+      if (state.decoys?.get(id)?.team !== me.team) consider(id, view);
     }
     if (best) return best;
 
@@ -953,6 +1017,28 @@ export class MatchScene extends Phaser.Scene {
       }
       view.sync(monster, state.time);
     });
+
+    // Casca da Troca de pele: igual ao dono para o inimigo; o próprio time a vê apagada.
+    state.decoys?.forEach((decoy, id) => {
+      const owner = state.players.get(decoy.ownerId);
+      if (!owner) return;
+      let view = this.decoys.get(id);
+      if (!view) {
+        view = new HeroView(this, decoyLook(owner, decoy), false);
+        view.setPosition(decoy.x, decoy.y);
+        const ownerView = this.heroes.get(decoy.ownerId)?.view;
+        if (ownerView) view.direction = ownerView.direction;
+        this.decoys.set(id, view);
+      }
+      view.syncStats(decoyLook(owner, decoy), state.time, viewerTeam);
+      if (decoy.team === viewerTeam) view.container.setAlpha(0.4);
+    });
+    for (const [id, view] of this.decoys) {
+      if (!state.decoys?.has(id)) {
+        view.destroy();
+        this.decoys.delete(id);
+      }
+    }
 
     state.runes?.forEach((rune, id) => {
       let view = this.runes.get(id);
@@ -1062,7 +1148,9 @@ export class MatchScene extends Phaser.Scene {
       return;
     }
     if (kind === "fireball") this.playAt("fireball", x, y);
-    else if (kind === "arrow" || kind === "cacador" || kind === "shuriken" || kind === "chamado") this.playAt("arrow", x, y);
+    else if (kind === "arrow" || kind === "cacador" || kind === "shuriken" || kind === "chamado" || kind === "cuspeVenenoso") {
+      this.playAt("arrow", x, y);
+    }
     else if (fromMe) sfx.play("shoot");
   }
 

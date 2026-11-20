@@ -2,7 +2,8 @@
 
 import { MONSTER, SKILLS, isMinionEmpowered, isTowerInvulnerable } from "@moba/shared";
 import type { Hero, MatchState, Unit } from "@moba/shared/schema";
-import { isHero, isMinion, isMonster, isTower, type World } from "../world";
+import { isDecoy, isHero, isMinion, isMonster, isTower, type World } from "../world";
+import { popDecoy } from "./decoys";
 import { killHero } from "./heroLifecycle";
 import { killMinion } from "./minionLifecycle";
 import { killMonster, recordMonsterHit } from "./monsters";
@@ -30,6 +31,11 @@ export function isValidTarget(state: MatchState, attacker: Unit, target: Unit | 
 export function applyDamage(world: World, target: Unit, amount: number, sourceId: string): void {
   const { state } = world;
   if (target.dead || amount <= 0 || state.phase !== "playing" || isInvulnerable(state, target)) return;
+  // Casca da Troca de pele: o primeiro golpe estoura.
+  if (isDecoy(state, target)) {
+    popDecoy(world, target);
+    return;
+  }
   // Minion perto de um herói aliado com a Bênção do Ciclope leva menos dano.
   const reduced =
     isMinion(state, target) && isMinionEmpowered(target, state.players.values(), state.time)
@@ -38,7 +44,9 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   const total = Math.round(reduced);
   // O escudo absorve primeiro; o número mostrado é o golpe inteiro.
   const toHp = isHero(state, target) ? absorbWithShield(world, target, total) : total;
-  const dealt = Math.min(target.hp, toHp);
+  // Fúria imortal (Berserker): o HP não cai abaixo de 1.
+  const floor = isHero(state, target) && state.time < target.undyingUntil ? 1 : 0;
+  const dealt = Math.max(0, Math.min(target.hp - floor, toHp));
   target.hp -= dealt;
   const landed = total - toHp + dealt;
   world.events.push({ type: "hit", payload: { targetId: target.id, sourceId, amount: landed } });
@@ -68,9 +76,14 @@ export function recoverMonsterHp(unit: Unit, fractionPerSecond: number, dt: numb
   unit.hp = Math.min(unit.maxHp, unit.hp + unit.maxHp * fractionPerSecond * dt);
 }
 
+/** Cura depois do veneno: envenenado (ou ferido pela Erupção) recebe menos. */
+export function woundedHeal(hero: Hero, amount: number, time: number): number {
+  return time < hero.woundUntil ? amount * (1 - SKILLS.woundHealReduction) : amount;
+}
+
 export function healHero(world: World, hero: Hero, amount: number, sourceId: string): number {
   if (hero.dead || world.state.phase !== "playing") return 0;
-  const healed = Math.min(hero.maxHp - hero.hp, Math.round(amount));
+  const healed = Math.min(hero.maxHp - hero.hp, Math.round(woundedHeal(hero, amount, world.state.time)));
   if (healed <= 0) return 0;
   hero.hp += healed;
   world.events.push({ type: "heal", payload: { targetId: hero.id, sourceId, amount: healed } });

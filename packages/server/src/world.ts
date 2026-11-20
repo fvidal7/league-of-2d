@@ -12,7 +12,7 @@ import {
   type SkillEffect,
   type Vec2,
 } from "@moba/shared";
-import type { Hero, MatchState, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
+import type { Decoy, Hero, MatchState, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
 
 /** Dados de combate de cada herói que o cliente não precisa ver. */
 export interface HeroRuntime {
@@ -23,6 +23,10 @@ export interface HeroRuntime {
   /** Bomba de fumaça: o próximo ataque básico até este MatchState.time causa `empoweredDamage` a mais. */
   empoweredUntil: number;
   empoweredDamage: number;
+  /** Troca de pele: camuflado (invisível mesmo de perto) até este MatchState.time. */
+  camoUntil: number;
+  /** Quando a camuflagem começou: atacar ou usar habilidade depois disso a desfaz. */
+  camoFrom: number;
 }
 
 export interface MinionRuntime {
@@ -72,9 +76,11 @@ export interface ProjectileRuntime {
   hitIds?: Set<string>;
   /** Chamado da coroa: último herói inimigo atingido (a Princesa avança até ele no fim). */
   lastHeroId?: string;
+  /** Cuspe venenoso: veneno por segundo em quem ele acertar. */
+  poisonDps?: number;
 }
 
-/** Deslocamento rápido em andamento (Investida do Cavaleiro, Passo ágil do Arqueiro, Mil cortes do Samurai). */
+/** Deslocamento rápido em andamento (Investida do Cavaleiro, Passo ágil do Arqueiro, Mil cortes do Samurai...). */
 export interface Dash {
   end: Vec2;
   speed: number;
@@ -83,6 +89,22 @@ export interface Dash {
   hitIds: Set<string>;
   /** Ao chegar em `end`, volta até aqui (Mil cortes), ferindo de novo quem estiver no caminho. */
   returnTo?: Vec2;
+  /** Salto brutal: ao chegar, fere em volta e deixa lento. */
+  landing?: { radius: number; damage: number; slowSeconds: number };
+}
+
+/** Veneno ativo numa unidade (chave = id dela). O fim também vai para o estado (`poisonUntil`). */
+export interface Poison {
+  sourceId: string;
+  /** Dano por segundo. */
+  dps: number;
+  until: number;
+  nextTickAt: number;
+}
+
+/** De quem a unidade com medo foge (o ponto vale se quem gritou morreu). */
+export interface FearSource extends Vec2 {
+  sourceId: string;
 }
 
 /** Monstro neutro: ritmo de ataque, golpe no chão e quem bateu nele. */
@@ -116,11 +138,11 @@ export interface DelayedBlast {
 }
 
 /**
- * Área que fica no chão e age em pulsos: Santuário do Monge (cura aliados e deixa inimigos lentos)
- * ou Tempestade do Xamã (um raio que fere os inimigos dentro).
+ * Área que fica no chão e age em pulsos: Santuário do Monge (cura aliados e deixa inimigos lentos),
+ * Tempestade do Xamã (um raio que fere os inimigos dentro) ou nuvem da casca do Envenenador (envenena).
  */
 export interface Zone {
-  kind: "santuario" | "tempestade";
+  kind: "santuario" | "tempestade" | "nuvem";
   sourceId: string;
   team: string;
   x: number;
@@ -133,6 +155,8 @@ export interface Zone {
   healPerPulse: number;
   /** Dano em cada pulso nos inimigos dentro da área. */
   damagePerPulse: number;
+  /** Nuvem: veneno (por segundo) em quem está dentro a cada pulso. */
+  poisonDps?: number;
 }
 
 export interface AttackMove extends Vec2 {
@@ -166,6 +190,12 @@ export interface World {
   dashes: Map<string, Dash>;
   delayed: DelayedBlast[];
   zones: Zone[];
+  /** Chave = id da unidade envenenada. */
+  poisons: Map<string, Poison>;
+  /** Chave = id da unidade com medo. */
+  fears: Map<string, FearSource>;
+  /** Casca da Troca de pele (chave = id da casca): veneno da nuvem que ela solta. */
+  decoys: Map<string, { cloudDps: number }>;
   /** Eventos gerados neste tick, enviados aos clientes no fim dele. */
   events: GameEvent[];
   nextRegenAt: number;
@@ -191,6 +221,9 @@ export function createWorld(state: MatchState, grid: CollisionGrid): World {
     dashes: new Map(),
     delayed: [],
     zones: [],
+    poisons: new Map(),
+    fears: new Map(),
+    decoys: new Map(),
     events: [],
     nextRegenAt: 0,
     nextWaveAt: WAVE.firstWaveSeconds * 1000,
@@ -215,16 +248,20 @@ export function nextId(world: World, prefix: string): string {
 export function heroRuntime(world: World, id: string): HeroRuntime {
   let rt = world.heroes.get(id);
   if (!rt) {
-    rt = { nextAttackAt: 0, repathAt: 0, hasteUntil: 0, empoweredUntil: 0, empoweredDamage: 0 };
+    rt = { nextAttackAt: 0, repathAt: 0, hasteUntil: 0, empoweredUntil: 0, empoweredDamage: 0, camoUntil: 0, camoFrom: 0 };
     world.heroes.set(id, rt);
   }
   return rt;
 }
 
-/** Qualquer unidade pelo id: herói, minion ou torre. */
+/** Qualquer unidade pelo id: herói, minion, torre, monstro ou casca da Troca de pele. */
 export function findUnit(state: MatchState, id: string): Unit | undefined {
   if (!id) return undefined;
-  return state.players.get(id) ?? state.minions.get(id) ?? state.towers.get(id) ?? state.monsters.get(id);
+  return state.players.get(id) ?? state.minions.get(id) ?? state.towers.get(id) ?? state.monsters.get(id) ?? state.decoys.get(id);
+}
+
+export function isDecoy(state: MatchState, unit: Unit): unit is Decoy {
+  return state.decoys.get(unit.id) === unit;
 }
 
 export function isMonster(state: MatchState, unit: Unit): unit is Monster {

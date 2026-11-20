@@ -2,7 +2,7 @@
 // próximo que chegar perto. Quando o alvo morre ou some, procura outro ou volta a andar até o ponto.
 // Termina ao chegar, ou com qualquer outra ordem (andar, atacar, parar, WASD) ou ao morrer.
 
-import { ATTACK_MOVE, findPath, isStunned, type Vec2 } from "@moba/shared";
+import { ATTACK_MOVE, findPath, isIncapacitated, type Vec2 } from "@moba/shared";
 import type { Hero, Unit } from "@moba/shared/schema";
 import { attackDistance, type World } from "../world";
 import { isValidTarget } from "./damage";
@@ -46,7 +46,7 @@ export function updateAttackMove(world: World): void {
     }
     // Já tem alvo válido: o combate cuida de perseguir e bater.
     if (hero.targetId) continue;
-    if (isStunned(hero, state.time)) continue;
+    if (isIncapacitated(hero, state.time)) continue;
     const target = attackMoveTarget(world, hero);
     if (target) {
       hero.targetId = target.id;

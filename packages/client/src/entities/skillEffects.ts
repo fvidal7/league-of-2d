@@ -286,3 +286,107 @@ export function showDecree(scene: Phaser.Scene, x: number, y: number, radius: nu
   g.strokePath();
   scene.tweens.add({ targets: g, y: y - 40, alpha: 0, duration: 650, ease: "Quad.Out", onComplete: () => g.destroy() });
 }
+
+/** Cor do veneno do Envenenador (nuvem, cuspe, bolhas). */
+export const POISON_COLOR = 0x7bd64a;
+
+/**
+ * Troca de pele: a casca solta escamas verdes onde ficou e o rastro do avanço some num chiado
+ * (quem vê do time inimigo só enxerga a casca parada e o rastro).
+ */
+export function showSkinShed(scene: Phaser.Scene, fromX: number, fromY: number, toX: number, toY: number): void {
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const scale = scene.add
+      .ellipse(fromX + Math.cos(a) * 6, fromY + 4 + Math.sin(a) * 4, 7, 4, 0xb7e07a, 0.9)
+      .setStrokeStyle(1, 0x3d6b22, 1)
+      .setDepth(44)
+      .setRotation(a);
+    scene.tweens.add({
+      targets: scale,
+      x: fromX + Math.cos(a) * 26,
+      y: fromY + 4 + Math.sin(a) * 14,
+      alpha: 0,
+      duration: 450,
+      ease: "Quad.Out",
+      onComplete: () => scale.destroy(),
+    });
+  }
+  const trail = scene.add.graphics().setDepth(8);
+  trail.lineStyle(6, POISON_COLOR, 0.35).lineBetween(fromX, fromY + 8, toX, toY + 8);
+  scene.tweens.add({ targets: trail, alpha: 0, duration: 400, onComplete: () => trail.destroy() });
+}
+
+/** Nuvem de veneno da casca: bolo verde no chão, borbulhando, pelo tempo que dura. */
+export function showPoisonCloud(scene: Phaser.Scene, x: number, y: number, radius: number, ms: number): void {
+  const area = scene.add.circle(x, y, radius, POISON_COLOR, 0.28).setStrokeStyle(2, 0x3d6b22, 0.8).setDepth(39);
+  const puffs: Phaser.GameObjects.Sprite[] = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    const puff = scene.add
+      .sprite(x + Math.cos(a) * radius * 0.45, y + Math.sin(a) * radius * 0.35, FX.smoke)
+      .setScale(2.2)
+      .setTint(POISON_COLOR)
+      .setAlpha(0.7)
+      .setDepth(40);
+    puff.play({ key: FX.smoke, repeat: -1 });
+    puffs.push(puff);
+  }
+  const wobble = scene.tweens.add({ targets: area, scale: 1.06, duration: 300, yoyo: true, repeat: -1 });
+  scene.time.delayedCall(ms, () => {
+    wobble.stop();
+    puffs.forEach((p) => p.destroy());
+    scene.tweens.add({ targets: area, alpha: 0, duration: 250, onComplete: () => area.destroy() });
+  });
+}
+
+/** Erupção: o veneno estoura no alvo (bolhas verdes para cima) com um fio do Envenenador até ele. */
+export function showEruption(scene: Phaser.Scene, fromX: number, fromY: number, x: number, y: number): void {
+  const line = scene.add.graphics().setDepth(44);
+  line.lineStyle(2, POISON_COLOR, 0.6).lineBetween(fromX, fromY - 8, x, y - 8);
+  scene.tweens.add({ targets: line, alpha: 0, duration: 300, onComplete: () => line.destroy() });
+  ring(scene, x, y, 40, POISON_COLOR, 0.35, 450);
+  for (let i = 0; i < 6; i++) {
+    const bubble = scene.add
+      .circle(x + (i - 2.5) * 6, y, 3 + (i % 3), POISON_COLOR, 0.9)
+      .setStrokeStyle(1, 0xe8ffd0, 0.9)
+      .setDepth(46);
+    scene.tweens.add({
+      targets: bubble,
+      y: y - 30 - (i % 3) * 10,
+      alpha: 0,
+      duration: 500 + i * 40,
+      ease: "Quad.Out",
+      onComplete: () => bubble.destroy(),
+    });
+  }
+}
+
+/** Salto brutal: marca no chão onde o Berserker vai cair. */
+export function showLeapTarget(scene: Phaser.Scene, x: number, y: number, radius: number, ms: number): void {
+  const area = scene.add.circle(x, y, radius, 0xc0392b, 0.15).setStrokeStyle(2, 0xff7b5c, 0.8).setDepth(7);
+  scene.tweens.add({ targets: area, alpha: 0.4, duration: ms, onComplete: () => area.destroy() });
+}
+
+/** Queda do Salto brutal: poeira e onda de choque vermelha. */
+export function showLeapImpact(scene: Phaser.Scene, x: number, y: number, radius: number): void {
+  ring(scene, x, y, radius, 0xc0392b, 0.3, 400);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const puff = scene.add.sprite(x + Math.cos(a) * radius * 0.6, y + 8 + Math.sin(a) * radius * 0.4, FX.smoke).setScale(1.3).setDepth(38);
+    puff.play(FX.smoke);
+    puff.once("animationcomplete", () => puff.destroy());
+  }
+}
+
+/** Grito aterrorizante: duas ondas roxas que saem do Berserker até o alcance. */
+export function showWarCry(scene: Phaser.Scene, x: number, y: number, radius: number): void {
+  ring(scene, x, y, radius, 0x8e44ad, 0.18, 450);
+  scene.time.delayedCall(120, () => ring(scene, x, y, radius * 0.75, 0xc39bd3, 0, 380));
+}
+
+/** Fúria imortal ligando: explosão vermelha em volta do Berserker. */
+export function showUndying(scene: Phaser.Scene, x: number, y: number): void {
+  ring(scene, x, y, 46, 0xff3b1f, 0.35, 500);
+  ring(scene, x, y, 28, 0xffd36b, 0.2, 350);
+}
