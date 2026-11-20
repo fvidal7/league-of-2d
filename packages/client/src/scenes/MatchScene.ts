@@ -688,26 +688,28 @@ export class MatchScene extends Phaser.Scene {
 
   /**
    * Botão de ataque (ou de minion): escolhe o alvo e ataca; segurando, troca quando o alvo some.
-   * Andando pelo joystick o herói não persegue (o servidor só bate no alcance), então só vale alvo no
-   * alcance. Com `aim` (soltou depois de arrastar), o alvo é o mais perto do ponto mirado.
+   * Andando pelo joystick o herói não persegue (o servidor só bate no alcance): fora do alcance só
+   * vale alvo à frente de para onde ele anda. Com `aim` (soltou depois de arrastar), o alvo é o mais
+   * perto do ponto mirado; sem ninguém lá, o automático.
    */
   private touchAttack(kind: TouchAttackKind, repeat: boolean, aim?: Vec): void {
     const origin = this.touchOrigin();
     if (!origin) return;
     const { hero, at } = origin;
     const range = HEROES[hero.heroType as HeroType]?.range ?? 0;
-    const walking = this.sentDir.x !== 0 || this.sentDir.y !== 0;
-    const acquire = walking ? range : Math.max(range, ATTACK_MOVE.acquireRadius);
+    const heading = this.sentDir.x !== 0 || this.sentDir.y !== 0 ? this.sentDir : undefined;
+    const acquire = Math.max(range, ATTACK_MOVE.acquireRadius);
     const candidates = this.touchCandidates();
-    const target = aim
-      ? this.attackAimTarget(aim)?.target
-      : kind === "minion"
-        ? pickLastHitTarget(at, candidates, range, acquire)
-        : pickAttackTarget(at, candidates, range, acquire);
+    // Mirou e não tinha ninguém perto do ponto: vale o alvo automático (o Cancelar é que desiste).
+    const target =
+      (aim ? this.attackAimTarget(aim)?.target : undefined) ??
+      (kind === "minion"
+        ? pickLastHitTarget(at, candidates, range, heading ? range : acquire)
+        : pickAttackTarget(at, candidates, range, acquire, heading));
     if (!target) {
       if (!repeat && this.time.now >= this.noTargetNoticeAt) {
         this.noTargetNoticeAt = this.time.now + NO_TARGET_NOTICE_MS;
-        const msg = aim ? "Nenhum alvo na mira" : kind === "minion" ? "Nenhum minion por perto" : walking ? "Nenhum alvo no alcance" : "Nenhum alvo por perto";
+        const msg = kind === "minion" ? "Nenhum minion por perto" : "Nenhum alvo por perto";
         this.game.events.emit(HUD_NOTICE, msg);
       }
       return;

@@ -86,6 +86,19 @@ describe("joystick", () => {
   });
 });
 
+describe("botão de ataque andando pelo joystick", () => {
+  it("fora do alcance só vale alvo à frente", () => {
+    const list = [unit("atras", "hero", -150), unit("frente", "minion", 200)];
+    expect(pickAttackTarget(ME, list, 50, 250, { x: 1, y: 0 })?.id).toBe("frente");
+    expect(pickAttackTarget(ME, list, 50, 250, { x: -1, y: 0 })?.id).toBe("atras");
+  });
+
+  it("fugindo: não pega nada lá de trás fora do alcance, mas bate no que está no alcance", () => {
+    expect(pickAttackTarget(ME, [unit("h", "hero", 220)], 180, 250, { x: -1, y: 0 })).toBeUndefined();
+    expect(pickAttackTarget(ME, [unit("h", "hero", 150)], 180, 250, { x: -1, y: 0 })?.id).toBe("h");
+  });
+});
+
 describe("mira do botão de ataque (foco)", () => {
   it("escolhe o inimigo mais perto do ponto mirado, não do herói", () => {
     const list = [unit("perto", "minion", 40), unit("mirado", "hero", 200)];

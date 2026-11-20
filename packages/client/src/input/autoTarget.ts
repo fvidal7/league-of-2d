@@ -54,6 +54,18 @@ function lowestHp(list: Candidate[], ratio: boolean): Candidate | undefined {
   return best;
 }
 
+/** Até quantos graus para o lado da direção do joystick um alvo ainda está "à frente". */
+export const AHEAD_DEGREES = 60;
+
+/** O candidato está à frente de quem anda em `heading` (vetor unitário)? */
+function ahead(from: Vec, c: Candidate, heading: Vec): boolean {
+  const dx = c.x - from.x;
+  const dy = c.y - from.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6) return true;
+  return (dx * heading.x + dy * heading.y) / len >= Math.cos((AHEAD_DEGREES * Math.PI) / 180);
+}
+
 /**
  * Botão grande de ataque:
  * 1. herói inimigo no alcance (o com menos HP proporcional);
@@ -61,13 +73,15 @@ function lowestHp(list: Candidate[], ratio: boolean): Candidate | undefined {
  * 3. o herói mais perto até `acquire` (o herói vai até ele);
  * 4. o minion ou a estrutura mais perto até `acquire`. Monstro neutro só no alcance, para não
  *    puxar um acampamento ou o Ciclope sem querer.
+ * Com `heading` (andando pelo joystick, sem perseguir), 3 e 4 só valem à frente de para onde ele anda:
+ * indo na direção do alvo, o golpe sai quando chegar; fugindo, não puxa nada lá de trás.
  */
-export function pickAttackTarget(from: Vec, candidates: Candidate[], range: number, acquire: number): Candidate | undefined {
+export function pickAttackTarget(from: Vec, candidates: Candidate[], range: number, acquire: number, heading?: Vec): Candidate | undefined {
   const inRange = candidates.filter((c) => reach(from, c) <= range + RANGE_SLACK);
   const heroes = inRange.filter((c) => c.kind === "hero");
   if (heroes.length > 0) return lowestHp(heroes, true);
   if (inRange.length > 0) return nearest(from, inRange);
-  const near = candidates.filter((c) => c.kind !== "monster" && reach(from, c) <= acquire);
+  const near = candidates.filter((c) => c.kind !== "monster" && reach(from, c) <= acquire && (!heading || ahead(from, c, heading)));
   return nearest(from, near.filter((c) => c.kind === "hero")) ?? nearest(from, near);
 }
 

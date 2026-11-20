@@ -65,6 +65,11 @@ const RECALL_OFFSET = { x: -204, y: -8 };
  * (para a direita e para baixo o dedo logo sai da tela).
  */
 const ATTACK_AIM_DRAG = 60;
+/**
+ * Quanto o dedo precisa andar no botão de ataque para virar mira. Maior que o das habilidades: o
+ * polegar treme ao bater rápido no botão, e um toque que vira mira sem querer não ataca nada.
+ */
+const ATTACK_AIM_SLOP = 30;
 /** Cor da mira arrastada do ataque (a das habilidades é amarela). */
 const ATTACK_AIM_COLOR = 0xff7a5a;
 /**
@@ -372,7 +377,7 @@ export class TouchControls {
     }
     const attackAim = g.kind === "attack" && g.attack === "any";
     if (!attackAim && (g.kind !== "skill" || !g.slot)) return;
-    if (!g.dragged && Math.hypot(dx, dy) < TAP_SLOP) return;
+    if (!g.dragged && Math.hypot(dx, dy) < (attackAim ? ATTACK_AIM_SLOP : TAP_SLOP)) return;
     // Arrastar o ataque vira mira só se não houver outra mira (senão continua segurado).
     if (!g.dragged && attackAim && this.aiming) return;
     g.dragged = true;

@@ -211,7 +211,7 @@ export const CHASE_REPATH_MS = 250;
 export const HERO_ATTACK = {
   moveLockFraction: 0.2,
   moveLockMaxMs: 200,
-  steerAttackGraceMs: 400,
+  steerAttackGraceMs: 1000,
 } as const;
 
 /**
