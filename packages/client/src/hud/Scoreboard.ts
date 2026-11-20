@@ -4,6 +4,9 @@ import type { Hero, MatchState } from "@moba/shared/schema";
 import { $, escapeHtml, mountHtml } from "../ui/dom";
 import { COIN_ICON, heroFace, itemIcon } from "../ui/icons";
 
+/** O toque que abriu o placar solta um "click" ao levantar o dedo, já em cima dele: ignora por este tempo. */
+const OPEN_GRACE_MS = 400;
+
 const TEAM_TITLE: Record<string, string> = { blue: "Time azul", red: "Time vermelho" };
 
 function itemCells(items: Iterable<string>): string {
@@ -37,11 +40,29 @@ export class Scoreboard {
   private readonly panel: HTMLElement;
   private readonly body: HTMLElement;
   private lastKey = "";
+  /** Quando passou a fechar com toque (o "click" do próprio toque que abriu não pode fechar). */
+  private closableSince = 0;
 
-  constructor(scene: Phaser.Scene) {
-    const root = mountHtml(scene, `<div class="panel scoreboard" hidden><div data-board></div></div>`);
+  /** `onClose`: o placar aberto pelo botão do toque fecha com um toque em qualquer lugar dele. */
+  constructor(scene: Phaser.Scene, onClose: () => void) {
+    const root = mountHtml(
+      scene,
+      `<div class="panel scoreboard" hidden><div data-board></div><p class="board-close">Toque para fechar</p></div>`,
+    );
     this.panel = $(root, ".scoreboard");
     this.body = $(root, "[data-board]");
+    this.panel.addEventListener("click", () => {
+      if (this.panel.classList.contains("closable") && performance.now() - this.closableSince > OPEN_GRACE_MS) onClose();
+    });
+  }
+
+  /**
+   * Aberto pelo botão "Placar" do toque: ele cobre a tela (e o próprio botão), então passa a
+   * receber o toque e fecha com ele. Pelo Tab segurado continua sem pegar o mouse.
+   */
+  setClosable(closable: boolean): void {
+    if (closable && !this.panel.classList.contains("closable")) this.closableSince = performance.now();
+    this.panel.classList.toggle("closable", closable);
   }
 
   setVisible(visible: boolean): void {

@@ -110,7 +110,10 @@ export class HudScene extends Phaser.Scene {
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x000000, 0.5).setOrigin(0).setVisible(false);
     this.death = text(30, "#ff6b6b").setOrigin(0.5).setVisible(false);
     this.endTitle = text(60).setOrigin(0.5).setVisible(false).setStroke("#000000", 8);
-    this.scoreboard = new Scoreboard(this);
+    this.scoreboard = new Scoreboard(this, () => {
+      this.touch.boardOpen = false;
+      sfx.play("click");
+    });
     this.endButton = new TextButton(this, "Voltar ao menu", 22, () => {
       sfx.play("click");
       // Sair da sala faz a cena da partida voltar ao menu.
@@ -215,6 +218,7 @@ export class HudScene extends Phaser.Scene {
       this.minimap.setVisible(false);
       this.shop.setOpen(false);
       this.scoreboard.setEndScreen(true);
+      this.scoreboard.setClosable(false);
       this.scoreboard.setVisible(true);
       this.scoreboard.update(state, this.room.sessionId);
       return;
@@ -230,7 +234,9 @@ export class HudScene extends Phaser.Scene {
       this.shade.setVisible(false);
     }
 
-    const showBoard = !!this.tabKey?.isDown || this.touch.boardOpen;
+    const tabHeld = !!this.tabKey?.isDown;
+    const showBoard = tabHeld || this.touch.boardOpen;
+    this.scoreboard.setClosable(this.touch.boardOpen && !tabHeld);
     this.scoreboard.setVisible(showBoard);
     if (showBoard) this.scoreboard.update(state, this.room.sessionId);
   }

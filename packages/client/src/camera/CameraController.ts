@@ -112,6 +112,11 @@ export class CameraController {
     this.peekReturn = undefined;
   }
 
+  /** Muda o zoom em volta do centro da tela (o mesmo limite da roda e da pinça). */
+  setZoom(zoom: number): void {
+    this.zoomAt(zoom, this.cam.x + this.cam.width / 2, this.cam.y + this.cam.height / 2);
+  }
+
   centerOn(x: number, y: number): void {
     this.cam.centerOn(x, y);
     this.clamp();

@@ -552,6 +552,21 @@
       .panel.scoreboard[hidden] {
         display: none;
       }
+      /* Aberto pelo botão do toque: recebe o toque (e fecha com ele). */
+      .panel.scoreboard.closable {
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      .board-close {
+        display: none;
+        margin: 6px 0 0;
+        text-align: center;
+        color: var(--muted, #b9a88a);
+        font-size: 13px;
+      }
+      .panel.scoreboard.closable .board-close {
+        display: block;
+      }
       .panel.scoreboard.end {
         max-height: 58vh;
       }

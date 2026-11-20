@@ -33,6 +33,7 @@ import {
 import type { Hero, MatchState } from "@moba/shared/schema";
 import { sfx, type SoundName } from "../audio/sfx";
 import { CameraController } from "../camera/CameraController";
+import { touchZoom } from "../camera/touchZoom";
 import { showClickMarker } from "../entities/clickMarker";
 import { showFloatingText } from "../entities/floatingText";
 import { decoyLook, HeroView } from "../entities/HeroView";
@@ -554,6 +555,8 @@ export class MatchScene extends Phaser.Scene {
 
     const applyTouchMode = () => {
       this.camera.touchDrag = "peek";
+      // Celular deitado: afastada para ver mais do mapa (a pinça continua valendo).
+      this.camera.setZoom(touchZoom(this.scale.height));
       this.followLocalHero();
     };
     if (isTouchMode()) applyTouchMode();
