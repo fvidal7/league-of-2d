@@ -55,6 +55,31 @@ export function saveQuickAttack(on: boolean): void {
   }
 }
 
+const CAMERA_LOCK_KEY = "moba:cameraPresa";
+
+/** Evento do jogo (`game.events`) quando o Y liga/desliga a câmera presa; o HUD mostra o aviso. */
+export const CAMERA_LOCK_EVENT = "camera:lock";
+
+/**
+ * Câmera presa no herói no esquema de mouse (no WASD e no toque ela sempre começa presa). Arrastar
+ * solta; Espaço prende de novo; Y liga/desliga na partida. Desligada (o padrão), Espaço só centraliza.
+ */
+export function loadCameraLock(): boolean {
+  try {
+    return localStorage.getItem(CAMERA_LOCK_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveCameraLock(on: boolean): void {
+  try {
+    localStorage.setItem(CAMERA_LOCK_KEY, on ? "1" : "0");
+  } catch {
+    // sem storage: vale só até recarregar a página
+  }
+}
+
 /** No WASD o W anda, então a habilidade W vai para o E. */
 const WASD_SKILL_KEYS: Record<SkillSlot, string> = { Q: "Q", W: "E", R: "R" };
 

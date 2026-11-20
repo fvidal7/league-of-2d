@@ -29,7 +29,7 @@ import { TOUCH_STATUS_WIDTH, TouchStatus } from "../hud/TouchStatus";
 import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
 import type { MatchRoom } from "../net/connection";
 import { UI_FONT } from "../theme";
-import { loadControlScheme, loadQuickAttack } from "../input/controls";
+import { CAMERA_LOCK_EVENT, loadControlScheme, loadQuickAttack } from "../input/controls";
 
 /** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). Args: texto, ms visível (0 = fixo). */
 export const HUD_NOTICE = "hud:notice";
@@ -41,7 +41,7 @@ const RUNE_EFFECT: Record<RuneKind, string> = {
   escudo: `escudo de ${RUNE.shieldAmount} por ${RUNE.shieldSeconds} s`,
 };
 
-const HELP = "Botão direito: mover/atacar · A + clique: atacar andando · Q/W/R: habilidades · B: voltar à base · 1: poção · I: loja · S: parar · Espaço: centralizar · Tab: placar · M: som";
+const HELP = "Botão direito: mover/atacar · A + clique: atacar andando · Q/W/R: habilidades · B: voltar à base · 1: poção · I: loja · S: parar · Espaço: centralizar · Y: câmera presa · Tab: placar · M: som";
 const HELP_QUICK = HELP.replace("A + clique: atacar andando", "A: atacar andando até o cursor");
 const HELP_WASD =
   "WASD: andar · Clique no inimigo: atacar · Q/E/R: habilidades · B: voltar à base · 1: poção · I: loja · Botão do meio: câmera · Espaço: seguir herói · Tab: placar · M: som";
@@ -152,6 +152,9 @@ export class HudScene extends Phaser.Scene {
       this.report.setOpen(false);
     });
     this.input.keyboard?.on("keydown-F8", () => this.report.toggle());
+    const onCameraLock = (on: boolean) => this.showNotice(on ? "Câmera presa no herói" : "Câmera solta", 1200);
+    this.game.events.on(CAMERA_LOCK_EVENT, onCameraLock);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(CAMERA_LOCK_EVENT, onCameraLock));
     this.input.keyboard?.on("keydown-M", () => {
       const muted = sfx.toggleMute();
       this.showNotice(muted ? "Som desligado" : "Som ligado");

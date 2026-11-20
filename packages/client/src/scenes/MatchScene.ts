@@ -93,7 +93,16 @@ import {
   type Candidate,
   type Vec,
 } from "../input/autoTarget";
-import { keyDirection, loadControlScheme, loadQuickAttack, skillKey, type ControlScheme } from "../input/controls";
+import {
+  CAMERA_LOCK_EVENT,
+  keyDirection,
+  loadCameraLock,
+  loadControlScheme,
+  loadQuickAttack,
+  saveCameraLock,
+  skillKey,
+  type ControlScheme,
+} from "../input/controls";
 
 /** Ataques com alcance até aqui são corpo a corpo (o golpe aparece no "hit", sem projétil). */
 const MELEE_MAX_RANGE = 80;
@@ -535,7 +544,19 @@ export class MatchScene extends Phaser.Scene {
         this.setAttackMoveArmed(false);
         sendCommand(this.room, "stop", {});
       });
-      this.input.keyboard?.on("keydown-SPACE", () => this.centerOnLocalHero());
+      // Câmera presa (opção do menu): segue o herói; arrastar solta e Espaço prende de novo.
+      // Desligada, Espaço só centraliza. Y liga/desliga na hora (e fica salvo).
+      if (loadCameraLock()) this.followLocalHero();
+      this.input.keyboard?.on("keydown-SPACE", () =>
+        loadCameraLock() ? this.followLocalHero() : this.centerOnLocalHero(),
+      );
+      this.input.keyboard?.on("keydown-Y", () => {
+        const on = !loadCameraLock();
+        saveCameraLock(on);
+        if (on) this.followLocalHero();
+        else this.camera.follow(undefined);
+        this.game.events.emit(CAMERA_LOCK_EVENT, on);
+      });
       return;
     }
 

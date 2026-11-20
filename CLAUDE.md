@@ -269,6 +269,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - **Tab (segurar):** placar com todos os jogadores, em HTML (`hud/Scoreboard.ts`): retrato com o nível, nome e herói, K/D, ouro total (ouro na mão + preço dos itens, `netWorth` em `shared/src/shop.ts`) e os ícones dos itens; morto fica cinza. O mesmo placar aparece na tela de fim. **M:** liga/desliga o som.
 - **F8** (ou o botão "Relatar problema" embaixo do placar): painel para relatar um problema (ver *Relatos de problema*).
 - **Arrastar com o botão esquerdo ou do meio:** mover a câmera. **Scroll:** zoom (0.5×–2×). **Espaço:** centralizar no herói.
+- **Câmera presa no herói** (opção no menu inicial, só no esquema de mouse; `loadCameraLock` em `input/controls.ts`, salvo no `localStorage`): a câmera acompanha o herói como no WASD e no toque; arrastar (ou clicar no minimapa) solta e **Espaço** prende de novo. **Y** liga/desliga na partida (salva a escolha e mostra um aviso).
 - **Minimapa:** botão esquerdo (ou toque) leva a câmera até o ponto, e arrastar faz ela acompanhar; botão direito manda o herói andar até lá.
 - Indicador visual de clique no chão.
 - **Toque (celular/tablet):** liga sozinho em tela de toque (`client/src/input/touch.ts`; o menu inicial esconde a escolha mouse/WASD). Esquema de MOBA de celular, controles em `hud/TouchControls.ts` (cada dedo fica preso ao controle em que encostou, então dá para andar e lançar juntos):

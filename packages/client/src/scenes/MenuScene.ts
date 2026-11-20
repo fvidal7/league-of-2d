@@ -6,8 +6,10 @@ import { $, mountHtml } from "../ui/dom";
 import {
   CONTROL_SCHEME_LABEL,
   isControlScheme,
+  loadCameraLock,
   loadControlScheme,
   loadQuickAttack,
+  saveCameraLock,
   saveControlScheme,
   saveQuickAttack,
   type ControlScheme,
@@ -54,6 +56,9 @@ export class MenuScene extends Phaser.Scene {
           <div class="controls-options" data-quick-box>
             <button data-quick-attack title="Apertar A já ataca andando até o cursor, sem clicar">A ataca no cursor (sem clicar)</button>
           </div>
+          <div class="controls-options" data-camera-box>
+            <button data-camera-lock title="A câmera acompanha o herói (arrastar solta; Espaço prende de novo; Y liga/desliga na partida)">Câmera presa no herói</button>
+          </div>
         </div>
         <div class="row"><button class="primary" data-create>Criar sala</button></div>
         <div class="divider">ou entre na sala de um amigo</div>
@@ -75,12 +80,27 @@ export class MenuScene extends Phaser.Scene {
     const controlButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-controls]")];
     const quickBox = $(root, "[data-quick-box]");
     const quickBtn = $<HTMLButtonElement>(root, "[data-quick-attack]");
-    // O ataque rápido só existe no esquema de mouse (no WASD o A anda).
+    const cameraBox = $(root, "[data-camera-box]");
+    const cameraBtn = $<HTMLButtonElement>(root, "[data-camera-lock]");
+    // O ataque rápido e a câmera presa só existem no esquema de mouse (no WASD o A anda e a câmera
+    // já segue o herói).
     const showControls = (scheme: ControlScheme) => {
       controlButtons.forEach((b) => b.classList.toggle("selected", b.dataset.controls === scheme));
       // `hidden` não basta: o `display: flex` da classe ganha dele.
       quickBox.style.display = scheme === "mouse" ? "" : "none";
+      cameraBox.style.display = scheme === "mouse" ? "" : "none";
     };
+    const showCamera = (on: boolean) => {
+      cameraBtn.classList.toggle("selected", on);
+      cameraBtn.textContent = on ? "Câmera presa no herói: ligada" : "Câmera presa no herói: desligada";
+    };
+    showCamera(loadCameraLock());
+    cameraBtn.addEventListener("click", () => {
+      const on = !loadCameraLock();
+      saveCameraLock(on);
+      showCamera(on);
+      sfx.play("click");
+    });
     const showQuick = (on: boolean) => {
       quickBtn.classList.toggle("selected", on);
       quickBtn.textContent = on ? "A ataca no cursor: ligado" : "A ataca no cursor: desligado";
