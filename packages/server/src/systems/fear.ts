@@ -5,12 +5,12 @@ import { SKILLS, direction, isFeared } from "@moba/shared";
 import type { Hero, Minion } from "@moba/shared/schema";
 import type { World } from "../world";
 import { stepWithCollision } from "./movement";
-import { fleeSpeed } from "./status";
+import { controlSeconds, fleeSpeed } from "./status";
 
 /** Com medo por `seconds`, fugindo de `sourceId` (ou de `from`, se ele não existir mais). */
 export function fear(world: World, unit: Hero | Minion, seconds: number, sourceId: string, from: { x: number; y: number }): void {
   if (unit.dead) return;
-  const until = world.state.time + seconds * 1000;
+  const until = world.state.time + controlSeconds(world, unit, seconds) * 1000;
   if (until > unit.fearUntil) unit.fearUntil = until;
   world.fears.set(unit.id, { sourceId, x: from.x, y: from.y });
 }

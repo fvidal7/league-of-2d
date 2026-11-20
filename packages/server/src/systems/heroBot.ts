@@ -69,16 +69,16 @@ const TOWER_BACKOFF = 200;
 
 /** Ordem de compra de cada herói (repete itens não únicos se sobrar espaço). */
 const BUILD: Record<HeroType, ItemId[]> = {
-  cavaleiro: ["botas", "cota", "espada", "armadura"],
+  cavaleiro: ["botas", "cota", "capa", "armadura"],
   maga: ["botas", "cristal", "amuleto", "espada"],
   arqueiro: ["botas", "luvas", "espada", "lamina"],
   monge: ["botas", "cristal", "amuleto", "cota"],
   ninja: ["botas", "espada", "luvas", "lamina"],
   samurai: ["botas", "espada", "cota", "lamina"],
   xama: ["botas", "cristal", "amuleto", "espada"],
-  princesa: ["botas", "cota", "amuleto", "armadura"],
+  princesa: ["botas", "cota", "capa", "armadura"],
   envenenador: ["botas", "cristal", "luvas", "amuleto"],
-  berserker: ["botas", "espada", "luvas", "lamina"],
+  berserker: ["botas", "espada", "capa", "lamina"],
 };
 
 /** Cria o herói do bot e passa a controlá-lo. */

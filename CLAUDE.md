@@ -192,16 +192,16 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 
 | Herói | Função | HP | Mana | Dano | Vel. ataque | Alcance | Vel. |
 |---|---|---|---|---|---|---|---|
-| **Cavaleiro** | melee/tank | 650 | 200 | 45 | 0.9/s | 50 | 140 |
-| **Maga** | ranged/burst | 450 | 400 | 35 | 0.8/s | 180 | 135 |
-| **Arqueiro** | ranged/dps | 480 | 300 | 40 | 1.0/s | 200 | 145 |
-| **Monge** | ranged/suporte | 520 | 350 | 30 | 0.9/s | 170 | 135 |
-| **Ninja sombrio** | melee/assassino | 500 | 250 | 50 | 1.1/s | 50 | 150 |
-| **Samurai** | melee/lutador | 600 | 220 | 48 | 1.0/s | 55 | 145 |
-| **Xamã do trovão** | ranged/controle | 470 | 380 | 34 | 0.85/s | 175 | 135 |
-| **Princesa** | melee/suporte e tanque | 620 | 260 | 38 | 0.85/s | 60 | 140 |
-| **Envenenador** | ranged/desgaste e anti-cura | 480 | 340 | 32 | 0.9/s | 170 | 135 |
-| **Berserker** | melee/lutador | 640 | 180 | 46 | 0.95/s | 55 | 145 |
+| **Cavaleiro** | melee/tank | 845 | 200 | 45 | 0.9/s | 50 | 140 |
+| **Maga** | ranged/burst | 585 | 400 | 35 | 0.8/s | 180 | 135 |
+| **Arqueiro** | ranged/dps | 625 | 300 | 40 | 1.0/s | 200 | 145 |
+| **Monge** | ranged/suporte | 675 | 350 | 30 | 0.9/s | 170 | 135 |
+| **Ninja sombrio** | melee/assassino | 650 | 250 | 50 | 1.1/s | 50 | 150 |
+| **Samurai** | melee/lutador | 780 | 220 | 48 | 1.0/s | 55 | 145 |
+| **Xamã do trovão** | ranged/controle | 610 | 380 | 34 | 0.85/s | 175 | 135 |
+| **Princesa** | melee/suporte e tanque | 805 | 260 | 38 | 0.85/s | 60 | 140 |
+| **Envenenador** | ranged/desgaste e anti-cura | 625 | 340 | 32 | 0.9/s | 170 | 135 |
+| **Berserker** | melee/lutador | 830 | 180 | 46 | 0.95/s | 55 | 145 |
 
 O Envenenador (Snake2) e o Berserker (Beast) usam folha de **monstro** do pacote (só andar, sem pose de ataque): o ataque vira um bote para a frente (`heroIsMonster` em `client/src/gfx/assets.ts`). Outros monstros podem virar herói do mesmo jeito.
 
@@ -210,12 +210,12 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 | Herói | Q | W | R |
 |---|---|---|---|
 | **Cavaleiro** | *Investida*: avança 150 px e causa 80 a quem atropelar. CD 8 s, 40 mana | *Escudo*: absorve 150 de dano por 3 s. CD 14 s, 50 mana | *Golpe sísmico*: 200 de dano num raio de 130 em volta e atordoa 1,2 s. CD 40 s, 100 mana |
-| **Maga** | *Bola de fogo*: projétil até um ponto (alcance 600), 120 em área (raio 60). CD 6 s, 80 mana | *Geada*: área no ponto (alcance 500, raio 90), 60 de dano e 40% de lentidão por 2 s. CD 10 s, 70 mana | *Meteoro*: marca o chão (alcance 700, raio 140) e cai 1 s depois com 320 de dano. CD 45 s, 120 mana |
-| **Arqueiro** | *Flecha perfurante*: linha de 300 px, 90 em todos atingidos. CD 7 s, 60 mana | *Passo ágil*: salto de 130 px (sem dano) e +40% de vel. de ataque por 3 s. CD 10 s, 40 mana | *Flecha do caçador*: flecha de 1600 px que atravessa minions e para no primeiro herói: 250 de dano e atordoa 1 s. CD 45 s, 100 mana |
+| **Maga** | *Bola de fogo*: projétil até um ponto (alcance 600), 120 em área (raio 60). CD 6 s, 80 mana | *Geada*: área no ponto (alcance 500, raio 90), 60 de dano e 40% de lentidão por 2 s. CD 10 s, 70 mana | *Meteoro*: marca o chão (alcance 700, raio 140) e cai 1 s depois com 260 de dano. CD 45 s, 120 mana |
+| **Arqueiro** | *Flecha perfurante*: linha de 300 px, 90 em todos atingidos. CD 7 s, 60 mana | *Passo ágil*: salto de 130 px (sem dano) e +40% de vel. de ataque por 3 s. CD 10 s, 40 mana | *Flecha do caçador*: flecha de 1600 px que atravessa minions e para no primeiro herói: 210 de dano e atordoa 1 s. CD 45 s, 100 mana |
 | **Monge** | *Palma curativa*: área no ponto (alcance 450, raio 90) que cura 100 os heróis aliados (ele incluso) e causa 60% disso aos inimigos. CD 7 s, 60 mana | *Bênção*: escudo de 100 por 3 s nele e nos aliados a até 250 px. CD 14 s, 70 mana | *Santuário*: área no ponto (alcance 500, raio 170) por 4 s; a cada 0,5 s cura aliados (50 HP/s) e deixa inimigos lentos. CD 45 s, 120 mana |
 | **Ninja sombrio** | *Shuriken*: 550 px em linha, para no primeiro inimigo (herói ou minion) com 90 de dano. CD 6 s, 50 mana | *Bomba de fumaça*: teleporte até o cursor (máx. 220 px) e o próximo ataque básico em até 3 s causa +60. CD 12 s, 50 mana | *Marca da morte*: herói inimigo perto do cursor (até 150 px dele, alcance 450) — o Ninja aparece atrás dele e causa 150 + 25% do HP que falta ao alvo. CD 50 s, 100 mana |
 | **Samurai** | *Corte em arco*: leque de 110° à frente, na direção do cursor (alcance 130), 90 em todos. CD 6 s, 45 mana | *Sede de batalha*: por 4 s cura 30% do dano que causar (auto-ataque e habilidades; estrutura não conta), aura vermelha. CD 14 s, 50 mana | *Mil cortes*: avança 300 px e volta ao ponto de partida, causando 140 em cada passada (até 280 em quem ficar no caminho). CD 40 s, 100 mana |
-| **Xamã do trovão** | *Raio em cadeia*: inimigo perto do cursor (até 120 px dele, alcance 500) leva 100 e o raio salta para mais 2 inimigos a até 200 px, cada salto com 75% do anterior. CD 7 s, 70 mana | *Raízes*: área no ponto (alcance 450, raio 85), 50 de dano e prende 1,5 s. CD 12 s, 70 mana | *Tempestade*: área no ponto (alcance 600, raio 160) por 3 s; a cada 0,5 s cai um raio com 50 em todos os inimigos dentro. CD 45 s, 120 mana |
+| **Xamã do trovão** | *Raio em cadeia*: inimigo perto do cursor (até 120 px dele, alcance 500) leva 100 e o raio salta para mais 2 inimigos a até 200 px, cada salto com 75% do anterior. CD 7 s, 70 mana | *Raízes*: área no ponto (alcance 450, raio 85), 50 de dano e prende 1,5 s. CD 12 s, 70 mana | *Tempestade*: área no ponto (alcance 600, raio 160) por 3 s; a cada 0,5 s cai um raio com 40 em todos os inimigos dentro. CD 45 s, 120 mana |
 | **Princesa** | *Brado real*: onda em volta dela (raio 140), 60 de dano e lentidão por 1,5 s; ela ganha escudo de 60 + 30 por herói inimigo atingido por 3 s. CD 8 s, 50 mana | *Chamado da coroa*: luz em linha de 500 px que atravessa e causa 70 em todos; se acertou herói, ela avança até o último atingido, que fica preso pelo avanço + 0,5 s. CD 12 s, 60 mana | *Decreto real*: área no ponto (alcance 600, raio 160) que cai 0,6 s depois com 150 de dano; atordoa 1,5 s quem está no centro (raio 70) e deixa lento por 2 s o resto. CD 50 s, 110 mana |
 | **Envenenador** | *Cuspe venenoso*: 600 px em linha, para no primeiro inimigo com 50 de dano e veneno de 20/s por 4 s. CD 7 s, 60 mana | *Troca de pele*: avança 200 px e fica camuflado 1,5 s; no ponto de partida fica a casca (ver *Casca*). CD 14 s, 60 mana | *Erupção*: detona o veneno de todos os inimigos envenenados a até 800 px: 120 + 1,5 × o veneno que faltava, e cura reduzida por 6 s. Sem ninguém envenenado não sai. CD 45 s, 110 mana |
 | **Berserker** | *Salto brutal*: salta até o ponto (máx. 245 px) e, ao cair, causa 90 num raio de 100 e deixa lento 1 s. CD 9 s, 50 mana | *Grito aterrorizante*: inimigos a até 170 px ficam com medo (heróis 1 s, minions 2 s) e ele ganha +20% de velocidade por 2 s. CD 13 s, 60 mana | *Fúria imortal*: por 5 s o HP dele não cai abaixo de 1. CD 60 s, 100 mana |
@@ -231,9 +231,9 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 ### Loja e itens
 - Só dá para comprar e vender dentro da própria base (o retângulo atrás do muro, contornado em dourado no mapa) ou morto. Tecla **B** (ou botão "Loja" no toque).
 - 4 espaços por herói. Vender devolve 50% do preço. Itens marcados como únicos só uma vez por herói.
-- Itens (em `ITEMS` no `balance.ts`): Espada curta 350 (+12 dano), Cota de malha 400 (+150 HP), Botas 300 (+25 velocidade, único), Luvas ágeis 450 (+20% vel. de ataque), Cristal de mana 400 (+150 mana, +2 mana/s), Amuleto do sábio 500 (-15% recarga, único), Lâmina longa 900 (+25 dano, +10% vel. de ataque), Armadura pesada 950 (+300 HP, +4 HP/s).
-- **Melhorias** (para gastar o ouro do fim do jogo; `upgradeFrom` no item): quem tem o item de origem troca por ela no mesmo espaço pagando só a diferença (não precisa de espaço livre); sem ele, paga o preço cheio num espaço livre. Montante 1500 (de Espada curta: +40 dano), Couraça encantada 1500 (de Cota: +450 HP, +3 HP/s), Manoplas do vento 1500 (de Luvas: +45% vel. de ataque), Orbe arcano 1500 (de Cristal: +350 mana, +5 mana/s, -10% recarga), Sabre real 2200 (de Lâmina longa: +50 dano, +25% vel. de ataque), Égide do titã 2300 (de Armadura pesada: +700 HP, +8 HP/s). A loja mostra o preço a pagar (em verde quando é só a diferença). Os bots, com a lista de compra completa e os espaços cheios, melhoram os itens na ordem dos espaços.
-- Redução de recarga somada limitada a 40%. HP/mana ganhos ao comprar entram também no atual.
+- Itens (em `ITEMS` no `balance.ts`): Espada curta 350 (+12 dano), Cota de malha 400 (+120 HP, -8% de dano recebido), Botas 300 (+25 velocidade, único), Luvas ágeis 450 (+20% vel. de ataque), Cristal de mana 400 (+150 mana, +2 mana/s), Amuleto do sábio 500 (-15% recarga, único), Lâmina longa 900 (+25 dano, +10% vel. de ataque), Armadura pesada 950 (+250 HP, +4 HP/s, -12% de dano recebido), Capa da firmeza 600 (+100 HP, -30% na duração de atordoar, prender, medo e lentidão, único).
+- **Melhorias** (para gastar o ouro do fim do jogo; `upgradeFrom` no item): quem tem o item de origem troca por ela no mesmo espaço pagando só a diferença (não precisa de espaço livre); sem ele, paga o preço cheio num espaço livre. Montante 1500 (de Espada curta: +30 dano), Couraça encantada 1500 (de Cota: +350 HP, +3 HP/s, -15% de dano recebido), Manoplas do vento 1500 (de Luvas: +35% vel. de ataque), Orbe arcano 1500 (de Cristal: +350 mana, +5 mana/s, -10% recarga), Sabre real 2200 (de Lâmina longa: +40 dano, +20% vel. de ataque), Égide do titã 2300 (de Armadura pesada: +550 HP, +8 HP/s, -20% de dano recebido). A loja mostra o preço a pagar (em verde quando é só a diferença). Os bots, com a lista de compra completa e os espaços cheios, melhoram os itens na ordem dos espaços.
+- Redução de recarga somada limitada a 40%. **Redução de dano recebido** (vale contra tudo: auto-ataque, habilidades, torres, minions, monstros, veneno; `damageTakenMultiplier`, aplicada em `applyDamage`) somada limitada a 40%. **Tenacidade** (`crowdControlMultiplier`, aplicada em `stun`/`root`/`slow` de `status.ts` e no `fear`) limitada a 50%. HP/mana ganhos ao comprar entram também no atual.
 - Atributos com nível e itens ficam em `shared/src/heroStats.ts` (servidor simula, cliente mostra); regras de compra em `shared/src/shop.ts`.
 
 ### IA dos minions

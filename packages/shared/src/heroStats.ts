@@ -32,7 +32,18 @@ export function baseStats(heroType: string): HeroStats {
 
 /** Soma dos bônus de todos os itens. */
 export function itemBonus(items: Iterable<string>): TotalBonus {
-  const total: TotalBonus = { damage: 0, hp: 0, mana: 0, speed: 0, attackSpeed: 0, hpRegen: 0, manaRegen: 0, cooldown: 0 };
+  const total: TotalBonus = {
+    damage: 0,
+    hp: 0,
+    mana: 0,
+    speed: 0,
+    attackSpeed: 0,
+    hpRegen: 0,
+    manaRegen: 0,
+    cooldown: 0,
+    damageReduction: 0,
+    tenacity: 0,
+  };
   for (const id of items) {
     if (!isItemId(id)) continue;
     const bonus = ITEMS[id].bonus;
@@ -83,6 +94,16 @@ export function heroRegen(hero: HeroLike): { hp: number; mana: number } {
 /** Redução de recarga dos itens, já com o limite. */
 export function cooldownReduction(hero: HeroLike): number {
   return Math.min(SHOP.maxCooldownReduction, itemBonus(hero.items).cooldown);
+}
+
+/** Fração do dano que o herói leva de fato, com a redução dos itens (0.8 = leva 80%). */
+export function damageTakenMultiplier(hero: HeroLike): number {
+  return 1 - Math.min(SHOP.maxDamageReduction, itemBonus(hero.items).damageReduction);
+}
+
+/** Fração da duração de atordoar, prender, medo e lentidão que vale nele, com a tenacidade dos itens. */
+export function crowdControlMultiplier(hero: HeroLike): number {
+  return 1 - Math.min(SHOP.maxTenacity, itemBonus(hero.items).tenacity);
 }
 
 /** Recarga da habilidade em ms, já com os itens. */

@@ -1,25 +1,41 @@
 // Efeitos de status: atordoamento, raízes, lentidão e escudo. Ficam no estado como horário (stunUntil...),
 // então não geram patch a cada tick; o cliente compara com MatchState.time para desenhar.
 
-import { RUNE, SKILLS, STATUS, heroMoveSpeed, isFeared, isRooted, isSlowed, isStunned, minionStats } from "@moba/shared";
+import {
+  RUNE,
+  SKILLS,
+  STATUS,
+  crowdControlMultiplier,
+  heroMoveSpeed,
+  isFeared,
+  isRooted,
+  isSlowed,
+  isStunned,
+  minionStats,
+} from "@moba/shared";
 import type { Hero, Minion } from "@moba/shared/schema";
-import type { World } from "../world";
+import { isHero, type World } from "../world";
 
 type Affectable = Hero | Minion;
 
+/** Duração de um controle nessa unidade: herói com tenacidade (Capa da firmeza) fica menos tempo. */
+export function controlSeconds(world: World, unit: Affectable, seconds: number): number {
+  return isHero(world.state, unit) ? seconds * crowdControlMultiplier(unit) : seconds;
+}
+
 export function stun(world: World, unit: Affectable, seconds: number): void {
-  const until = world.state.time + seconds * 1000;
+  const until = world.state.time + controlSeconds(world, unit, seconds) * 1000;
   if (until > unit.stunUntil) unit.stunUntil = until;
 }
 
 /** Preso: não anda nem usa deslocamento, mas continua atacando e usando as outras habilidades. */
 export function root(world: World, unit: Affectable, seconds: number): void {
-  const until = world.state.time + seconds * 1000;
+  const until = world.state.time + controlSeconds(world, unit, seconds) * 1000;
   if (until > unit.rootUntil) unit.rootUntil = until;
 }
 
 export function slow(world: World, unit: Affectable, seconds: number): void {
-  const until = world.state.time + seconds * 1000;
+  const until = world.state.time + controlSeconds(world, unit, seconds) * 1000;
   if (until > unit.slowUntil) unit.slowUntil = until;
 }
 

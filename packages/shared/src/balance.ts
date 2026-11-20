@@ -112,6 +112,10 @@ export const SHOP = {
   sellRefund: 0.5,
   /** Redução de recarga máxima somando todos os itens. */
   maxCooldownReduction: 0.4,
+  /** Redução máxima do dano recebido somando todos os itens. */
+  maxDamageReduction: 0.4,
+  /** Redução máxima da duração de controle (atordoar, prender, medo, lentidão) somando todos os itens. */
+  maxTenacity: 0.5,
 } as const;
 
 /** Bônus que um item pode dar. Frações em `attackSpeed` e `cooldown`; o resto em valor absoluto. */
@@ -127,6 +131,10 @@ export interface ItemBonus {
   manaRegen?: number;
   /** Redução da recarga das habilidades (0.15 = -15%). */
   cooldown?: number;
+  /** Herói leva menos dano de tudo (0.1 = -10%). Soma limitada a SHOP.maxDamageReduction. */
+  damageReduction?: number;
+  /** Atordoar, prender, medo e lentidão duram menos nele (0.3 = -30%). Soma limitada a SHOP.maxTenacity. */
+  tenacity?: number;
 }
 
 export interface ItemDef {
@@ -151,6 +159,7 @@ export type ItemId =
   | "amuleto"
   | "lamina"
   | "armadura"
+  | "capa"
   | "montante"
   | "couraca"
   | "manoplas"
@@ -161,20 +170,21 @@ export type ItemId =
 /** Itens da loja, na ordem em que aparecem. */
 export const ITEMS: Record<ItemId, ItemDef> = {
   espada: { name: "Espada curta", cost: 350, bonus: { damage: 12 } },
-  cota: { name: "Cota de malha", cost: 400, bonus: { hp: 150 } },
+  cota: { name: "Cota de malha", cost: 400, bonus: { hp: 120, damageReduction: 0.08 } },
   botas: { name: "Botas", cost: 300, bonus: { speed: 25 }, unique: true },
   luvas: { name: "Luvas ágeis", cost: 450, bonus: { attackSpeed: 0.2 } },
   cristal: { name: "Cristal de mana", cost: 400, bonus: { mana: 150, manaRegen: 2 } },
   amuleto: { name: "Amuleto do sábio", cost: 500, bonus: { cooldown: 0.15 }, unique: true },
   lamina: { name: "Lâmina longa", cost: 900, bonus: { damage: 25, attackSpeed: 0.1 } },
-  armadura: { name: "Armadura pesada", cost: 950, bonus: { hp: 300, hpRegen: 4 } },
+  armadura: { name: "Armadura pesada", cost: 950, bonus: { hp: 250, hpRegen: 4, damageReduction: 0.12 } },
+  capa: { name: "Capa da firmeza", cost: 600, bonus: { hp: 100, tenacity: 0.3 }, unique: true },
   // Melhorias (fim de jogo): o preço é o total; com o item de origem, paga a diferença.
-  montante: { name: "Montante", cost: 1500, bonus: { damage: 40 }, upgradeFrom: "espada" },
-  couraca: { name: "Couraça encantada", cost: 1500, bonus: { hp: 450, hpRegen: 3 }, upgradeFrom: "cota" },
-  manoplas: { name: "Manoplas do vento", cost: 1500, bonus: { attackSpeed: 0.45 }, upgradeFrom: "luvas" },
+  montante: { name: "Montante", cost: 1500, bonus: { damage: 30 }, upgradeFrom: "espada" },
+  couraca: { name: "Couraça encantada", cost: 1500, bonus: { hp: 350, hpRegen: 3, damageReduction: 0.15 }, upgradeFrom: "cota" },
+  manoplas: { name: "Manoplas do vento", cost: 1500, bonus: { attackSpeed: 0.35 }, upgradeFrom: "luvas" },
   orbe: { name: "Orbe arcano", cost: 1500, bonus: { mana: 350, manaRegen: 5, cooldown: 0.1 }, upgradeFrom: "cristal" },
-  sabre: { name: "Sabre real", cost: 2200, bonus: { damage: 50, attackSpeed: 0.25 }, upgradeFrom: "lamina" },
-  egide: { name: "Égide do titã", cost: 2300, bonus: { hp: 700, hpRegen: 8 }, upgradeFrom: "armadura" },
+  sabre: { name: "Sabre real", cost: 2200, bonus: { damage: 40, attackSpeed: 0.2 }, upgradeFrom: "lamina" },
+  egide: { name: "Égide do titã", cost: 2300, bonus: { hp: 550, hpRegen: 8, damageReduction: 0.2 }, upgradeFrom: "armadura" },
 };
 
 /** Velocidade dos projéteis de auto-ataque (px/s). */
@@ -515,7 +525,7 @@ export interface HeroStats {
 export const HEROES: Record<HeroType, HeroStats> = {
   cavaleiro: {
     displayName: "Cavaleiro",
-    hp: 650,
+    hp: 845,
     mana: 200,
     damage: 45,
     attacksPerSecond: 0.9,
@@ -529,7 +539,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   maga: {
     displayName: "Maga",
-    hp: 450,
+    hp: 585,
     mana: 400,
     damage: 35,
     attacksPerSecond: 0.8,
@@ -538,12 +548,12 @@ export const HEROES: Record<HeroType, HeroStats> = {
     skills: {
       Q: { cooldownSeconds: 6, manaCost: 80, damage: 120 }, // Bola de fogo: raio 60
       W: { cooldownSeconds: 10, manaCost: 70, damage: 60 }, // Geada: área com lentidão
-      R: { cooldownSeconds: 45, manaCost: 120, damage: 320 }, // Meteoro: área grande com aviso
+      R: { cooldownSeconds: 45, manaCost: 120, damage: 260 }, // Meteoro: área grande com aviso
     },
   },
   arqueiro: {
     displayName: "Arqueiro",
-    hp: 480,
+    hp: 625,
     mana: 300,
     damage: 40,
     attacksPerSecond: 1.0,
@@ -552,12 +562,12 @@ export const HEROES: Record<HeroType, HeroStats> = {
     skills: {
       Q: { cooldownSeconds: 7, manaCost: 60, damage: 90 }, // Flecha perfurante: 300 px
       W: { cooldownSeconds: 10, manaCost: 40, damage: 0 }, // Passo ágil: salto + vel. de ataque
-      R: { cooldownSeconds: 45, manaCost: 100, damage: 250 }, // Flecha do caçador: atordoa
+      R: { cooldownSeconds: 45, manaCost: 100, damage: 210 }, // Flecha do caçador: atordoa
     },
   },
   monge: {
     displayName: "Monge",
-    hp: 520,
+    hp: 675,
     mana: 350,
     damage: 30,
     attacksPerSecond: 0.9,
@@ -571,7 +581,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   ninja: {
     displayName: "Ninja sombrio",
-    hp: 500,
+    hp: 650,
     mana: 250,
     damage: 50,
     attacksPerSecond: 1.1,
@@ -585,7 +595,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   samurai: {
     displayName: "Samurai",
-    hp: 600,
+    hp: 780,
     mana: 220,
     damage: 48,
     attacksPerSecond: 1.0,
@@ -599,7 +609,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   xama: {
     displayName: "Xamã do trovão",
-    hp: 470,
+    hp: 610,
     mana: 380,
     damage: 34,
     attacksPerSecond: 0.85,
@@ -608,12 +618,12 @@ export const HEROES: Record<HeroType, HeroStats> = {
     skills: {
       Q: { cooldownSeconds: 7, manaCost: 70, damage: 100 }, // Raio em cadeia: salta para mais inimigos
       W: { cooldownSeconds: 12, manaCost: 70, damage: 50 }, // Raízes: área que prende
-      R: { cooldownSeconds: 45, manaCost: 120, damage: 50 }, // Tempestade: área com um raio a cada pulso
+      R: { cooldownSeconds: 45, manaCost: 120, damage: 40 }, // Tempestade: área com um raio a cada pulso
     },
   },
   princesa: {
     displayName: "Princesa",
-    hp: 620,
+    hp: 805,
     mana: 260,
     damage: 38,
     attacksPerSecond: 0.85,
@@ -627,7 +637,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   envenenador: {
     displayName: "Envenenador",
-    hp: 480,
+    hp: 625,
     mana: 340,
     damage: 32,
     attacksPerSecond: 0.9,
@@ -641,7 +651,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   berserker: {
     displayName: "Berserker",
-    hp: 640,
+    hp: 830,
     mana: 180,
     damage: 46,
     attacksPerSecond: 0.95,

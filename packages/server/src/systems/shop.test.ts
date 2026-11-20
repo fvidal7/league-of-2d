@@ -37,8 +37,8 @@ describe("loja", () => {
     expect(buy(world, "cota")).toBe(true);
     expect(hero.gold).toBe(5000 - ITEMS.cota.cost);
     expect([...hero.items]).toEqual(["cota"]);
-    expect(hero.maxHp).toBe(HEROES.cavaleiro.hp + 150);
-    expect(hero.hp).toBe(450);
+    expect(hero.maxHp).toBe(HEROES.cavaleiro.hp + ITEMS.cota.bonus.hp!);
+    expect(hero.hp).toBe(300 + ITEMS.cota.bonus.hp!);
   });
 
   it("fora da base não compra; morto compra de qualquer lugar", () => {

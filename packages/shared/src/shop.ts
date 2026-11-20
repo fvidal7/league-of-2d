@@ -84,5 +84,7 @@ export function itemBonusText(itemId: ItemId): string {
   if (b.hpRegen) parts.push(`+${b.hpRegen} HP/s`);
   if (b.manaRegen) parts.push(`+${b.manaRegen} mana/s`);
   if (b.cooldown) parts.push(`-${Math.round(b.cooldown * 100)}% recarga`);
+  if (b.damageReduction) parts.push(`-${Math.round(b.damageReduction * 100)}% dano recebido`);
+  if (b.tenacity) parts.push(`-${Math.round(b.tenacity * 100)}% duração de controle`);
   return parts.join(" · ");
 }
