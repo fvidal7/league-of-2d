@@ -3,6 +3,7 @@
 import { HERO_TYPES, LOBBY, WAVE, getSpawnPoint, laneMap, type HeroType, type Team } from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
 import type { World } from "../world";
+import { pickBotNames } from "./botNames";
 import { addBot } from "./heroBot";
 import { applyHeroStats } from "./heroStats";
 
@@ -79,14 +80,16 @@ export function reassignHost(state: MatchState, rules: LobbyRules): void {
 
 /**
  * Completa os dois times até o formato da sala com bots. Cada bot pega, se der, um herói que
- * ninguém do time dele escolheu. `forcedHero` (DEV_BOT_HERO) vale para todos. Devolve os bots criados.
+ * ninguém do time dele escolheu, e um nome sorteado de BOT_NAMES (botNames.ts). `forcedHero` (DEV_BOT_HERO) vale para todos. Devolve os bots criados.
  */
 export function fillWithBots(world: World, rules: LobbyRules, forcedHero?: HeroType, rng = Math.random): Hero[] {
   const { state } = world;
   const created: Hero[] = [];
   let n = 0;
-  for (const team of ["blue", "red"] as const) {
-    const missing = state.teamSize - teamSize(state, team, rules);
+  const missingByTeam = (["blue", "red"] as const).map((team) => Math.max(0, state.teamSize - teamSize(state, team, rules)));
+  const names = pickBotNames(missingByTeam[0]! + missingByTeam[1]!, [...state.players.values()].map((h) => h.name), rng);
+  for (const [ti, team] of (["blue", "red"] as const).entries()) {
+    const missing = missingByTeam[ti]!;
     for (let i = 0; i < missing; i++) {
       const taken = new Set([...state.players.values()].filter((h) => h.team === team).map((h) => h.heroType));
       const free = HERO_TYPES.filter((t) => !taken.has(t));
@@ -95,7 +98,7 @@ export function fillWithBots(world: World, rules: LobbyRules, forcedHero?: HeroT
       let id: string;
       do id = `bot${++n}`;
       while (state.players.has(id));
-      created.push(addBot(world, id, `Bot ${n}`, team, heroType));
+      created.push(addBot(world, id, names[created.length]!, team, heroType));
     }
   }
   return created;
