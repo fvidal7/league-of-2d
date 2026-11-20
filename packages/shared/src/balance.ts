@@ -588,7 +588,7 @@ export interface HeroStats {
 
 export const HEROES: Record<HeroType, HeroStats> = {
   cavaleiro: {
-    displayName: "Cavaleiro",
+    displayName: "Alphonse",
     hp: 845,
     mana: 200,
     damage: 45,
@@ -602,7 +602,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
     },
   },
   maga: {
-    displayName: "Maga",
+    displayName: "Sonya",
     hp: 585,
     mana: 400,
     damage: 35,
@@ -616,7 +616,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
     },
   },
   arqueiro: {
-    displayName: "Arqueiro",
+    displayName: "Kuru",
     hp: 625,
     mana: 300,
     damage: 40,
@@ -630,7 +630,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
     },
   },
   monge: {
-    displayName: "Monge",
+    displayName: "Monjo",
     hp: 675,
     mana: 350,
     damage: 30,
@@ -672,7 +672,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
     },
   },
   xama: {
-    displayName: "Xamã do trovão",
+    displayName: "Zord",
     hp: 610,
     mana: 380,
     damage: 34,
