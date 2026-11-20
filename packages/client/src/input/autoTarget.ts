@@ -113,12 +113,42 @@ export function pickLastHitTarget(from: Vec, candidates: Candidate[], range: num
 }
 
 /**
- * Habilidade tocada sem mirar: o herói inimigo mais perto no alcance; senão o minion ou monstro
- * mais perto no alcance. Estruturas não levam dano de habilidade.
+ * Habilidade tocada sem mirar (estruturas não levam dano de habilidade), tudo no alcance:
+ * 1. o alvo do auto-ataque (`preferId`), se for herói;
+ * 2. o herói inimigo mais perto;
+ * 3. o alvo do auto-ataque, se for minion ou monstro (o que você está farmando);
+ * 4. o minion ou monstro mais perto.
  */
-export function pickSkillTarget(from: Vec, candidates: Candidate[], range: number): Candidate | undefined {
+export function pickSkillTarget(from: Vec, candidates: Candidate[], range: number, preferId?: string): Candidate | undefined {
   const inRange = candidates.filter((c) => c.kind !== "tower" && reach(from, c) <= range + RANGE_SLACK);
-  return nearest(from, inRange.filter((c) => c.kind === "hero")) ?? nearest(from, inRange);
+  const preferred = preferId ? inRange.find((c) => c.id === preferId) : undefined;
+  if (preferred?.kind === "hero") return preferred;
+  return nearest(from, inRange.filter((c) => c.kind === "hero")) ?? preferred ?? nearest(from, inRange);
+}
+
+/**
+ * Arraste do polegar na mira de uma habilidade, já dividido pelo máximo (tamanho de 0 a 1). Os
+ * primeiros `slop` px não contam (é a folga para o toque tremido não virar mira): assim a mira
+ * começa colada no herói em vez de pular para um terço do alcance.
+ */
+export function skillAimDrag(dx: number, dy: number, max: number, slop: number): Vec {
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6) return { x: 0, y: 0 };
+  // Um mínimo, para a direção nunca se perder (habilidade em linha precisa dela).
+  const mag = Math.max(0.01, Math.min(1, (len - slop) / Math.max(1, max - slop)));
+  return { x: (dx / len) * mag, y: (dy / len) * mag };
+}
+
+/**
+ * Direção para onde o herói está virado: só muda depois de ele andar `step` px desde a última
+ * mudança, para empurrões entre unidades e o tremido da interpolação não a mudarem.
+ */
+export function updateHeading(anchor: Vec, pos: Vec, heading: Vec, step = 16): { anchor: Vec; heading: Vec } {
+  const dx = pos.x - anchor.x;
+  const dy = pos.y - anchor.y;
+  const len = Math.hypot(dx, dy);
+  if (len < step) return { anchor, heading };
+  return { anchor: { x: pos.x, y: pos.y }, heading: { x: dx / len, y: dy / len } };
 }
 
 /**

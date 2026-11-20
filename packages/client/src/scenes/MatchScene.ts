@@ -89,7 +89,7 @@ import {
   pickAttackTarget,
   pickLastHitTarget,
   pickSkillTarget,
-  unit,
+  updateHeading,
   type Candidate,
   type Vec,
 } from "../input/autoTarget";
@@ -116,6 +116,11 @@ const TOUCH_PAN_SPEED = 1.35;
 const SHOW_TOWER_RANGE_MARGIN = 150;
 /** Toque: habilidades de cura que, tocadas sem inimigo no alcance, saem em cima do próprio herói. */
 const QUICK_CAST_ON_SELF = new Set(["monge:Q", "monge:R"]);
+/**
+ * Fugas: tocadas sem joystick vão para onde o herói está virado, nunca na direção do inimigo
+ * (quem foge está andando para longe dele).
+ */
+const ESCAPE_SKILLS = new Set(["arqueiro:W", "envenenador:W"]);
 /** Toque: "Nenhum alvo" aparece no máximo uma vez neste intervalo. */
 const NO_TARGET_NOTICE_MS = 1500;
 
@@ -627,23 +632,36 @@ export class MatchScene extends Phaser.Scene {
     sendCommand(this.room, "moveDir", dir);
   }
 
-  /** Para onde o próprio herói está virado: a última direção em que ele andou. */
+  /**
+   * Para onde o próprio herói está virado: a direção em que ele andou os últimos px (empurrões entre
+   * unidades e o tremido da interpolação não contam). Com o joystick apertado, a do joystick.
+   */
   private updateFacing(): void {
     const me = this.heroes.get(this.room.sessionId)?.view;
     if (!me) return;
+    const pos = { x: me.x, y: me.y };
     if (!this.lastHeroPos) {
       // Começa virado para a base inimiga.
       this.facing = { x: this.room.state.players.get(this.room.sessionId)?.team === "red" ? -1 : 1, y: 0 };
-    } else {
-      const dx = me.x - this.lastHeroPos.x;
-      const dy = me.y - this.lastHeroPos.y;
-      if (Math.hypot(dx, dy) > 0.5) this.facing = unit({ x: dx, y: dy });
+      this.lastHeroPos = pos;
+      return;
     }
-    this.lastHeroPos = { x: me.x, y: me.y };
+    if (this.sentDir.x !== 0 || this.sentDir.y !== 0) {
+      this.facing = this.sentDir;
+      this.lastHeroPos = pos;
+      return;
+    }
+    const next = updateHeading(this.lastHeroPos, pos, this.facing);
+    this.lastHeroPos = next.anchor;
+    this.facing = next.heading;
   }
 
-  /** Inimigos que os botões de toque podem escolher agora, nas posições desenhadas. */
-  private touchCandidates(): Candidate[] {
+  /**
+   * Inimigos que os botões de toque podem escolher agora, nas posições desenhadas (o que o jogador
+   * vê). Com `latest`, na posição do último estado do servidor, uns 100 ms à frente do desenho: é a
+   * que as habilidades usam para mirar, para não sair atrás de quem está andando.
+   */
+  private touchCandidates(latest = false): Candidate[] {
     const state = this.room.state;
     const me = state.players.get(this.room.sessionId);
     if (!me) return [];
@@ -651,24 +669,28 @@ export class MatchScene extends Phaser.Scene {
     for (const [id, entry] of this.heroes) {
       const hero = state.players.get(id);
       if (!hero || hero.team === me.team || !this.isDrawn(id)) continue;
-      out.push({ id, kind: "hero", x: entry.view.x, y: entry.view.y, hp: hero.hp, maxHp: hero.maxHp, radius: 0 });
+      const at = latest ? hero : entry.view;
+      out.push({ id, kind: "hero", x: at.x, y: at.y, hp: hero.hp, maxHp: hero.maxHp, radius: 0 });
     }
     // A casca é, para o inimigo, o próprio herói: conta como herói.
     state.decoys?.forEach((decoy, id) => {
       const view = this.decoys.get(id);
       if (!view || decoy.team === me.team) return;
-      out.push({ id, kind: "hero", x: view.x, y: view.y, hp: decoy.hp, maxHp: decoy.maxHp, radius: 0 });
+      const at = latest ? decoy : view;
+      out.push({ id, kind: "hero", x: at.x, y: at.y, hp: decoy.hp, maxHp: decoy.maxHp, radius: 0 });
     });
     for (const [id, entry] of this.minions) {
       const minion = state.minions.get(id);
       if (!minion || minion.dead || minion.team === me.team || entry.removedAt !== undefined) continue;
-      out.push({ id, kind: "minion", x: entry.view.x, y: entry.view.y, hp: minion.hp, maxHp: minion.maxHp, radius: 0 });
+      const at = latest ? minion : entry.view;
+      out.push({ id, kind: "minion", x: at.x, y: at.y, hp: minion.hp, maxHp: minion.maxHp, radius: 0 });
     }
     state.monsters?.forEach((monster, id) => {
       if (monster.dead) return;
       const view = this.camps.get(id)?.view ?? this.monsters.get(id);
       if (!view) return;
-      out.push({ id, kind: "monster", x: view.x, y: view.y, hp: monster.hp, maxHp: monster.maxHp, radius: monsterRadius(monster.kind) });
+      const at = latest ? monster : view;
+      out.push({ id, kind: "monster", x: at.x, y: at.y, hp: monster.hp, maxHp: monster.maxHp, radius: monsterRadius(monster.kind) });
     });
     state.towers.forEach((tower, id) => {
       if (tower.dead || tower.team === me.team || isTowerInvulnerable(state.towers.values(), tower)) return;
@@ -731,8 +753,9 @@ export class MatchScene extends Phaser.Scene {
 
   /**
    * Soltou o botão da habilidade. Arrastado: sai na mira. Tocado: deslocamento vai na direção do
-   * joystick (se apertado); o resto vai no herói inimigo mais perto no alcance (ou minion), senão
-   * para onde o herói está virado (as curas do Monge, em cima dele).
+   * joystick (se apertado) e as fugas, sem joystick, para onde o herói está virado; o resto vai no
+   * alvo escolhido por `pickSkillTarget` (o do auto-ataque primeiro), na posição mais nova que o
+   * servidor mandou, senão para onde o herói está virado (as curas do Monge, em cima dele).
    */
   private touchCast(slot: SkillSlot, drag: Vec | null): void {
     this.touchAim = null;
@@ -747,10 +770,13 @@ export class MatchScene extends Phaser.Scene {
     if (drag) return send(aimPoint(at, drag, range, kind));
 
     const stick = this.sentDir.x !== 0 || this.sentDir.y !== 0 ? this.sentDir : undefined;
+    const key = `${hero.heroType}:${slot}`;
     if (stick && isMobilitySkill(hero.heroType, slot)) return send(aimPoint(at, stick, range, "direction"));
-    const target = pickSkillTarget(at, this.touchCandidates(), range);
+    if (ESCAPE_SKILLS.has(key)) return send(aimPoint(at, this.facing, range, "direction"));
+    // Alcance contado da posição mais nova do próprio herói (o servidor lança dali).
+    const target = pickSkillTarget({ x: hero.x, y: hero.y }, this.touchCandidates(true), range, hero.targetId);
     if (target) return send(target);
-    if (QUICK_CAST_ON_SELF.has(`${hero.heroType}:${slot}`)) return send(at);
+    if (QUICK_CAST_ON_SELF.has(key)) return send(at);
     send(aimPoint(at, stick ?? this.facing, range, "direction"));
   }
 

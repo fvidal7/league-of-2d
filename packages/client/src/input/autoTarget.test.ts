@@ -3,6 +3,8 @@ import {
   aimPoint,
   attackAimRadius,
   joystickDirection,
+  skillAimDrag,
+  updateHeading,
   pickAimedTarget,
   pickAttackTarget,
   pickLastHitTarget,
@@ -117,5 +119,49 @@ describe("mira do botão de ataque (foco)", () => {
   it("raio da mira: o alcance, mas nunca menos que o de pegar alvo", () => {
     expect(attackAimRadius(50, 250)).toBe(250);
     expect(attackAimRadius(300, 250)).toBe(300);
+  });
+});
+
+describe("habilidade tocada", () => {
+  it("prefere o herói que está levando o auto-ataque, mesmo mais longe", () => {
+    const list = [unit("perto", "hero", 100), unit("alvo", "hero", 300)];
+    expect(pickSkillTarget(ME, list, 400, "alvo")?.id).toBe("alvo");
+    expect(pickSkillTarget(ME, list, 400)?.id).toBe("perto");
+  });
+
+  it("herói no alcance ganha do minion que está levando o auto-ataque", () => {
+    const list = [unit("m", "minion", 60), unit("h", "hero", 300)];
+    expect(pickSkillTarget(ME, list, 400, "m")?.id).toBe("h");
+  });
+
+  it("sem herói: o minion do auto-ataque, senão o mais perto; alvo fora do alcance não conta", () => {
+    const list = [unit("perto", "minion", 60), unit("farm", "minion", 200)];
+    expect(pickSkillTarget(ME, list, 400, "farm")?.id).toBe("farm");
+    expect(pickSkillTarget(ME, [unit("h", "hero", 600), ...list], 400, "h")?.id).toBe("perto");
+  });
+});
+
+describe("mira arrastada da habilidade", () => {
+  it("a folga não conta: logo depois dela a mira está colada no herói", () => {
+    expect(skillAimDrag(25, 0, 90, 24).x).toBeLessThan(0.05);
+    expect(skillAimDrag(90, 0, 90, 24)).toEqual({ x: 1, y: 0 });
+    expect(skillAimDrag(0, 300, 90, 24)).toEqual({ x: 0, y: 1 });
+  });
+
+  it("nunca perde a direção", () => {
+    const d = skillAimDrag(-24, 0, 90, 24);
+    expect(d.x).toBeLessThan(0);
+    expect(d.y).toBe(0);
+  });
+});
+
+describe("para onde o herói está virado", () => {
+  it("empurrõezinhos não mudam; andar de verdade muda", () => {
+    let st = { anchor: { x: 0, y: 0 }, heading: { x: 1, y: 0 } };
+    st = updateHeading(st.anchor, { x: -3, y: 4 }, st.heading);
+    expect(st.heading).toEqual({ x: 1, y: 0 });
+    st = updateHeading(st.anchor, { x: 0, y: -20 }, st.heading);
+    expect(st.heading).toEqual({ x: 0, y: -1 });
+    expect(st.anchor).toEqual({ x: 0, y: -20 });
   });
 });

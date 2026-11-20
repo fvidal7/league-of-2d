@@ -16,7 +16,7 @@ import {
 } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { sfx } from "../audio/sfx";
-import { joystickDirection, type Vec } from "../input/autoTarget";
+import { joystickDirection, skillAimDrag, type Vec } from "../input/autoTarget";
 import { TOUCH_EVENTS, type TouchAttackKind } from "../input/touch";
 import { skillTexture, UI } from "../gfx/assets";
 import { UI_FONT } from "../theme";
@@ -47,9 +47,13 @@ const RING_INK = 0x131b1b;
 const RING_AIM = 0xffd84a;
 const SKILL_RING = 102;
 const SKILL_ANGLE: Record<SkillSlot, number> = { Q: 200, W: 240, R: 281 };
-/** Arraste máximo da mira (px de tela) e quanto o dedo pode andar e ainda ser "tocou". */
+/** Arraste máximo da mira das habilidades (px de tela). */
 const AIM_DRAG = 90;
-const TAP_SLOP = 14;
+/**
+ * Quanto o dedo precisa andar numa habilidade para virar mira (o polegar treme ao tocar rápido, e
+ * um toque que vira mira sem querer sai numa direção qualquer). A folga não conta no tamanho da mira.
+ */
+const SKILL_AIM_SLOP = 24;
 /** Área de cancelar a mira: aparece acima do arco enquanto mira. */
 const CANCEL_RADIUS = 27;
 const CANCEL_OFFSET = { x: -30, y: -190 };
@@ -377,7 +381,7 @@ export class TouchControls {
     }
     const attackAim = g.kind === "attack" && g.attack === "any";
     if (!attackAim && (g.kind !== "skill" || !g.slot)) return;
-    if (!g.dragged && Math.hypot(dx, dy) < (attackAim ? ATTACK_AIM_SLOP : TAP_SLOP)) return;
+    if (!g.dragged && Math.hypot(dx, dy) < (attackAim ? ATTACK_AIM_SLOP : SKILL_AIM_SLOP)) return;
     // Arrastar o ataque vira mira só se não houver outra mira (senão continua segurado).
     if (!g.dragged && attackAim && this.aiming) return;
     g.dragged = true;
@@ -391,7 +395,7 @@ export class TouchControls {
     this.cancel.setVisible(true);
     this.cancelBg.setFillStyle(cancelling ? 0xa32d2d : 0x501313, 0.9);
     this.aimKnob.setFillStyle(cancelling ? 0x888888 : attackAim ? ATTACK_AIM_COLOR : 0xffe066, 0.85);
-    const drag = { x: (dx * k) / max, y: (dy * k) / max };
+    const drag = this.dragOf(p, g);
     if (attackAim) this.scene.game.events.emit(TOUCH_EVENTS.attackAim, drag, cancelling);
     else this.scene.game.events.emit(TOUCH_EVENTS.aim, g.slot, cancelling ? null : drag);
   }
@@ -431,14 +435,14 @@ export class TouchControls {
     events.emit(TOUCH_EVENTS.cast, g.slot, g.dragged ? this.dragOf(p, g) : null);
   }
 
-  /** Arraste do dedo a partir do controle, dividido pelo máximo (tamanho de 0 a 1). */
+  /** Arraste do dedo a partir do controle, dividido pelo máximo (tamanho de 0 a 1; habilidade sem a folga). */
   private dragOf(p: Phaser.Input.Pointer, g: Grab): Vec {
     const dx = p.x - g.originX;
     const dy = p.y - g.originY;
-    const max = g.kind === "attack" ? ATTACK_AIM_DRAG : AIM_DRAG;
+    if (g.kind === "skill") return skillAimDrag(dx, dy, AIM_DRAG, SKILL_AIM_SLOP);
     const len = Math.max(1, Math.hypot(dx, dy));
-    const k = len > max ? max / len : 1;
-    return { x: (dx * k) / max, y: (dy * k) / max };
+    const k = len > ATTACK_AIM_DRAG ? ATTACK_AIM_DRAG / len : 1;
+    return { x: (dx * k) / ATTACK_AIM_DRAG, y: (dy * k) / ATTACK_AIM_DRAG };
   }
 
   /** Alguma mira (habilidade ou ataque arrastado) aberta agora. */
