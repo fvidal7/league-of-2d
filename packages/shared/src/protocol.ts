@@ -88,6 +88,8 @@ export interface ServerEvents {
   rune: { action: "spawn" | "taken"; kind: string; heroId: string; x: number; y: number };
   /** Monstro épico apareceu no covil ou foi derrotado (team = time de quem deu o último golpe). */
   monster: { kind: "spawn" | "slain"; monsterId: string; team: Team | ""; killerId: string };
+  /** Virada (WAVE.superForAllMinutes): a partir de agora as ondas dos dois times trazem super minions. */
+  lateWaves: Record<string, never>;
 }
 
 /** Comandos (intenções) que o cliente pode enviar. O servidor valida tudo. */

@@ -53,6 +53,7 @@ import { castSkill } from "../systems/skills";
 import { createMonstersFromMap } from "../systems/monsters";
 import { createRunesFromMap } from "../systems/runes";
 import { createTowersFromMap } from "../systems/structures";
+import { paceSummary, type TowerFall } from "../systems/pace";
 import { gameGrid } from "../grid";
 import { createWorld, findUnit, type World } from "../world";
 import { formatClock, type ReportContext } from "../reports";
@@ -77,7 +78,7 @@ const DUMMY_ID = "boneco";
 const RULES: LobbyRules = { devSolo: DEV_SOLO, ignoreIds: new Set([DUMMY_ID]) };
 
 /** Eventos que entram no histórico dos relatos (os de dano e efeito são muitos e pouco úteis). */
-const RECENT_EVENT_TYPES = new Set(["kill", "towerDown", "levelUp", "monster", "rune"]);
+const RECENT_EVENT_TYPES = new Set(["kill", "towerDown", "levelUp", "monster", "rune", "lateWaves"]);
 const RECENT_EVENTS_MAX = 40;
 /** Um relato usa o estado de quando o painel abriu se ele tiver no máximo esta idade (ms). */
 const REPORT_MARK_MAX_AGE_MS = 10 * 60 * 1000;
@@ -100,6 +101,8 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   override state = new MatchState();
   private readonly world: World = createWorld(this.state, grid);
   private endHandled = false;
+  /** Quando cada estrutura caiu, para o resumo de ritmo no fim da partida. */
+  private towerFalls: TowerFall[] = [];
   /** Últimos acontecimentos da partida, para os relatos. */
   private readonly recentEvents: unknown[] = [];
   /** Partida congelada no momento em que cada jogador abriu o painel de relato. */
@@ -324,6 +327,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
 
     for (const event of world.events) {
       this.broadcast(event.type, event.payload);
+      if (event.type === "towerDown") this.towerFalls.push({ towerId: event.payload.towerId, time: this.state.time });
       if (RECENT_EVENT_TYPES.has(event.type)) {
         this.recentEvents.push({ relogio: formatClock(this.state.time), tipo: event.type, ...event.payload });
         if (this.recentEvents.length > RECENT_EVENTS_MAX) this.recentEvents.shift();
@@ -335,6 +339,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     if (this.state.phase === "ended" && !this.endHandled) {
       this.endHandled = true;
       console.log(`[sala ${this.roomId}] fim de partida, vitória do time ${this.state.winner}`);
+      console.log(`[sala ${this.roomId}] ritmo: ${paceSummary(this.state, this.towerFalls)}`);
     }
   }
 

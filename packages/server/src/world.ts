@@ -44,6 +44,8 @@ export interface MinionRuntime {
   chaseFrom?: { x: number; y: number };
   /** Herói de quem desistiu e até quando ele é ignorado. */
   ignoreHero?: { id: string; until: number };
+  /** Multiplicador de dano de quando nasceu (minions ficam mais fortes com o tempo). Sem ele, 1. */
+  power?: number;
 }
 
 /** Estado de um bot entre um "pensamento" e outro. */
@@ -204,6 +206,10 @@ export interface World {
   events: GameEvent[];
   nextRegenAt: number;
   nextWaveAt: number;
+  /** Fração de ouro passivo que ainda não virou moeda inteira. */
+  passiveGoldCarry: number;
+  /** O aviso da virada (super minions para os dois times) já saiu. */
+  lateWavesAnnounced: boolean;
   idCounter: number;
 }
 
@@ -231,6 +237,8 @@ export function createWorld(state: MatchState, grid: CollisionGrid): World {
     events: [],
     nextRegenAt: 0,
     nextWaveAt: WAVE.firstWaveSeconds * 1000,
+    passiveGoldCarry: 0,
+    lateWavesAnnounced: false,
     idCounter: 0,
   };
 }

@@ -9,7 +9,7 @@ export const MAP_WIDTH_TILES = 100;
 export const MAP_HEIGHT_TILES = 30;
 
 export const TOWER = {
-  hp: 2000,
+  hp: 1600,
   damage: 120,
   range: 220,
   attacksPerSecond: 1.0,
@@ -17,7 +17,7 @@ export const TOWER = {
 
 /** O nexus atira com as mesmas regras de alvo das torres, mas bate mais forte. */
 export const NEXUS = {
-  hp: 2400,
+  hp: 2000,
   damage: 180,
   /** Um pouco maior que o da torre porque o corpo do nexus é maior. */
   range: 230,
@@ -55,7 +55,20 @@ export const WAVE = {
   super: 1,
   /** Distância entre minions da mesma onda na hora do spawn. */
   spacing: 28,
+  /**
+   * Minions mais fortes com o tempo, para a lane não ficar parada: cada minuto de partida dá
+   * +`powerPerMinute` de HP e dano aos minions que nascem, até +`maxPower`.
+   */
+  powerPerMinute: 0.04,
+  maxPower: 0.6,
+  /** Virada: a partir deste minuto as ondas dos dois times trazem super minions, com ou sem torre interna. */
+  superForAllMinutes: 8,
 } as const;
+
+/** Multiplicador de HP e dano de um minion que nasce neste momento da partida. */
+export function minionPower(matchTimeMs: number): number {
+  return 1 + Math.min(WAVE.maxPower, WAVE.powerPerMinute * Math.max(0, matchTimeMs) / 60_000);
+}
 
 /** Colisão suave: fração da sobreposição resolvida por tick. */
 export const SEPARATION_STRENGTH = 0.5;
@@ -65,14 +78,19 @@ export const GOLD = {
   superMinionLastHit: 50,
   heroKill: 300,
   towerPerTeamMember: 150,
-  /** Ouro que cada herói vivo ou morto ganha por segundo de partida. */
-  passivePerSecond: 1,
+  /**
+   * Minion inimigo morreu perto (até XP.shareRadius) sem o último golpe ser seu: ganha esta fração
+   * do ouro dele. Vale também quando ele morre para minion ou torre.
+   */
+  minionShare: 0.2,
+  /** Ouro que cada herói vivo ou morto ganha por segundo de partida (a fração acumula). */
+  passivePerSecond: 1.5,
 } as const;
 
 export const XP = {
   /** XP para ir do nível 1 ao 2; cada nível seguinte pede `perLevelIncrease` a mais. */
   firstLevel: 100,
-  perLevelIncrease: 60,
+  perLevelIncrease: 45,
   maxLevel: 8,
   minionMelee: 30,
   minionRanged: 25,
@@ -340,8 +358,8 @@ export const BOT = {
 export const RESPAWN = {
   baseSeconds: 5,
   perLevelSeconds: 2,
-  lateStartMinutes: 8,
-  perLateMinuteSeconds: 1.5,
+  lateStartMinutes: 5,
+  perLateMinuteSeconds: 2,
   maxSeconds: 60,
 } as const;
 

@@ -28,14 +28,17 @@ export function levelUp(hero: Hero): void {
   refreshHeroStats(hero);
 }
 
-/** Minion morreu: ouro para quem deu o último golpe e XP dividido entre os inimigos por perto. */
+/**
+ * Minion morreu: ouro cheio para quem deu o último golpe, uma fração (GOLD.minionShare) para os outros
+ * heróis inimigos vivos por perto e XP dividido entre eles.
+ */
 export function rewardMinionKill(world: World, minion: Minion, sourceId: string): void {
   const { state } = world;
   const killer = state.players.get(sourceId);
   const isSuper = minion.kind === "super";
-  if (killer && killer.team !== minion.team) {
-    giveGold(world, killer, isSuper ? GOLD.superMinionLastHit : GOLD.minionLastHit, minion);
-  }
+  const gold = isSuper ? GOLD.superMinionLastHit : GOLD.minionLastHit;
+  const lastHitter = killer && killer.team !== minion.team ? killer : undefined;
+  if (lastHitter) giveGold(world, lastHitter, gold, minion);
 
   const xp = isSuper ? XP.minionSuper : minion.kind === "ranged" ? XP.minionRanged : XP.minionMelee;
   const receivers: Hero[] = [];
@@ -43,6 +46,9 @@ export function rewardMinionKill(world: World, minion: Minion, sourceId: string)
     if (!hero.dead && hero.team !== minion.team && distance(hero, minion) <= XP.shareRadius) receivers.push(hero);
   });
   for (const hero of receivers) grantXp(hero, Math.round(xp / receivers.length), world);
+  // A parte de quem estava perto entra calada (sem "+4" flutuando para cada minion da onda).
+  const share = Math.round(gold * GOLD.minionShare);
+  for (const hero of receivers) if (hero !== lastHitter) hero.gold += share;
 }
 
 export function heroKillXp(victimLevel: number): number {

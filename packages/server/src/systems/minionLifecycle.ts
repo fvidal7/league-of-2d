@@ -1,14 +1,23 @@
 // Ondas de minions: spawn periódico e morte.
 
-import { MINION, WAVE, getLane, laneMap, minionStats, type MinionKind, type Team } from "@moba/shared";
+import { MINION, WAVE, getLane, laneMap, minionPower, minionStats, type MinionKind, type Team } from "@moba/shared";
 import { Minion } from "@moba/shared/schema";
 import { nextId, type World } from "../world";
 import { rewardMinionKill } from "./rewards";
 
 export const LANE = getLane(laneMap);
 
-/** O time já derrubou a torre interna (a segunda) do inimigo: as ondas dele trazem super minions. */
+/** Chegou a virada: as ondas dos dois times trazem super minions. */
+export function isLateWaves(matchTimeMs: number): boolean {
+  return matchTimeMs >= WAVE.superForAllMinutes * 60_000;
+}
+
+/**
+ * As ondas do time trazem super minions: ele já derrubou a torre interna (a segunda) do inimigo ou
+ * a partida chegou à virada.
+ */
 export function hasSuperMinions(world: World, team: Team): boolean {
+  if (isLateWaves(world.state.time)) return true;
   const enemyInner = world.state.towers.get(`inner_${team === "blue" ? "red" : "blue"}`);
   return !!enemyInner?.dead;
 }
@@ -29,6 +38,8 @@ export function spawnWave(world: World, team: Team): void {
   const { state } = world;
   const start = team === "blue" ? LANE.blue : LANE.red;
   const dir = team === "blue" ? 1 : -1;
+  // Minions mais fortes com o tempo (HP aqui; o dano fica guardado no runtime).
+  const power = minionPower(state.time);
   waveKinds(hasSuperMinions(world, team)).forEach((kind, i) => {
     const stats = minionStats(kind);
     const offset = (OFFSETS[i % OFFSETS.length] ?? 0) * MINION.laneSpread;
@@ -40,9 +51,9 @@ export function spawnWave(world: World, team: Team): void {
     // Quem nasce depois fica um pouco atrás, na direção da própria base.
     m.x = start.x - dir * i * WAVE.spacing;
     m.y = start.y + offset;
-    m.hp = m.maxHp = stats.hp;
+    m.hp = m.maxHp = Math.round(stats.hp * power);
     state.minions.set(m.id, m);
-    world.minions.set(m.id, { nextAttackAt: 0, repathAt: 0, laneOffset: offset, mode: "lane" });
+    world.minions.set(m.id, { nextAttackAt: 0, repathAt: 0, laneOffset: offset, mode: "lane", power });
   });
 }
 
@@ -50,6 +61,10 @@ export function spawnWave(world: World, team: Team): void {
 export function updateWaves(world: World): void {
   if (world.state.time < world.nextWaveAt) return;
   world.nextWaveAt += WAVE.intervalSeconds * 1000;
+  if (!world.lateWavesAnnounced && isLateWaves(world.state.time)) {
+    world.lateWavesAnnounced = true;
+    world.events.push({ type: "lateWaves", payload: {} });
+  }
   spawnWave(world, "blue");
   spawnWave(world, "red");
 }

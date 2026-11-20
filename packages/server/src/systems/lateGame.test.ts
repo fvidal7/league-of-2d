@@ -2,14 +2,15 @@
 // Bênção do Ciclope empurrando e melhorias de item.
 
 import { describe, expect, it } from "vitest";
-import { GOLD, ITEMS, MINION, MONSTER, RESPAWN, WAVE, buyBlockedReason, getSpawnPoint, laneMap } from "@moba/shared";
+import { GOLD, ITEMS, MINION, MONSTER, RESPAWN, WAVE, buyBlockedReason, getSpawnPoint, laneMap, minionPower } from "@moba/shared";
 import { Minion } from "@moba/shared/schema";
 import { newWorld } from "../testing/world";
 import type { World } from "../world";
 import { applyDamage } from "./damage";
-import { createHero, respawnSeconds } from "./heroLifecycle";
+import { createHero, respawnSeconds, updateRegen } from "./heroLifecycle";
 import { damageMultiplier } from "./heroStats";
-import { LANE, spawnWave } from "./minionLifecycle";
+import { LANE, spawnWave, updateWaves } from "./minionLifecycle";
+import { paceSummary } from "./pace";
 import { buyItem } from "./shop";
 
 function minionsOf(world: World, team: string): Minion[] {
@@ -42,6 +43,61 @@ describe("super minions", () => {
     world.state.players.set("a", hero);
     applyDamage(world, sup, 99999, "a");
     expect(hero.gold).toBe(GOLD.superMinionLastHit);
+  });
+});
+
+describe("ritmo da lane", () => {
+  it("minions nascem mais fortes com o tempo, até o limite", () => {
+    expect(minionPower(0)).toBe(1);
+    expect(minionPower(10 * 60_000)).toBeCloseTo(1 + 10 * WAVE.powerPerMinute);
+    expect(minionPower(120 * 60_000)).toBe(1 + WAVE.maxPower);
+
+    const world = newWorld({ towers: true });
+    world.state.time = 5 * 60_000;
+    spawnWave(world, "blue");
+    const melee = minionsOf(world, "blue").find((m) => m.kind === "melee")!;
+    expect(melee.maxHp).toBe(Math.round(MINION.melee.hp * minionPower(5 * 60_000)));
+    expect(world.minions.get(melee.id)!.power).toBeCloseTo(minionPower(5 * 60_000));
+  });
+
+  it("na virada os dois times ganham super minions, com aviso uma vez só", () => {
+    const world = newWorld({ towers: true });
+    world.state.time = WAVE.superForAllMinutes * 60_000;
+    world.nextWaveAt = world.state.time;
+    updateWaves(world);
+    for (const team of ["blue", "red"]) {
+      expect(minionsOf(world, team).filter((m) => m.kind === "super")).toHaveLength(WAVE.super);
+    }
+    expect(world.events.filter((e) => e.type === "lateWaves")).toHaveLength(1);
+    world.state.time = world.nextWaveAt;
+    updateWaves(world);
+    expect(world.events.filter((e) => e.type === "lateWaves")).toHaveLength(1);
+  });
+});
+
+describe("ouro passivo", () => {
+  it("a fração acumula e o herói só recebe moedas inteiras", () => {
+    const world = newWorld();
+    const hero = createHero("a", "A", "blue", "arqueiro", 0, 0);
+    world.state.players.set("a", hero);
+    for (let s = 0; s < 10; s++) {
+      world.state.time = s * 1000;
+      updateRegen(world);
+      expect(Number.isInteger(hero.gold)).toBe(true);
+    }
+    expect(hero.gold).toBe(Math.floor(10 * GOLD.passivePerSecond));
+  });
+});
+
+describe("resumo de ritmo", () => {
+  it("diz duração, vencedor e quando cada torre caiu", () => {
+    const world = newWorld();
+    world.state.time = 10 * 60_000 + 5_000;
+    world.state.winner = "blue";
+    const line = paceSummary(world.state, [{ towerId: "outer_red", time: 4 * 60_000 }]);
+    expect(line).toContain("duração 10:05");
+    expect(line).toContain("vencedor blue");
+    expect(line).toContain("outer_red 4:00");
   });
 });
 

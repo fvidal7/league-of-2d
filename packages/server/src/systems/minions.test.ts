@@ -153,7 +153,7 @@ describe("combate dos minions", () => {
 });
 
 describe("ouro e XP", () => {
-  it("last hit de herói dá ouro; XP é dividido entre os inimigos por perto", () => {
+  it("last hit de herói dá ouro cheio; quem está perto ganha uma parte; XP é dividido", () => {
     const world = newWorld();
     const m = addMinion(world, "r1", "red", 1500);
     const a = createHero("a", "A", "blue", "cavaleiro", 1450, LANE_Y);
@@ -164,21 +164,28 @@ describe("ouro e XP", () => {
     applyDamage(world, m, 9999, "a");
     expect(world.state.minions.has("r1")).toBe(false);
     expect(a.gold).toBe(GOLD.minionLastHit);
-    expect(b.gold).toBe(0);
+    expect(b.gold).toBe(Math.round(GOLD.minionLastHit * GOLD.minionShare));
+    expect(far.gold).toBe(0);
     expect(a.xp).toBe(XP.minionMelee / 2);
     expect(b.xp).toBe(XP.minionMelee / 2);
     expect(far.xp).toBe(0);
     expect(world.events.some((e) => e.type === "reward" && e.payload.heroId === "a")).toBe(true);
+    // A parte de quem estava perto não vira número flutuante.
+    expect(world.events.some((e) => e.type === "reward" && e.payload.heroId === "b")).toBe(false);
   });
 
-  it("minion morto por torre ou minion não dá ouro, mas dá XP", () => {
+  it("minion morto por torre ou minion dá só a parte do ouro (e XP) a quem está perto, vivo", () => {
     const world = newWorld();
     const m = addMinion(world, "r1", "red", 1500);
     const a = createHero("a", "A", "blue", "cavaleiro", 1450, LANE_Y);
+    const dead = createHero("d", "Morto", "blue", "maga", 1460, LANE_Y);
+    dead.dead = true;
     world.state.players.set("a", a);
+    world.state.players.set("d", dead);
     applyDamage(world, m, 9999, "outer_blue");
-    expect(a.gold).toBe(0);
+    expect(a.gold).toBe(Math.round(GOLD.minionLastHit * GOLD.minionShare));
     expect(a.xp).toBe(XP.minionMelee);
+    expect(dead.gold).toBe(0);
   });
 
   it("sobe de nível quando completa o XP do nível, com mais HP e dano, até o nível máximo", () => {

@@ -85,6 +85,7 @@ O cliente importa os schemas de `shared` só como tipo (`import type`); o estado
 
 - **Uma room só: `MatchRoom`**, que começa em `phase: "lobby"` e passa para `"playing"` e `"ended"`.
 - O `roomId` é o próprio código curto da sala (ex.: `K7QF`); entrar é `joinById(codigo)`.
+- No fim da partida o servidor escreve no log uma linha de **ritmo** (`paceSummary` em `server/src/systems/pace.ts`): duração, vencedor, abates, quando cada torre caiu, nível e ouro total médios. Serve para calibrar a duração (alvo: ~10 min).
 
 ## Estado sincronizado (`@colyseus/schema`)
 
@@ -178,17 +179,17 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 
 | Entidade | HP | Dano | Alcance (px) | Vel. ataque | Velocidade |
 |---|---|---|---|---|---|
-| Torre | 2000 | 120 | 220 | 1.0/s | — |
-| Nexus | 2400 | 180 | 230 | 1.0/s | — |
+| Torre | 1600 | 120 | 220 | 1.0/s | — |
+| Nexus | 2000 | 180 | 230 | 1.0/s | — |
 | Minion melee | 300 | 15 | 40 | 1.0/s | 90 px/s |
 | Minion ranged | 200 | 20 | 160 | 0.8/s | 90 px/s |
 
-- Ondas de minions: a cada **30 s**, 3 melee + 2 ranged por time.
-- **Super minion:** depois que um time derruba a torre interna (a segunda) do inimigo, toda onda dele traz na frente 1 super minion (900 HP, 45 de dano corpo a corpo, `MINION.super`; desenhado como o melee, bem maior). Aviso para os dois times quando a torre cai.
-- Ouro: 20 por last hit em minion (50 no super minion), 300 por kill de herói, 150 por torre (para o time inteiro) e 1 por segundo para todos (vivos ou mortos). Gasto na loja.
+- Ondas de minions: a cada **30 s**, 3 melee + 2 ranged por time. **Minions mais fortes com o tempo:** quem nasce ganha +4% de HP e dano por minuto de partida, até +60% (`minionPower` no `balance.ts`; o dano fica em `MinionRuntime.power`), para a lane não ficar parada.
+- **Super minion:** depois que um time derruba a torre interna (a segunda) do inimigo, toda onda dele traz na frente 1 super minion (900 HP, 45 de dano corpo a corpo, `MINION.super`; desenhado como o melee, bem maior). Aviso para os dois times quando a torre cai. **Virada:** a partir dos **8:00** (`WAVE.superForAllMinutes`) as ondas dos dois times trazem o super minion, com ou sem torre interna (evento `lateWaves`, aviso e linha no feed).
+- Ouro: 20 por last hit em minion (50 no super minion), 300 por kill de herói, 150 por torre (para o time inteiro) e 1,5 por segundo para todos (vivos ou mortos; a fração acumula em `World.passiveGoldCarry`). Quando um minion inimigo morre, os heróis vivos a até 600 px que não deram o último golpe ganham **20%** do ouro dele (`GOLD.minionShare`; vale também se ele morreu para minion ou torre), sem número flutuante. Gasto na loja.
 - XP: minion melee 30, ranged 25, super 60, dividido entre os heróis aliados num raio de 600 px de onde ele morreu. Kill de herói: 60 + 20 × nível da vítima para quem matou.
-- Nível: do 1 para o 2 custa 100 de XP e cada nível seguinte pede 60 a mais (100, 160, 220...; `xpToNextLevel`). Nível máximo 8. Cada nível dá +8% de HP, mana e dano (auto-ataque e habilidades).
-- Respawn de herói: `5 s + 2 s × nível` e, a partir dos **8 min** de partida, mais 1,5 s por minuto, até 60 s (`RESPAWN`, `respawnSeconds` em `server/src/systems/heroLifecycle.ts`). No fim do jogo uma morte abre espaço para derrubar torre.
+- Nível: do 1 para o 2 custa 100 de XP e cada nível seguinte pede 45 a mais (100, 145, 190...; `xpToNextLevel`). Nível máximo 8. Cada nível dá +8% de HP, mana e dano (auto-ataque e habilidades).
+- Respawn de herói: `5 s + 2 s × nível` e, a partir dos **5 min** de partida, mais 2 s por minuto, até 60 s (`RESPAWN`, `respawnSeconds` em `server/src/systems/heroLifecycle.ts`). No fim do jogo uma morte abre espaço para derrubar torre.
 - O nexus também atira, com as mesmas regras de alvo das torres (números em `NEXUS`; `towerStats(tier)` em `shared/src/towers.ts` escolhe os da estrutura). Os bots evitam o alcance dele como o de uma torre.
 - Torre prioriza, nesta ordem:
   1. herói inimigo que atacou um herói aliado dentro do alcance da torre;

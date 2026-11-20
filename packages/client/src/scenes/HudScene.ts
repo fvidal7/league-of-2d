@@ -4,6 +4,7 @@ import {
   RUNE,
   SKILL_SLOTS,
   SKILL_UNLOCK_LEVEL,
+  WAVE,
   isRuneKind,
   laneMap,
   skillName,
@@ -172,6 +173,7 @@ export class HudScene extends Phaser.Scene {
       this.room.onMessage("levelUp", (e: ServerEvents["levelUp"]) => this.onLevelUp(e)),
       this.room.onMessage("monster", (e: ServerEvents["monster"]) => this.onMonster(e)),
       this.room.onMessage("rune", (e: ServerEvents["rune"]) => this.onRune(e)),
+      this.room.onMessage("lateWaves", () => this.onLateWaves()),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
 
@@ -264,9 +266,10 @@ export class HudScene extends Phaser.Scene {
   private onTowerDown(e: ServerEvents["towerDown"]): void {
     const mine = this.room.state.players.get(this.room.sessionId)?.team === e.team;
     this.feed.push([[`${towerName(e.tier, e.team)} ${destroyedWord(e.tier)}`, e.team]]);
-    // A torre interna libera os super minions do time que a derrubou. O nexus encerra a partida:
-    // a tela de fim já diz tudo.
-    if (e.tier === "inner") {
+    // A torre interna libera os super minions do time que a derrubou (depois da virada os dois já
+    // têm). O nexus encerra a partida: a tela de fim já diz tudo.
+    const lateWaves = this.room.state.time >= WAVE.superForAllMinutes * 60_000;
+    if (e.tier === "inner" && !lateWaves) {
       this.showNotice(
         mine
           ? "Uma torre aliada caiu!\nO inimigo agora tem super minions"
@@ -274,6 +277,13 @@ export class HudScene extends Phaser.Scene {
         2500,
       );
     } else if (e.tier !== "nexus") this.showNotice(mine ? "Uma torre aliada caiu!" : "Torre inimiga destruída!", 1500);
+    sfx.play("towerDown");
+  }
+
+  /** Virada: daqui em diante as ondas dos dois times trazem super minions. */
+  private onLateWaves(): void {
+    this.showNotice("Virada!\nAs ondas dos dois times agora trazem super minions", 3000);
+    this.feed.push([["Virada: super minions para os dois times", ""]]);
     sfx.play("towerDown");
   }
 

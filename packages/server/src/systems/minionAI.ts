@@ -124,7 +124,7 @@ export function updateMinions(world: World): void {
           rt.nextAttackAt = state.time + 1000 / stats.attacksPerSecond;
           // Perto de um herói aliado com a Bênção do Ciclope, bate mais forte.
           const empowered = isMinionEmpowered(minion, state.players.values(), state.time);
-          const damage = stats.damage * (empowered ? 1 + MONSTER.buffMinionDamage : 1);
+          const damage = stats.damage * (rt.power ?? 1) * (empowered ? 1 + MONSTER.buffMinionDamage : 1);
           performAttack(world, minion, target, damage, stats.range, PROJECTILE_SPEED.minion);
         }
         return;

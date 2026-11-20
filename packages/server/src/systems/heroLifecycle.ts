@@ -108,8 +108,12 @@ export function updateRegen(world: World): void {
   const { state } = world;
   if (state.time < world.nextRegenAt) return;
   world.nextRegenAt = state.time + 1000;
+  // Ouro passivo fracionado (1,5/s): a sobra acumula e o herói só recebe moedas inteiras.
+  world.passiveGoldCarry += GOLD.passivePerSecond;
+  const passiveGold = Math.floor(world.passiveGoldCarry);
+  world.passiveGoldCarry -= passiveGold;
   state.players.forEach((hero) => {
-    hero.gold += GOLD.passivePerSecond;
+    hero.gold += passiveGold;
     if (hero.dead) return;
     const regen = heroRegen(hero);
     // Na própria base HP e mana voltam bem mais rápido, aos poucos (um pulso por segundo).
