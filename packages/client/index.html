@@ -552,19 +552,24 @@
       .panel.scoreboard[hidden] {
         display: none;
       }
-      /* Aberto pelo botão do toque: recebe o toque (e fecha com ele). */
+      /* Aberto pelo botão do toque: recebe o toque e mostra o ✕ no canto de cima para fechar. */
+      .panel.scoreboard {
+        position: relative;
+      }
       .panel.scoreboard.closable {
         pointer-events: auto;
-        cursor: pointer;
       }
-      .board-close {
+      .panel button.board-close {
         display: none;
-        margin: 6px 0 0;
-        text-align: center;
-        color: var(--muted, #b9a88a);
-        font-size: 13px;
+        position: absolute;
+        top: 0;
+        right: 0;
+        min-height: 40px;
+        min-width: 44px;
+        padding: 0 10px;
+        z-index: 1;
       }
-      .panel.scoreboard.closable .board-close {
+      .panel.scoreboard.closable button.board-close {
         display: block;
       }
       .panel.scoreboard.end {

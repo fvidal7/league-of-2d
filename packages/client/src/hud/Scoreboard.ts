@@ -43,22 +43,23 @@ export class Scoreboard {
   /** Quando passou a fechar com toque (o "click" do próprio toque que abriu não pode fechar). */
   private closableSince = 0;
 
-  /** `onClose`: o placar aberto pelo botão do toque fecha com um toque em qualquer lugar dele. */
+  /** `onClose`: o placar aberto pelo botão do toque fecha pelo ✕ no canto de cima. */
   constructor(scene: Phaser.Scene, onClose: () => void) {
     const root = mountHtml(
       scene,
-      `<div class="panel scoreboard" hidden><div data-board></div><p class="board-close">Toque para fechar</p></div>`,
+      `<div class="panel scoreboard" hidden><button class="close board-close" data-close title="Fechar">✕</button><div data-board></div></div>`,
     );
     this.panel = $(root, ".scoreboard");
     this.body = $(root, "[data-board]");
-    this.panel.addEventListener("click", () => {
+    $(root, "[data-close]").addEventListener("click", () => {
       if (this.panel.classList.contains("closable") && performance.now() - this.closableSince > OPEN_GRACE_MS) onClose();
     });
   }
 
   /**
    * Aberto pelo botão "Placar" do toque: ele cobre a tela (e o próprio botão), então passa a
-   * receber o toque e fecha com ele. Pelo Tab segurado continua sem pegar o mouse.
+   * receber o toque (para o jogo não pegar por trás) e mostra o ✕ para fechar. Pelo Tab segurado
+   * continua sem pegar o mouse.
    */
   setClosable(closable: boolean): void {
     if (closable && !this.panel.classList.contains("closable")) this.closableSince = performance.now();
