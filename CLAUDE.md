@@ -1,6 +1,6 @@
-# MOBA 2D — Especificação do Projeto
+# League of 2D — Especificação do Projeto
 
-Jogo MOBA 2D top-down em pixel art, jogado no navegador, feito para partidas casuais entre amigos (2v2 até 5v5). Visual de referência: mapa em tiles visto de cima (grama, pedra, água), torres nas lanes, heróis com nome e barra de vida acima da cabeça, câmera com arraste para mover e scroll para zoom.
+**League of 2D** (nome provisório): jogo MOBA 2D top-down em pixel art, jogado no navegador, feito para partidas casuais entre amigos (2v2 até 5v5). Visual de referência: mapa em tiles visto de cima (grama, pedra, água), torres nas lanes, heróis com nome e barra de vida acima da cabeça, câmera com arraste para mover e scroll para zoom.
 
 ## Objetivo do MVP
 
@@ -272,7 +272,8 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - Barra de HP com o escudo em branco; estrelas acima da cabeça (atordoado), gelo no chão (lento), raízes nos pés (preso), bolhas verdes (envenenado) e "!" roxo (com medo) em heróis e minions.
 - Canto inferior: retrato, nível, HP (+escudo)/mana/XP, ouro, K/D, os 4 espaços de item e Q/W/R com recarga (W e R mostram o nível em que liberam).
 - No toque o painel grande dá lugar a `hud/TouchStatus.ts`: quadro compacto (retrato, nível, HP/mana/XP, ouro, K/D) perto do minimapa e os 4 itens embaixo, no meio (tocar abre a loja); a recarga fica nos botões. A barra do placar encolhe e os textos de ajuda somem.
-- Loja em HTML por cima do jogo (`hud/ShopPanel.ts`).
+- Loja em HTML por cima do jogo (`hud/ShopPanel.ts`): itens com ícone em três categorias (Ataque, Defesa, Utilidade; `hud/shopLayout.ts`), cada item básico seguido das melhorias dele, e um painel com o detalhe do item escolhido. Clicar escolhe; duplo clique, botão direito ou "Comprar" compram. Embaixo, os espaços do herói com o botão de vender.
+- **Tema das telas em HTML** (menu, sala, loja, relatos; CSS em `client/index.html`): moldura, botões e células de inventário do tema de madeira do Ninja Adventure (`public/assets/ninja/ui`, peças de 16 px recortadas em 9 fatias com `border-image` e ampliadas sem suavizar) e a fonte pixelada do pacote (`NormalFont.ttf`). Ícones dos itens em `ui/items/<id>.png` (`ui/icons.ts`; um teste confere que todo item tem ícone).
 - Topo: placar de kills e relógio da partida.
 - **Minimapa** (`hud/Minimap.ts`, contas em `hud/minimapLayout.ts`): chão do mapa, torres, minions, heróis (inimigo escondido em arbusto não aparece; o próprio com borda amarela), Ciclope (com o tempo até voltar quando está morto), monstros vivos dos acampamentos (pontinhos roxos), a runa (quadrado da cor do tipo, quando há uma) e o retângulo da câmera. Fica no canto inferior direito, ao lado do painel (se não couber, no canto superior direito, e o feed de abates desce para baixo dele); no toque, no canto superior esquerdo, com o feed embaixo dos botões da direita.
 - Overlay de morte com contador de respawn; tela de vitória/derrota.

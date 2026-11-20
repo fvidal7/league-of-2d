@@ -10,18 +10,28 @@
     <meta name="theme-color" content="#0d140d" />
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <title>MOBA 2D</title>
+    <title>League of 2D</title>
     <style>
+      /* Tema de madeira do Ninja Adventure (peças em public/assets/ninja/ui, ampliadas 3× sem suavizar). */
+      @font-face {
+        font-family: "NinjaAdventure";
+        src: url("/assets/ninja/ui/NormalFont.ttf") format("truetype");
+        font-display: swap;
+      }
       :root {
         --bg: #0d140d;
-        --panel: rgba(16, 22, 34, 0.94);
-        --line: #3a4a6a;
-        --text: #f2f2f2;
-        --muted: #9aa7bd;
-        --blue: #3d8bff;
-        --red: #ff4a4a;
+        --panel: #2a241b;
+        --panel-dark: #1f1a13;
+        --line: #46402e;
+        --text: #f7ecd9;
+        --muted: #b9a88a;
+        --blue: #4f9bff;
+        --red: #ff5a4a;
         --gold: #ffd84a;
-        --ok: #7dff7d;
+        --ok: #8dff7d;
+        --orange: #ffad55;
+        --ink: #131b1b;
+        --font-pixel: "NinjaAdventure", ui-monospace, "Cascadia Mono", Consolas, monospace;
       }
       html,
       body {
@@ -55,79 +65,125 @@
       #ui:empty {
         display: none;
       }
+      /* Moldura de madeira: 9 fatias de 5 px da peça de 16 px, ampliadas 3×. */
       .panel {
         pointer-events: auto;
+        font-family: var(--font-pixel);
+        /* O espaço da fonte pixelada é estreito demais: as palavras grudavam. */
+        word-spacing: 0.35em;
+        letter-spacing: 0.02em;
         background: var(--panel);
-        border: 2px solid var(--line);
-        border-radius: 8px;
-        padding: 20px 24px;
-        width: min(760px, calc(100vw - 32px));
-        max-height: calc(100vh - 32px);
+        background-clip: padding-box;
+        border: 15px solid transparent;
+        border-image: url("/assets/ninja/ui/panel.png") 5 / 15px stretch;
+        image-rendering: pixelated;
+        padding: 8px 14px 12px;
+        width: min(760px, calc(100vw - 24px));
+        max-height: calc(100vh - 24px);
         overflow: auto;
         box-sizing: border-box;
-        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+        filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.6));
+        scrollbar-width: thin;
+        scrollbar-color: var(--orange) var(--panel-dark);
+      }
+      .panel img {
+        image-rendering: pixelated;
       }
       .panel.narrow {
-        width: min(380px, calc(100vw - 32px));
+        width: min(400px, calc(100vw - 24px));
       }
       .panel h1 {
-        margin: 0 0 16px;
-        font-size: 28px;
+        margin: 4px 0 16px;
+        font-size: 32px;
+        font-weight: normal;
         text-align: center;
         letter-spacing: 2px;
+        color: var(--orange);
+        text-shadow: 0 3px 0 var(--ink);
+      }
+      .panel h2 {
+        font-weight: normal;
+        color: var(--orange);
+        text-shadow: 0 2px 0 var(--ink);
       }
       .panel h3 {
-        margin: 16px 0 8px;
-        font-size: 15px;
+        margin: 14px 0 8px;
+        font-size: 16px;
         color: var(--muted);
         font-weight: normal;
       }
       .panel label {
         display: block;
         color: var(--muted);
-        font-size: 13px;
+        font-size: 14px;
         margin-bottom: 4px;
       }
-      .panel input {
+      .panel input,
+      .panel textarea {
         width: 100%;
         box-sizing: border-box;
         padding: 9px 10px;
         font: inherit;
+        word-spacing: inherit;
         font-size: 16px;
-        background: #0b1020;
+        background: var(--panel-dark);
         color: var(--text);
-        border: 1px solid var(--line);
-        border-radius: 4px;
+        border: 3px solid var(--line);
+        border-radius: 0;
+        outline: none;
+      }
+      .panel input:focus,
+      .panel textarea:focus {
+        border-color: var(--orange);
       }
       .panel input.code {
         text-transform: uppercase;
         letter-spacing: 4px;
         text-align: center;
       }
+      /* Botão de madeira: 9 fatias de 2 px da peça de 16×8, ampliadas 3×. */
       .panel button {
         font: inherit;
-        font-size: 15px;
-        padding: 9px 14px;
-        border-radius: 4px;
-        border: 1px solid var(--line);
-        background: #2d3c63;
-        color: var(--text);
+        word-spacing: inherit;
+        letter-spacing: inherit;
+        font-size: 16px;
+        padding: 2px 12px;
+        min-height: 40px;
+        border: 6px solid transparent;
+        border-radius: 0;
+        border-image: url("/assets/ninja/ui/button.png") 2 fill / 6px stretch;
+        background: none;
+        color: #fff;
+        text-shadow: 0 2px 0 var(--ink);
         cursor: pointer;
+        image-rendering: pixelated;
       }
       .panel button:hover:not(:disabled) {
-        filter: brightness(1.2);
+        filter: brightness(1.15);
+      }
+      .panel button:active:not(:disabled) {
+        border-image-source: url("/assets/ninja/ui/button_pressed.png");
+        filter: none;
       }
       .panel button:disabled {
-        opacity: 0.45;
+        border-image-source: url("/assets/ninja/ui/button_disabled.png");
+        color: var(--muted);
         cursor: default;
       }
-      .panel button.primary {
-        background: #2f7d3a;
-        border-color: #4fae5a;
+      /* Ação principal em verde e "Pronto" marcado em dourado (o mesmo botão com outro matiz). */
+      .panel button.primary:not(:disabled) {
+        filter: hue-rotate(75deg) saturate(0.8);
       }
-      .panel button.ready-on {
-        background: #7d5a2f;
-        border-color: #c69a4f;
+      .panel button.primary:hover:not(:disabled) {
+        filter: hue-rotate(75deg) saturate(0.8) brightness(1.15);
+      }
+      .panel button.ready-on:not(:disabled) {
+        filter: hue-rotate(22deg) brightness(1.05);
+      }
+      .panel button.selected {
+        border-image-source: url("/assets/ninja/ui/button_hover.png");
+        color: var(--ink);
+        text-shadow: none;
       }
       .row {
         display: flex;
@@ -141,13 +197,18 @@
         text-align: center;
         color: var(--muted);
         margin: 14px 0 4px;
-        font-size: 13px;
+        font-size: 14px;
       }
       .error {
         color: var(--red);
         min-height: 1.2em;
         margin: 10px 0 0;
         font-size: 14px;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 12px 0 0;
       }
       .code-line {
         display: flex;
@@ -160,6 +221,7 @@
         font-size: 34px;
         letter-spacing: 6px;
         color: var(--gold);
+        text-shadow: 0 3px 0 var(--ink);
       }
       .format {
         display: flex;
@@ -176,7 +238,8 @@
         flex-wrap: wrap;
       }
       .panel .format-options button {
-        padding: 6px 10px;
+        padding: 0 10px;
+        min-height: 34px;
         font-size: 14px;
       }
       .controls-options {
@@ -186,35 +249,18 @@
       }
       .panel .controls-options button {
         flex: 1;
-        padding: 7px 8px;
-        font-size: 13px;
+        padding: 0 8px;
+        font-size: 14px;
       }
-      .panel .controls-options button.selected,
-      .panel .format-options button.selected {
-        border-color: var(--gold);
-        color: var(--gold);
-        opacity: 1;
-      }
-      .team h4 span {
-        color: var(--muted);
-        font-weight: normal;
-        font-size: 13px;
-      }
-      .team li.slot {
-        color: var(--muted);
-        font-style: italic;
-      }
-      .team li .host {
-        color: var(--gold);
-      }
+      /* Lobby: times e heróis. */
       .teams {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 12px;
       }
       .team {
-        border: 1px solid var(--line);
-        border-radius: 6px;
+        background: var(--panel-dark);
+        border: 3px solid var(--line);
         padding: 10px;
         min-height: 150px;
         display: flex;
@@ -228,6 +274,8 @@
       }
       .team h4 {
         margin: 0 0 8px;
+        font-weight: normal;
+        font-size: 17px;
       }
       .team.blue h4 {
         color: var(--blue);
@@ -235,16 +283,24 @@
       .team.red h4 {
         color: var(--red);
       }
+      .team h4 span {
+        color: var(--muted);
+        font-size: 13px;
+      }
       .team ul {
         list-style: none;
         margin: 0 0 8px;
         padding: 0;
         flex: 1;
-        font-size: 14px;
+        font-size: 15px;
       }
       .team li {
         padding: 3px 0;
       }
+      .team li.slot {
+        color: var(--muted);
+      }
+      .team li .host,
       .team li .me {
         color: var(--gold);
       }
@@ -259,31 +315,67 @@
         grid-template-columns: repeat(3, 1fr);
         gap: 10px;
       }
-      .hero-card {
+      .panel button.hero-card {
         text-align: left;
-        border: 2px solid var(--line) !important;
-        background: #141c30 !important;
-        font-size: 13px !important;
+        border: 3px solid var(--line);
+        border-image: none;
+        background: var(--panel-dark);
+        color: var(--text);
+        text-shadow: none;
+        font-size: 13px;
         line-height: 1.45;
+        padding: 8px 10px;
       }
-      .hero-card.selected {
-        border-color: var(--gold) !important;
+      .panel button.hero-card:active:not(:disabled) {
+        border-image: none;
+      }
+      .panel button.hero-card.selected {
+        border-color: var(--gold);
+        background: #3a3022;
       }
       .hero-card strong {
-        font-size: 16px;
+        font-size: 17px;
+        font-weight: normal;
+        color: var(--orange);
       }
       .hero-card .role {
         color: var(--muted);
       }
-      .hint {
-        color: var(--muted);
-        font-size: 13px;
-        margin: 12px 0 0;
+      /* Moeda de ouro (7×7) ampliada 2×. */
+      .coin {
+        width: 14px;
+        height: 14px;
+        vertical-align: -1px;
+        margin-right: 4px;
+      }
+      /* Célula de inventário: 9 fatias de 3 px da peça de 16 px, ampliadas 2×; o ícone de 24 px vai a 48. */
+      .cell {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 60px;
+        height: 60px;
+        border: 6px solid transparent;
+        border-image: url("/assets/ninja/ui/cell.png") 3 fill / 6px stretch;
+        image-rendering: pixelated;
+        flex: none;
+      }
+      .cell img {
+        width: 48px;
+        height: 48px;
+      }
+      .cell.big {
+        width: 84px;
+        height: 84px;
+      }
+      .cell.big img {
+        width: 72px;
+        height: 72px;
       }
       /* Loja (tecla B durante a partida). */
       .panel.shop {
-        width: min(700px, calc(100vw - 32px));
-        padding: 14px 18px;
+        width: min(880px, calc(100vw - 24px));
       }
       .panel.shop[hidden] {
         display: none;
@@ -291,67 +383,185 @@
       .shop-head {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 14px;
       }
       .shop-head h2 {
         margin: 0;
-        font-size: 22px;
+        font-size: 26px;
         flex: 1;
       }
       .shop-gold {
         color: var(--gold);
-        font-size: 18px;
+        font-size: 22px;
+        text-shadow: 0 2px 0 var(--ink);
       }
-      .shop-head button {
-        padding: 4px 10px;
+      .shop-gold b {
+        font-weight: normal;
+      }
+      .shop-gold .coin {
+        width: 21px;
+        height: 21px;
+        vertical-align: -2px;
+      }
+      .panel .shop-head button.close {
+        min-height: 36px;
+        padding: 0 10px;
       }
       .shop-where {
-        margin: 6px 0 10px;
-        font-size: 13px;
+        margin: 4px 0 8px;
+        font-size: 14px;
         color: var(--ok);
       }
       .shop-where.away {
         color: var(--muted);
       }
-      .shop-items {
+      .shop-body {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-        gap: 8px;
+        grid-template-columns: 1fr 250px;
+        gap: 12px;
+        align-items: start;
       }
-      .panel.shop h3 small {
+      .shop-catalog {
+        display: grid;
+        grid-template-columns: repeat(3, auto);
+        justify-content: space-between;
+        gap: 4px 12px;
+      }
+      .shop-cat h3 {
+        margin: 0 0 6px;
+        color: var(--orange);
+        font-size: 15px;
+        text-shadow: 0 2px 0 var(--ink);
+      }
+      .shop-chain {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin-bottom: 6px;
+      }
+      .chain-arrow {
         color: var(--muted);
-        font-weight: normal;
-        font-size: 12px;
+        font-size: 10px;
+        padding-bottom: 18px;
       }
-      .shop-item {
-        display: grid !important;
-        grid-template-columns: 1fr auto;
-        gap: 2px 8px;
-        text-align: left;
-        background: #141c30 !important;
-        font-size: 13px !important;
+      .panel button.shop-tile {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 2px;
+        min-height: 0;
+        border: 2px solid transparent;
+        border-image: none;
+        background: none;
+        text-shadow: 0 2px 0 var(--ink);
       }
-      .shop-item .cost {
+      .panel button.shop-tile:active:not(:disabled) {
+        border-image: none;
+      }
+      .panel button.shop-tile.selected {
+        border-color: var(--gold);
+        background: rgba(255, 216, 74, 0.12);
+      }
+      .shop-tile.blocked .cell img {
+        filter: grayscale(0.8) brightness(0.7);
+      }
+      .shop-tile.owned .cell {
+        outline: 3px solid var(--ok);
+        outline-offset: -3px;
+      }
+      .cost {
         color: var(--gold);
+        font-size: 14px;
+        white-space: nowrap;
       }
-      .shop-item .cost.discount {
+      .cost b {
+        font-weight: normal;
+      }
+      .cost.discount {
         color: var(--ok);
       }
-      .shop-item .cost.short {
+      .cost.short {
         color: var(--red);
       }
-      .shop-item .from {
-        grid-column: 1 / -1;
-        color: var(--gold);
-        font-size: 11px;
-      }
-      .shop-item .bonus {
-        grid-column: 1 / -1;
+      .cost s {
         color: var(--muted);
         font-size: 12px;
       }
-      .shop-item.blocked {
-        opacity: 0.55;
+      .shop-detail {
+        background: var(--panel-dark);
+        border: 3px solid var(--line);
+        padding: 10px;
+        min-height: 230px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        box-sizing: border-box;
+      }
+      .detail-empty {
+        margin: auto 0;
+        text-align: center;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .detail-head {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .detail-head > div {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .detail-head strong {
+        font-weight: normal;
+        font-size: 18px;
+        color: var(--orange);
+        text-shadow: 0 2px 0 var(--ink);
+      }
+      .detail-head small {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .detail-head .cost {
+        font-size: 17px;
+      }
+      .detail-bonus {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      .detail-bonus li::before {
+        content: "";
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        margin: 0 8px 2px 0;
+        background: var(--orange);
+        box-shadow: 0 2px 0 var(--ink);
+      }
+      .detail-tree {
+        margin: 0;
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+      .detail-tree b {
+        font-weight: normal;
+        color: var(--text);
+      }
+      .shop-detail button.primary {
+        margin-top: auto;
+      }
+      .detail-block {
+        margin: 0;
+        min-height: 1.2em;
+        font-size: 13px;
+        color: var(--red);
+        text-align: center;
       }
       .shop-slots {
         display: grid;
@@ -359,28 +569,47 @@
         gap: 8px;
       }
       .shop-slot {
-        border: 1px solid var(--line);
-        border-radius: 4px;
-        padding: 6px;
-        font-size: 12px;
         display: flex;
-        flex-direction: column;
-        gap: 6px;
-        min-height: 54px;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        min-width: 0;
+      }
+      .shop-slot .cell {
+        cursor: pointer;
       }
       .shop-slot.empty {
         color: var(--muted);
-        align-items: center;
-        justify-content: center;
       }
-      .shop-slot button {
-        font-size: 12px !important;
-        padding: 4px 6px !important;
+      .shop-slot.empty .cell {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .slot-info {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+      }
+      .slot-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .panel .shop-slot button {
+        font-size: 13px;
+        min-height: 30px;
+        padding: 0 6px;
+        white-space: nowrap;
+      }
+      .shop-slot button .coin {
+        width: 10px;
+        height: 10px;
+        margin: 0 2px 0 4px;
       }
       /* Relatar problema (F8 ou botão embaixo do placar). */
       .panel.report {
-        width: min(560px, calc(100vw - 32px));
-        padding: 14px 18px;
+        width: min(580px, calc(100vw - 24px));
       }
       .panel.report[hidden] {
         display: none;
@@ -392,25 +621,12 @@
         margin: 10px 0;
       }
       .panel .report-categories button {
-        font-size: 13px;
-        padding: 5px 10px;
-        background: #141c30;
-      }
-      .panel .report-categories button.selected {
-        background: #2d3c63;
-        border-color: var(--gold);
-        color: var(--gold);
+        font-size: 14px;
+        min-height: 34px;
+        padding: 0 10px;
       }
       .report textarea {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 9px 10px;
-        font: inherit;
         font-size: 15px;
-        background: #0b1020;
-        color: var(--text);
-        border: 1px solid var(--line);
-        border-radius: 4px;
         resize: vertical;
       }
       .panel .report-shot {
@@ -430,8 +646,8 @@
       .report-shot img {
         margin-left: auto;
         height: 64px;
-        border: 1px solid var(--line);
-        border-radius: 3px;
+        border: 3px solid var(--line);
+        image-rendering: auto;
       }
       .report-shot img:not([src]),
       .report-shot img.off {
@@ -447,13 +663,62 @@
       .report-status.error {
         color: var(--red);
       }
+      /* Loja estreita (celular em pé, janela pequena): detalhe embaixo da vitrine. */
+      @media (max-width: 760px) {
+        .shop-body {
+          grid-template-columns: 1fr;
+        }
+        .shop-detail {
+          min-height: 0;
+        }
+        .shop-slots {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
       @media (max-width: 600px) {
         .teams,
         .heroes {
           grid-template-columns: 1fr;
         }
-        .shop-slots {
-          grid-template-columns: 1fr 1fr;
+        .shop-catalog {
+          grid-template-columns: 1fr;
+        }
+      }
+      /* Pouca altura (celular deitado): molduras e células menores. */
+      @media (max-height: 500px) {
+        .panel {
+          border-width: 10px;
+          border-image-width: 10px;
+          padding: 4px 10px 8px;
+          max-height: calc(100vh - 12px);
+        }
+        .panel h3 {
+          margin: 8px 0 4px;
+        }
+        .cell {
+          width: 44px;
+          height: 44px;
+          border-width: 4px;
+          border-image-width: 4px;
+        }
+        .cell img {
+          width: 32px;
+          height: 32px;
+        }
+        .cell.big {
+          width: 60px;
+          height: 60px;
+        }
+        .cell.big img {
+          width: 48px;
+          height: 48px;
+        }
+        .shop-detail {
+          min-height: 0;
+        }
+        .shop-where,
+        .panel.shop .hint {
+          display: none;
         }
       }
     </style>

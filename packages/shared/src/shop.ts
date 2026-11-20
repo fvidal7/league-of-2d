@@ -74,6 +74,11 @@ export function sellValue(itemId: ItemId): number {
 
 /** Texto curto dos bônus do item ("+12 dano · +150 HP"). */
 export function itemBonusText(itemId: ItemId): string {
+  return itemBonusLines(itemId).join(" · ");
+}
+
+/** Um texto por bônus do item ("+12 dano", "+150 HP"...). */
+export function itemBonusLines(itemId: ItemId): string[] {
   const b = ITEMS[itemId].bonus;
   const parts: string[] = [];
   if (b.damage) parts.push(`+${b.damage} dano`);
@@ -86,5 +91,5 @@ export function itemBonusText(itemId: ItemId): string {
   if (b.cooldown) parts.push(`-${Math.round(b.cooldown * 100)}% recarga`);
   if (b.damageReduction) parts.push(`-${Math.round(b.damageReduction * 100)}% dano recebido`);
   if (b.tenacity) parts.push(`-${Math.round(b.tenacity * 100)}% duração de controle`);
-  return parts.join(" · ");
+  return parts;
 }

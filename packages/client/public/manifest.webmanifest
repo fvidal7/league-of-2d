@@ -1,7 +1,7 @@
 {
-  "name": "MOBA 2D",
-  "short_name": "MOBA 2D",
-  "description": "MOBA 2D em pixel art para jogar com os amigos no navegador.",
+  "name": "League of 2D",
+  "short_name": "League of 2D",
+  "description": "League of 2D: MOBA em pixel art para jogar com os amigos no navegador.",
   "lang": "pt-BR",
   "id": "/",
   "start_url": "/",

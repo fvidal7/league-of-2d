@@ -32,3 +32,8 @@ Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.
 - `Sounds/Bonus/Coin` → `gold`
 - `Sounds/Magic & Skill/Heal`, `Magic1`, `Sounds/Whoosh & Slash/Whoosh` → `heal`, `magic`, `smoke`
 - `Jingles/LevelUp1`, `Success1`, `GameOver2`, `Success4`, `GameOver4` → `levelUp`, `kill`, `death`, `victory`, `defeat`
+- `Ui/Theme/Theme Wood/nine_path_panel`, `button_normal`, `button_hover`, `button_pressed`, `button_disabled`, `inventory_cell` → `ui/panel.png`, `ui/button*.png`, `ui/cell.png`
+- `Ui/Font/NormalFont.ttf` → `ui/NormalFont.ttf`
+- `Items/Treasure/GoldCoin` → `ui/coin.png`
+- `Ui/Skill Icon/Spell/AttackUpgrade`, `MagicWeapon`, `Cut`, `DefenseUpgrade`, `Counter`, `Camouflage`, `OrbWater`, `OrbDarkness` → `ui/items/espada`, `lamina`, `sabre`, `couraca`, `egide`, `capa`, `cristal`, `orbe`
+- `Ui/Skill Icon/Items & Weapon/Guard`, `Kunai`, `Shuriken`, `Armor`, `Helmet`, `Boot`, `Amulet` → `ui/items/montante`, `luvas`, `manoplas`, `cota`, `armadura`, `botas`, `amuleto`

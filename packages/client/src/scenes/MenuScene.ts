@@ -35,7 +35,7 @@ export class MenuScene extends Phaser.Scene {
     const root = mountHtml(
       this,
       `<div class="panel narrow">
-        <h1>MOBA 2D</h1>
+        <h1>League of 2D</h1>
         <label for="nome">Seu nome</label>
         <input id="nome" data-name maxlength="${LOBBY.maxNameLength}" autocomplete="off" />
         <div data-controls-box${isTouchMode() ? " hidden" : ""}>
