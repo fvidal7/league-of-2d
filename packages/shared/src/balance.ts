@@ -644,7 +644,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
     },
   },
   ninja: {
-    displayName: "Ninja sombrio",
+    displayName: "Zedson",
     hp: 650,
     mana: 250,
     damage: 50,
@@ -658,7 +658,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
     },
   },
   samurai: {
-    displayName: "Samurai",
+    displayName: "Yenji",
     hp: 780,
     mana: 220,
     damage: 48,
@@ -686,7 +686,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
     },
   },
   princesa: {
-    displayName: "Princesa",
+    displayName: "Solane",
     hp: 805,
     mana: 260,
     damage: 38,
@@ -700,7 +700,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
     },
   },
   envenenador: {
-    displayName: "Envenenador",
+    displayName: "Switch",
     hp: 625,
     mana: 340,
     damage: 32,
@@ -714,7 +714,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
     },
   },
   berserker: {
-    displayName: "Berserker",
+    displayName: "Belzebu",
     hp: 830,
     mana: 180,
     damage: 46,
