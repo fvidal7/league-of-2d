@@ -32,8 +32,16 @@ export function onTouchMode(fn: () => void): () => void {
 export const TOUCH_EVENTS = {
   /** HUD → partida: direção do joystick, vetor unitário ({ x: 0, y: 0 } = soltou). */
   move: "touch:move",
-  /** HUD → partida: botão de ataque apertado (repete enquanto segurado). Arg: "any" | "minion". */
+  /**
+   * HUD → partida: botão de ataque apertado (repete enquanto segurado). Args: "any" | "minion", se é
+   * repetição e, quando soltou depois de arrastar, a mira (arraste dividido pelo máximo, de 0 a 1).
+   */
   attack: "touch:attack",
+  /**
+   * HUD → partida: mira arrastada do botão de ataque. Args: o arraste (como em `aim`) e se o dedo
+   * está em cima de Cancelar; arraste null quando a mira some.
+   */
+  attackAim: "touch:attackAim",
   /**
    * HUD → partida: mira arrastada da habilidade. Args: slot e o arraste dividido pelo máximo
    * (tamanho de 0 a 1), ou slot null quando a mira some (lançou ou cancelou).

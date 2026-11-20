@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   aimPoint,
+  attackAimRadius,
   joystickDirection,
+  pickAimedTarget,
   pickAttackTarget,
   pickLastHitTarget,
   pickSkillTarget,
@@ -81,5 +83,26 @@ describe("joystick", () => {
 
   it("pequenas mudanças de ângulo dão a mesma direção (não manda mensagem à toa)", () => {
     expect(joystickDirection({ x: 50, y: 1 }, 60)).toEqual(joystickDirection({ x: 50, y: -1 }, 60));
+  });
+});
+
+describe("mira do botão de ataque (foco)", () => {
+  it("escolhe o inimigo mais perto do ponto mirado, não do herói", () => {
+    const list = [unit("perto", "minion", 40), unit("mirado", "hero", 200)];
+    expect(pickAimedTarget({ x: 190, y: 0 }, list)?.id).toBe("mirado");
+  });
+
+  it("nada perto do ponto mirado: nenhum alvo", () => {
+    expect(pickAimedTarget({ x: 400, y: 0 }, [unit("m", "minion", 40)])).toBeUndefined();
+  });
+
+  it("torre e monstro contam da borda", () => {
+    const list = [unit("t", "tower", 300, 2000, 2000, 40)];
+    expect(pickAimedTarget({ x: 180, y: 0 }, list, 90)?.id).toBe("t");
+  });
+
+  it("raio da mira: o alcance, mas nunca menos que o de pegar alvo", () => {
+    expect(attackAimRadius(50, 250)).toBe(250);
+    expect(attackAimRadius(300, 250)).toBe(300);
   });
 });

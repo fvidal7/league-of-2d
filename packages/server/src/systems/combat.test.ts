@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { GOLD, HEROES, REGEN, getSpawnPoint, laneMap } from "@moba/shared";
+import { GOLD, HERO_ATTACK, HEROES, REGEN, getSpawnPoint, laneMap } from "@moba/shared";
 import { TICK, newWorld, run, tick } from "../testing/world";
+import { orderAttack, orderMoveDir } from "./combat";
 import { isValidTarget } from "./damage";
 import { createHero, respawnSeconds } from "./heroLifecycle";
 
@@ -174,5 +175,68 @@ describe("regeneração", () => {
     expect(a.hp).toBeCloseTo(100 + 2 * pulse);
     expect(a.hp).toBeLessThan(a.maxHp);
     expect(a.mana).toBeCloseTo(2 * manaPulse);
+  });
+});
+
+describe("kite: ataque andando e pausa depois do golpe", () => {
+  it("depois de um golpe o herói fica parado um instante antes de seguir o caminho", () => {
+    const { world, a } = setup("arqueiro", 150);
+    a.targetId = "b";
+    tick(world);
+    const x0 = a.x;
+    // Manda andar para longe logo depois do golpe: espera a pausa e então anda.
+    a.targetId = "";
+    world.paths.set("a", [{ x: a.x - 400, y: a.y }]);
+    tick(world);
+    expect(a.x).toBe(x0);
+    run(world, HERO_ATTACK.moveLockMaxMs + TICK);
+    expect(a.x).toBeLessThan(x0);
+  });
+
+  it("andando pelo joystick, pedir ataque não para o herói: bate uma vez no alcance e segue andando", () => {
+    const { state, world, a, b } = setup("arqueiro", 150);
+    world.nextRegenAt = Infinity;
+    orderMoveDir(world, a, { x: -1, y: 0 });
+    expect(orderAttack(world, a, "b")).toBe(true);
+    expect(world.steer.has("a")).toBe(true);
+    tick(world);
+    expect(state.projectiles.size).toBe(1);
+    expect(a.targetId).toBe("");
+    const x0 = a.x;
+    run(world, 600);
+    expect(a.x).toBeLessThan(x0 - 50);
+    // Um golpe só por pedido.
+    run(world, 1500);
+    expect(b.hp).toBe(b.maxHp - HEROES.arqueiro.damage);
+  });
+
+  it("andando e fora de alcance: não persegue; soltar a direção vira ataque normal", () => {
+    const { world, a } = setup("cavaleiro", 300);
+    orderMoveDir(world, a, { x: 0, y: 1 });
+    orderAttack(world, a, "b");
+    tick(world);
+    expect(world.paths.has("a")).toBe(false);
+    expect(a.targetId).toBe("b");
+    orderMoveDir(world, a, { x: 0, y: 0 });
+    tick(world);
+    expect(world.paths.has("a")).toBe(true);
+  });
+
+  it("o pedido feito andando expira se o alvo não chega ao alcance", () => {
+    const { world, a } = setup("cavaleiro", 600);
+    orderMoveDir(world, a, { x: 0, y: 1 });
+    orderAttack(world, a, "b");
+    run(world, HERO_ATTACK.steerAttackGraceMs + 2 * TICK);
+    expect(a.targetId).toBe("");
+  });
+
+  it("mudar de direção andando mantém o ataque pedido; começar a andar cancela o alvo", () => {
+    const { world, a } = setup("cavaleiro", 600);
+    a.targetId = "b";
+    orderMoveDir(world, a, { x: 0, y: 1 });
+    expect(a.targetId).toBe("");
+    orderAttack(world, a, "b");
+    orderMoveDir(world, a, { x: 1, y: 0 });
+    expect(a.targetId).toBe("b");
   });
 });

@@ -2,6 +2,7 @@
 
 import {
   CHASE_REPATH_MS,
+  HERO_ATTACK,
   PROJECTILE_SPEED,
   RANGED_THRESHOLD,
   SKILLS,
@@ -9,6 +10,7 @@ import {
   heroAttacksPerSecond,
   isIncapacitated,
   rageLevel,
+  type Vec2,
 } from "@moba/shared";
 import type { Hero, Unit } from "@moba/shared/schema";
 import { attackDistance, findUnit, heroRuntime, isTower, type World } from "../world";
@@ -47,7 +49,50 @@ export function performAttack(
   else applyDamage(world, target, damage, attacker.id);
 }
 
-/** Heróis com alvo: persegue até entrar no alcance, para e ataca no ritmo da velocidade de ataque. */
+/**
+ * Ordem de atacar (clique, botão de ataque). Andando pelo joystick/WASD, a direção continua valendo:
+ * o ataque sai quando der, sem parar de andar para perseguir (ver `HERO_ATTACK`). Sem direção, o
+ * sistema de combate persegue e bate. Devolve false se o alvo não vale.
+ */
+export function orderAttack(world: World, hero: Hero, targetId: string): boolean {
+  const target = findUnit(world.state, targetId);
+  if (!isValidTarget(world.state, hero, target)) return false;
+  hero.targetId = target.id;
+  world.paths.delete(hero.id);
+  world.attackMoves.delete(hero.id);
+  if (world.steer.has(hero.id)) {
+    const rt = heroRuntime(world, hero.id);
+    rt.steerAttackUntil = Math.max(world.state.time, rt.nextAttackAt) + HERO_ATTACK.steerAttackGraceMs;
+  }
+  return true;
+}
+
+/**
+ * Direção do joystick/WASD. (0, 0) só para de andar (um ataque pedido andando vira ataque normal).
+ * Começar a andar cancela caminho, alvo e ataque-movimento; mudar de direção andando mantém o
+ * ataque pedido.
+ */
+export function orderMoveDir(world: World, hero: Hero, dir: Vec2): void {
+  if (dir.x === 0 && dir.y === 0) {
+    world.steer.delete(hero.id);
+    return;
+  }
+  if (!world.steer.has(hero.id)) hero.targetId = "";
+  world.paths.delete(hero.id);
+  world.attackMoves.delete(hero.id);
+  world.steer.set(hero.id, dir);
+}
+
+/** O herói acabou de dar um auto-ataque e ainda não pode andar. */
+export function isAttackLocked(world: World, heroId: string): boolean {
+  const rt = world.heroes.get(heroId);
+  return !!rt && world.state.time < rt.attackLockUntil;
+}
+
+/**
+ * Heróis com alvo: persegue até entrar no alcance, para e ataca no ritmo da velocidade de ataque.
+ * Andando pelo joystick/WASD não persegue: bate uma vez quando o alvo estiver no alcance.
+ */
 export function updateHeroCombat(world: World): void {
   const { state } = world;
   state.players.forEach((hero) => {
@@ -59,17 +104,27 @@ export function updateHeroCombat(world: World): void {
     }
     const stats = heroStats(hero);
     const rt = heroRuntime(world, hero.id);
+    const steering = world.steer.has(hero.id);
+    if (steering && state.time > rt.steerAttackUntil) {
+      hero.targetId = "";
+      return;
+    }
 
     if (attackDistance(state, hero, target) <= stats.range) {
       world.paths.delete(hero.id);
       if (state.time >= rt.nextAttackAt) {
         const haste = (state.time < rt.hasteUntil ? SKILLS.passoAttackSpeed : 0) + SKILLS.furiaAttackSpeed * rageLevel(hero);
-        rt.nextAttackAt = state.time + 1000 / heroAttacksPerSecond(hero, haste);
+        const interval = 1000 / heroAttacksPerSecond(hero, haste);
+        rt.nextAttackAt = state.time + interval;
+        rt.attackLockUntil = state.time + Math.min(HERO_ATTACK.moveLockMaxMs, interval * HERO_ATTACK.moveLockFraction);
         revealHero(world, hero.id);
         performAttack(world, hero, target, heroDamage(hero) * damageMultiplier(hero, state.time, isTower(state, target)) + takeEmpowered(world, hero), stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero));
+        // Andando: um golpe por pedido (segurar o botão de ataque pede de novo).
+        if (steering) hero.targetId = "";
       }
       return;
     }
+    if (steering) return;
 
     // Fora de alcance: vai atrás do alvo, recalculando o caminho de tempos em tempos.
     if (state.time >= rt.repathAt || !world.paths.has(hero.id)) {

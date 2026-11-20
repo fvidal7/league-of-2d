@@ -28,7 +28,7 @@ import { TOUCH_STATUS_WIDTH, TouchStatus } from "../hud/TouchStatus";
 import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
 import type { MatchRoom } from "../net/connection";
 import { UI_FONT } from "../theme";
-import { loadControlScheme } from "../input/controls";
+import { loadControlScheme, loadQuickAttack } from "../input/controls";
 
 /** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). Args: texto, ms visível (0 = fixo). */
 export const HUD_NOTICE = "hud:notice";
@@ -41,6 +41,7 @@ const RUNE_EFFECT: Record<RuneKind, string> = {
 };
 
 const HELP = "Botão direito: mover/atacar · A + clique: atacar andando · Q/W/R: habilidades · B: voltar à base · 1: poção · I: loja · S: parar · Espaço: centralizar · Tab: placar · M: som";
+const HELP_QUICK = HELP.replace("A + clique: atacar andando", "A: atacar andando até o cursor");
 const HELP_WASD =
   "WASD: andar · Clique no inimigo: atacar · Q/E/R: habilidades · B: voltar à base · 1: poção · I: loja · Botão do meio: câmera · Espaço: seguir herói · Tab: placar · M: som";
 /** Barra do placar no topo: no toque, menor (só o placar e o relógio). */
@@ -136,7 +137,7 @@ export class HudScene extends Phaser.Scene {
       // No toque: sem painel grande, sem textos de ajuda; o relato fica no menu "···".
       this.panel.container.setVisible(!touch);
       this.info.setVisible(!touch);
-      this.help.setVisible(!touch).setText(loadControlScheme() === "wasd" ? HELP_WASD : HELP);
+      this.help.setVisible(!touch).setText(loadControlScheme() === "wasd" ? HELP_WASD : loadQuickAttack() ? HELP_QUICK : HELP);
       this.reportButton.setVisible(!touch).setText("Relatar problema · F8");
       this.layout();
     };

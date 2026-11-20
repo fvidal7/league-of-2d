@@ -3,7 +3,15 @@ import { LOBBY, ROOM_CODE_LENGTH, normalizeRoomCode } from "@moba/shared";
 import { createRoom, describeJoinError, joinRoom, type MatchRoom } from "../net/connection";
 import { sfx } from "../audio/sfx";
 import { $, mountHtml } from "../ui/dom";
-import { CONTROL_SCHEME_LABEL, isControlScheme, loadControlScheme, saveControlScheme, type ControlScheme } from "../input/controls";
+import {
+  CONTROL_SCHEME_LABEL,
+  isControlScheme,
+  loadControlScheme,
+  loadQuickAttack,
+  saveControlScheme,
+  saveQuickAttack,
+  type ControlScheme,
+} from "../input/controls";
 import { isTouchMode } from "../input/touch";
 import { enterRoom } from "./routing";
 
@@ -43,6 +51,9 @@ export class MenuScene extends Phaser.Scene {
           <div class="controls-options">${(Object.keys(CONTROL_SCHEME_LABEL) as ControlScheme[])
             .map((s) => `<button data-controls="${s}">${CONTROL_SCHEME_LABEL[s]}</button>`)
             .join("")}</div>
+          <div class="controls-options" data-quick-box>
+            <button data-quick-attack title="Apertar A já ataca andando até o cursor, sem clicar">A ataca no cursor (sem clicar)</button>
+          </div>
         </div>
         <div class="row"><button class="primary" data-create>Criar sala</button></div>
         <div class="divider">ou entre na sala de um amigo</div>
@@ -62,9 +73,26 @@ export class MenuScene extends Phaser.Scene {
     nameInput.value = loadName();
 
     const controlButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-controls]")];
-    const showControls = (scheme: ControlScheme) =>
+    const quickBox = $(root, "[data-quick-box]");
+    const quickBtn = $<HTMLButtonElement>(root, "[data-quick-attack]");
+    // O ataque rápido só existe no esquema de mouse (no WASD o A anda).
+    const showControls = (scheme: ControlScheme) => {
       controlButtons.forEach((b) => b.classList.toggle("selected", b.dataset.controls === scheme));
+      // `hidden` não basta: o `display: flex` da classe ganha dele.
+      quickBox.style.display = scheme === "mouse" ? "" : "none";
+    };
+    const showQuick = (on: boolean) => {
+      quickBtn.classList.toggle("selected", on);
+      quickBtn.textContent = on ? "A ataca no cursor: ligado" : "A ataca no cursor: desligado";
+    };
     showControls(loadControlScheme());
+    showQuick(loadQuickAttack());
+    quickBtn.addEventListener("click", () => {
+      const on = !loadQuickAttack();
+      saveQuickAttack(on);
+      showQuick(on);
+      sfx.play("click");
+    });
     controlButtons.forEach((b) =>
       b.addEventListener("click", () => {
         const scheme = b.dataset.controls;

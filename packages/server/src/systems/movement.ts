@@ -1,6 +1,7 @@
 import { CAMP_MONSTERS, PATH_CLEARANCE, isCampMonsterKind, type CollisionGrid, type Vec2 } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import type { World } from "../world";
+import { isAttackLocked } from "./combat";
 import { currentSpeed } from "./status";
 
 /** Caminho que cada unidade móvel (herói ou minion) está seguindo. Só no servidor. */
@@ -33,10 +34,12 @@ export function advanceAlongPath(pos: Vec2, path: Vec2[], maxDist: number): bool
 
 /**
  * Move todas as unidades vivas que têm caminho: heróis, minions e monstros de acampamento
- * (atordoadas esperam com o caminho guardado). `dt` em segundos.
+ * (atordoadas esperam com o caminho guardado). `dt` em segundos. `paused`: quem espera neste tick
+ * com o caminho guardado (herói logo depois de um auto-ataque).
  */
-export function updateMovement(state: MatchState, paths: PathTable, dt: number): void {
+export function updateMovement(state: MatchState, paths: PathTable, dt: number, paused?: (id: string) => boolean): void {
   for (const [id, path] of paths) {
+    if (paused?.(id)) continue;
     const hero = state.players.get(id);
     const minion = hero ? undefined : state.minions.get(id);
     const monster = hero || minion ? undefined : state.monsters.get(id);
@@ -92,7 +95,7 @@ export function stepWithCollision(grid: CollisionGrid, pos: Vec2, dir: Vec2, dis
 
 /**
  * Heróis andando pelo teclado (WASD): seguem a direção apertada enquanto ela durar.
- * Morto, atordoado ou no meio de um deslocamento (Investida, Passo ágil) não anda, mas a direção
+ * Morto, atordoado, logo depois de um auto-ataque ou no meio de um deslocamento (Investida, Passo ágil) não anda, mas a direção
  * continua guardada: com a tecla ainda apertada, ele volta a andar quando puder.
  */
 export function updateSteering(world: World, dt: number): void {
@@ -103,7 +106,7 @@ export function updateSteering(world: World, dt: number): void {
       world.steer.delete(id);
       continue;
     }
-    if (hero.dead || world.dashes.has(id)) continue;
+    if (hero.dead || world.dashes.has(id) || isAttackLocked(world, id)) continue;
     const speed = currentSpeed(state.time, hero, true);
     if (speed <= 0) continue;
     const pos = { x: hero.x, y: hero.y };

@@ -60,6 +60,18 @@ const CANCEL_OFFSET = { x: -30, y: -190 };
 const ACTION_RADIUS = 21;
 const POTION_OFFSET = { x: -150, y: -8 };
 const RECALL_OFFSET = { x: -204, y: -8 };
+/**
+ * Arraste máximo da mira do ataque: menor que o das habilidades porque o botão fica colado no canto
+ * (para a direita e para baixo o dedo logo sai da tela).
+ */
+const ATTACK_AIM_DRAG = 60;
+/** Cor da mira arrastada do ataque (a das habilidades é amarela). */
+const ATTACK_AIM_COLOR = 0xff7a5a;
+/**
+ * Botão grande de ataque: o alvo automático sai ao soltar o dedo ou depois de segurar isto (ms) sem
+ * arrastar. Assim quem arrasta para mirar não gasta um golpe no alvo automático antes.
+ */
+const ATTACK_HOLD_MS = 120;
 /** Segurando o ataque, a escolha do alvo é refeita neste intervalo (o alvo pode morrer). */
 const ATTACK_REPEAT_MS = 250;
 
@@ -106,13 +118,15 @@ interface Grab {
   originY: number;
   /** O dedo saiu da área de "toque" (virou mira). */
   dragged: boolean;
+  /** Ataque: já pediu o alvo automático (o botão grande espera para ver se o dedo vai mirar). */
+  fired: boolean;
   nextRepeatAt: number;
 }
 
 /**
  * Controles de toque (esquema de MOBA de celular): joystick fixo à esquerda, botão grande de ataque
  * à direita com o de minion ao lado e Q/W/R em arco (tocar lança no alvo automático, arrastar mira,
- * soltar na área de cancelar desiste) e, no canto de cima, Loja, Placar e um menu com som, tela
+ * soltar na área de cancelar desiste; arrastar o ataque escolhe o alvo pela mira) e, no canto de cima, Loja, Placar e um menu com som, tela
  * cheia e relato de problema. Cada dedo fica preso ao controle em que encostou, então dá para andar
  * e lançar ao mesmo tempo. Só aparecem no modo toque.
  */
@@ -299,21 +313,34 @@ export class TouchControls {
     // Segurando o ataque: escolhe o alvo de novo de tempos em tempos.
     const now = this.scene.time.now;
     for (const g of this.grabs.values()) {
-      if (g.kind !== "attack" || now < g.nextRepeatAt) continue;
+      if (g.kind !== "attack" || g.dragged || now < g.nextRepeatAt) continue;
       g.nextRepeatAt = now + ATTACK_REPEAT_MS;
-      this.scene.game.events.emit(TOUCH_EVENTS.attack, g.attack, true);
+      this.scene.game.events.emit(TOUCH_EVENTS.attack, g.attack, g.fired);
+      g.fired = true;
     }
   }
 
-  private grab(p: Phaser.Input.Pointer, g: Omit<Grab, "dragged" | "nextRepeatAt">): void {
+  private grab(p: Phaser.Input.Pointer, g: Omit<Grab, "dragged" | "fired" | "nextRepeatAt">, firstRepeatMs = ATTACK_REPEAT_MS): void {
     if (this.grabs.has(p.id)) return;
-    this.grabs.set(p.id, { ...g, dragged: false, nextRepeatAt: this.scene.time.now + ATTACK_REPEAT_MS });
+    this.grabs.set(p.id, { ...g, dragged: false, fired: false, nextRepeatAt: this.scene.time.now + firstRepeatMs });
     this.setMenuOpen(false);
     if (g.kind === "joystick") this.dragMove(p);
   }
 
+  /**
+   * Minion: ataca na hora (último golpe pede pressa). Ataque: espera soltar ou `ATTACK_HOLD_MS`
+   * segurado, porque arrastar vira mira.
+   */
   private pressAttack(p: Phaser.Input.Pointer, kind: TouchAttackKind, dx: number, dy: number): void {
-    this.grab(p, { kind: "attack", attack: kind, originX: this.attackCenter.x + dx, originY: this.attackCenter.y + dy });
+    if (this.grabs.has(p.id)) return;
+    const instant = kind === "minion";
+    this.grab(
+      p,
+      { kind: "attack", attack: kind, originX: this.attackCenter.x + dx, originY: this.attackCenter.y + dy },
+      instant ? ATTACK_REPEAT_MS : ATTACK_HOLD_MS,
+    );
+    if (!instant) return;
+    this.grabs.get(p.id)!.fired = true;
     this.scene.game.events.emit(TOUCH_EVENTS.attack, kind, false);
   }
 
@@ -325,8 +352,8 @@ export class TouchControls {
       this.scene.game.events.emit(TOUCH_EVENTS.cast, slot, null);
       return;
     }
-    // Uma mira por vez.
-    if ([...this.grabs.values()].some((g) => g.kind === "skill")) return;
+    // Uma mira por vez (habilidade ou ataque).
+    if (this.aiming) return;
     this.grab(p, { kind: "skill", slot, originX: this.attackCenter.x + x, originY: this.attackCenter.y + y });
     this.scene.game.events.emit(TOUCH_EVENTS.aim, slot, { x: 0, y: 0 });
   }
@@ -343,19 +370,25 @@ export class TouchControls {
       this.sendDir(joystickDirection({ x: dx, y: dy }, JOY_RADIUS));
       return;
     }
-    if (g.kind !== "skill" || !g.slot) return;
+    const attackAim = g.kind === "attack" && g.attack === "any";
+    if (!attackAim && (g.kind !== "skill" || !g.slot)) return;
     if (!g.dragged && Math.hypot(dx, dy) < TAP_SLOP) return;
+    // Arrastar o ataque vira mira só se não houver outra mira (senão continua segurado).
+    if (!g.dragged && attackAim && this.aiming) return;
     g.dragged = true;
+    const max = attackAim ? ATTACK_AIM_DRAG : AIM_DRAG;
     const len = Math.hypot(dx, dy);
-    const k = len > AIM_DRAG ? AIM_DRAG / len : 1;
+    const k = len > max ? max / len : 1;
     this.aimKnob
       .setPosition(g.originX - this.attackCenter.x + dx * k, g.originY - this.attackCenter.y + dy * k)
       .setVisible(true);
     const cancelling = this.overCancel(p);
     this.cancel.setVisible(true);
     this.cancelBg.setFillStyle(cancelling ? 0xa32d2d : 0x501313, 0.9);
-    this.aimKnob.setFillStyle(cancelling ? 0x888888 : 0xffe066, 0.85);
-    this.scene.game.events.emit(TOUCH_EVENTS.aim, g.slot, cancelling ? null : { x: (dx * k) / AIM_DRAG, y: (dy * k) / AIM_DRAG });
+    this.aimKnob.setFillStyle(cancelling ? 0x888888 : attackAim ? ATTACK_AIM_COLOR : 0xffe066, 0.85);
+    const drag = { x: (dx * k) / max, y: (dy * k) / max };
+    if (attackAim) this.scene.game.events.emit(TOUCH_EVENTS.attackAim, drag, cancelling);
+    else this.scene.game.events.emit(TOUCH_EVENTS.aim, g.slot, cancelling ? null : drag);
   }
 
   private release(p: Phaser.Input.Pointer): void {
@@ -367,20 +400,45 @@ export class TouchControls {
       this.sendDir({ x: 0, y: 0 });
       return;
     }
+    const events = this.scene.game.events;
+    if (g.kind === "attack") {
+      // Toque curto: o alvo automático sai agora.
+      if (!g.dragged && !g.fired) events.emit(TOUCH_EVENTS.attack, g.attack, false);
+      if (!g.dragged) return;
+      this.aimKnob.setVisible(false);
+      this.cancel.setVisible(false);
+      events.emit(TOUCH_EVENTS.attackAim, null, false);
+      if (this.overCancel(p)) {
+        sfx.play("click");
+        return;
+      }
+      events.emit(TOUCH_EVENTS.attack, g.attack, false, this.dragOf(p, g));
+      return;
+    }
     if (g.kind !== "skill" || !g.slot) return;
     this.aimKnob.setVisible(false);
     this.cancel.setVisible(false);
-    const events = this.scene.game.events;
     events.emit(TOUCH_EVENTS.aim, null, null);
     if (g.dragged && this.overCancel(p)) {
       sfx.play("click");
       return;
     }
+    events.emit(TOUCH_EVENTS.cast, g.slot, g.dragged ? this.dragOf(p, g) : null);
+  }
+
+  /** Arraste do dedo a partir do controle, dividido pelo máximo (tamanho de 0 a 1). */
+  private dragOf(p: Phaser.Input.Pointer, g: Grab): Vec {
     const dx = p.x - g.originX;
     const dy = p.y - g.originY;
+    const max = g.kind === "attack" ? ATTACK_AIM_DRAG : AIM_DRAG;
     const len = Math.max(1, Math.hypot(dx, dy));
-    const k = len > AIM_DRAG ? AIM_DRAG / len : 1;
-    events.emit(TOUCH_EVENTS.cast, g.slot, g.dragged ? { x: (dx * k) / AIM_DRAG, y: (dy * k) / AIM_DRAG } : null);
+    const k = len > max ? max / len : 1;
+    return { x: (dx * k) / max, y: (dy * k) / max };
+  }
+
+  /** Alguma mira (habilidade ou ataque arrastado) aberta agora. */
+  private get aiming(): boolean {
+    return [...this.grabs.values()].some((g) => g.kind === "skill" || (g.kind === "attack" && g.dragged));
   }
 
   private releaseAll(): void {
@@ -388,6 +446,7 @@ export class TouchControls {
       const g = this.grabs.get(id)!;
       this.grabs.delete(id);
       if (g.kind === "skill") this.scene.game.events.emit(TOUCH_EVENTS.aim, null, null);
+      if (g.kind === "attack" && g.dragged) this.scene.game.events.emit(TOUCH_EVENTS.attackAim, null, false);
     }
     this.aimKnob.setVisible(false);
     this.cancel.setVisible(false);

@@ -27,6 +27,10 @@ export interface HeroRuntime {
   camoUntil: number;
   /** Quando a camuflagem começou: atacar ou usar habilidade depois disso a desfaz. */
   camoFrom: number;
+  /** Parado depois do último auto-ataque até este MatchState.time (`HERO_ATTACK.moveLock*`). */
+  attackLockUntil: number;
+  /** Ataque pedido andando pelo joystick/WASD: vale até este MatchState.time. */
+  steerAttackUntil: number;
 }
 
 export interface MinionRuntime {
@@ -248,7 +252,7 @@ export function nextId(world: World, prefix: string): string {
 export function heroRuntime(world: World, id: string): HeroRuntime {
   let rt = world.heroes.get(id);
   if (!rt) {
-    rt = { nextAttackAt: 0, repathAt: 0, hasteUntil: 0, empoweredUntil: 0, empoweredDamage: 0, camoUntil: 0, camoFrom: 0 };
+    rt = { nextAttackAt: 0, repathAt: 0, hasteUntil: 0, empoweredUntil: 0, empoweredDamage: 0, camoUntil: 0, camoFrom: 0, attackLockUntil: 0, steerAttackUntil: 0 };
     world.heroes.set(id, rt);
   }
   return rt;

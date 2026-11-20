@@ -35,6 +35,8 @@ export class CameraController {
    * de celular) move só enquanto o dedo estiver na tela e, ao soltar, a câmera volta para o alvo.
    */
   touchDrag: "pan" | "peek" = "pan";
+  /** Quanto a câmera anda por px de dedo arrastado no mapa (um dedo; a pinça segue os dedos). */
+  touchPanSpeed = 1;
 
   private dragging = false;
   private readonly cam: Phaser.Cameras.Scene2D.Camera;
@@ -178,7 +180,8 @@ export class CameraController {
     }
     // Depois de uma pinça, o dedo que ficou continua arrastando.
     if (this.target) return;
-    this.pan(p.x - p.prevPosition.x, p.y - p.prevPosition.y);
+    const k = this.touchPanSpeed;
+    this.pan((p.x - p.prevPosition.x) * k, (p.y - p.prevPosition.y) * k);
   }
 
   private pinchMove(a: Phaser.Input.Pointer, b: Phaser.Input.Pointer): void {

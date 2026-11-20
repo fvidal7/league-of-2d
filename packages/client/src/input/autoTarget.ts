@@ -71,6 +71,22 @@ export function pickAttackTarget(from: Vec, candidates: Candidate[], range: numb
   return nearest(from, near.filter((c) => c.kind === "hero")) ?? nearest(from, near);
 }
 
+/** Até quantos px do ponto mirado um alvo ainda é "o mirado" (conta até a borda de torres e monstros). */
+export const AIM_SNAP = 90;
+
+/** Raio da mira arrastada do botão de ataque: o alcance do herói, mas nunca menos que `acquire`. */
+export function attackAimRadius(range: number, acquire: number): number {
+  return Math.max(range, acquire);
+}
+
+/**
+ * Mira arrastada do botão de ataque (foco): o inimigo mais perto do ponto mirado, até `snap` px dele.
+ * Vale qualquer um, até monstro neutro: quem mira escolheu.
+ */
+export function pickAimedTarget(point: Vec, candidates: Candidate[], snap = AIM_SNAP): Candidate | undefined {
+  return nearest(point, candidates.filter((c) => reach(point, c) <= snap));
+}
+
 /**
  * Botão de minion (último golpe): o minion ou monstro neutro no alcance com menos HP; sem nenhum,
  * o minion mais perto até `acquire`. Nunca herói nem estrutura.

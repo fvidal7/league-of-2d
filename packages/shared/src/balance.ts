@@ -201,6 +201,20 @@ export const RANGED_THRESHOLD = 100;
 export const CHASE_REPATH_MS = 250;
 
 /**
+ * Auto-ataque dos heróis.
+ * - Depois de cada golpe o herói fica parado uma fração do intervalo entre ataques (no máximo
+ *   `moveLockMaxMs`): é o "custo" de andar entre um ataque e outro (kite) e combina com a pose de ataque.
+ * - Andando pelo joystick ou WASD, pedir ataque não para o herói: ele bate quando o alvo estiver no
+ *   alcance e o ataque pronto, sem perseguir. O pedido vale até o próximo ataque ficar pronto mais
+ *   `steerAttackGraceMs`; soltar a direção vira um ataque normal (persegue).
+ */
+export const HERO_ATTACK = {
+  moveLockFraction: 0.2,
+  moveLockMaxMs: 200,
+  steerAttackGraceMs: 400,
+} as const;
+
+/**
  * Ataque-movimento (tecla A + clique, no esquema de mouse): anda até o ponto e ataca o inimigo
  * mais próximo (herói, minion ou estrutura; monstros neutros não) que chegar a até o maior entre
  * o alcance do herói e `acquireRadius`.

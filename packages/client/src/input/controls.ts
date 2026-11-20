@@ -33,6 +33,28 @@ export function saveControlScheme(scheme: ControlScheme): void {
   }
 }
 
+const QUICK_ATTACK_KEY = "moba:ataqueRapido";
+
+/**
+ * Ataque rápido (só no esquema de mouse): apertar A já dá o ataque-movimento até o cursor, sem
+ * precisar clicar. Desligado (o padrão), o A arma a mira e o clique esquerdo dá a ordem.
+ */
+export function loadQuickAttack(): boolean {
+  try {
+    return localStorage.getItem(QUICK_ATTACK_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveQuickAttack(on: boolean): void {
+  try {
+    localStorage.setItem(QUICK_ATTACK_KEY, on ? "1" : "0");
+  } catch {
+    // sem storage: vale só até recarregar a página
+  }
+}
+
 /** No WASD o W anda, então a habilidade W vai para o E. */
 const WASD_SKILL_KEYS: Record<SkillSlot, string> = { Q: "Q", W: "E", R: "R" };
 

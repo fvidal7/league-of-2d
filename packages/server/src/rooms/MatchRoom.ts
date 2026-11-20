@@ -48,6 +48,7 @@ import { buyItem, sellItem } from "../systems/shop";
 import { buyConsumable, useConsumable } from "../systems/consumables";
 import { cancelRecall, startRecall } from "../systems/recall";
 import { startAttackMove } from "../systems/attackMove";
+import { orderAttack, orderMoveDir } from "../systems/combat";
 import { castSkill } from "../systems/skills";
 import { createMonstersFromMap } from "../systems/monsters";
 import { createRunesFromMap } from "../systems/runes";
@@ -217,34 +218,21 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       else this.world.paths.delete(hero.id);
     });
 
-    // Teclado (WASD): a direção apertada substitui caminho e alvo; (0, 0) só para de andar.
+    // Joystick ou WASD: a direção apertada substitui caminho e alvo; (0, 0) só para de andar.
     // Vale também morto ou no meio de um deslocamento: soltar a tecla nessa hora não pode se perder,
     // e quem segura a tecla volta a andar assim que puder (o movimento espera).
     this.onMessage("moveDir", (client, msg: unknown) => {
       const cmd = parseMoveDir(msg);
       const hero = this.state.players.get(client.sessionId);
       if (!cmd || !hero || this.state.phase !== "playing") return;
-      if (cmd.x === 0 && cmd.y === 0) {
-        this.world.steer.delete(hero.id);
-        return;
-      }
-      hero.targetId = "";
-      this.world.paths.delete(hero.id);
-      this.world.attackMoves.delete(hero.id);
-      this.world.steer.set(hero.id, cmd);
+      orderMoveDir(this.world, hero, cmd);
     });
 
+    // Andando pelo joystick/WASD a direção continua; parado, o sistema de combate persegue e bate.
     this.onMessage("attack", (client, msg: unknown) => {
       const cmd = parseAttack(msg);
       const hero = this.activeHero(client);
-      if (!cmd || !hero) return;
-      const target = findUnit(this.state, cmd.targetId);
-      if (!isValidTarget(this.state, hero, target)) return;
-      // O sistema de combate cuida de perseguir e atacar.
-      hero.targetId = target.id;
-      this.world.paths.delete(hero.id);
-      this.world.steer.delete(hero.id);
-      this.world.attackMoves.delete(hero.id);
+      if (cmd && hero) orderAttack(this.world, hero, cmd.targetId);
     });
 
     this.onMessage("attackMove", (client, msg: unknown) => {

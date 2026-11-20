@@ -84,6 +84,8 @@ import { drawTerrain } from "../gfx/terrain";
 import { isTouchMode, onTouchMode, TOUCH_EVENTS, type TouchAttackKind } from "../input/touch";
 import {
   aimPoint,
+  attackAimRadius,
+  pickAimedTarget,
   pickAttackTarget,
   pickLastHitTarget,
   pickSkillTarget,
@@ -91,7 +93,7 @@ import {
   type Candidate,
   type Vec,
 } from "../input/autoTarget";
-import { keyDirection, loadControlScheme, skillKey, type ControlScheme } from "../input/controls";
+import { keyDirection, loadControlScheme, loadQuickAttack, skillKey, type ControlScheme } from "../input/controls";
 
 /** Ataques com alcance até aqui são corpo a corpo (o golpe aparece no "hit", sem projétil). */
 const MELEE_MAX_RANGE = 80;
@@ -108,6 +110,8 @@ const HOLD_MOVE_INTERVAL_MS = 120;
 const CLICK_SLOP = 8;
 /** Anel do clique de ataque (o de andar é verde). */
 const ATTACK_MARKER_COLOR = 0xff5050;
+/** Toque: a câmera anda isto por px de dedo ao espiar o mapa. */
+const TOUCH_PAN_SPEED = 1.35;
 /** O alcance da torre inimiga aparece quando o herói chega a esta distância da borda dele. */
 const SHOW_TOWER_RANGE_MARGIN = 150;
 /** Toque: habilidades de cura que, tocadas sem inimigo no alcance, saem em cima do próprio herói. */
@@ -155,6 +159,8 @@ export class MatchScene extends Phaser.Scene {
   private cursor = "";
   /** Toque: habilidade sendo mirada (arrastando o botão) e o arraste (tamanho 0 a 1; null = cancelando). */
   private touchAim: { slot: SkillSlot; drag: Vec | null } | null = null;
+  /** Toque: mira arrastada do botão de ataque (foco) e se o dedo está em cima de Cancelar. */
+  private touchAttackAim: { drag: Vec; cancelling: boolean } | null = null;
   /** Para onde o próprio herói está virado (última direção em que andou): mira do toque sem alvo. */
   private facing: Vec = { x: 1, y: 0 };
   private lastHeroPos?: Vec;
@@ -163,6 +169,8 @@ export class MatchScene extends Phaser.Scene {
   private attackMoveArmed = false;
   /** Esquema de controle escolhido no menu (mouse ou WASD). */
   private controls: ControlScheme = "mouse";
+  /** Esquema de mouse com ataque rápido: o A já dá o ataque-movimento até o cursor. */
+  private quickAttack = false;
   /** Teclas de andar do controle WASD (as setas também valem). */
   private moveKeys?: Record<"up" | "down" | "left" | "right", Phaser.Input.Keyboard.Key[]>;
   /** Última direção mandada ao servidor; só manda de novo quando muda. */
@@ -175,10 +183,12 @@ export class MatchScene extends Phaser.Scene {
   init(data: { room: MatchRoom }): void {
     this.room = data.room;
     this.controls = loadControlScheme();
+    this.quickAttack = loadQuickAttack();
     this.attackMoveArmed = false;
     this.moveKeys = undefined;
     this.sentDir = { x: 0, y: 0 };
     this.touchAim = null;
+    this.touchAttackAim = null;
     this.lastHeroPos = undefined;
     this.heroes.clear();
     this.minions.clear();
@@ -295,6 +305,7 @@ export class MatchScene extends Phaser.Scene {
     }
 
     if (this.touchAim && (!me || me.dead)) this.touchAim = null;
+    if (this.touchAttackAim && (!me || me.dead)) this.touchAttackAim = null;
     this.updateFacing();
     if (this.attackMoveArmed && (!me || me.dead)) this.setAttackMoveArmed(false);
     this.updateMoveKeys();
@@ -417,6 +428,28 @@ export class MatchScene extends Phaser.Scene {
       }
     }
 
+    // Toque: mira arrastada do ataque (raio, ponto mirado e o alvo que vai ser escolhido).
+    if (this.touchAttackAim && me) {
+      const { drag, cancelling } = this.touchAttackAim;
+      const aim = this.attackAimTarget(drag);
+      const color = cancelling ? 0x888888 : ATTACK_MARKER_COLOR;
+      if (aim) {
+        g.fillStyle(color, 0.08).fillCircle(me.view.x, me.view.y, aim.radius);
+        g.lineStyle(2, color, 0.7).strokeCircle(me.view.x, me.view.y, aim.radius);
+        const t = cancelling ? undefined : aim.target;
+        if (t) {
+          // Alvo escolhido: anel grosso nele e a linha até ele.
+          const r = Math.max(22, t.radius + 8);
+          g.fillStyle(color, 0.25).fillCircle(t.x, t.y, r);
+          g.lineStyle(4, color, 1).strokeCircle(t.x, t.y, r);
+          g.lineStyle(3, color, 0.9).lineBetween(me.view.x, me.view.y, t.x, t.y);
+        } else {
+          g.lineStyle(2, color, 0.6).lineBetween(me.view.x, me.view.y, aim.point.x, aim.point.y);
+        }
+        g.fillStyle(color, 0.8).fillCircle(aim.point.x, aim.point.y, 7);
+      }
+    }
+
     // Base do próprio time: é onde a loja funciona.
     if (myTeam) {
       const z = shopZone(myTeam);
@@ -482,9 +515,15 @@ export class MatchScene extends Phaser.Scene {
     this.input.keyboard?.on("keydown-ONE", () => this.useConsumable("pocao"));
 
     if (!wasd) {
-      this.input.keyboard?.on("keydown-A", () => {
+      this.input.keyboard?.on("keydown-A", (e: KeyboardEvent) => {
         const me = this.room.state.players?.get(this.room.sessionId);
-        if (me && !me.dead && this.room.state.phase === "playing") this.setAttackMoveArmed(true);
+        if (!me || me.dead || this.room.state.phase !== "playing") return;
+        // Ataque rápido: a ordem sai na hora, no cursor (segurar a tecla não repete).
+        if (this.quickAttack) {
+          if (!e.repeat) this.attackMoveAt(this.toWorld(this.input.activePointer));
+          return;
+        }
+        this.setAttackMoveArmed(true);
       });
       this.input.keyboard?.on("keydown-ESC", () => this.setAttackMoveArmed(false));
       this.input.keyboard?.on("keydown-S", () => {
@@ -536,7 +575,10 @@ export class MatchScene extends Phaser.Scene {
 
     const events = this.game.events;
     const onMove = (dir: Vec) => this.sendDir(dir);
-    const onAttack = (kind: TouchAttackKind, repeat: boolean) => this.touchAttack(kind, repeat);
+    const onAttack = (kind: TouchAttackKind, repeat: boolean, aim?: Vec) => this.touchAttack(kind, repeat, aim);
+    const onAttackAim = (drag: Vec | null, cancelling: boolean) => {
+      this.touchAttackAim = drag ? { drag, cancelling } : null;
+    };
     const onAim = (slot: SkillSlot | null, drag: Vec | null) => {
       this.touchAim = slot ? { slot, drag } : null;
     };
@@ -549,12 +591,15 @@ export class MatchScene extends Phaser.Scene {
     events.on(TOUCH_EVENTS.consumable, onConsumable);
     events.on(TOUCH_EVENTS.move, onMove);
     events.on(TOUCH_EVENTS.attack, onAttack);
+    events.on(TOUCH_EVENTS.attackAim, onAttackAim);
     events.on(TOUCH_EVENTS.aim, onAim);
     events.on(TOUCH_EVENTS.cast, onCast);
     events.on(TOUCH_EVENTS.center, onCenter);
 
     const applyTouchMode = () => {
       this.camera.touchDrag = "peek";
+      // Espiar com o dedo anda um pouco mais que o dedo (a tela do celular é pequena).
+      this.camera.touchPanSpeed = TOUCH_PAN_SPEED;
       // Celular deitado: afastada para ver mais do mapa (a pinça continua valendo).
       this.camera.setZoom(touchZoom(this.scale.height));
       this.followLocalHero();
@@ -565,6 +610,7 @@ export class MatchScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       events.off(TOUCH_EVENTS.move, onMove);
       events.off(TOUCH_EVENTS.attack, onAttack);
+      events.off(TOUCH_EVENTS.attackAim, onAttackAim);
       events.off(TOUCH_EVENTS.aim, onAim);
       events.off(TOUCH_EVENTS.cast, onCast);
       events.off(TOUCH_EVENTS.center, onCenter);
@@ -640,26 +686,45 @@ export class MatchScene extends Phaser.Scene {
     return { hero, at: { x: view.x, y: view.y } };
   }
 
-  /** Botão de ataque (ou de minion): escolhe o alvo e ataca; segurando, troca quando o alvo some. */
-  private touchAttack(kind: TouchAttackKind, repeat: boolean): void {
+  /**
+   * Botão de ataque (ou de minion): escolhe o alvo e ataca; segurando, troca quando o alvo some.
+   * Andando pelo joystick o herói não persegue (o servidor só bate no alcance), então só vale alvo no
+   * alcance. Com `aim` (soltou depois de arrastar), o alvo é o mais perto do ponto mirado.
+   */
+  private touchAttack(kind: TouchAttackKind, repeat: boolean, aim?: Vec): void {
     const origin = this.touchOrigin();
     if (!origin) return;
     const { hero, at } = origin;
     const range = HEROES[hero.heroType as HeroType]?.range ?? 0;
-    const acquire = Math.max(range, ATTACK_MOVE.acquireRadius);
+    const walking = this.sentDir.x !== 0 || this.sentDir.y !== 0;
+    const acquire = walking ? range : Math.max(range, ATTACK_MOVE.acquireRadius);
     const candidates = this.touchCandidates();
-    const target =
-      kind === "minion" ? pickLastHitTarget(at, candidates, range, acquire) : pickAttackTarget(at, candidates, range, acquire);
+    const target = aim
+      ? this.attackAimTarget(aim)?.target
+      : kind === "minion"
+        ? pickLastHitTarget(at, candidates, range, acquire)
+        : pickAttackTarget(at, candidates, range, acquire);
     if (!target) {
       if (!repeat && this.time.now >= this.noTargetNoticeAt) {
         this.noTargetNoticeAt = this.time.now + NO_TARGET_NOTICE_MS;
-        this.game.events.emit(HUD_NOTICE, kind === "minion" ? "Nenhum minion por perto" : "Nenhum alvo por perto");
+        const msg = aim ? "Nenhum alvo na mira" : kind === "minion" ? "Nenhum minion por perto" : walking ? "Nenhum alvo no alcance" : "Nenhum alvo por perto";
+        this.game.events.emit(HUD_NOTICE, msg);
       }
       return;
     }
     if (target.id === hero.targetId) return;
     sendCommand(this.room, "attack", { targetId: target.id });
     showClickMarker(this, target.x, target.y, ATTACK_MARKER_COLOR);
+  }
+
+  /** Mira arrastada do ataque: raio, ponto mirado (no mundo) e o inimigo que seria escolhido. */
+  private attackAimTarget(drag: Vec): { radius: number; point: Vec; target?: Candidate } | undefined {
+    const origin = this.touchOrigin();
+    if (!origin) return undefined;
+    const range = HEROES[origin.hero.heroType as HeroType]?.range ?? 0;
+    const radius = attackAimRadius(range, ATTACK_MOVE.acquireRadius);
+    const point = aimPoint(origin.at, drag, radius, "point");
+    return { radius, point, target: pickAimedTarget(point, this.touchCandidates()) };
   }
 
   /**
