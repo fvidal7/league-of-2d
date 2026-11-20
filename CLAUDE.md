@@ -264,6 +264,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
   - **Q/W/R** em arco em volta do ataque: **tocar** lança no herói inimigo mais perto no alcance (senão minion; deslocamento vai na direção do joystick, se apertado; sem alvo, para onde o herói está virado; as curas do Monge saem nele mesmo); **arrastar** mostra a mira no mapa (área ou linha) e lança ao soltar; soltar em **Cancelar** (aparece acima do arco) desiste. As que saem em volta de si lançam no toque.
   - **Câmera presa no herói**: arrastar o dedo no mapa (num lugar sem botão) ou no minimapa espia e, ao soltar, ela volta (`touchDrag = "peek"` no `CameraController`); pinça dá zoom. Tocar num inimigo no mapa ataca ele.
   - Canto superior direito: Loja, Placar e "···" (som, tela cheia quando o navegador deixa, relatar problema). Margens do entalhe do iPhone em `hud/safeArea.ts`. Com o celular em pé aparece um aviso para girar.
+  - **Instalar como app (PWA):** `client/public/manifest.webmanifest` (tela cheia, deitado; ícones em `public/icons/`, feitos do rosto do Cavaleiro). O navegador só oferece instalar com HTTPS (a VPS); para testar na LAN, no celular ative a flag *Insecure origins treated as secure* (`chrome://flags` ou `brave://flags`) com o endereço `http://<ip>:5173`.
 
 ## HUD
 - Nome e barra de HP (vermelho/azul por time) acima de cada herói, como na referência, com o nível numa caixinha à esquerda da barra; barra de mana abaixo para o próprio herói.
