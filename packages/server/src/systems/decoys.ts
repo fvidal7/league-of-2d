@@ -1,5 +1,6 @@
 // Casca da Troca de pele (Envenenador W): fica parada onde ele estava e, para o time inimigo, é ele.
-// Heróis podem atacá-la (o primeiro golpe estoura); torres, minions e monstros não a enxergam.
+// Heróis podem atacá-la (o primeiro golpe estoura); os monstros dos acampamentos que brigavam com
+// ele vão nela (camps.ts); torres, minions e o Ciclope não a enxergam.
 // Ao estourar (golpe ou fim do tempo) solta uma nuvem de veneno.
 
 import { SKILLS } from "@moba/shared";

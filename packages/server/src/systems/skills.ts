@@ -303,7 +303,7 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     const dir = direction(hero, aim);
     if (!dir) return false;
     const target = { x: hero.x + dir.x * SKILLS.cuspeLength, y: hero.y + dir.y * SKILLS.cuspeLength };
-    const id = spawnSkillshot(world, hero, "cuspeVenenoso", target, SKILLS.cuspeSpeed, power, false);
+    const id = spawnSkillshot(world, hero, "cuspeVenenoso", target, SKILLS.cuspeSpeed, power, true);
     const rt = world.projectiles.get(id);
     if (rt) rt.poisonDps = SKILLS.cuspePoisonDps * skillScale(hero, "Q", power);
     return true;
@@ -633,6 +633,37 @@ export function hitFirstEnemy(
   if (!unit) return undefined;
   applyDamage(world, unit, damage, sourceId);
   return unit;
+}
+
+/**
+ * Cuspe venenoso: fere (e passa a `onHit`) os inimigos do trecho em ordem; atravessa minions e
+ * monstros, mas para no primeiro herói ou quando já acertou `maxMinions` no total (contando os
+ * trechos anteriores, em `hitIds`). Devolve a unidade em que parou, ou undefined se segue voando.
+ */
+export function pierceMinions(
+  world: World,
+  sourceId: string,
+  team: string,
+  from: Vec2,
+  to: Vec2,
+  padding: number,
+  damage: number,
+  hitIds: Set<string>,
+  maxMinions: number,
+  onHit: (unit: Unit) => void,
+): Unit | undefined {
+  const inLine: Unit[] = [];
+  for (const { unit, radius } of skillTargets(world.state, team)) {
+    if (!hitIds.has(unit.id) && distanceToSegment(unit, from, to) <= radius + padding) inLine.push(unit);
+  }
+  inLine.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
+  for (const unit of inLine) {
+    hitIds.add(unit.id);
+    applyDamage(world, unit, damage, sourceId);
+    onHit(unit);
+    if (isHero(world.state, unit) || hitIds.size >= maxMinions) return unit;
+  }
+  return undefined;
 }
 
 /**

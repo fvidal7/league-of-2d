@@ -5,12 +5,12 @@ import { Projectile, type Unit } from "@moba/shared/schema";
 import { findUnit, isHero, nextId, type ProjectileRuntime, type World } from "../world";
 import { applyDamage } from "./damage";
 import { renewPoison } from "./poison";
-import { explodeFireball, hitAlongSegment, hitFirstEnemy, hitFirstHero, pullToHero, spitPoison } from "./skills";
+import { explodeFireball, hitAlongSegment, hitFirstEnemy, hitFirstHero, pierceMinions, pullToHero, spitPoison } from "./skills";
 
 /**
  * "basicArrow" é o ataque básico do Arqueiro; "arrow" é a Flecha perfurante (Q); "cacador", a R dele.
  * "shuriken" é a Q do Ninja; "chamado", a W da Princesa. "cuspe" é o ataque básico do Envenenador
- * (renova o veneno: passiva Toxina); "cuspeVenenoso", a Q dele.
+ * (renova o veneno: passiva Toxina); "cuspeVenenoso", a Q dele (atravessa até 3 minions).
  */
 export type ProjectileKind =
   | "tower"
@@ -107,12 +107,12 @@ function updateSkillshot(world: World, p: Projectile, rt: ProjectileRuntime, dt:
   if (p.kind === "shuriken" && hitFirstEnemy(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.shurikenWidth, rt.damage)) {
     return true;
   }
-  if (p.kind === "cuspeVenenoso") {
-    const hit = hitFirstEnemy(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.cuspeWidth, rt.damage);
-    if (hit) {
-      spitPoison(world, rt.sourceId, hit, rt.poisonDps ?? 0);
-      return true;
-    }
+  if (p.kind === "cuspeVenenoso" && rt.hitIds) {
+    // Atravessa minions envenenando cada um; para no primeiro herói ou no último minion permitido.
+    const stopped = pierceMinions(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.cuspeWidth, rt.damage, rt.hitIds, SKILLS.cuspeMaxMinions, (unit) =>
+      spitPoison(world, rt.sourceId, unit, rt.poisonDps ?? 0),
+    );
+    if (stopped) return true;
   }
   if (arrived && p.kind === "fireball") explodeFireball(world, rt.sourceId, p.ownerTeam, end, rt.damage);
   return arrived;

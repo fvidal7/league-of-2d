@@ -862,8 +862,12 @@ export const SKILLS = {
   woundHealReduction: 0.4,
   /** Passiva Toxina: o cuspe (ataque básico) em alvo envenenado garante pelo menos isto de veneno. */
   toxinaRenewSeconds: 1.5,
-  /** Envenenador Q: cuspe em linha que para no primeiro inimigo (herói ou minion) e envenena. */
+  /**
+   * Envenenador Q: cuspe em linha que atravessa minions (e monstros), ferindo e envenenando cada um,
+   * e para no primeiro herói inimigo ou no `cuspeMaxMinions`-ésimo minion.
+   */
   cuspeLength: 600,
+  cuspeMaxMinions: 3,
   cuspeSpeed: 900,
   cuspeWidth: 14,
   /** Veneno por segundo no nível 1 (cresce +8% por nível, como as habilidades). */
@@ -872,9 +876,10 @@ export const SKILLS = {
   /**
    * Envenenador W: avança na direção do cursor e fica camuflado (some até para quem está perto;
    * atacar ou usar habilidade revela). No ponto de partida fica a casca, que os inimigos veem como
-   * ele parado; ela estoura num ataque básico ou no fim do tempo, soltando uma nuvem de veneno.
+   * ele parado (os monstros dos acampamentos que brigavam com ele também vão nela); ela estoura no
+   * primeiro golpe ou no fim do tempo, soltando uma nuvem de veneno.
    */
-  trocaDistance: 200,
+  trocaDistance: 140,
   trocaSpeed: 1000,
   trocaCamoSeconds: 1.5,
   cascaSeconds: 2.5,

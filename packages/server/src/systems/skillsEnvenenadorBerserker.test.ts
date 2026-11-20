@@ -55,23 +55,40 @@ function setup() {
 const power = (type: HeroType, slot: SkillSlot, level = 5) => HEROES[type].skills[slot].damage * levelMultiplier(level);
 
 describe("Envenenador", () => {
-  it("Cuspe venenoso para no primeiro inimigo, fere na hora e envenena por alguns segundos", () => {
+  it("Cuspe venenoso atravessa o minion e para no primeiro herói; fere na hora e envenena", () => {
     const world = setup();
     const p = hero(world, "p", "envenenador", "blue", X);
-    const m = minion(world, "m", "red", X + 150);
-    const e = hero(world, "e", "cavaleiro", "red", X + 300);
+    const m = minion(world, "m", "red", X + 100);
+    const e = hero(world, "e", "cavaleiro", "red", X + 200);
+    const behind = minion(world, "atras", "red", X + 260);
     expect(castSkill(world, p, "Q", { x: X + 600, y: Y })).toBe(true);
     run(world, 300);
     const hit = Math.round(power("envenenador", "Q"));
     expect(m.hp).toBe(MINION.melee.hp - hit);
-    expect(e.hp).toBe(e.maxHp); // parou no minion
+    expect(e.hp).toBe(e.maxHp - hit);
+    expect(behind.hp).toBe(MINION.melee.hp); // parou no herói
     expect(m.poisonUntil).toBeGreaterThan(world.state.time);
+    expect(e.poisonUntil).toBeGreaterThan(world.state.time);
 
     run(world, SKILLS.cuspePoisonSeconds * 1000 + 200);
     const perTick = Math.round((SKILLS.cuspePoisonDps * levelMultiplier(5) * SKILLS.poisonTickMs) / 1000);
     const ticks = (SKILLS.cuspePoisonSeconds * 1000) / SKILLS.poisonTickMs;
     expect(m.hp).toBe(MINION.melee.hp - hit - perTick * ticks);
     expect(world.poisons.has("m")).toBe(false);
+  });
+
+  it(`Cuspe venenoso para no ${SKILLS.cuspeMaxMinions}º minion`, () => {
+    const world = setup();
+    const p = hero(world, "p", "envenenador", "blue", X);
+    const ms = [0, 1, 2, 3].map((i) => minion(world, `m${i}`, "red", X + 80 + i * 40));
+    const e = hero(world, "e", "cavaleiro", "red", X + 260);
+    expect(castSkill(world, p, "Q", { x: X + 600, y: Y })).toBe(true);
+    run(world, 300);
+    const hit = Math.round(power("envenenador", "Q"));
+    for (const m of ms.slice(0, SKILLS.cuspeMaxMinions)) expect(m.hp, m.id).toBe(MINION.melee.hp - hit);
+    expect(ms[SKILLS.cuspeMaxMinions]!.hp).toBe(MINION.melee.hp);
+    expect(e.hp).toBe(e.maxHp);
+    expect(world.state.projectiles.size).toBe(0);
   });
 
   it("veneno não acumula (fica o mais forte) e corta a cura do herói enquanto dura", () => {
@@ -138,7 +155,7 @@ describe("Envenenador", () => {
   it("a casca estoura sozinha no fim do tempo; atacar desfaz a camuflagem", () => {
     const world = setup();
     const p = hero(world, "p", "envenenador", "blue", X);
-    const e = hero(world, "e", "cavaleiro", "red", X + 380);
+    const e = hero(world, "e", "cavaleiro", "red", X + 300);
     expect(castSkill(world, p, "W", { x: X + 400, y: Y })).toBe(true);
     run(world, 400);
     expect(p.hidden).toBe(true);

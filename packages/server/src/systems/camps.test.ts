@@ -6,6 +6,7 @@ import { newWorld, run, tick } from "../testing/world";
 import { campHome, campOf } from "./camps";
 import { applyDamage } from "./damage";
 import { createHero } from "./heroLifecycle";
+import { castSkill } from "./skills";
 
 /** Partida com os acampamentos já de pé. */
 function setup(campId = "baixo_azul") {
@@ -63,6 +64,23 @@ describe("acampamentos da jungle", () => {
     expect(h.hp).toBeLessThan(h.maxHp);
     // Andaram até ele.
     for (const m of camp) expect(distance(m, h), m.id).toBeLessThanOrEqual(stats(m).range + 40);
+  });
+
+  it("tomam a casca da Troca de pele pelo Envenenador e vão nela", () => {
+    const { world, state, camp, center } = setup();
+    const h = createHero("h", "H", "blue", "envenenador", center.x - 120, center.y);
+    h.level = 5;
+    state.players.set(h.id, h);
+    const urso = camp.find((m) => m.kind === "urso")!;
+    applyDamage(world, urso, 10, h.id);
+    run(world, 500);
+    expect(castSkill(world, h, "W", center)).toBe(true);
+    const decoy = [...state.decoys.values()][0]!;
+    tick(world);
+    for (const m of camp) expect(m.targetId, m.id).toBe(decoy.id);
+    // O primeiro golpe estoura a casca.
+    run(world, 1500);
+    expect(state.decoys.size).toBe(0);
   });
 
   it("largam quem foge para longe de casa e voltam recuperando o HP aos poucos", () => {

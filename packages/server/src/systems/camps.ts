@@ -2,11 +2,12 @@
 // - Os monstros nascem em CAMP.firstSpawnSeconds, cada um no seu lugar do acampamento.
 // - Quem bate num puxa o acampamento inteiro. Eles perseguem quem os feriu enquanto esse herói
 //   estiver a até CAMP.leashRadius de casa; sem ninguém assim, voltam para casa recuperando o HP aos poucos.
+// - Casca da Troca de pele: enquanto existir, eles a tomam pelo Envenenador e vão nela (o golpe estoura).
 // - Último golpe: ouro para quem matou e XP dividido entre os heróis do time dele por perto.
 // - O acampamento volta CAMP.respawnSeconds depois que o último monstro dele morre.
 
 import { CAMP, CAMP_MONSTERS, XP, distance, findPath, getMonsterSpawns, laneMap, type CampMonsterKind, type Vec2 } from "@moba/shared";
-import type { Hero, MatchState, Monster } from "@moba/shared/schema";
+import type { Decoy, Hero, MatchState, Monster, Unit } from "@moba/shared/schema";
 import { monsterRuntime, type MonsterRuntime, type World } from "../world";
 import { applyDamage, recoverMonsterHp } from "./damage";
 import { giveGold, grantXp } from "./rewards";
@@ -49,17 +50,30 @@ export function recordCampHit(world: World, monster: Monster, heroId: string): v
   }
 }
 
-/** Heróis que podem ser alvo: feriram o acampamento há pouco, estão vivos, à vista e perto de casa. */
-function aggressors(world: World, rt: MonsterRuntime, home: Vec2): Hero[] {
+/** Casca da Troca de pele desse herói, se ainda existir. */
+function decoyOf(state: MatchState, heroId: string): Decoy | undefined {
+  for (const decoy of state.decoys.values()) if (decoy.ownerId === heroId) return decoy;
+  return undefined;
+}
+
+/**
+ * Quem pode ser alvo: heróis que feriram o acampamento há pouco, vivos, à vista e perto de casa.
+ * Um herói com casca da Troca de pele aparece como a casca (é o que os monstros veem dele).
+ */
+function aggressors(world: World, rt: MonsterRuntime, home: Vec2): Unit[] {
   const { state } = world;
-  const out: Hero[] = [];
+  const out: Unit[] = [];
   for (const [id, at] of rt.hits) {
-    const hero = state.players.get(id);
+    const hero: Hero | undefined = state.players.get(id);
     if (!hero || state.time - at > CAMP.forgetSeconds * 1000) {
       rt.hits.delete(id);
       continue;
     }
-    if (!hero.dead && !hero.hidden && distance(hero, home) <= CAMP.leashRadius) out.push(hero);
+    if (hero.dead) continue;
+    const decoy = decoyOf(state, hero.id);
+    if (decoy) {
+      if (distance(decoy, home) <= CAMP.leashRadius) out.push(decoy);
+    } else if (!hero.hidden && distance(hero, home) <= CAMP.leashRadius) out.push(hero);
   }
   return out;
 }
