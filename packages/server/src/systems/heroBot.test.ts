@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT, MINION, NEXUS, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
+import { BOT, MINION, RECALL, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
 import { Minion, type Monster } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
@@ -36,6 +36,26 @@ function setup(heroType: HeroType = "arqueiro", towers = false) {
 }
 
 describe("bot", () => {
+  it("machucado e sem inimigo por perto, volta para a base pelo retorno", () => {
+    const { world, bot } = setup();
+    bot.hp = bot.maxHp * (BOT.fleeHp - 0.05);
+    tick(world);
+    expect(bot.recallUntil).toBeGreaterThan(0);
+    run(world, RECALL.channelSeconds * 1000 + 200);
+    expect({ x: bot.x, y: bot.y }).toEqual(getSpawnPoint(laneMap, "red"));
+  });
+
+  it("machucado com herói inimigo perto, recua a pé (sem retorno) e bebe poção", () => {
+    const { world, bot } = setup();
+    world.state.players.set("p", createHero("p", "P", "blue", "cavaleiro", MID_X - 300, LANE_Y));
+    bot.hp = bot.maxHp * (BOT.fleeHp - 0.05);
+    bot.potions = 1;
+    tick(world);
+    expect(bot.recallUntil).toBe(0);
+    expect(bot.potions).toBe(0);
+    expect(world.paths.has(bot.id)).toBe(true);
+  });
+
   it("farma: ataca o minion inimigo por perto, de preferência o que morre no próximo golpe", () => {
     const { world, bot } = setup();
     addMinion(world, "m1", "blue", MID_X - 150);
@@ -231,7 +251,8 @@ describe("bot", () => {
       run(world, 30000);
       expect(camp.every((m) => m.dead)).toBe(true);
       expect(bot.dead).toBe(false);
-      expect(bot.gold).toBeGreaterThan(0);
+      // O ouro dos monstros pode já ter virado poção (machucado, ele volta à base pelo retorno e compra).
+      expect(netWorth(bot)).toBeGreaterThan(0);
     });
 
     it("o acampamento de baixo: sozinho no nível 1 não; com um aliado mais forte, sim", () => {

@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { RUNE_KINDS, type HeroType, type RuneKind } from "@moba/shared";
+import { HERO_TYPES, ITEMS, RUNE_KINDS, SKILL_SLOTS, type HeroType, type ItemId, type RuneKind, type SkillSlot } from "@moba/shared";
 import { SOUND_NAMES, soundKey } from "../audio/sfx";
 
 // Sprites do Ninja Adventure Asset Pack (CC0), em public/assets/ninja.
@@ -168,7 +168,49 @@ export function preloadAssets(scene: Phaser.Scene): void {
   for (const name of SOUND_NAMES) load.audio(soundKey(name), `sfx/${name}.wav`);
   load.image(FX.arrow, "fx/arrow.png");
   for (const fx of FX_SHEETS) load.spritesheet(fx.key, fx.file, { frameWidth: fx.w, frameHeight: fx.h });
+  // Interface (tema de madeira) e ícones de item e habilidade do HUD.
+  for (const [key, file] of Object.entries(UI_FILES)) load.image(key, file);
+  for (const id of Object.keys(ITEMS) as ItemId[]) load.image(itemTexture(id), `ui/items/${id}.png`);
+  for (const type of HERO_TYPES) {
+    for (const slot of SKILL_SLOTS) load.image(skillTexture(type, slot), `ui/skills/${type}_${slot}.png`);
+  }
   load.setPath();
+}
+
+/** Peças do tema de madeira (as mesmas das telas em HTML). */
+export const UI = {
+  /** Moldura 16×16 com o miolo escuro; 9 fatias de 5 px. */
+  panel: "ui-panel",
+  /** Célula de inventário 16×16; 9 fatias de 3 px. */
+  cell: "ui-cell",
+  /** Botão 16×8; 9 fatias de 2 px. */
+  button: "ui-button",
+  buttonHover: "ui-button-hover",
+  coin: "ui-coin",
+  /** Ícone 24×24 do retorno à base (tecla B). */
+  recall: "ui-recall",
+  /** Ícone 24×24 da poção de vida (tecla 1). */
+  potion: "ui-potion",
+} as const;
+
+const UI_FILES: Record<string, string> = {
+  [UI.panel]: "ui/panel_dark.png",
+  [UI.cell]: "ui/cell.png",
+  [UI.button]: "ui/button.png",
+  [UI.buttonHover]: "ui/button_hover.png",
+  [UI.coin]: "ui/coin.png",
+  [UI.recall]: "ui/retorno.png",
+  [UI.potion]: "ui/items/pocao.png",
+};
+
+/** Ícone 24×24 do item. */
+export function itemTexture(id: ItemId): string {
+  return `item-${id}`;
+}
+
+/** Ícone 24×24 da habilidade. */
+export function skillTexture(heroType: string, slot: SkillSlot): string {
+  return `skill-${heroType}-${slot}`;
 }
 
 /** Cria as animações globais (andar em 4 direções de cada personagem e os efeitos). */

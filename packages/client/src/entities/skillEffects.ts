@@ -390,3 +390,17 @@ export function showUndying(scene: Phaser.Scene, x: number, y: number): void {
   ring(scene, x, y, 46, 0xff3b1f, 0.35, 500);
   ring(scene, x, y, 28, 0xffd36b, 0.2, 350);
 }
+
+/** Retorno à base: coluna de luz subindo e anel no chão (onde o herói sumiu e onde apareceu). */
+export function showRecall(scene: Phaser.Scene, x: number, y: number, color: number): void {
+  ring(scene, x, y + 8, 46, color, 0.25, 500);
+  const beam = scene.add.rectangle(x, y + 10, 30, 10, 0xeaf6ff, 0.75).setOrigin(0.5, 1).setDepth(39);
+  scene.tweens.add({
+    targets: beam,
+    displayHeight: 140,
+    alpha: 0,
+    duration: 550,
+    ease: "Cubic.Out",
+    onComplete: () => beam.destroy(),
+  });
+}

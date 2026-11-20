@@ -1,21 +1,27 @@
 import type Phaser from "phaser";
 import {
+  CONSUMABLES,
+  CONSUMABLE_IDS,
   ITEMS,
   SHOP,
   buyBlockedReason,
   buyCost,
   canUseShop,
+  consumableBuyBlockedReason,
+  isConsumableId,
   isItemId,
   itemBonusLines,
   sellValue,
   type BuyBlock,
+  type ConsumableBuyBlock,
+  type ConsumableId,
   type ItemId,
 } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { sfx } from "../audio/sfx";
 import { sendCommand, type MatchRoom } from "../net/connection";
 import { $, mountHtml } from "../ui/dom";
-import { COIN_ICON, itemIcon } from "../ui/icons";
+import { COIN_ICON, POTION_ICON, itemIcon } from "../ui/icons";
 import { CATEGORY_NAME, shopChains, type Category } from "./shopLayout";
 
 const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
@@ -27,8 +33,23 @@ function tile(id: ItemId): string {
   </button>`;
 }
 
+/** Ícone de cada consumível (por enquanto só a poção). */
+const CONSUMABLE_ICON: Record<ConsumableId, string> = { pocao: POTION_ICON };
+
+function consumableTile(id: ConsumableId): string {
+  return `<button class="shop-tile" data-consumable="${id}" title="${CONSUMABLES[id].name}">
+    <span class="cell"><img src="${CONSUMABLE_ICON[id]}" alt="" /><i class="count" data-count></i></span>
+    <span class="cost"><img class="coin" src="${COIN_ICON}" alt="" /><b>${CONSUMABLES[id].cost}</b></span>
+  </button>`;
+}
+
 function catalog(): string {
-  return (Object.keys(CATEGORY_NAME) as Category[])
+  const consumables = `<section class="shop-cat">
+    <h3>Consumíveis</h3>
+    <div class="shop-chain">${CONSUMABLE_IDS.map(consumableTile).join("")}</div>
+  </section>`;
+  // Consumíveis por último: caem na segunda linha da grade, embaixo de Ataque.
+  const categories = (Object.keys(CATEGORY_NAME) as Category[])
     .map(
       (cat) => `<section class="shop-cat">
         <h3>${CATEGORY_NAME[cat]}</h3>
@@ -38,6 +59,7 @@ function catalog(): string {
       </section>`,
     )
     .join("");
+  return categories + consumables;
 }
 
 const BLOCK_TEXT: Record<BuyBlock, string> = {
@@ -48,8 +70,15 @@ const BLOCK_TEXT: Record<BuyBlock, string> = {
   gold: "Ouro insuficiente",
 };
 
+const CONSUMABLE_BLOCK_TEXT: Record<ConsumableBuyBlock, string> = {
+  unknown: "Item desconhecido",
+  away: "Só dá para comprar na base (ou morto)",
+  max: `Você já carrega o máximo (${CONSUMABLES.pocao.maxCarried})`,
+  gold: "Ouro insuficiente",
+};
+
 /**
- * Loja em HTML por cima do jogo (tecla B ou botão "Loja" no toque). Mostra os itens por categoria,
+ * Loja em HTML por cima do jogo (tecla I ou botão "Loja" no toque). Mostra os itens por categoria,
  * com as melhorias ao lado do item de origem, o detalhe do item escolhido, o ouro e os espaços do
  * herói. Clicar escolhe; duplo clique, botão direito ou "Comprar" compram. Quem decide a compra é o
  * servidor; aqui só se envia o pedido.
@@ -61,7 +90,8 @@ export class ShopPanel {
   private readonly detail: HTMLElement;
   private readonly slots: HTMLElement;
   private readonly tiles = new Map<ItemId, HTMLButtonElement>();
-  private selected?: ItemId;
+  private readonly consumableTiles = new Map<ConsumableId, HTMLButtonElement>();
+  private selected?: ItemId | ConsumableId;
   private lastKey = "";
   private lastSlotsKey = "";
 
@@ -76,7 +106,7 @@ export class ShopPanel {
         <div class="shop-head">
           <h2>Loja</h2>
           <span class="shop-gold"><img class="coin" src="${COIN_ICON}" alt="" /><b data-gold></b></span>
-          <button class="close" data-close title="Fechar (B ou Esc)">✕</button>
+          <button class="close" data-close title="Fechar (I ou Esc)">✕</button>
         </div>
         <p class="shop-where" data-where></p>
         <div class="shop-body">
@@ -85,7 +115,7 @@ export class ShopPanel {
         </div>
         <h3>Seus itens</h3>
         <div class="shop-slots" data-slots></div>
-        <p class="hint">Clique para ver; duplo clique ou botão direito compra. B ou Esc fecha. Vender devolve ${Math.round(SHOP.sellRefund * 100)}% do preço.</p>
+        <p class="hint">Clique para ver; duplo clique ou botão direito compra. I ou Esc fecha. Vender devolve ${Math.round(SHOP.sellRefund * 100)}% do preço.</p>
       </div>`,
     );
     this.panel = $(root, ".shop");
@@ -95,6 +125,9 @@ export class ShopPanel {
     this.slots = $(root, "[data-slots]");
     for (const button of this.panel.querySelectorAll<HTMLButtonElement>("[data-item]")) {
       this.tiles.set(button.dataset.item as ItemId, button);
+    }
+    for (const button of this.panel.querySelectorAll<HTMLButtonElement>("[data-consumable]")) {
+      this.consumableTiles.set(button.dataset.consumable as ConsumableId, button);
     }
 
     // Botões não pegam foco: assim Espaço e as teclas do jogo não "clicam" neles de novo.
@@ -134,7 +167,7 @@ export class ShopPanel {
     if (!this.open) return;
     const items = [...me.items];
     const here = canUseShop(me);
-    const key = `${me.gold}|${items.join(",")}|${here}|${me.dead}|${this.selected ?? ""}`;
+    const key = `${me.gold}|${items.join(",")}|${me.potions}|${here}|${me.dead}|${this.selected ?? ""}`;
     if (key === this.lastKey) return;
     const slotsKey = `${items.join(",")}|${here}`;
     const slotsChanged = slotsKey !== this.lastSlotsKey;
@@ -164,6 +197,15 @@ export class ShopPanel {
       const costText = costEl?.querySelector("b");
       if (costText) costText.textContent = String(cost);
     }
+    for (const [id, button] of this.consumableTiles) {
+      const block = consumableBuyBlockedReason(me, id);
+      button.classList.toggle("blocked", !!block && block !== "gold");
+      button.classList.toggle("selected", id === this.selected);
+      button.title = `${CONSUMABLES[id].name}${block ? ` (${CONSUMABLE_BLOCK_TEXT[block]})` : ""}`;
+      button.querySelector(".cost")?.classList.toggle("short", block === "gold");
+      const count = button.querySelector<HTMLElement>("[data-count]");
+      if (count) count.textContent = me.potions > 0 ? String(me.potions) : "";
+    }
     this.renderDetail(me);
 
     if (!slotsChanged) return;
@@ -187,6 +229,10 @@ export class ShopPanel {
     const id = this.selected;
     if (!id) {
       this.detail.innerHTML = `<p class="detail-empty">Escolha um item para ver o que ele dá.</p>`;
+      return;
+    }
+    if (isConsumableId(id)) {
+      this.renderConsumableDetail(me, id);
       return;
     }
     const item = ITEMS[id];
@@ -217,13 +263,36 @@ export class ShopPanel {
       <p class="detail-block">${block ? BLOCK_TEXT[block] : items.includes(id) ? "Você já tem este item." : ""}</p>`;
   }
 
-  /** Item da vitrine sob o cursor (os espaços do herói só mostram o detalhe, não compram). */
-  private itemAt(e: MouseEvent): ItemId | undefined {
-    const id = (e.target as HTMLElement).closest<HTMLElement>(".shop-tile[data-item]")?.dataset.item;
-    return id && isItemId(id) ? id : undefined;
+  private renderConsumableDetail(me: Hero, id: ConsumableId): void {
+    const def = CONSUMABLES[id];
+    const block = consumableBuyBlockedReason(me, id);
+    this.detail.innerHTML = `
+      <div class="detail-head">
+        <span class="cell big"><img src="${CONSUMABLE_ICON[id]}" alt="" /></span>
+        <div>
+          <strong>${def.name}</strong>
+          <small>tecla ${def.key}</small>
+          <span class="cost ${block === "gold" ? "short" : ""}"><img class="coin" src="${COIN_ICON}" alt="" /><b>${def.cost}</b></span>
+        </div>
+      </div>
+      <ul class="detail-bonus">
+        <li>Cura ${def.healPerSecond * def.seconds} HP em ${def.seconds} s</li>
+        <li>Carrega até ${def.maxCarried}, fora dos espaços de item</li>
+        <li>Uma por vez; morrer corta o efeito</li>
+      </ul>
+      <p class="detail-tree">Você tem ${me.potions}. Não dá para vender.</p>
+      <button class="primary" data-buy-selected${block ? " disabled" : ""}>Comprar</button>
+      <p class="detail-block">${block ? CONSUMABLE_BLOCK_TEXT[block] : ""}</p>`;
   }
 
-  private select(id: ItemId): void {
+  /** Item ou consumível da vitrine sob o cursor (os espaços do herói só mostram o detalhe, não compram). */
+  private itemAt(e: MouseEvent): ItemId | ConsumableId | undefined {
+    const tile = (e.target as HTMLElement).closest<HTMLElement>(".shop-tile");
+    const id = tile?.dataset.item ?? tile?.dataset.consumable;
+    return id && (isItemId(id) || isConsumableId(id)) ? id : undefined;
+  }
+
+  private select(id: ItemId | ConsumableId): void {
     if (this.selected === id) return;
     this.selected = id;
     this.lastKey = "";
@@ -231,9 +300,20 @@ export class ShopPanel {
     if (me) this.update(me);
   }
 
-  private buy(id: ItemId): void {
+  private buy(id: ItemId | ConsumableId): void {
     const me = this.room.state.players?.get(this.room.sessionId);
     if (!me) return;
+    if (isConsumableId(id)) {
+      const block = consumableBuyBlockedReason(me, id);
+      if (block) {
+        sfx.play("error");
+        this.notice(CONSUMABLE_BLOCK_TEXT[block]);
+        return;
+      }
+      sfx.play("gold");
+      sendCommand(this.room, "buyConsumable", { id });
+      return;
+    }
     const block = buyBlockedReason(me, id);
     if (block) {
       sfx.play("error");
@@ -245,7 +325,7 @@ export class ShopPanel {
   }
 
   private onClick(e: MouseEvent): void {
-    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-item],[data-buy-selected],[data-sell],[data-close]");
+    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-item],[data-consumable],[data-buy-selected],[data-sell],[data-close]");
     if (!el) return;
     if (el.dataset.close !== undefined) {
       this.setOpen(false);
@@ -257,6 +337,9 @@ export class ShopPanel {
     } else if (el.dataset.item && isItemId(el.dataset.item)) {
       sfx.play("click");
       this.select(el.dataset.item);
+    } else if (el.dataset.consumable && isConsumableId(el.dataset.consumable)) {
+      sfx.play("click");
+      this.select(el.dataset.consumable);
     }
   }
 }

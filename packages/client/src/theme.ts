@@ -19,4 +19,5 @@ export const RUNE_COLOR: Record<RuneKind, number> = {
 /** Monstros neutros (Ciclope) e a Bênção dele. */
 export const NEUTRAL_COLOR = 0xc77dff;
 
-export const UI_FONT = "monospace";
+/** Fonte pixelada do Ninja Adventure (carregada pelo @font-face do index.html antes do menu). */
+export const UI_FONT = "NinjaAdventure, monospace";

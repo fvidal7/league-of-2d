@@ -35,6 +35,7 @@ import { createDecoy } from "./decoys";
 import { fear } from "./fear";
 import { damageMultiplier, heroStats } from "./heroStats";
 import { applyPoison, clearPoison, remainingPoison } from "./poison";
+import { cancelRecall } from "./recall";
 import { root, shield, slow, stun } from "./status";
 import { revealHero } from "./vision";
 
@@ -55,6 +56,7 @@ export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2):
   const power = skillPower(hero, slot) * damageMultiplier(hero, state.time);
   const cast = SKILL_IMPL[`${hero.heroType}:${slot}`]?.(world, hero, aim, power) ?? false;
   if (!cast) return false;
+  cancelRecall(hero);
   revealHero(world, hero.id);
   hero.mana -= heroStats(hero).skills[slot].manaCost;
   const readyAt = state.time + skillCooldownMs(hero, slot);

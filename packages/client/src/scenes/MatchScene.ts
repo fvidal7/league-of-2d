@@ -1,7 +1,9 @@
 import Phaser from "phaser";
 import {
   ATTACK_MOVE,
+  CONSUMABLES,
   HEROES,
+  RECALL,
   MONSTER,
   SKILL_SLOTS,
   SKILLS,
@@ -16,10 +18,14 @@ import {
   isTowerInvulnerable,
   monsterRadius,
   laneMap,
+  consumableUseBlockedReason,
+  inShopZone,
+  isIncapacitated,
   shopZone,
   skillBlockedReason,
   skillName,
   skillTargeting,
+  type ConsumableId,
   type HeroType,
   type ServerEvents,
   type SkillSlot,
@@ -54,6 +60,7 @@ import {
   showLightning,
   showMeteorWarning,
   showPoisonCloud,
+  showRecall,
   showRoots,
   showRoyalShout,
   showSanctuary,
@@ -360,6 +367,29 @@ export class MatchScene extends Phaser.Scene {
     const myHero = state.players.get(myId);
     const myTeam = myHero?.team;
 
+    // Voltando para a base: anel no chão que se fecha até a hora de sumir. Poção: brilho verde.
+    for (const [id, entry] of this.heroes) {
+      const hero = state.players.get(id);
+      if (!hero || !this.isDrawn(id)) continue;
+      const { x, y } = entry.view;
+      if (hero.recallUntil > state.time) {
+        const total = RECALL.channelSeconds * 1000;
+        const done = Phaser.Math.Clamp(1 - (hero.recallUntil - state.time) / total, 0, 1);
+        const color = hero.team === "red" ? 0xff9a8a : 0x9fd0ff;
+        g.fillStyle(color, 0.12 + 0.1 * done).fillEllipse(x, y + 12, 64, 28);
+        g.lineStyle(2, color, 0.5).strokeEllipse(x, y + 12, 64, 28);
+        // Arco do progresso, por cima do chão.
+        g.lineStyle(4, 0xeaf6ff, 0.9);
+        g.beginPath();
+        g.arc(x, y - 4, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * done, false);
+        g.strokePath();
+      }
+      if (hero.potionUntil > state.time) {
+        const pulse = 0.5 + 0.5 * Math.sin(this.time.now / 180);
+        g.lineStyle(2, 0x6dff8a, 0.35 + 0.35 * pulse).strokeEllipse(x, y + 12, 44, 18);
+      }
+    }
+
     // Ataque-movimento armado: círculo de onde o herói pega alvo sozinho.
     if (this.attackMoveArmed && me && myHero) {
       const range = Math.max(HEROES[myHero.heroType as HeroType]?.range ?? 0, ATTACK_MOVE.acquireRadius);
@@ -446,6 +476,10 @@ export class MatchScene extends Phaser.Scene {
       this.input.keyboard?.on(`keydown-${key}`, () => this.castSkill(slot, this.toWorld(this.input.activePointer)));
     }
 
+    // Iguais nos dois esquemas: B volta para a base, os números usam os consumíveis.
+    this.input.keyboard?.on("keydown-B", () => this.recall());
+    this.input.keyboard?.on("keydown-ONE", () => this.useConsumable("pocao"));
+
     if (!wasd) {
       this.input.keyboard?.on("keydown-A", () => {
         const me = this.room.state.players?.get(this.room.sessionId);
@@ -507,6 +541,11 @@ export class MatchScene extends Phaser.Scene {
     };
     const onCast = (slot: SkillSlot, drag: Vec | null) => this.touchCast(slot, drag);
     const onCenter = () => this.followLocalHero();
+    // Também vêm dos botões do painel de baixo (fora do toque).
+    const onRecall = () => this.recall();
+    const onConsumable = (id: ConsumableId) => this.useConsumable(id);
+    events.on(TOUCH_EVENTS.recall, onRecall);
+    events.on(TOUCH_EVENTS.consumable, onConsumable);
     events.on(TOUCH_EVENTS.move, onMove);
     events.on(TOUCH_EVENTS.attack, onAttack);
     events.on(TOUCH_EVENTS.aim, onAim);
@@ -526,6 +565,8 @@ export class MatchScene extends Phaser.Scene {
       events.off(TOUCH_EVENTS.aim, onAim);
       events.off(TOUCH_EVENTS.cast, onCast);
       events.off(TOUCH_EVENTS.center, onCenter);
+      events.off(TOUCH_EVENTS.recall, onRecall);
+      events.off(TOUCH_EVENTS.consumable, onConsumable);
       offTouchMode();
     });
   }
@@ -701,6 +742,44 @@ export class MatchScene extends Phaser.Scene {
     return !blocked;
   }
 
+  /**
+   * B (ou o botão): começa a voltar para a base; apertar de novo enquanto canaliza desiste. Se o
+   * servidor certamente vai recusar, avisa e nem envia.
+   */
+  private recall(): void {
+    const state = this.room.state;
+    const me = state.players?.get(this.room.sessionId);
+    if (!me || me.dead || state.phase !== "playing") return;
+    const refuse = (msg: string) => {
+      sfx.play("error");
+      this.game.events.emit(HUD_NOTICE, msg);
+    };
+    if (me.recallUntil > 0) {
+      sendCommand(this.room, "stop", {});
+      return;
+    }
+    if (inShopZone(me.team, me.x, me.y)) return refuse("Você já está na base");
+    if (isIncapacitated(me, state.time)) return refuse("Não dá para voltar agora");
+    this.setAttackMoveArmed(false);
+    sendCommand(this.room, "recall", {});
+  }
+
+  /** Tecla numérica (ou botão): usa o consumível. Se o servidor certamente vai recusar, avisa e nem envia. */
+  private useConsumable(id: ConsumableId): void {
+    const state = this.room.state;
+    const me = state.players?.get(this.room.sessionId);
+    if (!me || state.phase !== "playing") return;
+    const blocked = consumableUseBlockedReason(me, id, state.time);
+    if (blocked === "dead" || blocked === "unknown") return;
+    if (blocked) {
+      sfx.play("error");
+      this.game.events.emit(HUD_NOTICE, blocked === "none" ? `Sem ${CONSUMABLES[id].name.toLowerCase()}: compre na loja (I)` : "A poção ainda está fazendo efeito");
+      return;
+    }
+    sfx.play("heal");
+    sendCommand(this.room, "useConsumable", { id });
+  }
+
   /** Habilidade no ponto (cursor ou toque). Se o servidor certamente vai recusar, avisa e nem envia. */
   private castSkill(slot: SkillSlot, at: { x: number; y: number }): void {
     if (!this.skillUsable(slot)) return;
@@ -724,6 +803,17 @@ export class MatchScene extends Phaser.Scene {
         showMeteorWarning(this, x, y, radius, SKILLS.meteoroDelaySeconds * 1000);
         this.playAt("fireball", x, y);
         return;
+      case "retorno": {
+        // Some de onde estava (só se eu o via: escondido no arbusto não entrega) e aparece na base.
+        const color = this.room.state.players?.get(skill.heroId)?.team === "red" ? 0xff9a8a : 0x9fd0ff;
+        if (skill.fromX !== undefined && skill.fromY !== undefined && this.isDrawn(skill.heroId)) {
+          showRecall(this, skill.fromX, skill.fromY, color);
+          this.playAt("magic", skill.fromX, skill.fromY);
+        }
+        showRecall(this, x, y, color);
+        this.playAt("ready", x, y);
+        return;
+      }
       case "golpeAviso":
         // Ciclope prestes a bater no chão: mesma marca do meteoro, também na hora.
         showMeteorWarning(this, x, y, radius, MONSTER.slamDelaySeconds * 1000);

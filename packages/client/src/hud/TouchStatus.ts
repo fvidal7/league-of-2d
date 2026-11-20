@@ -1,25 +1,23 @@
 import Phaser from "phaser";
-import { ITEMS, SHOP, XP, canUseShop, isItemId, isSlowed, isStunned, xpToNextLevel } from "@moba/shared";
+import { SHOP, XP, canUseShop, isItemId, isSlowed, isStunned, xpToNextLevel } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
-import { heroFaceTexture } from "../gfx/assets";
+import { heroFaceTexture, itemTexture, UI } from "../gfx/assets";
 import { TOUCH_EVENTS } from "../input/touch";
 import { teamColor, UI_FONT } from "../theme";
+import { cellSlot, WOOD, woodPanel } from "./uiKit";
 
-export const TOUCH_STATUS_WIDTH = 186;
-export const TOUCH_STATUS_HEIGHT = 56;
-const PORTRAIT = 22; // raio
-const BAR_X = 52;
-const BAR_W = TOUCH_STATUS_WIDTH - BAR_X - 8;
-const ITEM_W = 46;
-const ITEM_H = 20;
+export const TOUCH_STATUS_WIDTH = 200;
+export const TOUCH_STATUS_HEIGHT = 64;
+/** Retrato: célula com o rosto 38×38 sem ampliar. */
+const FACE_CELL = 44;
+const FACE_X = 9;
+const FACE_Y = 10;
+const BAR_X = 60;
+const BAR_W = TOUCH_STATUS_WIDTH - BAR_X - 12;
+const ITEM_CELL = 30;
 const ITEM_GAP = 4;
-export const TOUCH_ITEMS_WIDTH = SHOP.slots * ITEM_W + (SHOP.slots - 1) * ITEM_GAP;
-export const TOUCH_ITEMS_HEIGHT = ITEM_H;
-
-/** Nome curto do item para o espaço. */
-function shortName(id: string): string {
-  return isItemId(id) ? ITEMS[id].name.split(" ")[0]! : "";
-}
+export const TOUCH_ITEMS_WIDTH = SHOP.slots * ITEM_CELL + (SHOP.slots - 1) * ITEM_GAP;
+export const TOUCH_ITEMS_HEIGHT = ITEM_CELL;
 
 /**
  * HUD do toque, no lugar do painel grande: um quadro compacto (retrato, nível, HP com escudo,
@@ -31,35 +29,42 @@ export class TouchStatus {
   private readonly items: Phaser.GameObjects.Container;
   private readonly gfx: Phaser.GameObjects.Graphics;
   private readonly itemGfx: Phaser.GameObjects.Graphics;
-  private readonly portrait: Phaser.GameObjects.Arc;
   private readonly face: Phaser.GameObjects.Image;
   private readonly level: Phaser.GameObjects.Text;
   private readonly hpText: Phaser.GameObjects.Text;
   private readonly stats: Phaser.GameObjects.Text;
-  private readonly itemTexts: Phaser.GameObjects.Text[] = [];
+  private readonly itemIcons: Phaser.GameObjects.Image[] = [];
+  private readonly shopHint: Phaser.GameObjects.Text;
+  private heroType = "";
   private lastKey = "";
 
   constructor(scene: Phaser.Scene) {
-    const text = (x: number, y: number, size: number, color = "#ffffff") =>
-      scene.add.text(x, y, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color }).setStroke("#000000", 3);
+    const text = (x: number, y: number, size: number, color: string = WOOD.text) =>
+      scene.add.text(x, y, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color }).setStroke("#131b1b", 3);
 
+    const frame = woodPanel(scene, TOUCH_STATUS_WIDTH, TOUCH_STATUS_HEIGHT, 2);
+    const cell = cellSlot(scene, FACE_CELL).setPosition(FACE_X, FACE_Y);
+    this.face = scene.add.image(FACE_X + FACE_CELL / 2, FACE_Y + FACE_CELL / 2, heroFaceTexture("cavaleiro"));
     this.gfx = scene.add.graphics();
-    this.portrait = scene.add.circle(PORTRAIT + 4, TOUCH_STATUS_HEIGHT / 2, PORTRAIT, 0x3d8bff).setStrokeStyle(2, 0xffe066);
-    this.face = scene.add.image(PORTRAIT + 4, TOUCH_STATUS_HEIGHT / 2, heroFaceTexture("cavaleiro"));
-    this.level = text(PORTRAIT * 2, TOUCH_STATUS_HEIGHT - 9, 11, "#ffe066").setOrigin(0.5);
-    this.hpText = text(BAR_X + BAR_W / 2, 7, 10).setOrigin(0.5, 0);
-    this.stats = text(BAR_X, 37, 11, "#ffd84a");
-    this.status = scene.add.container(0, 0, [this.gfx, this.portrait, this.face, this.level, this.hpText, this.stats]);
+    this.level = text(FACE_X + FACE_CELL - 2, FACE_Y + FACE_CELL - 2, 12, WOOD.gold).setOrigin(0.5);
+    this.hpText = text(BAR_X + BAR_W / 2, 11, 10).setOrigin(0.5, 0);
+    const coin = scene.add.image(BAR_X, 44, UI.coin).setOrigin(0, 0.5).setScale(2);
+    this.stats = text(BAR_X + 18, 37, 12, WOOD.gold);
+    this.status = scene.add.container(0, 0, [frame, cell, this.face, this.gfx, this.level, this.hpText, coin, this.stats]);
 
     this.itemGfx = scene.add.graphics();
-    const itemObjects: Phaser.GameObjects.GameObject[] = [this.itemGfx];
+    const itemObjects: Phaser.GameObjects.GameObject[] = [];
     for (let i = 0; i < SHOP.slots; i++) {
-      const t = text(i * (ITEM_W + ITEM_GAP) + ITEM_W / 2, ITEM_H / 2, 10, "#e8e0c8").setOrigin(0.5).setStroke("#000000", 2);
-      this.itemTexts.push(t);
-      itemObjects.push(t);
+      const x = i * (ITEM_CELL + ITEM_GAP);
+      itemObjects.push(cellSlot(scene, ITEM_CELL).setPosition(x, 0));
+      const icon = scene.add.image(x + ITEM_CELL / 2, ITEM_CELL / 2, UI.coin).setVisible(false);
+      this.itemIcons.push(icon);
+      itemObjects.push(icon);
     }
+    this.shopHint = text(ITEM_CELL / 2, ITEM_CELL / 2, 10, WOOD.muted).setOrigin(0.5).setText("Loja");
+    itemObjects.push(this.itemGfx, this.shopHint);
     const hit = scene.add
-      .zone(TOUCH_ITEMS_WIDTH / 2, ITEM_H / 2, TOUCH_ITEMS_WIDTH + 8, ITEM_H + 16)
+      .zone(TOUCH_ITEMS_WIDTH / 2, ITEM_CELL / 2, TOUCH_ITEMS_WIDTH + 8, ITEM_CELL + 16)
       .setInteractive()
       .on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => scene.game.events.emit(TOUCH_EVENTS.shop));
     itemObjects.push(hit);
@@ -74,7 +79,7 @@ export class TouchStatus {
   /** Quadro no canto (x, y = canto de cima à esquerda) e itens centralizados em `itemsCenterX`. */
   layout(x: number, y: number, itemsCenterX: number, itemsBottom: number): void {
     this.status.setPosition(x, y);
-    this.items.setPosition(Math.round(itemsCenterX - TOUCH_ITEMS_WIDTH / 2), itemsBottom - ITEM_H);
+    this.items.setPosition(Math.round(itemsCenterX - TOUCH_ITEMS_WIDTH / 2), itemsBottom - ITEM_CELL);
   }
 
   update(me: Hero, time: number): void {
@@ -91,41 +96,43 @@ export class TouchStatus {
     if (key === this.lastKey) return;
     this.lastKey = key;
 
-    const g = this.gfx;
-    g.clear();
-    g.fillStyle(0x0b1020, 0.82).fillRoundedRect(0, 0, TOUCH_STATUS_WIDTH, TOUCH_STATUS_HEIGHT, 8);
-    g.lineStyle(2, 0x3a4a6a).strokeRoundedRect(0, 0, TOUCH_STATUS_WIDTH, TOUCH_STATUS_HEIGHT, 8);
-
-    this.portrait.setFillStyle(teamColor(me.team)).setAlpha(me.dead ? 0.4 : 1);
-    this.face.setTexture(heroFaceTexture(me.heroType)).setAlpha(me.dead ? 0.4 : 1);
-    g.fillStyle(0x000000, 0.9).fillCircle(PORTRAIT * 2, TOUCH_STATUS_HEIGHT - 9, 9);
-    g.lineStyle(2, 0xffe066).strokeCircle(PORTRAIT * 2, TOUCH_STATUS_HEIGHT - 9, 9);
+    if (this.heroType !== me.heroType) {
+      this.heroType = me.heroType;
+      this.face.setTexture(heroFaceTexture(me.heroType));
+    }
+    this.face.setAlpha(me.dead ? 0.4 : 1);
     this.level.setText(String(me.level));
 
+    const g = this.gfx;
+    g.clear();
+    g.lineStyle(2, teamColor(me.team)).strokeRect(FACE_X + 3, FACE_Y + 3, FACE_CELL - 6, FACE_CELL - 6);
+    g.fillStyle(WOOD.ink).fillRect(FACE_X + FACE_CELL - 10, FACE_Y + FACE_CELL - 10, 16, 16);
+    g.lineStyle(2, 0xffd84a).strokeRect(FACE_X + FACE_CELL - 10, FACE_Y + FACE_CELL - 10, 16, 16);
     const bar = (y: number, h: number, ratio: number, color: number, from = 0) => {
       const r = Phaser.Math.Clamp(ratio, 0, 1 - from);
       g.fillStyle(color).fillRect(BAR_X + BAR_W * from, y, BAR_W * r, h);
     };
-    g.fillStyle(0x000000, 0.85).fillRect(BAR_X, 6, BAR_W, 14).fillRect(BAR_X, 23, BAR_W, 7).fillRect(BAR_X, 32, BAR_W, 3);
+    g.fillStyle(WOOD.ink).fillRect(BAR_X - 1, 9, BAR_W + 2, 15).fillRect(BAR_X - 1, 24, BAR_W + 2, 8).fillRect(BAR_X - 1, 32, BAR_W + 2, 4);
     const hpRatio = me.maxHp ? me.hp / me.maxHp : 0;
-    bar(6, 14, hpRatio, 0x3fbf4f);
-    if (shield > 0 && me.maxHp) bar(6, 14, shield / me.maxHp, 0xe8f8ff, Math.min(1, hpRatio));
-    bar(23, 7, me.maxMana ? me.mana / me.maxMana : 0, 0x4f7fff);
+    bar(10, 13, hpRatio, 0x3fbf4f);
+    if (shield > 0 && me.maxHp) bar(10, 13, shield / me.maxHp, 0xe8f8ff, Math.min(1, hpRatio));
+    bar(25, 6, me.maxMana ? me.mana / me.maxMana : 0, 0x4f7fff);
     const maxed = me.level >= XP.maxLevel;
-    bar(32, 3, maxed ? 1 : me.xp / xpToNextLevel(me.level), 0xc9a2ff);
+    bar(33, 2, maxed ? 1 : me.xp / xpToNextLevel(me.level), 0xc9a2ff);
     this.hpText.setText(`${Math.ceil(me.hp)}/${me.maxHp}${shield > 0 ? ` +${Math.ceil(shield)}` : ""}`);
-    const status = stunned ? " ATORD." : slowed ? " lento" : "";
-    this.stats.setText(`$${me.gold}  ${me.kills}/${me.deaths}${status}`);
+    const status = stunned ? "  ATORD." : slowed ? "  lento" : "";
+    this.stats.setText(`${me.gold}  ${me.kills}/${me.deaths}${status}`);
 
-    // Espaços de item: contorno dourado quando dá para comprar (na base ou morto).
+    // Itens com ícone; contorno dourado quando dá para comprar (na base ou morto).
+    for (let i = 0; i < SHOP.slots; i++) {
+      const id = items[i];
+      const icon = this.itemIcons[i]!;
+      if (id && isItemId(id)) icon.setTexture(itemTexture(id)).setVisible(true);
+      else icon.setVisible(false);
+    }
+    this.shopHint.setVisible(items.length === 0);
     const ig = this.itemGfx;
     ig.clear();
-    for (let i = 0; i < SHOP.slots; i++) {
-      const x = i * (ITEM_W + ITEM_GAP);
-      ig.fillStyle(items[i] ? 0x3a3020 : 0x141c30, 0.9).fillRect(x, 0, ITEM_W, ITEM_H);
-      ig.lineStyle(1, shop ? 0xffd84a : 0x3a4a6a).strokeRect(x, 0, ITEM_W, ITEM_H);
-      const item = items[i];
-      this.itemTexts[i]!.setText(item ? shortName(item) : i === 0 && items.length === 0 ? "Loja" : "");
-    }
+    if (shop) ig.lineStyle(2, 0xffd84a).strokeRect(-2, -2, TOUCH_ITEMS_WIDTH + 4, ITEM_CELL + 4);
   }
 }

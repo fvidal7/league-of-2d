@@ -98,7 +98,7 @@ export class ReportPanel {
       else if (isReportCategory(target.dataset.category)) this.selectCategory(target.dataset.category);
     });
     this.shotCheck.addEventListener("change", () => this.shotImg.classList.toggle("off", !this.shotCheck.checked));
-    // As teclas digitadas aqui não chegam no jogo (Q/W/R/B/S/M/Espaço/Tab têm atalho).
+    // As teclas digitadas aqui não chegam no jogo (Q/W/R/B/I/1/S/M/Espaço/Tab têm atalho).
     for (const type of ["keydown", "keyup", "keypress"] as const) {
       this.panel.addEventListener(type, (e) => {
         e.stopPropagation();

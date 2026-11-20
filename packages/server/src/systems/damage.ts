@@ -7,6 +7,7 @@ import { popDecoy } from "./decoys";
 import { killHero } from "./heroLifecycle";
 import { killMinion } from "./minionLifecycle";
 import { killMonster, recordMonsterHit } from "./monsters";
+import { cancelRecall } from "./recall";
 import { absorbWithShield } from "./status";
 import { destroyTower } from "./structures";
 
@@ -50,6 +51,8 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   const dealt = Math.max(0, Math.min(target.hp - floor, toHp));
   target.hp -= dealt;
   const landed = total - toHp + dealt;
+  // Levar dano (mesmo no escudo) interrompe o retorno à base.
+  if (isHero(state, target) && landed > 0) cancelRecall(target);
   world.events.push({ type: "hit", payload: { targetId: target.id, sourceId, amount: landed } });
 
   const source = state.players.get(sourceId);

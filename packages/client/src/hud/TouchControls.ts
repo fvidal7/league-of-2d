@@ -1,8 +1,12 @@
 import Phaser from "phaser";
 import {
+  CONSUMABLES,
   HEROES,
+  RECALL,
   SKILL_SLOTS,
   SKILL_UNLOCK_LEVEL,
+  inShopZone,
+  isIncapacitated,
   skillBlockedReason,
   skillCooldownMs,
   skillReadyAt,
@@ -14,8 +18,10 @@ import type { Hero } from "@moba/shared/schema";
 import { sfx } from "../audio/sfx";
 import { joystickDirection, type Vec } from "../input/autoTarget";
 import { TOUCH_EVENTS, type TouchAttackKind } from "../input/touch";
+import { skillTexture, UI } from "../gfx/assets";
 import { UI_FONT } from "../theme";
 import type { Insets } from "./safeArea";
+import { roundIconTexture, woodButton } from "./uiKit";
 
 /** Joystick: raio da base, do pino e margem até o canto inferior esquerdo. */
 const JOY_RADIUS = 56;
@@ -32,6 +38,13 @@ const MINION_RADIUS = 21;
 const MINION_OFFSET = { x: -84, y: 26 };
 /** Q/W/R num arco em volta do ataque (graus: 180 = esquerda, 270 = cima). */
 const SKILL_RADIUS = 30;
+/** Ícone redondo dentro do anel: o de 24 px ampliado 2×. */
+const SKILL_ICON = 48;
+/** Anel de madeira dos botões redondos (cores do tema). */
+const RING_COLOR = 0xf06733;
+const RING_LIGHT = 0xffad55;
+const RING_INK = 0x131b1b;
+const RING_AIM = 0xffd84a;
 const SKILL_RING = 102;
 const SKILL_ANGLE: Record<SkillSlot, number> = { Q: 200, W: 240, R: 281 };
 /** Arraste máximo da mira (px de tela) e quanto o dedo pode andar e ainda ser "tocou". */
@@ -40,6 +53,13 @@ const TAP_SLOP = 14;
 /** Área de cancelar a mira: aparece acima do arco enquanto mira. */
 const CANCEL_RADIUS = 27;
 const CANCEL_OFFSET = { x: -30, y: -190 };
+/**
+ * Poção e voltar para a base: botões pequenos à esquerda do Q e do de minion, um pouco acima da
+ * linha dos itens (no meio da tela) para não encostar neles em celular estreito.
+ */
+const ACTION_RADIUS = 21;
+const POTION_OFFSET = { x: -150, y: -8 };
+const RECALL_OFFSET = { x: -204, y: -8 };
 /** Segurando o ataque, a escolha do alvo é refeita neste intervalo (o alvo pode morrer). */
 const ATTACK_REPEAT_MS = 250;
 
@@ -52,6 +72,7 @@ const TOP_DEPTH = 20;
 
 interface SkillButton {
   slot: SkillSlot;
+  icon: Phaser.GameObjects.Image;
   gfx: Phaser.GameObjects.Graphics;
   letter: Phaser.GameObjects.Text;
   timer: Phaser.GameObjects.Text;
@@ -59,9 +80,18 @@ interface SkillButton {
   lastKey: string;
 }
 
+/** Botão redondo com ícone (poção, retorno): progresso numa fatia clara e um número embaixo. */
+interface ActionButton {
+  container: Phaser.GameObjects.Container;
+  icon: Phaser.GameObjects.Image;
+  gfx: Phaser.GameObjects.Graphics;
+  info: Phaser.GameObjects.Text;
+  lastKey: string;
+}
+
 interface TextButton {
   container: Phaser.GameObjects.Container;
-  bg: Phaser.GameObjects.Rectangle;
+  bg: Phaser.GameObjects.NineSlice;
   label: Phaser.GameObjects.Text;
 }
 
@@ -97,6 +127,8 @@ export class TouchControls {
   private readonly attack: Phaser.GameObjects.Container;
   private readonly minion: Phaser.GameObjects.Container;
   private readonly skills: SkillButton[];
+  private readonly potion: ActionButton;
+  private readonly recall: ActionButton;
   private readonly aimKnob: Phaser.GameObjects.Arc;
   private readonly cancel: Phaser.GameObjects.Container;
   private readonly cancelBg: Phaser.GameObjects.Arc;
@@ -132,6 +164,8 @@ export class TouchControls {
     this.minion.setPosition(MINION_OFFSET.x, MINION_OFFSET.y);
 
     this.skills = SKILL_SLOTS.map((slot) => this.skillButton(slot));
+    this.potion = this.actionButton(UI.potion, POTION_OFFSET, () => scene.game.events.emit(TOUCH_EVENTS.consumable, "pocao"));
+    this.recall = this.actionButton(UI.recall, RECALL_OFFSET, () => scene.game.events.emit(TOUCH_EVENTS.recall));
     this.aimKnob = scene.add.circle(0, 0, 14, 0xffe066, 0.85).setStrokeStyle(2, 0x000000, 0.6).setVisible(false);
 
     this.cancelBg = scene.add.circle(0, 0, CANCEL_RADIUS, 0x501313, 0.85).setStrokeStyle(2, 0xff8080);
@@ -145,6 +179,8 @@ export class TouchControls {
     this.root = scene.add.container(0, 0, [
       this.attack,
       this.minion,
+      this.potion.container,
+      this.recall.container,
       ...this.skills.map((s) => s.container),
       this.aimKnob,
       this.cancel,
@@ -259,6 +295,7 @@ export class TouchControls {
     this.sound.label.setText(sfx.muted ? "Som: desligado" : "Som: ligado");
     const aimingSlot = [...this.grabs.values()].find((g) => g.kind === "skill")?.slot;
     for (const s of this.skills) this.drawSkill(s, me, time, aimingSlot === s.slot);
+    this.drawActions(me, time);
     // Segurando o ataque: escolhe o alvo de novo de tempos em tempos.
     const now = this.scene.time.now;
     for (const g of this.grabs.values()) {
@@ -387,20 +424,80 @@ export class TouchControls {
     const locked = blocked === "locked";
     const g = s.gfx;
     const r = SKILL_RADIUS;
-    g.clear();
-    g.fillStyle(locked ? 0x1a1f2c : blocked === "mana" ? 0x5a2430 : aiming ? 0x6b5a1f : 0x2d3c63, 0.9).fillCircle(0, 0, r);
-    // Recarga: uma fatia escura que diminui no sentido horário.
+    const inner = SKILL_ICON / 2;
     const total = skillCooldownMs(me, s.slot);
-    if (!locked && left > 0 && total > 0) {
-      const ratio = Math.min(1, left / total);
+    const cooling = !locked && left > 0 && total > 0;
+    s.icon
+      .setTexture(roundIconTexture(this.scene, skillTexture(me.heroType, s.slot), SKILL_ICON))
+      .setTint(locked ? 0x3a3a3a : blocked === "mana" ? 0x7f8cff : blocked && !cooling ? 0x9a9a9a : 0xffffff);
+    g.clear();
+    // Recarga: uma fatia escura que diminui no sentido horário.
+    if (cooling) {
       const start = -Math.PI / 2;
-      g.fillStyle(0x000000, 0.6).slice(0, 0, r, start, start + ratio * Math.PI * 2, false).fillPath();
+      g.fillStyle(0x000000, 0.6).slice(0, 0, inner, start, start + Math.min(1, left / total) * Math.PI * 2, false).fillPath();
     }
-    g.lineStyle(aiming ? 4 : 3, blocked ? 0x666666 : 0xffe066).strokeCircle(0, 0, r);
+    // Anel de madeira: tinta escura por fora, laranja no meio, filete claro por dentro; dourado mirando.
+    g.lineStyle(3, RING_INK).strokeCircle(0, 0, r);
+    g.lineStyle(4, aiming ? RING_AIM : blocked ? 0x8a6a4a : RING_COLOR).strokeCircle(0, 0, r - 3);
+    g.lineStyle(1, aiming ? 0xfff0a0 : RING_LIGHT).strokeCircle(0, 0, inner + 1);
     s.letter.setAlpha(blocked ? 0.5 : 1);
     s.timer.setText(
       locked ? `nv ${SKILL_UNLOCK_LEVEL[s.slot]}` : left > 0 ? (left / 1000).toFixed(1) : sk ? `${sk.manaCost}` : "",
     );
+  }
+
+  /** Poção (quantas tem; verde enquanto cura) e retorno (enche enquanto canaliza; apagado na base). */
+  private drawActions(me: Hero, time: number): void {
+    const potionLeft = Math.max(0, me.potionUntil - time);
+    const recallLeft = me.recallUntil > 0 ? Math.max(0, me.recallUntil - time) : 0;
+    const canRecall = !me.dead && !inShopZone(me.team, me.x, me.y) && !isIncapacitated(me, time);
+    const draw = (b: ActionButton, key: string, enabled: boolean, fill: number, color: number, info: string) => {
+      if (b.lastKey === key) return;
+      b.lastKey = key;
+      b.icon.setTint(enabled ? 0xffffff : 0x4a4a4a);
+      const g = b.gfx;
+      g.clear();
+      if (fill > 0) {
+        const start = -Math.PI / 2;
+        g.fillStyle(color, 0.45).slice(0, 0, ACTION_RADIUS - 3, start, start + Math.min(1, fill) * Math.PI * 2, false).fillPath();
+      }
+      g.lineStyle(3, RING_INK).strokeCircle(0, 0, ACTION_RADIUS);
+      g.lineStyle(3, enabled ? RING_COLOR : 0x8a6a4a).strokeCircle(0, 0, ACTION_RADIUS - 2);
+      b.info.setText(info);
+    };
+    const potionFill = potionLeft / (CONSUMABLES.pocao.seconds * 1000);
+    draw(
+      this.potion,
+      `${me.potions}|${Math.ceil(potionLeft / 200)}|${me.dead}`,
+      me.potions > 0 && !me.dead,
+      potionFill,
+      0x3fbf4f,
+      me.potions > 0 ? `${me.potions}` : "",
+    );
+    const recallFill = recallLeft > 0 ? 1 - recallLeft / (RECALL.channelSeconds * 1000) : 0;
+    draw(
+      this.recall,
+      `${Math.ceil(recallLeft / 100)}|${canRecall}`,
+      canRecall,
+      recallFill,
+      0x9fd0ff,
+      recallLeft > 0 ? (recallLeft / 1000).toFixed(1) : "",
+    );
+  }
+
+  private actionButton(texture: string, at: { x: number; y: number }, onPress: () => void): ActionButton {
+    const scene = this.scene;
+    const back = scene.add.circle(0, 0, ACTION_RADIUS, RING_INK, 0.9);
+    const icon = scene.add.image(0, 0, roundIconTexture(scene, texture, 32));
+    const gfx = scene.add.graphics();
+    const info = scene.add
+      .text(0, ACTION_RADIUS + 7, "", { fontFamily: UI_FONT, fontSize: "11px", color: "#ffd84a" })
+      .setStroke("#000000", 3)
+      .setOrigin(0.5);
+    const hit = scene.add.zone(0, 0, ACTION_RADIUS * 2 + 10, ACTION_RADIUS * 2 + 10).setInteractive();
+    hit.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => onPress());
+    const container = scene.add.container(at.x, at.y, [back, icon, gfx, info, hit]);
+    return { container, icon, gfx, info, lastKey: "" };
   }
 
   private skillButton(slot: SkillSlot): SkillButton {
@@ -410,14 +507,17 @@ export class TouchControls {
     const y = Math.round(Math.sin(rad) * SKILL_RING);
     const text = (size: number, color = "#ffffff") =>
       scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color, align: "center" }).setStroke("#000000", 3).setOrigin(0.5);
+    // Fundo escuro, o ícone da habilidade recortado em círculo e o anel (desenhado em `drawSkill`).
+    const back = scene.add.circle(0, 0, SKILL_RADIUS, RING_INK, 0.9);
+    const icon = scene.add.image(0, 0, UI.coin);
     const gfx = scene.add.graphics();
-    const letter = text(22).setText(slot).setY(-6);
-    const timer = text(10, "#ffd84a").setY(15);
+    const letter = text(13, "#ffd84a").setText(slot).setPosition(-SKILL_RADIUS + 6, -SKILL_RADIUS + 6);
+    const timer = text(12, "#ffd84a").setY(SKILL_RADIUS + 8);
     // Área de toque um pouco maior que o desenho.
     const hit = scene.add.zone(0, 0, SKILL_RADIUS * 2 + 12, SKILL_RADIUS * 2 + 12).setInteractive();
     hit.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (p: Phaser.Input.Pointer) => this.pressSkill(p, slot, x, y));
-    const container = scene.add.container(x, y, [gfx, letter, timer, hit]);
-    return { slot, gfx, letter, timer, container, lastKey: "" };
+    const container = scene.add.container(x, y, [back, icon, gfx, letter, timer, hit]);
+    return { slot, icon, gfx, letter, timer, container, lastKey: "" };
   }
 
   private roundButton(
@@ -428,19 +528,22 @@ export class TouchControls {
     onPress: (p: Phaser.Input.Pointer) => void,
   ): Phaser.GameObjects.Container {
     const scene = this.scene;
-    const bg = scene.add.circle(0, 0, radius, color, 0.9).setStrokeStyle(3, 0xffe066);
+    // O mesmo anel de madeira dos botões de habilidade.
+    const ink = scene.add.circle(0, 0, radius + 1, RING_INK);
+    const bg = scene.add.circle(0, 0, radius - 2, color, 0.95).setStrokeStyle(4, RING_COLOR);
+    const shine = scene.add.circle(0, 0, radius - 5).setStrokeStyle(1, RING_LIGHT, 0.8);
     const text = scene.add
       .text(0, 0, label, { fontFamily: UI_FONT, fontSize: `${fontSize}px`, color: "#ffffff" })
       .setStroke("#000000", 3)
       .setOrigin(0.5);
     const hit = scene.add.zone(0, 0, radius * 2 + 12, radius * 2 + 12).setInteractive();
     hit.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, onPress);
-    return scene.add.container(0, 0, [bg, text, hit]);
+    return scene.add.container(0, 0, [ink, bg, shine, text, hit]);
   }
 
   private textButton(label: string, onPress: () => void, width = TOP_BUTTON.width): TextButton {
     const scene = this.scene;
-    const bg = scene.add.rectangle(0, 0, width, TOP_BUTTON.height, 0x0b1020, 0.85).setStrokeStyle(2, 0x3a4a6a).setInteractive();
+    const bg = woodButton(scene, width, TOP_BUTTON.height, 2).setOrigin(0.5).setInteractive();
     bg.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, onPress);
     const text = scene.add
       .text(0, 0, label, { fontFamily: UI_FONT, fontSize: "12px", color: "#ffffff" })
@@ -450,6 +553,6 @@ export class TouchControls {
   }
 
   private highlight(button: TextButton, on: boolean): void {
-    button.bg.setStrokeStyle(2, on ? 0xffe066 : 0x3a4a6a);
+    button.bg.setTexture(on ? UI.buttonHover : UI.button);
   }
 }

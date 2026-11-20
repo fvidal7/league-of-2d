@@ -7,6 +7,10 @@ import { TOUCH_EVENTS } from "../input/touch";
 import { NEUTRAL_COLOR, RUNE_COLOR, TEAM_COLOR, UI_FONT } from "../theme";
 import { MINIMAP_TILE_COLOR, minimapToWorld, worldToMinimap, type Rect } from "./minimapLayout";
 import { clock } from "./names";
+import { resizePanel, woodPanel } from "./uiKit";
+
+/** A moldura de madeira passa um pouco por fora do minimapa (borda de 10 px, 2 px por cima do mapa). */
+const FRAME_OUT = 8;
 
 const TEXTURE = "minimap-terrain";
 /** As unidades são redesenhadas neste intervalo (ms), não a cada quadro. */
@@ -37,7 +41,7 @@ function buildTerrain(scene: Phaser.Scene, map: TiledMap): void {
  * Botão direito: manda o herói andar até lá.
  */
 export class Minimap {
-  private readonly frame: Phaser.GameObjects.Graphics;
+  private readonly frame: Phaser.GameObjects.NineSlice;
   private readonly terrain: Phaser.GameObjects.Image;
   private readonly units: Phaser.GameObjects.Graphics;
   private readonly monsterTimer: Phaser.GameObjects.Text;
@@ -55,7 +59,7 @@ export class Minimap {
   ) {
     buildTerrain(scene, laneMap);
     this.world = { width: laneMap.width * laneMap.tilewidth, height: laneMap.height * laneMap.tileheight };
-    this.frame = scene.add.graphics();
+    this.frame = woodPanel(scene, 30, 30, 2);
     this.terrain = scene.add.image(0, 0, TEXTURE).setOrigin(0);
     this.units = scene.add.graphics();
     this.monsterTimer = scene.add
@@ -95,9 +99,8 @@ export class Minimap {
     this.terrain.setPosition(rect.x, rect.y).setDisplaySize(rect.width, rect.height);
     this.zone.setPosition(rect.x, rect.y).setSize(rect.width, rect.height);
     (this.zone.input?.hitArea as Phaser.Geom.Rectangle | undefined)?.setSize(rect.width, rect.height);
-    this.frame.clear();
-    this.frame.fillStyle(0x0b1020, 0.85).fillRect(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6);
-    this.frame.lineStyle(2, 0x3a4a6a).strokeRect(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6);
+    this.frame.setPosition(rect.x - FRAME_OUT, rect.y - FRAME_OUT);
+    resizePanel(this.frame, rect.width + FRAME_OUT * 2, rect.height + FRAME_OUT * 2);
     this.nextDrawAt = 0;
   }
 

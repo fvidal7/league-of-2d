@@ -33,8 +33,11 @@ Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.
 - `Sounds/Magic & Skill/Heal`, `Magic1`, `Sounds/Whoosh & Slash/Whoosh` → `heal`, `magic`, `smoke`
 - `Jingles/LevelUp1`, `Success1`, `GameOver2`, `Success4`, `GameOver4` → `levelUp`, `kill`, `death`, `victory`, `defeat`
 - `Ui/Theme/Theme Wood/nine_path_panel`, `button_normal`, `button_hover`, `button_pressed`, `button_disabled`, `inventory_cell` → `ui/panel.png`, `ui/button*.png`, `ui/cell.png`
-- `Ui/Font/NormalFont.ttf` → `ui/NormalFont.ttf`
+- `Ui/Font/NormalFont.ttf` → `ui/NormalFont.ttf` (espaço alargado de 1 para 4 pixels da fonte)
+- `ui/panel_dark.png`: `ui/panel.png` com o miolo pintado de escuro (para a moldura do HUD no Phaser)
 - `Items/Treasure/GoldCoin` → `ui/coin.png`
+- `Ui/Skill Icon/Spell/Permutation` → `ui/retorno.png` (voltar para a base)
+- `Items/Potion/LifePot` → `ui/items/pocao.png` (ampliada 2× sobre um fundo 24×24 no formato dos ícones)
 - `Ui/Skill Icon/Spell/AttackUpgrade`, `MagicWeapon`, `Cut`, `Upgrade`, `BookWind`, `DefenseUpgrade`, `Counter`, `BookRock`, `OrbWater`, `OrbDarkness` → `ui/items/espada`, `lamina`, `sabre`, `luvas`, `manoplas`, `couraca`, `egide`, `capa`, `cristal`, `orbe`
 - `Ui/Skill Icon/Items & Weapon/Guard`, `Armor`, `Helmet`, `Boot`, `Amulet` → `ui/items/montante`, `cota`, `armadura`, `botas`, `amuleto`
 - `Ui/Skill Icon/*` → `ui/skills/<herói>_<Q|W|R>.png` (ícones das habilidades na tela da sala):

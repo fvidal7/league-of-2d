@@ -7,6 +7,9 @@ const UI_DIR = `${NINJA_DIR}/ui`;
 /** Moeda de ouro (7×7, ampliada pelo CSS). */
 export const COIN_ICON = `${UI_DIR}/coin.png`;
 
+/** Ícone 24×24 da poção de vida (consumível). */
+export const POTION_ICON = `${UI_DIR}/items/pocao.png`;
+
 /** Ícone 24×24 do item (`ui/items/<id>.png`). */
 export function itemIcon(id: ItemId): string {
   return `${UI_DIR}/items/${id}.png`;

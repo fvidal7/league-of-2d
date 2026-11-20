@@ -216,6 +216,14 @@ export const BOT = {
   /** Abaixo desta fração de HP vai para a base; só volta para a lane acima de `resumeHp`. */
   fleeHp: 0.15,
   resumeHp: 0.35,
+  /** Recuando, usa o retorno (RECALL) em vez de andar se a base estiver a mais que isto a pé (px)... */
+  recallMinWalkPx: 900,
+  /** ...e nenhum herói inimigo conhecido estiver a até isto (px), sem minion batendo nele nem veneno. */
+  recallSafeRadius: 750,
+  /** Bebe uma poção abaixo desta fração de HP (fora da base). */
+  potionHp: 0.55,
+  /** Quantas poções tenta carregar (compra na base com o ouro que sobrar dos itens). */
+  potionsCarried: 2,
   /** Abaixo desta fração de HP fica na defensiva: só farma, longe do herói inimigo, e não empurra torre. */
   cautiousHp: 0.45,
   /** Na defensiva, mantém esta folga além do alcance de ataque do herói inimigo. */
@@ -458,6 +466,30 @@ export const RUNE = {
   shieldAmount: 180,
   shieldSeconds: 6,
 } as const;
+
+/**
+ * Voltar para a base (tecla B): o herói fica parado canalizando e, no fim, aparece na base.
+ * Andar, atacar, usar habilidade, levar dano, ficar atordoado ou com medo cancela.
+ */
+export const RECALL = {
+  channelSeconds: 5,
+} as const;
+
+/**
+ * Consumíveis: comprados na loja (na base ou morto), carregados fora dos 4 espaços de item e usados
+ * pelas teclas numéricas (`key`). Não dá para vender.
+ */
+export const CONSUMABLES = {
+  /** Poção de vida: cura `healPerSecond` por `seconds` (cura reduzida pelo veneno; morrer corta). */
+  pocao: { name: "Poção de vida", key: "1", cost: 50, maxCarried: 3, healPerSecond: 15, seconds: 10 },
+} as const;
+
+export type ConsumableId = keyof typeof CONSUMABLES;
+export const CONSUMABLE_IDS = Object.keys(CONSUMABLES) as ConsumableId[];
+
+export function isConsumableId(v: unknown): v is ConsumableId {
+  return typeof v === "string" && Object.hasOwn(CONSUMABLES, v);
+}
 
 export const REGEN = {
   hpPerSecond: 2,

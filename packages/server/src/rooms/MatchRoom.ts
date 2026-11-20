@@ -20,6 +20,7 @@ import {
   parseAttack,
   parseBuy,
   parseCast,
+  parseConsumable,
   parseSell,
   parseLobbyFormat,
   parseLobbyHero,
@@ -44,6 +45,8 @@ import {
 } from "../systems/lobby";
 import { simulate } from "../systems/simulate";
 import { buyItem, sellItem } from "../systems/shop";
+import { buyConsumable, useConsumable } from "../systems/consumables";
+import { cancelRecall, startRecall } from "../systems/recall";
 import { startAttackMove } from "../systems/attackMove";
 import { castSkill } from "../systems/skills";
 import { createMonstersFromMap } from "../systems/monsters";
@@ -279,9 +282,27 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       if (context) this.reportMarks.set(client.sessionId, { at: Date.now(), context });
     });
 
+    // Voltar para a base: o sistema valida (vivo, sem controle, fora da base) e qualquer ordem depois cancela.
+    this.onMessage("recall", (client) => {
+      const hero = this.activeHero(client);
+      if (hero) startRecall(this.world, hero);
+    });
+    this.onMessage("buyConsumable", (client, msg: unknown) => {
+      const cmd = parseConsumable(msg);
+      const hero = this.shopper(client);
+      if (cmd && hero) buyConsumable(this.world, hero, cmd.id);
+    });
+    // Beber não interrompe nada (nem o retorno) e vale até no meio de um avanço; morto o sistema recusa.
+    this.onMessage("useConsumable", (client, msg: unknown) => {
+      const cmd = parseConsumable(msg);
+      const hero = this.shopper(client);
+      if (cmd && hero) useConsumable(this.world, hero, cmd.id);
+    });
+
     this.onMessage("stop", (client) => {
       const hero = this.activeHero(client);
       if (!hero) return;
+      cancelRecall(hero);
       hero.targetId = "";
       this.world.paths.delete(hero.id);
       this.world.steer.delete(hero.id);

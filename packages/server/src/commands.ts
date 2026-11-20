@@ -37,6 +37,12 @@ export function parseBuy(msg: unknown): Commands["buy"] | null {
   return { itemId: msg.itemId };
 }
 
+/** Consumível pelo id ({ id: "pocao" }); id desconhecido é recusado depois, nas regras. */
+export function parseConsumable(msg: unknown): { id: string } | null {
+  if (!isObject(msg) || typeof msg.id !== "string" || msg.id.length > 32) return null;
+  return { id: msg.id };
+}
+
 export function parseSell(msg: unknown): Commands["sell"] | null {
   if (!isObject(msg) || !Number.isInteger(msg.slot)) return null;
   const slot = msg.slot as number;

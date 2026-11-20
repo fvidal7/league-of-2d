@@ -69,8 +69,6 @@
       .panel {
         pointer-events: auto;
         font-family: var(--font-pixel);
-        /* O espaço da fonte pixelada é estreito demais: as palavras grudavam. */
-        word-spacing: 0.35em;
         letter-spacing: 0.02em;
         background: var(--panel);
         background-clip: padding-box;
@@ -124,7 +122,6 @@
         box-sizing: border-box;
         padding: 9px 10px;
         font: inherit;
-        word-spacing: inherit;
         font-size: 16px;
         background: var(--panel-dark);
         color: var(--text);
@@ -144,7 +141,6 @@
       /* Botão de madeira: 9 fatias de 2 px da peça de 16×8, ampliadas 3×. */
       .panel button {
         font: inherit;
-        word-spacing: inherit;
         letter-spacing: inherit;
         font-size: 16px;
         padding: 2px 12px;
@@ -689,7 +685,7 @@
         width: 72px;
         height: 72px;
       }
-      /* Loja (tecla B durante a partida). */
+      /* Loja (tecla I durante a partida). */
       .panel.shop {
         width: min(880px, calc(100vw - 24px));
       }
@@ -785,6 +781,19 @@
       .shop-tile.owned .cell {
         outline: 3px solid var(--ok);
         outline-offset: -3px;
+      }
+      /* Quantos consumíveis o herói carrega (canto da célula). */
+      .shop-tile .cell {
+        position: relative;
+      }
+      .shop-tile .count {
+        position: absolute;
+        right: -2px;
+        bottom: -4px;
+        font-style: normal;
+        font-size: 14px;
+        color: var(--text, #fff);
+        text-shadow: 0 0 3px #000, 0 0 3px #000;
       }
       .cost {
         color: var(--gold);
@@ -1056,7 +1065,6 @@
         }
         .panel button.hero-pick {
           font-size: 10px;
-          word-spacing: 0.15em;
         }
         .hero-detail {
           grid-template-columns: 110px 1fr;

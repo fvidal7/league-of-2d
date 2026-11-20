@@ -15,6 +15,7 @@ import { updateProjectiles } from "./projectiles";
 import { updateSeparation } from "./separation";
 import { updateDashes, updateDelayed, updateZones } from "./skills";
 import { updateMonsters } from "./monsters";
+import { updateRecall } from "./recall";
 import { updateRunes } from "./runes";
 import { updateTowers } from "./towerAI";
 import { updateVision } from "./vision";
@@ -29,6 +30,8 @@ export function simulate(world: World, dtMs: number): void {
   updateWaves(world);
   updateBots(world);
   updateAttackMove(world);
+  // Depois de quem dá ordens (bots, ataque-movimento) e antes de andar e atacar.
+  updateRecall(world);
   updateHeroCombat(world);
   updateMinions(world);
   updateTowers(world);

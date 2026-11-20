@@ -65,7 +65,8 @@ export type SkillEffect =
   | "grito" // Grito aterrorizante (em volta dele; radius = área)
   | "imortal" // Fúria imortal ligou (x, y = ele)
   | "golpeAviso" // Ciclope vai bater no chão (x, y = ele; radius = área)
-  | "golpe"; // Ciclope bateu no chão
+  | "golpe" // Ciclope bateu no chão
+  | "retorno"; // o herói chegou na base pelo retorno (fromX, fromY = de onde saiu; x, y = onde chegou)
 
 /** Eventos que o servidor manda para todos (efeitos visuais; o estado continua no schema). */
 export interface ServerEvents {
@@ -105,6 +106,11 @@ export interface Commands {
   buy: { itemId: string };
   sell: { slot: number };
   stop: Record<string, never>;
+  /** Voltar para a base (canaliza RECALL.channelSeconds; qualquer outra ordem cancela). */
+  recall: Record<string, never>;
+  /** Consumíveis: comprar (na base ou morto) e usar (tecla numérica). */
+  buyConsumable: { id: string };
+  useConsumable: { id: string };
   /** Lobby: trocar de time, escolher herói e marcar pronto. */
   "lobby:team": { team: Team };
   "lobby:hero": { heroType: string };

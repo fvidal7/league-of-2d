@@ -23,7 +23,9 @@ export class BootScene extends Phaser.Scene {
     buildTerrainTexture(this);
     sfx.attach(this.sound);
 
-    void reconnectSaved().then((room) => {
+    // Os textos do Phaser usam a fonte pixelada: ela precisa estar carregada antes de qualquer cena desenhar.
+    const fontReady = document.fonts.load(`16px ${UI_FONT}`).catch(() => undefined);
+    void Promise.all([reconnectSaved(), fontReady]).then(([room]) => {
       if (room) {
         console.log("Reconectado à sala", room.roomId);
         // Espera o primeiro estado para saber se é lobby ou partida.

@@ -1,5 +1,5 @@
 // Regras da loja: onde dá para comprar e se a compra é válida. O servidor decide; o cliente só mostra.
-import { ITEMS, MAP_WIDTH_TILES, SHOP, TILE_SIZE, type ItemId } from "./balance";
+import { CONSUMABLES, ITEMS, MAP_WIDTH_TILES, SHOP, TILE_SIZE, isConsumableId, type ItemId } from "./balance";
 import { LAYOUT } from "./map/generateLaneMap";
 import { isItemId } from "./heroStats";
 
@@ -60,11 +60,38 @@ export function buyBlockedReason(hero: ShopperLike, itemId: string): BuyBlock | 
   return null;
 }
 
-/** Patrimônio do herói: o ouro na mão mais o preço dos itens (o que o placar mostra como ouro total). */
-export function netWorth(hero: { gold: number; items: Iterable<string> }): number {
-  let total = hero.gold;
+/** Patrimônio do herói: o ouro na mão mais o preço dos itens e das poções (o que o placar mostra como ouro total). */
+export function netWorth(hero: { gold: number; items: Iterable<string>; potions?: number }): number {
+  let total = hero.gold + (hero.potions ?? 0) * CONSUMABLES.pocao.cost;
   for (const id of hero.items) if (isItemId(id)) total += ITEMS[id].cost;
   return total;
+}
+
+export type ConsumableBuyBlock = "unknown" | "away" | "max" | "gold";
+
+/** Comprar consumível: na base ou morto, até o máximo que dá para carregar. */
+export function consumableBuyBlockedReason(hero: ShopperLike & { potions: number }, id: string): ConsumableBuyBlock | null {
+  if (!isConsumableId(id)) return "unknown";
+  if (!canUseShop(hero)) return "away";
+  const def = CONSUMABLES[id];
+  if (hero.potions >= def.maxCarried) return "max";
+  if (hero.gold < def.cost) return "gold";
+  return null;
+}
+
+export type ConsumableUseBlock = "unknown" | "dead" | "none" | "active";
+
+/** Beber a poção: vivo, com uma na mão e sem outra ainda fazendo efeito. */
+export function consumableUseBlockedReason(
+  hero: { dead: boolean; potions: number; potionUntil: number },
+  id: string,
+  time: number,
+): ConsumableUseBlock | null {
+  if (!isConsumableId(id)) return "unknown";
+  if (hero.dead) return "dead";
+  if (hero.potions <= 0) return "none";
+  if (time < hero.potionUntil) return "active";
+  return null;
 }
 
 /** Ouro devolvido ao vender o item. */

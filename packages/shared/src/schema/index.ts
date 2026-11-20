@@ -49,6 +49,9 @@ export const Hero = Unit.extend(
     fearUntil: t.number().default(0), // com medo (Grito do Berserker): foge até este MatchState.time
     undyingUntil: t.number().default(0), // Fúria imortal: o HP não cai abaixo de 1 até este MatchState.time
     rushUntil: t.number().default(0), // mais rápido (Grito do Berserker, SKILLS.gritoHaste) até este MatchState.time
+    recallUntil: t.number().default(0), // voltando para a base: chega neste MatchState.time (0 = não está)
+    potions: t.uint8().default(0), // poções de vida carregadas (CONSUMABLES.pocao)
+    potionUntil: t.number().default(0), // poção fazendo efeito até este MatchState.time
   },
   "Hero",
 );

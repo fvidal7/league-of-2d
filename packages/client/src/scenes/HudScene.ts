@@ -23,6 +23,7 @@ import { Scoreboard } from "../hud/Scoreboard";
 import { ShopPanel } from "../hud/ShopPanel";
 import { safeAreaInsets } from "../hud/safeArea";
 import { TouchControls } from "../hud/TouchControls";
+import { resizePanel, TextButton, woodPanel } from "../hud/uiKit";
 import { TOUCH_STATUS_WIDTH, TouchStatus } from "../hud/TouchStatus";
 import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
 import type { MatchRoom } from "../net/connection";
@@ -39,18 +40,18 @@ const RUNE_EFFECT: Record<RuneKind, string> = {
   escudo: `escudo de ${RUNE.shieldAmount} por ${RUNE.shieldSeconds} s`,
 };
 
-const HELP = "Botão direito: mover/atacar · A + clique: atacar andando · Q/W/R: habilidades · B: loja · S: parar · Espaço: centralizar · Tab: placar · M: som";
+const HELP = "Botão direito: mover/atacar · A + clique: atacar andando · Q/W/R: habilidades · B: voltar à base · 1: poção · I: loja · S: parar · Espaço: centralizar · Tab: placar · M: som";
 const HELP_WASD =
-  "WASD: andar · Clique no inimigo: atacar · Q/E/R: habilidades · B: loja · Botão do meio: câmera · Espaço: seguir herói · Tab: placar · M: som";
+  "WASD: andar · Clique no inimigo: atacar · Q/E/R: habilidades · B: voltar à base · 1: poção · I: loja · Botão do meio: câmera · Espaço: seguir herói · Tab: placar · M: som";
 /** Barra do placar no topo: no toque, menor (só o placar e o relógio). */
-const TOP_BAR = { width: 340, height: 54 };
-const TOP_BAR_TOUCH = { width: 150, height: 42 };
+const TOP_BAR = { width: 360, height: 64 };
+const TOP_BAR_TOUCH = { width: 160, height: 50 };
 
 /** HUD numa cena própria, com câmera sem zoom, por cima da partida. */
 export class HudScene extends Phaser.Scene {
   private room!: MatchRoom;
   private camera!: CameraController;
-  private topBar!: Phaser.GameObjects.Graphics;
+  private topBar!: Phaser.GameObjects.NineSlice;
   private score!: Phaser.GameObjects.Text;
   private clockText!: Phaser.GameObjects.Text;
   private info!: Phaser.GameObjects.Text;
@@ -61,13 +62,13 @@ export class HudScene extends Phaser.Scene {
   private scoreboard!: Scoreboard;
   private shop!: ShopPanel;
   private report!: ReportPanel;
-  private reportButton!: Phaser.GameObjects.Text;
+  private reportButton!: TextButton;
   private notice!: Phaser.GameObjects.Text;
   private noticeTween?: Phaser.Tweens.Tween;
   private shade!: Phaser.GameObjects.Rectangle;
   private death!: Phaser.GameObjects.Text;
   private endTitle!: Phaser.GameObjects.Text;
-  private endButton!: Phaser.GameObjects.Text;
+  private endButton!: TextButton;
   private tabKey?: Phaser.Input.Keyboard.Key;
   private touch!: TouchControls;
   /** No toque, no lugar do painel grande: quadro compacto perto do minimapa e itens embaixo. */
@@ -94,7 +95,7 @@ export class HudScene extends Phaser.Scene {
       this.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color, align: "center" }).setStroke("#000000", 4);
 
     // Topo: placar de abates e relógio.
-    this.topBar = this.add.graphics();
+    this.topBar = woodPanel(this, TOP_BAR.width, TOP_BAR.height, 2);
     this.score = text(22).setOrigin(0.5, 0);
     this.clockText = text(14, "#c9d4e8").setOrigin(0.5, 0);
     this.info = text(12, "#9aa7bd").setOrigin(0, 0);
@@ -110,33 +111,18 @@ export class HudScene extends Phaser.Scene {
     this.death = text(30, "#ff6b6b").setOrigin(0.5).setVisible(false);
     this.endTitle = text(60).setOrigin(0.5).setVisible(false).setStroke("#000000", 8);
     this.scoreboard = new Scoreboard(this);
-    this.endButton = text(22)
-      .setText("  Voltar ao menu  ")
-      .setBackgroundColor("#2d3c63")
-      .setPadding(10)
-      .setOrigin(0.5)
-      .setVisible(false)
-      .setInteractive({ useHandCursor: true })
-      .on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
-        sfx.play("click");
-        // Sair da sala faz a cena da partida voltar ao menu.
-        void this.room.leave();
-      });
+    this.endButton = new TextButton(this, "Voltar ao menu", 22, () => {
+      sfx.play("click");
+      // Sair da sala faz a cena da partida voltar ao menu.
+      void this.room.leave();
+    }).setVisible(false);
 
     this.touchStatus = new TouchStatus(this);
     this.touch = new TouchControls(this);
     this.shop = new ShopPanel(this, this.room, (msg) => this.showNotice(msg));
     this.report = new ReportPanel(this, this.room, () => this.clientInfo(), (msg) => this.showNotice(msg, 1200));
     // Embaixo do placar: discreto, mas sempre à mão (também no fim da partida).
-    this.reportButton = text(12, "#c9d4e8")
-      .setOrigin(0.5, 0)
-      .setStroke("#000000", 0)
-      .setBackgroundColor("#0b1020cc")
-      .setPadding(8, 3)
-      .setInteractive({ useHandCursor: true })
-      .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => this.reportButton.setColor("#ffd84a"))
-      .on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => this.reportButton.setColor("#c9d4e8"))
-      .on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => this.report.toggle());
+    this.reportButton = new TextButton(this, "Relatar problema · F8", 12, () => this.report.toggle());
     // Interativo para engolir os toques: com o aviso na tela, nada chega no mapa nem nos botões.
     this.rotateShade = this.add.rectangle(0, 0, 10, 10, 0x05080f, 0.92).setOrigin(0).setVisible(false).setInteractive().setDepth(100);
     this.rotateText = text(20).setText("Gire o celular\npara jogar deitado").setOrigin(0.5).setVisible(false).setDepth(101);
@@ -155,7 +141,7 @@ export class HudScene extends Phaser.Scene {
     const offTouchMode = onTouchMode(applyTouchMode);
 
     this.tabKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.TAB, true);
-    this.input.keyboard?.on("keydown-B", () => this.toggleShop());
+    this.input.keyboard?.on("keydown-I", () => this.toggleShop());
     this.input.keyboard?.on("keydown-ESC", () => {
       this.shop.setOpen(false);
       this.report.setOpen(false);
@@ -378,12 +364,11 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
     const insets = touch ? safeAreaInsets() : { top: 0, right: 0, bottom: 0, left: 0 };
     const bar = touch ? TOP_BAR_TOUCH : TOP_BAR;
     const barTop = touch ? Math.max(6, insets.top) : 6;
-    this.topBar.clear();
-    this.topBar.fillStyle(0x0b1020, 0.85).fillRoundedRect(width / 2 - bar.width / 2, barTop, bar.width, bar.height, 8);
-    this.topBar.lineStyle(2, 0x3a4a6a).strokeRoundedRect(width / 2 - bar.width / 2, barTop, bar.width, bar.height, 8);
-    this.score.setPosition(width / 2, barTop + 4).setFontSize(touch ? 18 : 22);
-    this.clockText.setPosition(width / 2, barTop + (touch ? 25 : 32)).setFontSize(touch ? 12 : 14);
-    this.reportButton.setPosition(width / 2, 66);
+    this.topBar.setPosition(width / 2 - bar.width / 2, barTop);
+    resizePanel(this.topBar, bar.width, bar.height);
+    this.score.setPosition(width / 2, barTop + (touch ? 8 : 10)).setFontSize(touch ? 18 : 22);
+    this.clockText.setPosition(width / 2, barTop + (touch ? 28 : 36)).setFontSize(touch ? 12 : 14);
+    this.reportButton.setPosition(width / 2, barTop + bar.height + 16);
     this.info.setPosition(12, 10);
     const world = { width: laneMap.width * laneMap.tilewidth, height: laneMap.height * laneMap.tileheight };
 

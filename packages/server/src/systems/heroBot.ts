@@ -19,7 +19,8 @@
 // O mapa ele lê por botMap.ts: distâncias são a pé (contornando rio e paredes), recuar é andar pela
 // rota até a base, os caminhos evitam torre inimiga desprotegida e ele lembra por um tempo do
 // inimigo que sumiu num arbusto (conta com ele ali e não espera naquele arbusto).
-// Na base ou morto, compra o próximo item da lista do herói que der para pagar.
+// Recuando sem perigo por perto, volta pelo retorno (B) em vez de andar; machucado, bebe poção.
+// Na base ou morto, compra o próximo item da lista do herói que der para pagar (e poções com o que sobrar).
 
 import {
   BOT,
@@ -58,6 +59,8 @@ import { damageMultiplier, heroDamage, heroStats } from "./heroStats";
 import { remainingPoison } from "./poison";
 import { buyItem } from "./shop";
 import { castSkill } from "./skills";
+import { buyConsumable, useConsumable } from "./consumables";
+import { isRecalling, startRecall } from "./recall";
 import { LANE } from "./minionLifecycle";
 
 /** Não pede movimento novo se o destino mudou menos que isso. */
@@ -109,10 +112,13 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   const hp = hpRatio(hero);
   const known = updateEnemyMemory(world, hero, (rt.seen ??= new Map()));
 
+  if (hp < BOT.potionHp && !canUseShop(hero)) useConsumable(world, hero, "pocao");
+
   // 1. Recuar.
   if (hp < BOT.fleeHp) rt.retreating = true;
   else if (hp >= BOT.resumeHp) rt.retreating = false;
   if (rt.retreating) {
+    if (recallWhenSafe(world, hero, rt, known)) return;
     moveTo(world, hero, rt, juke(world, hero, rt, known) ?? getSpawnPoint(laneMap, team), known);
     escape(world, hero);
     return;
@@ -200,6 +206,24 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   // 9. Acompanhar a onda, escondido num arbusto se houver um ali do lado.
   const spot = waitingSpot(world, team);
   moveTo(world, hero, rt, bushNear(world, hero, spot, known) ?? spot);
+}
+
+/**
+ * Recuando e sem perigo por perto: volta pelo retorno em vez de andar (ou segue canalizando o que já
+ * começou). Com perigo devolve false e o recuo a pé, que dá uma ordem de andar, cancela o retorno.
+ */
+function recallWhenSafe(world: World, hero: Hero, rt: BotRuntime, known: readonly KnownEnemy[]): boolean {
+  const { state } = world;
+  const danger =
+    known.some((e) => distance(hero, e) <= BOT.recallSafeRadius) ||
+    minionsOnMe(world, hero) > 0 ||
+    isUnsafe(world, hero, hero) ||
+    state.time < hero.poisonUntil;
+  if (danger) return false;
+  if (isRecalling(hero)) return true;
+  if (baseField(world, hero.team as Team).at(hero) < BOT.recallMinWalkPx) return false;
+  rt.moveTo = undefined;
+  return startRecall(world, hero);
 }
 
 /** Runa a até BOT.runeRadius a pé, segura e sem herói inimigo (conhecido) que chegue antes nela. */
@@ -696,5 +720,10 @@ function shop(world: World, hero: Hero): void {
   let next: ItemId | undefined = missing;
   if (!next && owned.length < SHOP.slots) next = build[build.length - 1];
   if (!next) next = owned.map((id) => UPGRADE_OF.get(id)).find((id) => id !== undefined);
-  if (next && !buyBlockedReason(hero, next)) buyItem(world, hero, next);
+  if (next && !buyBlockedReason(hero, next)) {
+    buyItem(world, hero, next);
+    return;
+  }
+  // Sem item para comprar agora: poções com o ouro que sobrar (uma por pensamento).
+  if (hero.potions < BOT.potionsCarried) buyConsumable(world, hero, "pocao");
 }

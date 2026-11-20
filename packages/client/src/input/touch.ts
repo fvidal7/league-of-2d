@@ -47,6 +47,10 @@ export const TOUCH_EVENTS = {
   report: "touch:report",
   /** HUD → partida: prender a câmera no herói de novo (depois de espiar pelo minimapa). */
   center: "touch:center",
+  /** HUD → partida: voltar para a base (botão do painel ou do toque; o mesmo da tecla B). */
+  recall: "touch:recall",
+  /** HUD → partida: usar consumível. Arg: id (ConsumableId). O mesmo das teclas numéricas. */
+  consumable: "touch:consumable",
 } as const;
 
 export type TouchAttackKind = "any" | "minion";

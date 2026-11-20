@@ -14,6 +14,7 @@ import {
 import { Hero } from "@moba/shared/schema";
 import type { World } from "../world";
 import { woundedHeal } from "./damage";
+import { potionHealPerSecond } from "./consumables";
 import { applyHeroStats } from "./heroStats";
 import { giveGold, grantXp, heroKillXp } from "./rewards";
 
@@ -58,6 +59,8 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.shieldHp = 0;
   hero.epicBuffUntil = 0;
   hero.speedUntil = 0;
+  hero.recallUntil = 0;
+  hero.potionUntil = 0;
   world.paths.delete(hero.id);
   world.dashes.delete(hero.id);
   world.attackMoves.delete(hero.id);
@@ -113,8 +116,9 @@ export function updateRegen(world: World): void {
     const inBase = inShopZone(hero.team, hero.x, hero.y);
     const baseHp = inBase ? hero.maxHp * REGEN.baseHpFractionPerSecond : 0;
     const baseMana = inBase ? hero.maxMana * REGEN.baseManaFractionPerSecond : 0;
-    // Envenenado regenera menos, como qualquer cura.
-    if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + woundedHeal(hero, regen.hp + baseHp, state.time));
+    const potion = potionHealPerSecond(hero, state.time);
+    // Envenenado regenera menos, como qualquer cura (a poção também).
+    if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + woundedHeal(hero, regen.hp + baseHp + potion, state.time));
     if (hero.mana < hero.maxMana) hero.mana = Math.min(hero.maxMana, hero.mana + regen.mana + baseMana);
   });
 }
