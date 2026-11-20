@@ -1018,7 +1018,8 @@ export class MatchScene extends Phaser.Scene {
       view.sync(monster, state.time);
     });
 
-    // Casca da Troca de pele: igual ao dono para o inimigo; o próprio time a vê apagada.
+    // Casca da Troca de pele: igual ao dono, sólida para todos (o dono camuflado é que fica translúcido
+    // para o próprio time, então a casca não pode parecer escondida também).
     state.decoys?.forEach((decoy, id) => {
       const owner = state.players.get(decoy.ownerId);
       if (!owner) return;
@@ -1031,7 +1032,6 @@ export class MatchScene extends Phaser.Scene {
         this.decoys.set(id, view);
       }
       view.syncStats(decoyLook(owner, decoy), state.time, viewerTeam);
-      if (decoy.team === viewerTeam) view.container.setAlpha(0.4);
     });
     for (const [id, view] of this.decoys) {
       if (!state.decoys?.has(id)) {

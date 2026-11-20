@@ -194,13 +194,13 @@ describe("Berserker", () => {
   it("Salto brutal: cai no ponto, fere e deixa lento quem está em volta", () => {
     const world = setup();
     const b = hero(world, "b", "berserker", "blue", X);
-    const e = hero(world, "e", "maga", "red", X + 300);
-    const far = hero(world, "far", "maga", "red", X + 300 + SKILLS.saltoRadius + 80);
+    const e = hero(world, "e", "maga", "red", X + 200);
+    const far = hero(world, "far", "maga", "red", X + 200 + SKILLS.saltoRadius + 80);
     expect(castSkill(world, b, "Q", { x: e.x, y: e.y })).toBe(true);
     run(world, 600);
     expect(world.dashes.has("b")).toBe(false);
     // Caiu em cima dele: a separação entre unidades empurra os dois um pouco.
-    expect(Math.abs(b.x - (X + 300))).toBeLessThanOrEqual(24);
+    expect(Math.abs(b.x - (X + 200))).toBeLessThanOrEqual(24);
     expect(e.hp).toBe(e.maxHp - Math.round(power("berserker", "Q")));
     expect(e.slowUntil).toBeGreaterThan(world.state.time);
     expect(far.hp).toBe(far.maxHp);
@@ -217,8 +217,10 @@ describe("Berserker", () => {
     expect(b.rushUntil).toBe(world.state.time + SKILLS.gritoHasteSeconds * 1000);
 
     run(world, 800);
-    expect(e.x).toBeGreaterThan(X + 120);
-    expect(m.x).toBeLessThan(X - 100);
+    // Fogem, mas devagar (fração da própria velocidade).
+    expect(e.x).toBeGreaterThan(X + 100);
+    expect(e.x).toBeLessThan(X + 60 + HEROES.cavaleiro.speed * 0.8 * SKILLS.fearFleeSpeed + 30);
+    expect(m.x).toBeLessThan(X - 80);
     expect(b.hp).toBe(b.maxHp);
     expect(e.targetId).toBe("b"); // a ordem volta quando o medo passa
     expect(m.fearUntil).toBe(e.fearUntil - SKILLS.gritoFearSeconds * 1000 + SKILLS.gritoMinionFearSeconds * 1000);

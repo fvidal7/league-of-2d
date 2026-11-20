@@ -824,7 +824,7 @@ export const SKILLS = {
   furiaDamage: 0.25,
   furiaAttackSpeed: 0.4,
   /** Berserker Q: salto até o ponto; ao cair, fere em volta e deixa lento. Para em obstáculo. */
-  saltoDistance: 350,
+  saltoDistance: 245,
   saltoSpeed: 800,
   saltoRadius: 100,
   saltoSlowSeconds: 1,
@@ -834,6 +834,8 @@ export const SKILLS = {
   gritoMinionFearSeconds: 2,
   gritoHasteSeconds: 2,
   gritoHaste: 0.2,
+  /** Quem está com medo foge a esta fração da própria velocidade (fugir rápido demais ajudava a escapar). */
+  fearFleeSpeed: 0.5,
   /** Berserker R: por este tempo o HP dele não cai abaixo de 1. */
   imortalSeconds: 5,
 } as const;

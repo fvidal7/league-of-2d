@@ -1,7 +1,7 @@
 // Medo (Grito aterrorizante do Berserker): a unidade foge de quem gritou, sem atacar nem usar
 // habilidade. O caminho e o alvo ficam guardados e voltam a valer quando o medo passa.
 
-import { direction, isFeared } from "@moba/shared";
+import { SKILLS, direction, isFeared } from "@moba/shared";
 import type { Hero, Minion } from "@moba/shared/schema";
 import type { World } from "../world";
 import { stepWithCollision } from "./movement";
@@ -30,7 +30,7 @@ export function updateFear(world: World, dt: number): void {
     const source = state.players.get(f.sourceId);
     const from = source && !source.dead ? source : f;
     const dir = direction(from, unit) ?? { x: unit.team === "blue" ? -1 : 1, y: 0 };
-    const speed = fleeSpeed(state.time, unit, !!hero);
+    const speed = fleeSpeed(state.time, unit, !!hero) * SKILLS.fearFleeSpeed;
     if (speed <= 0) continue;
     const pos = { x: unit.x, y: unit.y };
     stepWithCollision(grid, pos, dir, speed * dt);
