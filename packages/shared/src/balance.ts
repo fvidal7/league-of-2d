@@ -848,7 +848,7 @@ export const SKILLS = {
    * Princesa W: luz em linha que atravessa e fere todos. Se acertou herói inimigo, ela avança até o
    * último atingido e ele fica preso pelo avanço inteiro mais `chamadoRootSeconds`.
    */
-  chamadoLength: 500,
+  chamadoLength: 400,
   chamadoSpeed: 1200,
   chamadoWidth: 18,
   chamadoDashSpeed: 1100,
@@ -874,7 +874,7 @@ export const SKILLS = {
    * Envenenador Q: cuspe em linha que atravessa minions (e monstros), ferindo e envenenando cada um,
    * e para no primeiro herói inimigo ou no `cuspeMaxMinions`-ésimo minion.
    */
-  cuspeLength: 600,
+  cuspeLength: 480,
   cuspeMaxMinions: 3,
   cuspeSpeed: 900,
   cuspeWidth: 14,

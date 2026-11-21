@@ -253,6 +253,41 @@ export function showRoyalShout(scene: Phaser.Scene, x: number, y: number, radius
   ring(scene, x, y, radius * 0.6, 0xfff1c1, 0.1, 280);
 }
 
+/**
+ * Avanço do Chamado da coroa: rastro de luz dourada da Princesa até o herói atingido, com
+ * faíscas ao longo do caminho e um anel no alvo (que fica preso).
+ */
+export function showRoyalCharge(scene: Phaser.Scene, fromX: number, fromY: number, toX: number, toY: number): void {
+  const streak = scene.add.graphics().setDepth(44);
+  streak.lineStyle(26, 0xffb703, 0.2).lineBetween(fromX, fromY, toX, toY);
+  streak.lineStyle(14, 0xffd166, 0.5).lineBetween(fromX, fromY, toX, toY);
+  streak.lineStyle(5, 0xfff6d5, 1).lineBetween(fromX, fromY, toX, toY);
+  scene.tweens.add({ targets: streak, alpha: 0, duration: 380, delay: 80, ease: "Quad.In", onComplete: () => streak.destroy() });
+  const len = Math.hypot(toX - fromX, toY - fromY);
+  const sparks = Math.max(3, Math.round(len / 45));
+  for (let i = 0; i <= sparks; i++) {
+    const t = i / sparks;
+    const spark = scene.add
+      .star(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, 4, 3, 9, 0xfffbe6, 1)
+      .setStrokeStyle(2, 0xffb703, 1)
+      .setDepth(45)
+      .setScale(0.4);
+    // As faíscas acendem em sequência, acompanhando a Princesa, e sobem apagando.
+    scene.tweens.add({
+      targets: spark,
+      scale: 1.1,
+      y: spark.y - 14,
+      alpha: 0,
+      angle: 90,
+      delay: i * 25,
+      duration: 380,
+      ease: "Quad.Out",
+      onComplete: () => spark.destroy(),
+    });
+  }
+  ring(scene, toX, toY, 40, 0xffd166, 0.3, 360);
+}
+
 /** Aviso do Decreto real: área dourada no chão com o centro (que atordoa) marcado, até cair. */
 export function showDecreeWarning(scene: Phaser.Scene, x: number, y: number, radius: number, center: number, ms: number): void {
   const area = scene.add.circle(x, y, radius, 0xffd166, 0.14).setStrokeStyle(3, 0xffd166, 0.9).setDepth(7);

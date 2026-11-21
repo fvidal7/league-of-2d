@@ -50,6 +50,7 @@ import {
   showDecree,
   showDecreeWarning,
   showDashTrail,
+  showRoyalCharge,
   showDeathMark,
   showEruption,
   showExplosion,
@@ -971,9 +972,9 @@ export class MatchScene extends Phaser.Scene {
         play("magic", x, y);
         return;
       case "chamado": {
-        // A Princesa avança até o herói atingido.
+        // A Princesa avança até o herói atingido, num rastro de luz.
         const from = this.drawnPosition(skill.heroId);
-        if (from) showDashTrail(this, from.x, from.y, x, y);
+        if (from) showRoyalCharge(this, from.x, from.y, x, y);
         play("dash", x, y);
         return;
       }

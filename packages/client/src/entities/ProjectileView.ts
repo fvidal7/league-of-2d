@@ -7,7 +7,10 @@ const POINTS_UP = Math.PI / 2;
 
 /** Visual de projétil conforme o tipo; gira na direção em que está indo. */
 export class ProjectileView {
+  private readonly scene: Phaser.Scene;
   private readonly sprite: Phaser.GameObjects.Sprite;
+  /** Chamado da coroa: feixe de luz que vai da Princesa até a ponta. */
+  private readonly beam?: { g: Phaser.GameObjects.Graphics; x: number; y: number };
   private readonly angleOffset: number;
   private readonly spins: boolean;
   private lastX: number;
@@ -16,6 +19,7 @@ export class ProjectileView {
   /** `aim`: para onde o projétil aponta ao nascer (antes de começar a andar). */
   constructor(scene: Phaser.Scene, projectile: Projectile, aim?: { x: number; y: number }) {
     const { x, y } = projectile;
+    this.scene = scene;
     this.lastX = x;
     this.lastY = y;
     this.spins = false;
@@ -41,9 +45,10 @@ export class ProjectileView {
         this.angleOffset = 0;
         break;
       case "chamado":
-        // Chamado da coroa (W da Princesa): luz dourada.
-        this.sprite = scene.add.sprite(x, y, FX.energyball).setScale(2.2).setTint(0xffd166).play(FX.energyball);
+        // Chamado da coroa (W da Princesa): feixe de luz dourada saindo dela, com a ponta brilhando.
+        this.sprite = scene.add.sprite(x, y, FX.energyball).setScale(2.2).setTint(0xfff1c1).play(FX.energyball);
         this.angleOffset = POINTS_UP;
+        this.beam = { g: scene.add.graphics().setDepth(49), x, y };
         break;
       case "cuspeVenenoso":
         // Cuspe venenoso (Q do Envenenador): bola verde grande.
@@ -83,9 +88,21 @@ export class ProjectileView {
     this.lastX = x;
     this.lastY = y;
     this.sprite.setPosition(x, y);
+    if (this.beam) drawBeam(this.beam.g, this.beam.x, this.beam.y, x, y);
   }
 
   destroy(): void {
     this.sprite.destroy();
+    // O feixe não some de uma vez: apaga rápido onde parou.
+    const g = this.beam?.g;
+    if (g) this.scene.tweens.add({ targets: g, alpha: 0, duration: 180, onComplete: () => g.destroy() });
   }
+}
+
+/** Feixe dourado: brilho largo por fora e miolo claro. */
+function drawBeam(g: Phaser.GameObjects.Graphics, x1: number, y1: number, x2: number, y2: number): void {
+  g.clear();
+  g.lineStyle(22, 0xffb703, 0.22).lineBetween(x1, y1, x2, y2);
+  g.lineStyle(12, 0xffd166, 0.55).lineBetween(x1, y1, x2, y2);
+  g.lineStyle(5, 0xfff6d5, 1).lineBetween(x1, y1, x2, y2);
 }
