@@ -27,7 +27,7 @@ Origem de cada arquivo (pasta do pacote → arquivo aqui):
 Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.wav`:
 - `Sounds/Menu/Accept4`, `Accept2`, `Cancel2` → `click`, `ready`, `error`
 - `Sounds/Hit & Impact/Hit5`, `Impact`, `Impact3` → `hit`, `hurt`, `tower`
-- `Sounds/Whoosh & Slash/Whoosh2`, `Slash3`, `Slash2` → `shoot`, `arrow`, `dash`
+- `Sounds/Whoosh & Slash/Slash3`, `Slash2` → `arrow`, `dash`
 - `Sounds/Elemental/Fireball`, `Explosion`, `Explosion4` → `fireball`, `explosion`, `towerDown`
 - `Sounds/Bonus/Coin` → `gold`
 - `Sounds/Magic & Skill/Heal`, `Magic1`, `Sounds/Whoosh & Slash/Whoosh` → `heal`, `magic`, `smoke`

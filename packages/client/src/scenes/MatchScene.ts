@@ -108,6 +108,8 @@ import {
 const MELEE_MAX_RANGE = 80;
 /** Distância máxima entre quem atirou e o ponto onde o projétil nasceu. */
 const SHOOTER_SLOP = 40;
+/** Volume das habilidades dos outros heróis (aliados e inimigos), relativo às minhas. */
+const OTHER_SKILL_VOLUME = 0.5;
 
 /** Atraso de renderização das outras entidades (ms): ~2 snapshots de folga. */
 const REMOTE_DELAY_MS = 100;
@@ -249,8 +251,8 @@ export class MatchScene extends Phaser.Scene {
       room.onMessage("reward", (reward: ServerEvents["reward"]) => {
         if (reward.heroId !== room.sessionId) return;
         this.time.delayedCall(REMOTE_DELAY_MS, () => {
+          // Sem som: ouro chega o tempo todo (last hit), o número já basta.
           showFloatingText(this, reward.x, reward.y - 10, `+${reward.gold}`, "#ffd84a");
-          sfx.play("gold");
         });
       }),
       room.onMessage("skill", (skill: ServerEvents["skill"]) => this.showSkill(skill)),
@@ -906,96 +908,99 @@ export class MatchScene extends Phaser.Scene {
   /** Efeito visual e som de uma habilidade (evento do servidor). */
   private showSkill(skill: ServerEvents["skill"]): void {
     const { x, y, radius } = skill;
+    // As minhas no volume cheio; as dos outros mais baixas, para a briga não virar barulho.
+    const volume = skill.heroId === this.room.sessionId ? 1 : OTHER_SKILL_VOLUME;
+    const play = (name: SoundName, px: number, py: number) => this.playAt(name, px, py, volume);
     switch (skill.kind) {
       case "investida":
       case "passo": {
         // O rastro sai de onde o herói está sendo desenhado agora até o fim do salto.
         const from = this.drawnPosition(skill.heroId);
         if (from) showDashTrail(this, from.x, from.y, x, y);
-        this.playAt("dash", x, y);
+        play("dash", x, y);
         return;
       }
       case "meteoroAviso":
         // O aviso aparece na hora: é ele que dá tempo de fugir.
         showMeteorWarning(this, x, y, radius, SKILLS.meteoroDelaySeconds * 1000);
-        this.playAt("fireball", x, y);
+        play("fireball", x, y);
         return;
       case "retorno": {
         // Some de onde estava (só se eu o via: escondido no arbusto não entrega) e aparece na base.
         const color = this.room.state.players?.get(skill.heroId)?.team === "red" ? 0xff9a8a : 0x9fd0ff;
         if (skill.fromX !== undefined && skill.fromY !== undefined && this.isDrawn(skill.heroId)) {
           showRecall(this, skill.fromX, skill.fromY, color);
-          this.playAt("magic", skill.fromX, skill.fromY);
+          play("magic", skill.fromX, skill.fromY);
         }
         showRecall(this, x, y, color);
-        this.playAt("ready", x, y);
+        play("ready", x, y);
         return;
       }
       case "golpeAviso":
         // Ciclope prestes a bater no chão: mesma marca do meteoro, também na hora.
         showMeteorWarning(this, x, y, radius, MONSTER.slamDelaySeconds * 1000);
-        this.playAt("magic", x, y);
+        play("magic", x, y);
         return;
       case "fumaca": {
         // Fumaça onde o Ninja está sendo desenhado agora e onde ele aparece.
         const from = this.drawnPosition(skill.heroId);
         if (from) showSmokeBomb(this, from.x, from.y);
         showSmokeBomb(this, x, y);
-        this.playAt("smoke", x, y);
+        play("smoke", x, y);
         return;
       }
       case "marca": {
         const from = this.drawnPosition(skill.heroId);
         if (from) showSmokeBomb(this, from.x, from.y);
         showDeathMark(this, x, y);
-        this.playAt("smoke", x, y);
+        play("smoke", x, y);
         return;
       }
       case "santuario":
         // Fica no chão o tempo todo em que cura; aparece na hora para os dois times verem.
         showSanctuary(this, x, y, radius, SKILLS.santuarioSeconds * 1000);
-        this.playAt("magic", x, y);
+        play("magic", x, y);
         return;
       case "tempestade":
         showStorm(this, x, y, radius, SKILLS.tempestadeSeconds * 1000);
-        this.playAt("magic", x, y);
+        play("magic", x, y);
         return;
       case "decretoAviso":
         // O aviso aparece na hora: é ele que dá tempo de sair.
         showDecreeWarning(this, x, y, radius, SKILLS.decretoCenterRadius, SKILLS.decretoDelaySeconds * 1000);
-        this.playAt("magic", x, y);
+        play("magic", x, y);
         return;
       case "chamado": {
         // A Princesa avança até o herói atingido.
         const from = this.drawnPosition(skill.heroId);
         if (from) showDashTrail(this, from.x, from.y, x, y);
-        this.playAt("dash", x, y);
+        play("dash", x, y);
         return;
       }
       case "troca": {
         // A casca aparece na hora (no mesmo patch em que ele some): as escamas também.
         showSkinShed(this, skill.fromX ?? x, skill.fromY ?? y, x, y);
-        this.playAt("smoke", skill.fromX ?? x, skill.fromY ?? y);
+        play("smoke", skill.fromX ?? x, skill.fromY ?? y);
         return;
       }
       case "casca":
         // Junto com a casca sumindo do estado.
         showPoisonCloud(this, x, y, radius, SKILLS.cascaCloudSeconds * 1000);
-        this.playAt("smoke", x, y);
+        play("smoke", x, y);
         return;
       case "salto": {
         // Marca onde ele vai cair, pelo tempo do salto.
         const from = this.drawnPosition(skill.heroId) ?? { x, y };
         const ms = (Math.hypot(x - from.x, y - from.y) / SKILLS.saltoSpeed) * 1000 + REMOTE_DELAY_MS;
         showLeapTarget(this, x, y, radius, ms);
-        this.playAt("dash", from.x, from.y);
+        play("dash", from.x, from.y);
         return;
       }
       case "milCortes": {
         // Ida (x, y = ponta) e volta (x, y = ponto de partida): cortes de onde ele está sendo desenhado.
         const from = this.drawnPosition(skill.heroId);
         if (from) showBladeTrail(this, from.x, from.y, x, y);
-        this.playAt("dash", x, y);
+        play("dash", x, y);
         return;
       }
     }
@@ -1005,100 +1010,100 @@ export class MatchScene extends Phaser.Scene {
         case "escudo": {
           const at = this.drawnPosition(skill.heroId) ?? { x, y };
           showShield(this, at.x, at.y);
-          this.playAt("ready", at.x, at.y);
+          play("ready", at.x, at.y);
           break;
         }
         case "sismo":
         case "golpe":
           showShockwave(this, x, y, radius);
-          this.playAt("explosion", x, y);
+          play("explosion", x, y);
           if (this.onScreen(x, y)) this.cameras.main.shake(180, 0.004);
           break;
         case "geada":
           showFrost(this, x, y, radius);
-          this.playAt("hit", x, y);
+          play("hit", x, y);
           break;
         case "meteoro":
           showExplosion(this, x, y, radius);
-          this.playAt("explosion", x, y);
+          play("explosion", x, y);
           if (this.onScreen(x, y)) this.cameras.main.shake(220, 0.006);
           break;
         case "cacador":
           showHunterHit(this, x, y);
-          this.playAt("hit", x, y);
+          play("hit", x, y);
           break;
         case "palma":
           showHealBurst(this, x, y, radius);
-          this.playAt("heal", x, y);
+          play("heal", x, y);
           break;
         case "bencao": {
           const at = this.drawnPosition(skill.heroId) ?? { x, y };
           showBlessing(this, at.x, at.y, radius);
-          this.playAt("magic", at.x, at.y);
+          play("magic", at.x, at.y);
           break;
         }
         case "corte": {
           const ox = skill.fromX ?? x;
           const oy = skill.fromY ?? y;
           showSlashArc(this, ox, oy, x - ox, y - oy, radius, SKILLS.corteAngle);
-          this.playAt("arrow", ox, oy);
+          play("arrow", ox, oy);
           break;
         }
         case "sede": {
           const at = this.drawnPosition(skill.heroId) ?? { x, y };
           showBloodlust(this, at.x, at.y);
-          this.playAt("ready", at.x, at.y);
+          play("ready", at.x, at.y);
           break;
         }
         case "raio":
           showLightning(this, skill.fromX ?? x, skill.fromY ?? y, x, y);
-          this.playAt("magic", x, y);
+          play("magic", x, y);
           break;
         case "raizes":
           showRoots(this, x, y, radius);
-          this.playAt("hit", x, y);
+          play("hit", x, y);
           break;
         case "trovao":
+          // Sem som: são 6 raios em 3 s, e a Tempestade já soou ao ser lançada.
           showThunderStrike(this, x, y, radius);
-          this.playAt("tower", x, y);
           break;
         case "brado": {
           const at = this.drawnPosition(skill.heroId) ?? { x, y };
           showRoyalShout(this, at.x, at.y, radius);
-          this.playAt("ready", at.x, at.y);
+          play("ready", at.x, at.y);
           break;
         }
         case "decreto":
           showDecree(this, x, y, radius, SKILLS.decretoCenterRadius);
-          this.playAt("explosion", x, y);
+          play("explosion", x, y);
           if (this.onScreen(x, y)) this.cameras.main.shake(160, 0.004);
           break;
         case "erupcao": {
           const from = this.drawnPosition(skill.heroId) ?? { x: skill.fromX ?? x, y: skill.fromY ?? y };
           showEruption(this, from.x, from.y, x, y);
-          this.playAt("magic", x, y);
+          play("magic", x, y);
           break;
         }
         case "saltoImpacto":
           showLeapImpact(this, x, y, radius);
-          this.playAt("explosion", x, y);
+          play("explosion", x, y);
           if (this.onScreen(x, y)) this.cameras.main.shake(120, 0.003);
           break;
         case "grito": {
           const at = this.drawnPosition(skill.heroId) ?? { x, y };
           showWarCry(this, at.x, at.y, radius);
-          this.playAt("hurt", at.x, at.y);
+          play("hurt", at.x, at.y);
           break;
         }
         case "imortal": {
           const at = this.drawnPosition(skill.heroId) ?? { x, y };
           showUndying(this, at.x, at.y);
-          this.playAt("ready", at.x, at.y);
+          play("ready", at.x, at.y);
           break;
         }
         default:
           showExplosion(this, x, y, radius);
-          this.playAt("explosion", x, y);
+          play("explosion", x, y);
       }
     });
   }
@@ -1301,12 +1306,15 @@ export class MatchScene extends Phaser.Scene {
     view.flash();
     const mine = hit.sourceId === this.room.sessionId;
     const onMe = hit.targetId === this.room.sessionId;
-    if (onMe) sfx.play("hurt");
-    else if (mine) sfx.play("hit");
+    // Som só no que importa: golpe meu em herói e golpe de herói, torre ou Ciclope em mim. Minion
+    // e acampamento batem o tempo todo e ficam mudos.
+    const onHero = this.heroes.has(hit.targetId);
+    if (onMe && (this.heroes.has(hit.sourceId) || this.towers.has(hit.sourceId) || this.monsters.has(hit.sourceId))) {
+      sfx.play("hurt");
+    } else if (mine && onHero) sfx.play("hit");
     // Dano em minion só aparece se fui eu que bati, para não poluir a tela.
     if (this.minions.has(hit.targetId) && !mine) return;
     // Golpe de herói que eu levo ou dou fica maior e mais visível.
-    const onHero = this.heroes.has(hit.targetId);
     showFloatingText(this, view.x, view.y, `-${hit.amount}`, onMe ? "#ff6b6b" : mine ? "#fff3b0" : "#ffffff", onHero ? 18 : 14);
   }
 
@@ -1346,29 +1354,32 @@ export class MatchScene extends Phaser.Scene {
     this.attackPose(shooter, target.x, target.y);
   }
 
-  /** Som de um projétil novo: os meus e os que vêm em mim sempre; os outros só se aparecerem na tela. */
+  /**
+   * Som de um projétil novo: torre atirando em mim e projéteis de habilidade na tela (os meus mais
+   * altos). Ataque básico à distância não soa: é o tempo todo.
+   */
   private projectileSound(kind: string, targetId: string, x: number, y: number): void {
     const myId = this.room.sessionId;
-    const me = this.heroes.get(myId);
-    const fromMe = !!me && Math.hypot(me.view.x - x, me.view.y - y) < 30;
     if (kind === "tower") {
       if (targetId === myId) sfx.play("tower");
       return;
     }
-    if (kind === "fireball") this.playAt("fireball", x, y);
+    const me = this.heroes.get(myId);
+    const fromMe = !!me && Math.hypot(me.view.x - x, me.view.y - y) < 30;
+    const volume = fromMe ? 1 : OTHER_SKILL_VOLUME;
+    if (kind === "fireball") this.playAt("fireball", x, y, volume);
     else if (kind === "arrow" || kind === "cacador" || kind === "shuriken" || kind === "chamado" || kind === "cuspeVenenoso") {
-      this.playAt("arrow", x, y);
+      this.playAt("arrow", x, y, volume);
     }
-    else if (fromMe) sfx.play("shoot");
   }
 
   /** Toca um som do mundo só se o ponto estiver na tela (com folga), mais baixo longe do centro. */
-  private playAt(name: SoundName, x: number, y: number): void {
+  private playAt(name: SoundName, x: number, y: number, volume = 1): void {
     const view = this.cameras.main.worldView;
     const margin = 200;
     if (x < view.x - margin || x > view.right + margin || y < view.y - margin || y > view.bottom + margin) return;
     const d = Math.hypot(x - view.centerX, y - view.centerY);
-    sfx.play(name, Phaser.Math.Clamp(1.2 - d / 900, 0.3, 1));
+    sfx.play(name, volume * Phaser.Math.Clamp(1.2 - d / 900, 0.3, 1));
   }
 
   private centerOnLocalHero(): void {
