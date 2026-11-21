@@ -188,7 +188,11 @@ export class HudScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
 
     this.layout();
-    this.scale.on(Phaser.Scale.Events.RESIZE, () => this.layout());
+    // O ScaleManager é do jogo inteiro: sem desligar, a próxima partida redimensionaria os objetos
+    // desta cena já destruídos.
+    const onResize = () => this.layout();
+    this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, onResize));
   }
 
   override update(time: number): void {
