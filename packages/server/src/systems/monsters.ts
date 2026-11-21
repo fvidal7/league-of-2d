@@ -25,7 +25,7 @@ import { giveGold, grantXp } from "./rewards";
 
 /**
  * Cria os monstros do mapa, ainda sem aparecer: o Ciclope nasce em MONSTER.firstSpawnSeconds e os
- * acampamentos em CAMP.firstSpawnSeconds.
+ * dos acampamentos em CAMP_MONSTERS[kind].firstSpawnSeconds.
  */
 export function createMonstersFromMap(state: MatchState): void {
   for (const spawn of getMonsterSpawns(laneMap)) {
@@ -38,7 +38,8 @@ export function createMonstersFromMap(state: MatchState): void {
     m.maxHp = isCampMonsterKind(spawn.kind) ? CAMP_MONSTERS[spawn.kind].hp : MONSTER.hp;
     m.hp = 0;
     m.dead = true;
-    m.respawnAt = (isCampMonsterKind(spawn.kind) ? CAMP.firstSpawnSeconds : MONSTER.firstSpawnSeconds) * 1000;
+    m.respawnAt =
+      (isCampMonsterKind(spawn.kind) ? CAMP_MONSTERS[spawn.kind].firstSpawnSeconds : MONSTER.firstSpawnSeconds) * 1000;
     state.monsters.set(m.id, m);
   }
 }

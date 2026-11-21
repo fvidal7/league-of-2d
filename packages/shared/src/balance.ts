@@ -433,14 +433,16 @@ export interface CampMonsterStats {
   gold: number;
   /** Dividido entre os heróis do time de quem deu o último golpe a até XP.shareRadius dele. */
   xp: number;
+  /** Segundo da partida em que aparece pela primeira vez. */
+  firstSpawnSeconds: number;
 }
 
 export const CAMP_MONSTERS: Record<CampMonsterKind, CampMonsterStats> = {
   // Acampamento de cima (2 cogumelos): dá para limpar sozinho no nível 1 perdendo uns 35–55% da vida.
-  cogumelo: { name: "Cogumelo", hp: 250, damage: 12, attacksPerSecond: 0.8, range: 40, radius: 13, speed: 110, gold: 25, xp: 35 },
+  cogumelo: { name: "Cogumelo", hp: 250, damage: 12, attacksPerSecond: 0.8, range: 40, radius: 13, speed: 110, gold: 25, xp: 35, firstSpawnSeconds: 30 },
   // Acampamento de baixo (urso + 2 feras): pede nível mais alto ou dois heróis.
-  fera: { name: "Fera", hp: 300, damage: 14, attacksPerSecond: 0.9, range: 40, radius: 14, speed: 120, gold: 22, xp: 30 },
-  urso: { name: "Urso", hp: 650, damage: 26, attacksPerSecond: 0.8, range: 48, radius: 20, speed: 110, gold: 45, xp: 60 },
+  fera: { name: "Fera", hp: 300, damage: 14, attacksPerSecond: 0.9, range: 40, radius: 14, speed: 120, gold: 22, xp: 30, firstSpawnSeconds: 60 },
+  urso: { name: "Urso", hp: 650, damage: 26, attacksPerSecond: 0.8, range: 48, radius: 20, speed: 110, gold: 45, xp: 60, firstSpawnSeconds: 60 },
 };
 
 export function isCampMonsterKind(v: unknown): v is CampMonsterKind {
@@ -460,10 +462,10 @@ export function monsterName(kind: string): string {
 /**
  * Acampamentos da jungle: 2 por lado. Os monstros ficam no acampamento; quem bate num puxa o
  * acampamento inteiro, e eles perseguem até `leashRadius` de casa. Sem ninguém para brigar,
- * voltam para casa com o HP cheio. O acampamento volta `respawnSeconds` depois de limpo.
+ * voltam para casa com o HP cheio. O acampamento volta `respawnSeconds` depois de limpo. A primeira
+ * aparição é por tipo de monstro (`CAMP_MONSTERS[kind].firstSpawnSeconds`).
  */
 export const CAMP = {
-  firstSpawnSeconds: 60,
   respawnSeconds: 75,
   /** Distância de casa até onde perseguem (px). */
   leashRadius: 300,

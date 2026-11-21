@@ -8,12 +8,15 @@ import { applyDamage } from "./damage";
 import { createHero } from "./heroLifecycle";
 import { castSkill } from "./skills";
 
+/** Quando o último tipo de monstro de acampamento aparece pela primeira vez (ms). */
+const lastCampSpawnMs = Math.max(...Object.values(CAMP_MONSTERS).map((s) => s.firstSpawnSeconds)) * 1000;
+
 /** Partida com os acampamentos já de pé. */
 function setup(campId = "baixo_azul") {
   const world = newWorld({ monsters: true });
   world.nextRegenAt = Infinity; // sem regeneração nem ouro passivo atrapalhando as contas
   const { state } = world;
-  state.time = CAMP.firstSpawnSeconds * 1000;
+  state.time = lastCampSpawnMs;
   tick(world); // nascem
   const camp: Monster[] = [];
   state.monsters.forEach((m) => {
@@ -27,7 +30,7 @@ function setup(campId = "baixo_azul") {
 const stats = (m: Monster) => CAMP_MONSTERS[m.kind as CampMonsterKind];
 
 describe("acampamentos da jungle", () => {
-  it("2 acampamentos por time; os monstros são neutros e nascem em CAMP.firstSpawnSeconds", () => {
+  it("2 acampamentos por time; os monstros são neutros e cada tipo nasce no seu firstSpawnSeconds", () => {
     const world = newWorld({ monsters: true });
     const camps = new Set<string>();
     world.state.monsters.forEach((m) => {
@@ -35,9 +38,17 @@ describe("acampamentos da jungle", () => {
     });
     expect([...camps].sort()).toEqual(["baixo_azul", "baixo_vermelho", "cima_azul", "cima_vermelho"]);
     const urso = [...world.state.monsters.values()].find((m) => m.kind === "urso")!;
+    const cogumelo = [...world.state.monsters.values()].find((m) => m.kind === "cogumelo")!;
     expect(urso.team).toBe(NEUTRAL_TEAM);
     expect(urso.dead).toBe(true);
-    world.state.time = CAMP.firstSpawnSeconds * 1000 - 50;
+    expect(cogumelo.dead).toBe(true);
+    // Os cogumelos (acampamento de cima) aparecem antes do urso.
+    expect(CAMP_MONSTERS.cogumelo.firstSpawnSeconds).toBeLessThan(CAMP_MONSTERS.urso.firstSpawnSeconds);
+    world.state.time = CAMP_MONSTERS.cogumelo.firstSpawnSeconds * 1000 - 50;
+    tick(world);
+    expect(cogumelo.dead).toBe(false);
+    expect(urso.dead).toBe(true);
+    world.state.time = CAMP_MONSTERS.urso.firstSpawnSeconds * 1000 - 50;
     tick(world);
     expect(urso.dead).toBe(false);
     expect(urso.hp).toBe(CAMP_MONSTERS.urso.hp);
