@@ -497,7 +497,7 @@ export function isRuneKind(v: unknown): v is RuneKind {
  */
 export const RUNE = {
   firstSpawnSeconds: 60,
-  respawnSeconds: 90,
+  respawnSeconds: 75,
   /** Raio do círculo de captura (px), em volta do centro da ilha. */
   captureRadius: 70,
   /** Tempo sozinho no círculo para capturar (mais aliados não aceleram). */
