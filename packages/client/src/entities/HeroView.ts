@@ -50,9 +50,11 @@ export type HeroLook = Pick<
   | "fearUntil"
   | "undyingUntil"
   | "rushUntil"
+  | "runeRegenUntil"
+  | "runeGuardUntil"
 >;
 
-/** A casca vista pelos inimigos: o dono parado, vivo, sem nenhum efeito (HP do dono agora). */
+/** A casca vista pelos inimigos: o dono parado, vivo, sem efeito (só as runas do time; HP do dono agora). */
 export function decoyLook(owner: Hero, at: { x: number; y: number }): HeroLook {
   return {
     heroType: owner.heroType,
@@ -74,12 +76,15 @@ export function decoyLook(owner: Hero, at: { x: number; y: number }): HeroLook {
     slowUntil: 0,
     rootUntil: 0,
     epicBuffUntil: 0,
-    speedUntil: 0,
+    // As runas valem para o time inteiro: sem a aura delas, a casca se entregaria.
+    speedUntil: owner.speedUntil,
     lifestealUntil: 0,
     poisonUntil: 0,
     fearUntil: 0,
     undyingUntil: 0,
     rushUntil: 0,
+    runeRegenUntil: owner.runeRegenUntil,
+    runeGuardUntil: owner.runeGuardUntil,
   };
 }
 
@@ -196,11 +201,24 @@ export class HeroView implements Targetable {
     const thirst = time < hero.lifestealUntil;
     const undying = time < hero.undyingUntil;
     const rushing = time < hero.rushUntil;
-    if (epic || fast || thirst || undying || rushing) {
-      const color = undying ? UNDYING_COLOR : epic ? NEUTRAL_COLOR : fast || rushing ? RUNE_COLOR.velocidade : LIFESTEAL_COLOR;
+    const regen = time < hero.runeRegenUntil;
+    const guard = time < hero.runeGuardUntil;
+    const aura = epic || fast || thirst || undying || rushing || regen || guard;
+    if (aura) {
+      const color = undying
+        ? UNDYING_COLOR
+        : epic
+          ? NEUTRAL_COLOR
+          : fast || rushing
+            ? RUNE_COLOR.velocidade
+            : thirst
+              ? LIFESTEAL_COLOR
+              : regen
+                ? RUNE_COLOR.cura
+                : RUNE_COLOR.escudo;
       this.buffAura.setFillStyle(color, 0.35).setStrokeStyle(2, color, 0.9);
     }
-    this.buffAura.setVisible(epic || fast || thirst || undying || rushing);
+    this.buffAura.setVisible(aura);
     const rage = rageLevel(hero);
     this.rageAura.setVisible(rage > 0.05);
     if (rage > 0.05) this.rageAura.setScale(0.8 + rage * 0.6).setFillStyle(RAGE_COLOR, 0.1 + rage * 0.35);

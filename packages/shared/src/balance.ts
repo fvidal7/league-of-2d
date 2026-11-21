@@ -482,21 +482,27 @@ export function isRuneKind(v: unknown): v is RuneKind {
 }
 
 /**
- * Runas: aparecem na ilha do rio de baixo, sorteadas (nunca a mesma duas vezes seguidas).
- * O primeiro herói vivo que encostar pega. Voltam `respawnSeconds` depois de pegas.
+ * Runas: aparecem na ilha do rio de baixo, sorteadas (nunca a mesma duas vezes seguidas), e são
+ * capturadas como uma área de dominação: um time precisa ficar `captureSeconds` sozinho no círculo.
+ * Com os dois times dentro o progresso pausa; vazio, ele cai na mesma velocidade. Quem captura ganha
+ * o efeito para o time inteiro (vivos e mortos) por `buffSeconds`. Outra aparece `respawnSeconds`
+ * depois da captura.
  */
 export const RUNE = {
   firstSpawnSeconds: 60,
-  respawnSeconds: 60,
-  pickupRadius: 36,
-  /** Velocidade: +40% de velocidade de movimento. */
-  speedBonus: 0.4,
-  speedSeconds: 8,
-  /** Cura: devolve esta fração do HP e da mana máximos na hora. */
-  healFraction: 0.35,
-  /** Escudo: absorve este dano. */
-  shieldAmount: 180,
-  shieldSeconds: 6,
+  respawnSeconds: 90,
+  /** Raio do círculo de captura (px), em volta do centro da ilha. */
+  captureRadius: 70,
+  /** Tempo sozinho no círculo para capturar (mais aliados não aceleram). */
+  captureSeconds: 5,
+  /** Duração do efeito para o time. Morrer não tira. */
+  buffSeconds: 30,
+  /** Velocidade: +15% de velocidade de movimento. */
+  speedBonus: 0.15,
+  /** Regeneração ("cura"): esta fração do HP e da mana máximos por segundo (o veneno reduz a do HP). */
+  regenFraction: 0.01,
+  /** Proteção ("escudo"): leva esta fração a menos de dano (entra no limite de SHOP.maxDamageReduction). */
+  damageReduction: 0.12,
 } as const;
 
 /**

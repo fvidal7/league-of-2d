@@ -41,7 +41,7 @@ export const Hero = Unit.extend(
     shieldUntil: t.number().default(0),
     hidden: t.boolean().default(false), // num arbusto, invisível para o time inimigo (BUSH)
     epicBuffUntil: t.number().default(0), // Bênção do Ciclope (MONSTER.buffDamage) até este MatchState.time
-    speedUntil: t.number().default(0), // runa de velocidade (RUNE.speedBonus) até este MatchState.time
+    speedUntil: t.number().default(0), // runa de velocidade do time (RUNE.speedBonus) até este MatchState.time
     rootUntil: t.number().default(0), // preso (Raízes do Xamã) até este MatchState.time
     lifestealUntil: t.number().default(0), // Sede de batalha do Samurai até este MatchState.time
     poisonUntil: t.number().default(0), // envenenado (Envenenador) até este MatchState.time
@@ -52,6 +52,8 @@ export const Hero = Unit.extend(
     recallUntil: t.number().default(0), // voltando para a base: chega neste MatchState.time (0 = não está)
     potions: t.uint8().default(0), // poções de vida carregadas (CONSUMABLES.pocao)
     potionUntil: t.number().default(0), // poção fazendo efeito até este MatchState.time
+    runeRegenUntil: t.number().default(0), // runa de cura do time: regenera RUNE.regenFraction/s até este MatchState.time
+    runeGuardUntil: t.number().default(0), // runa de escudo do time: leva RUNE.damageReduction a menos até este MatchState.time
   },
   "Hero",
 );
@@ -108,7 +110,12 @@ export const Monster = Unit.extend(
 );
 export type Monster = SchemaType<typeof Monster>;
 
-/** Ponto de runa. kind vazio = nenhuma runa agora; ela aparece em respawnAt. */
+/**
+ * Ponto de runa. kind vazio = nenhuma runa agora; ela aparece em respawnAt.
+ * Captura: o progresso (0 a 1) do time `capTeam` valia `capProgress` em `capAt` e muda `capRate` por
+ * segundo desde então (positivo = capturando, negativo = caindo, 0 = parado ou disputado). Assim o
+ * valor só é mandado quando muda de rumo; `captureProgress` (shared/src/runes.ts) calcula o atual.
+ */
 export const Rune = schema(
   {
     id: t.string().default(""),
@@ -116,6 +123,10 @@ export const Rune = schema(
     x: t.number().default(0),
     y: t.number().default(0),
     respawnAt: t.number().default(0),
+    capTeam: t.string().default(""), // Team | "" (ninguém)
+    capProgress: t.number().default(0),
+    capAt: t.number().default(0),
+    capRate: t.number().default(0),
   },
   "Rune",
 );

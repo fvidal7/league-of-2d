@@ -4,6 +4,7 @@ import {
   GOLD,
   REGEN,
   RESPAWN,
+  RUNE,
   getSpawnPoint,
   heroRegen,
   inShopZone,
@@ -58,7 +59,6 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.rushUntil = 0;
   hero.shieldHp = 0;
   hero.epicBuffUntil = 0;
-  hero.speedUntil = 0;
   hero.recallUntil = 0;
   hero.potionUntil = 0;
   world.paths.delete(hero.id);
@@ -121,8 +121,11 @@ export function updateRegen(world: World): void {
     const baseHp = inBase ? hero.maxHp * REGEN.baseHpFractionPerSecond : 0;
     const baseMana = inBase ? hero.maxMana * REGEN.baseManaFractionPerSecond : 0;
     const potion = potionHealPerSecond(hero, state.time);
-    // Envenenado regenera menos, como qualquer cura (a poção também).
-    if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + woundedHeal(hero, regen.hp + baseHp + potion, state.time));
-    if (hero.mana < hero.maxMana) hero.mana = Math.min(hero.maxMana, hero.mana + regen.mana + baseMana);
+    // Runa de cura do time: uma fração do HP e da mana máximos por segundo.
+    const rune = state.time < hero.runeRegenUntil ? RUNE.regenFraction : 0;
+    // Envenenado regenera menos, como qualquer cura (a poção e a runa também).
+    const hp = regen.hp + baseHp + potion + hero.maxHp * rune;
+    if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + woundedHeal(hero, hp, state.time));
+    if (hero.mana < hero.maxMana) hero.mana = Math.min(hero.maxMana, hero.mana + regen.mana + baseMana + hero.maxMana * rune);
   });
 }

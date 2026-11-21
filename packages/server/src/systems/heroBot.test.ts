@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT, MINION, RECALL, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
+import { BOT, MINION, RECALL, RUNE, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
 import { Minion, type Monster } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
@@ -180,13 +180,22 @@ describe("bot", () => {
       return { world, bot, monster, rune };
     }
 
-    it("vai buscar a runa por perto e pega", () => {
+    it("vai buscar a runa por perto e captura", () => {
       const { world, bot, rune } = mapSetup();
       rune.kind = "cura";
       tick(world);
       expect(distance(world.bots.get("bot")!.moveTo!, rune)).toBeLessThan(5);
-      run(world, 6000);
+      run(world, 6000 + RUNE.captureSeconds * 1000);
       expect(rune.kind).toBe("");
+    });
+
+    it("deixa a runa para um aliado que já está capturando sozinho", () => {
+      const { world, rune } = mapSetup();
+      rune.kind = "cura";
+      world.state.players.set("p", createHero("p", "P", "red", "maga", rune.x, rune.y));
+      run(world, BOT.thinkMs * 2 + 100);
+      const target = world.bots.get("bot")!.moveTo;
+      expect(!target || distance(target, rune) > 100).toBe(true);
     });
 
     it("não disputa a runa com um herói inimigo que está mais perto dela", () => {

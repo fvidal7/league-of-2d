@@ -34,11 +34,18 @@ import { CAMERA_LOCK_EVENT, loadControlScheme, loadQuickAttack } from "../input/
 /** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). Args: texto, ms visível (0 = fixo). */
 export const HUD_NOTICE = "hud:notice";
 
-/** O que cada runa faz, para o aviso de quem pegou. */
+/** Nome de cada runa para o jogador (o id "cura" regenera; o "escudo" reduz o dano). */
+export const RUNE_NAME: Record<RuneKind, string> = {
+  velocidade: "velocidade",
+  cura: "regeneração",
+  escudo: "proteção",
+};
+
+/** O que cada runa faz para o time que capturou. */
 const RUNE_EFFECT: Record<RuneKind, string> = {
-  velocidade: `+${Math.round(RUNE.speedBonus * 100)}% de velocidade por ${RUNE.speedSeconds} s`,
-  cura: `+${Math.round(RUNE.healFraction * 100)}% de HP e mana`,
-  escudo: `escudo de ${RUNE.shieldAmount} por ${RUNE.shieldSeconds} s`,
+  velocidade: `+${Math.round(RUNE.speedBonus * 100)}% de velocidade`,
+  cura: `${Math.round(RUNE.regenFraction * 100)}% de HP e mana por segundo`,
+  escudo: `${Math.round(RUNE.damageReduction * 100)}% menos dano recebido`,
 };
 
 const HELP = "Botão direito: mover/atacar · A + clique: atacar andando · Q/W/R: habilidades · B: voltar à base · 1: poção · I: loja · S: parar · Espaço: centralizar · Y: câmera presa · Tab: placar · M: som";
@@ -290,22 +297,30 @@ export class HudScene extends Phaser.Scene {
     sfx.play("towerDown");
   }
 
-  /** Runa apareceu no rio de baixo ou alguém a pegou. */
+  /** Runa apareceu no rio de baixo, um time começou a capturar ou capturou. */
   private onRune(e: ServerEvents["rune"]): void {
     if (!isRuneKind(e.kind)) return;
+    const name = RUNE_NAME[e.kind];
     if (e.action === "spawn") {
-      this.showNotice(`Runa de ${e.kind} no rio de baixo`, 1500);
+      this.showNotice(`Runa de ${name} no rio de baixo`, 1500);
       return;
     }
-    if (e.heroId === this.room.sessionId) {
-      this.showNotice(`Runa de ${e.kind}: ${RUNE_EFFECT[e.kind]}`, 2000);
+    const mine = this.room.state.players.get(this.room.sessionId)?.team === e.team;
+    if (e.action === "capturing") {
+      // Só o time que não está capturando precisa saber.
+      if (!mine) this.showNotice(`O inimigo está capturando a runa de ${name}!`, 1500);
+      return;
+    }
+    if (mine) {
+      this.showNotice(`Seu time capturou a runa de ${name}:
+${RUNE_EFFECT[e.kind]} por ${RUNE.buffSeconds} s`, 2500);
       sfx.play(e.kind === "cura" ? "heal" : "ready");
-      return;
+    } else {
+      this.showNotice(`O inimigo capturou a runa de ${name}`, 1500);
     }
-    const who = unitName(this.room.state, e.heroId);
     this.feed.push([
-      [who.name, who.team],
-      [` pegou a runa de ${e.kind}`, ""],
+      [`Time ${e.team === "red" ? "vermelho" : "azul"}`, e.team],
+      [` capturou a runa de ${name}`, ""],
     ]);
   }
 

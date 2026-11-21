@@ -1254,7 +1254,7 @@ export class MatchScene extends Phaser.Scene {
         view = new RuneView(this, rune);
         this.runes.set(id, view);
       }
-      view.sync(rune);
+      view.sync(rune, state.time);
     });
 
     state.projectiles.forEach((p, id) => {

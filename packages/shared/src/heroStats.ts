@@ -96,9 +96,12 @@ export function cooldownReduction(hero: HeroLike): number {
   return Math.min(SHOP.maxCooldownReduction, itemBonus(hero.items).cooldown);
 }
 
-/** Fração do dano que o herói leva de fato, com a redução dos itens (0.8 = leva 80%). */
-export function damageTakenMultiplier(hero: HeroLike): number {
-  return 1 - Math.min(SHOP.maxDamageReduction, itemBonus(hero.items).damageReduction);
+/**
+ * Fração do dano que o herói leva de fato, com a redução dos itens (0.8 = leva 80%). `extra` soma
+ * outra redução (runa de escudo do time) dentro do mesmo limite.
+ */
+export function damageTakenMultiplier(hero: HeroLike, extra = 0): number {
+  return 1 - Math.min(SHOP.maxDamageReduction, itemBonus(hero.items).damageReduction + extra);
 }
 
 /** Fração da duração de atordoar, prender, medo e lentidão que vale nele, com a tenacidade dos itens. */

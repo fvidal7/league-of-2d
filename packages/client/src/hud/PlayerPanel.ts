@@ -25,6 +25,7 @@ import { heroFaceTexture, itemTexture, skillTexture, UI } from "../gfx/assets";
 import { teamColor, UI_FONT } from "../theme";
 import { skillKey } from "../input/controls";
 import { TOUCH_EVENTS } from "../input/touch";
+import { RuneBadge } from "./RuneBadge";
 import { cellSlot, WOOD, woodPanel } from "./uiKit";
 
 const WIDTH = 588;
@@ -79,6 +80,7 @@ export class PlayerPanel {
   private readonly skills = new Map<SkillSlot, SkillView>();
   private readonly potion: ActionView;
   private readonly recall: ActionView;
+  private readonly rune: RuneBadge;
   private heroType = "";
   private lastKey = "";
 
@@ -95,7 +97,10 @@ export class PlayerPanel {
     this.status = text(BAR_X + BAR_W, 18, 13, "#ff7a6a").setOrigin(1, 0);
     this.hpText = text(BAR_X + BAR_W / 2, 41, 13).setOrigin(0.5, 0);
     this.manaText = text(BAR_X + BAR_W / 2, 58, 11).setOrigin(0.5, 0);
-    objects.push(this.face, this.bars, this.level, this.name, this.status, this.hpText, this.manaText);
+    // Runa do time: selo no canto de cima do retrato.
+    this.rune = new RuneBadge(scene, 24);
+    this.rune.container.setPosition(FACE_X + 6, FACE_Y + 6);
+    objects.push(this.face, this.bars, this.rune.container, this.level, this.name, this.status, this.hpText, this.manaText);
 
     for (let i = 0; i < SHOP.slots; i++) {
       const x = BAR_X + i * (ITEM_CELL + ITEM_GAP);
@@ -167,6 +172,7 @@ export class PlayerPanel {
   }
 
   update(me: Hero, time: number): void {
+    this.rune.update(me, time);
     const stats = HEROES[me.heroType as HeroType];
     const skillState = SKILL_SLOTS.map((slot) => {
       const left = Math.max(0, skillReadyAt(me, slot) - time);

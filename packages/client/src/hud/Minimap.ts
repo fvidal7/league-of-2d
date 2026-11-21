@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { getTileLayer, isCampMonsterKind, isRuneKind, laneMap, type TiledMap } from "@moba/shared";
+import { captureProgress, getTileLayer, isCampMonsterKind, isRuneKind, laneMap, type TiledMap } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import type { CameraController } from "../camera/CameraController";
 import { sendCommand, type MatchRoom } from "../net/connection";
@@ -171,6 +171,10 @@ export class Minimap {
     state.runes?.forEach((r) => {
       if (!isRuneKind(r.kind)) return;
       const p = at(r);
+      // Capturando: contorno na cor do time (piscando quando os dois times estão no círculo).
+      const capturing = captureProgress(r, state.time) > 0;
+      const blink = r.capRate === 0 && Math.floor(state.time / 250) % 2 === 0;
+      if (capturing && !blink) g.lineStyle(2, color(r.capTeam), 1).strokeRect(p.x - 5, p.y - 5, 10, 10);
       g.fillStyle(RUNE_COLOR[r.kind]).fillRect(p.x - 3, p.y - 3, 6, 6);
       g.lineStyle(1, 0x000000, 0.8).strokeRect(p.x - 3, p.y - 3, 6, 6);
     });

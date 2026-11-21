@@ -4,6 +4,7 @@ import type { Hero } from "@moba/shared/schema";
 import { heroFaceTexture, itemTexture, UI } from "../gfx/assets";
 import { TOUCH_EVENTS } from "../input/touch";
 import { teamColor, UI_FONT } from "../theme";
+import { RuneBadge } from "./RuneBadge";
 import { cellSlot, WOOD, woodPanel } from "./uiKit";
 
 export const TOUCH_STATUS_WIDTH = 200;
@@ -30,6 +31,7 @@ export class TouchStatus {
   private readonly gfx: Phaser.GameObjects.Graphics;
   private readonly itemGfx: Phaser.GameObjects.Graphics;
   private readonly face: Phaser.GameObjects.Image;
+  private readonly rune: RuneBadge;
   private readonly level: Phaser.GameObjects.Text;
   private readonly hpText: Phaser.GameObjects.Text;
   private readonly stats: Phaser.GameObjects.Text;
@@ -50,7 +52,10 @@ export class TouchStatus {
     this.hpText = text(BAR_X + BAR_W / 2, 11, 10).setOrigin(0.5, 0);
     const coin = scene.add.image(BAR_X, 44, UI.coin).setOrigin(0, 0.5).setScale(2);
     this.stats = text(BAR_X + 18, 37, 12, WOOD.gold);
-    this.status = scene.add.container(0, 0, [frame, cell, this.face, this.gfx, this.level, this.hpText, coin, this.stats]);
+    // Runa do time: selo no canto de cima do retrato.
+    this.rune = new RuneBadge(scene, 16);
+    this.rune.container.setPosition(FACE_X + 2, FACE_Y + 2);
+    this.status = scene.add.container(0, 0, [frame, cell, this.face, this.gfx, this.rune.container, this.level, this.hpText, coin, this.stats]);
 
     this.itemGfx = scene.add.graphics();
     const itemObjects: Phaser.GameObjects.GameObject[] = [];
@@ -84,6 +89,7 @@ export class TouchStatus {
 
   update(me: Hero, time: number): void {
     if (!this.status.visible) return;
+    this.rune.update(me, time);
     const stunned = isStunned(me, time);
     const slowed = isSlowed(me, time);
     const shield = me.shieldHp > 0 && time < me.shieldUntil ? me.shieldHp : 0;

@@ -1,12 +1,12 @@
-// Runas na ilha do rio de baixo. Números em RUNE (balance.ts).
-// Aparece aos RUNE.firstSpawnSeconds, sorteada entre os tipos (nunca igual à anterior). O primeiro
-// herói vivo que encostar pega e ganha o efeito; outra aparece RUNE.respawnSeconds depois.
+// Runas na ilha do rio de baixo, capturadas como uma área de dominação. Números em RUNE (balance.ts).
+// Aparece aos RUNE.firstSpawnSeconds, sorteada entre os tipos (nunca igual à anterior). Um time precisa
+// ficar RUNE.captureSeconds sozinho no círculo: com os dois times dentro o progresso pausa; vazio, ele
+// cai; com só o outro time dentro, cai até zero e passa a ser dele. Quem captura ganha o efeito para
+// o time inteiro por RUNE.buffSeconds; outra aparece RUNE.respawnSeconds depois.
 
-import { RUNE, RUNE_KINDS, distance, getRuneSpawns, laneMap, type RuneKind } from "@moba/shared";
-import { Rune, type Hero, type MatchState } from "@moba/shared/schema";
+import { RUNE, RUNE_KINDS, captureProgress, distance, getRuneSpawns, laneMap, type RuneKind, type Team } from "@moba/shared";
+import { Rune, type MatchState } from "@moba/shared/schema";
 import type { World } from "../world";
-import { healHero } from "./damage";
-import { shield } from "./status";
 
 /** Cria os pontos de runa do mapa, ainda vazios (a primeira aparece em RUNE.firstSpawnSeconds). */
 export function createRunesFromMap(state: MatchState): void {
@@ -29,6 +29,8 @@ export function nextRuneKind(previous: string, rng: () => number = Math.random):
 
 /** Último tipo que apareceu em cada ponto (para não repetir). */
 const lastKind = new WeakMap<Rune, string>();
+/** Times que já começaram a capturar a runa atual (o aviso sai uma vez por time). */
+const announced = new WeakMap<Rune, Set<string>>();
 
 export function updateRunes(world: World, rng: () => number = Math.random): void {
   const { state } = world;
@@ -37,47 +39,82 @@ export function updateRunes(world: World, rng: () => number = Math.random): void
       if (state.time < rune.respawnAt) return;
       rune.kind = nextRuneKind(lastKind.get(rune) ?? "", rng);
       lastKind.set(rune, rune.kind);
-      world.events.push({ type: "rune", payload: { action: "spawn", kind: rune.kind, heroId: "", x: rune.x, y: rune.y } });
+      announced.set(rune, new Set());
+      setCapture(rune, "", 0, 0, state.time);
+      world.events.push({ type: "rune", payload: { action: "spawn", kind: rune.kind, team: "", x: rune.x, y: rune.y } });
       return;
     }
-    const hero = picker(state, rune);
-    if (!hero) return;
-    const kind = rune.kind as RuneKind;
-    rune.kind = "";
-    rune.respawnAt = state.time + RUNE.respawnSeconds * 1000;
-    world.events.push({ type: "rune", payload: { action: "taken", kind, heroId: hero.id, x: rune.x, y: rune.y } });
-    applyRune(world, hero, kind);
+    updateCapture(world, rune);
   });
 }
 
-/** Herói vivo mais perto da runa, encostando nela. */
-function picker(state: MatchState, rune: Rune): Hero | undefined {
-  let best: Hero | undefined;
-  let bestDist: number = RUNE.pickupRadius;
+/** Quais times têm herói vivo dentro do círculo de captura (escondido ou camuflado também conta). */
+export function teamsInCircle(state: MatchState, rune: { x: number; y: number }): { blue: boolean; red: boolean } {
+  const inside = { blue: false, red: false };
   state.players.forEach((h) => {
-    if (h.dead) return;
-    const d = distance(h, rune);
-    if (d <= bestDist) {
-      bestDist = d;
-      best = h;
-    }
+    if (h.dead || (h.team !== "blue" && h.team !== "red")) return;
+    if (distance(h, rune) <= RUNE.captureRadius) inside[h.team] = true;
   });
-  return best;
+  return inside;
 }
 
-export function applyRune(world: World, hero: Hero, kind: RuneKind): void {
-  const time = world.state.time;
-  switch (kind) {
-    case "velocidade":
-      hero.speedUntil = time + RUNE.speedSeconds * 1000;
-      break;
-    case "cura":
-      healHero(world, hero, hero.maxHp * RUNE.healFraction, hero.id);
-      hero.mana = Math.min(hero.maxMana, hero.mana + hero.maxMana * RUNE.healFraction);
-      break;
-    case "escudo":
-      shield(world, hero, RUNE.shieldAmount, RUNE.shieldSeconds);
-      world.events.push({ type: "skill", payload: { kind: "escudo", heroId: hero.id, x: hero.x, y: hero.y, radius: 0 } });
-      break;
+function updateCapture(world: World, rune: Rune): void {
+  const { state } = world;
+  const time = state.time;
+  const progress = captureProgress(rune, time);
+  const owner = progress > 0 ? (rune.capTeam as Team) : "";
+  // Chegou a 1 subindo: capturou (mesmo que alguém tenha entrado neste mesmo tick).
+  if (owner && progress >= 1 && rune.capRate > 0) {
+    capture(world, rune, owner);
+    return;
   }
+  const inside = teamsInCircle(state, rune);
+  const solo: Team | "" = inside.blue === inside.red ? "" : inside.blue ? "blue" : "red";
+  const speed = 1 / RUNE.captureSeconds;
+  let team: Team | "" = owner;
+  let rate = 0;
+  if (solo) {
+    if (!team) team = solo;
+    rate = team === solo ? speed : -speed;
+  } else if (!inside.blue && team) {
+    rate = -speed; // vazio: cai
+  } // os dois dentro: pausa
+  if (!team) rate = 0;
+  if (team !== rune.capTeam || rate !== rune.capRate) {
+    setCapture(rune, team, team ? progress : 0, rate, time);
+    const seen = announced.get(rune) ?? new Set<string>();
+    announced.set(rune, seen);
+    if (team && rate > 0 && !seen.has(team)) {
+      seen.add(team);
+      world.events.push({ type: "rune", payload: { action: "capturing", kind: rune.kind, team, x: rune.x, y: rune.y } });
+    }
+  }
+}
+
+function setCapture(rune: Rune, team: Team | "", progress: number, rate: number, time: number): void {
+  rune.capTeam = team;
+  rune.capProgress = progress;
+  rune.capAt = time;
+  rune.capRate = rate;
+}
+
+function capture(world: World, rune: Rune, team: Team): void {
+  const kind = rune.kind as RuneKind;
+  const time = world.state.time;
+  rune.kind = "";
+  rune.respawnAt = time + RUNE.respawnSeconds * 1000;
+  setCapture(rune, "", 0, 0, time);
+  world.events.push({ type: "rune", payload: { action: "taken", kind, team, x: rune.x, y: rune.y } });
+  applyRune(world, team, kind);
+}
+
+/** Dá o efeito da runa ao time inteiro (os mortos também: vale quando renascerem, se ainda durar). */
+export function applyRune(world: World, team: Team, kind: RuneKind): void {
+  const until = world.state.time + RUNE.buffSeconds * 1000;
+  world.state.players.forEach((hero) => {
+    if (hero.team !== team) return;
+    if (kind === "velocidade") hero.speedUntil = until;
+    else if (kind === "cura") hero.runeRegenUntil = until;
+    else hero.runeGuardUntil = until;
+  });
 }

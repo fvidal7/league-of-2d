@@ -1,6 +1,6 @@
 // Dano e alvos válidos, para qualquer unidade (herói, minion, torre).
 
-import { MONSTER, SKILLS, damageTakenMultiplier, isMinionEmpowered, isTowerInvulnerable } from "@moba/shared";
+import { MONSTER, RUNE, SKILLS, damageTakenMultiplier, isMinionEmpowered, isTowerInvulnerable } from "@moba/shared";
 import type { Hero, MatchState, Unit } from "@moba/shared/schema";
 import { isDecoy, isHero, isMinion, isMonster, isTower, type World } from "../world";
 import { popDecoy } from "./decoys";
@@ -37,9 +37,10 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
     popDecoy(world, target);
     return;
   }
-  // Herói leva menos com os itens de tanque; minion perto de um herói aliado com a Bênção do Ciclope também.
+  // Herói leva menos com os itens de tanque e a runa de escudo do time; minion perto de um herói
+  // aliado com a Bênção do Ciclope também.
   const reduced = isHero(state, target)
-    ? amount * damageTakenMultiplier(target)
+    ? amount * damageTakenMultiplier(target, state.time < target.runeGuardUntil ? RUNE.damageReduction : 0)
     : isMinion(state, target) && isMinionEmpowered(target, state.players.values(), state.time)
       ? amount * (1 - MONSTER.buffMinionDamageTaken)
       : amount;

@@ -27,6 +27,7 @@ import {
   CAMP_MONSTERS,
   HERO_RADIUS,
   ITEMS,
+  RUNE,
   SHOP,
   SKILLS,
   towerStats,
@@ -226,14 +227,25 @@ function recallWhenSafe(world: World, hero: Hero, rt: BotRuntime, known: readonl
   return startRecall(world, hero);
 }
 
-/** Runa a até BOT.runeRadius a pé, segura e sem herói inimigo (conhecido) que chegue antes nela. */
+/**
+ * Runa a até BOT.runeRadius a pé, segura e sem herói inimigo (conhecido) que chegue antes nela.
+ * O bot vai para o centro do círculo e fica lá até o time capturar. Se um aliado já está capturando
+ * sozinho, deixa para ele (não tira o time todo da lane).
+ */
 function runeToTake(world: World, hero: Hero, known: readonly KnownEnemy[]): Vec2 | undefined {
-  for (const rune of world.state.runes.values()) {
+  const { state } = world;
+  for (const rune of state.runes.values()) {
     if (!rune.kind) continue;
     const field = walkField(world, rune);
     const d = field.at(hero);
     if (d > BOT.runeRadius || isUnsafe(world, hero, rune)) continue;
     if (known.some((e) => field.at(e) < d)) continue;
+    const allyCapturing =
+      rune.capTeam === hero.team &&
+      rune.capRate > 0 &&
+      distance(hero, rune) > RUNE.captureRadius &&
+      [...state.players.values()].some((h) => h.id !== hero.id && h.team === hero.team && !h.dead && distance(h, rune) <= RUNE.captureRadius);
+    if (allyCapturing) continue;
     return { x: rune.x, y: rune.y };
   }
   return undefined;
