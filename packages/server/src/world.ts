@@ -63,6 +63,8 @@ export interface BotRuntime {
   juke?: { region: number; spot: Vec2; holdUntil?: number };
   /** Já despistou (ou tentou) nesta fuga: segue direto para a base. */
   jukeDone?: boolean;
+  /** Na briga do Ciclope até este MatchState.time (vale também saindo do alcance para revezar). */
+  epicUntil?: number;
 }
 
 export interface TowerRuntime {

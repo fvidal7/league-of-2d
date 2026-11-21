@@ -211,6 +211,7 @@ describe("bot", () => {
       const { world, bot, monster } = mapSetup();
       const ally = createHero("a", "A", "red", "arqueiro", monster.x + 100, monster.y);
       ally.targetId = monster.id;
+      monster.hp = monster.maxHp / 2; // o aliado já bateu bastante
       world.state.players.set(ally.id, ally);
       tick(world);
       expect(bot.targetId).toBe(monster.id);
@@ -218,12 +219,16 @@ describe("bot", () => {
 
     it("só começa o Ciclope junto com um aliado forte e sem inimigo à vista perto do covil", () => {
       const { world, bot, monster } = mapSetup();
-      bot.level = BOT.epicMinLevel;
+      for (let i = 1; i < BOT.epicMinLevel; i++) levelUp(bot);
+      bot.hp = bot.maxHp;
+      bot.potions = BOT.potionsCarried;
       tick(world);
       expect(bot.targetId).not.toBe(monster.id); // sozinho, não
 
       const ally = createHero("a", "A", "red", "monge", bot.x + 100, bot.y);
-      ally.level = BOT.epicMinLevel;
+      for (let i = 1; i < BOT.epicMinLevel; i++) levelUp(ally);
+      ally.hp = ally.maxHp;
+      ally.potions = BOT.potionsCarried;
       world.state.players.set(ally.id, ally);
       const enemy = createHero("p", "P", "blue", "maga", monster.x - 400, monster.y + 100);
       world.state.players.set(enemy.id, enemy);
@@ -234,6 +239,38 @@ describe("bot", () => {
       world.state.players.delete(enemy.id);
       run(world, 300);
       expect(bot.targetId).toBe(monster.id);
+    });
+
+    it("dois bots no nível 5 começam e terminam o Ciclope, mesmo perdendo vida no caminho", () => {
+      const { world, bot, monster } = mapSetup();
+      world.nextRegenAt = 0; // com a regeneração normal
+      const partner = addBot(world, "bot2", "Bot 2", "red", "arqueiro");
+      for (const h of [bot, partner]) {
+        for (let i = 1; i < BOT.epicMinLevel; i++) levelUp(h);
+        h.hp = h.maxHp;
+        h.potions = BOT.potionsCarried;
+        h.x = monster.x + 250;
+        h.y = monster.y + (h === bot ? -40 : 40);
+      }
+      let lowest = 1;
+      const tanks = new Set<string>();
+      for (let t = 0; t < 60_000 && !monster.dead; t += 250) {
+        run(world, 250);
+        lowest = Math.min(lowest, bot.hp / bot.maxHp, partner.hp / partner.maxHp);
+        if (monster.targetId) tanks.add(monster.targetId);
+      }
+      expect(monster.dead).toBe(true);
+      expect(lowest).toBeLessThan(BOT.epicMinHp); // largavam aqui antes
+      expect(bot.dead || partner.dead).toBe(false);
+      expect(tanks.size).toBe(2); // revezaram o Ciclope
+    });
+
+    it("larga o Ciclope quando a conta diz que não dá para terminar", () => {
+      const { world, bot, monster } = mapSetup();
+      bot.targetId = monster.id;
+      bot.hp = bot.maxHp * 0.2; // sozinho e machucado, com o Ciclope de vida cheia
+      tick(world);
+      expect(bot.targetId).not.toBe(monster.id);
     });
 
     /** Põe de pé só esse acampamento e o bot ao lado dele, dentro da clareira. */

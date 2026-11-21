@@ -25,8 +25,10 @@
 import {
   BOT,
   CAMP_MONSTERS,
+  CONSUMABLES,
   HERO_RADIUS,
   ITEMS,
+  MONSTER,
   RUNE,
   SHOP,
   SKILLS,
@@ -158,9 +160,12 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   }
 
   // 4. Ciclope.
-  const monster = cautious ? undefined : epicTarget(world, hero, known);
+  const monster = epicTarget(world, hero, rt, known, cautious);
   if (monster) {
-    attack(world, hero, rt, monster);
+    rt.epicUntil = state.time + MONSTER.forgetSeconds * 1000;
+    const swap = epicSwapSpot(world, hero, monster);
+    if (swap) moveTo(world, hero, rt, swap);
+    else attack(world, hero, rt, monster);
     return;
   }
 
@@ -254,24 +259,82 @@ function runeToTake(world: World, hero: Hero, known: readonly KnownEnemy[]): Vec
 /**
  * Ciclope a enfrentar agora: um aliado já está brigando com ele, ou o bot e um aliado por perto
  * têm nível e vida para começar. Nunca sozinho, nem com herói inimigo à vista perto do covil.
+ * Quem já está na briga só larga se a conta disser que o time não aguenta até o fim (ou se
+ * aparecer inimigo, ou na hora de recuar): largar no meio deixa o Ciclope se curar e joga fora
+ * tudo o que já bateu.
  */
-function epicTarget(world: World, hero: Hero, enemies: readonly KnownEnemy[]): Monster | undefined {
+function epicTarget(
+  world: World,
+  hero: Hero,
+  rt: BotRuntime,
+  enemies: readonly KnownEnemy[],
+  cautious: boolean,
+): Monster | undefined {
   const { state } = world;
-  if (hpRatio(hero) < BOT.epicMinHp) return undefined;
   const allies = [...state.players.values()].filter((h) => !h.dead && h.team === hero.team && h.id !== hero.id);
   for (const monster of state.monsters.values()) {
     if (isCampMonsterKind(monster.kind)) continue;
     if (monster.dead || walkDistance(world, hero, monster) > BOT.epicJoinRadius) continue;
     if (enemies.some((e) => distance(e, monster) <= BOT.epicEnemyRadius)) continue;
-    const allyFighting = allies.some((a) => a.targetId === monster.id || monster.targetId === a.id);
-    if (allyFighting) return monster;
+    const fighters = epicFighters(monster, allies);
+    // Na briga: batendo, apanhando ou saiu do alcance há pouco para o Ciclope trocar de alvo.
+    const inFight = hero.targetId === monster.id || monster.targetId === hero.id || state.time < (rt.epicUntil ?? 0);
+    if (inFight) {
+      if (canFinishEpic(monster, [hero, ...fighters])) return monster;
+      continue;
+    }
+    if (cautious || hpRatio(hero) < BOT.epicMinHp) continue;
+    if (fighters.length > 0) {
+      if (canFinishEpic(monster, [hero, ...fighters])) return monster;
+      continue;
+    }
     if (hero.level < BOT.epicMinLevel) continue;
-    const partner = allies.some(
+    const partners = allies.filter(
       (a) => a.level >= BOT.epicMinLevel && hpRatio(a) >= BOT.epicMinHp && distance(a, hero) <= BOT.epicAllyRadius,
     );
-    if (partner) return monster;
+    if (partners.length > 0 && canFinishEpic(monster, [hero, ...partners])) return monster;
   }
   return undefined;
+}
+
+/** Aliados brigando com o Ciclope agora (batendo ou apanhando), perto do covil. */
+function epicFighters(monster: Monster, allies: readonly Hero[]): Hero[] {
+  return allies.filter(
+    (a) => (a.targetId === monster.id || monster.targetId === a.id) && distance(a, monster) <= MONSTER.leashRadius + 100,
+  );
+}
+
+/**
+ * Revezamento: o Ciclope mantém o alvo enquanto ele estiver ao alcance. Se ele está no bot, o bot
+ * está abaixo de BOT.epicSwapHp e um aliado na briga tem bem mais vida, o bot sai do alcance (para
+ * o lado de onde veio) e o Ciclope passa para o aliado; no próximo pensamento ele volta a bater.
+ */
+function epicSwapSpot(world: World, hero: Hero, monster: Monster): Vec2 | undefined {
+  if (monster.targetId !== hero.id || hpRatio(hero) >= BOT.epicSwapHp) return undefined;
+  const allies = [...world.state.players.values()].filter((h) => !h.dead && h.team === hero.team && h.id !== hero.id);
+  const relief = epicFighters(monster, allies).some(
+    (a) => hpRatio(a) >= hpRatio(hero) + BOT.epicSwapMargin && attackDistance(world.state, a, monster) <= MONSTER.range,
+  );
+  if (!relief) return undefined;
+  const side = hero.x < monster.x ? -1 : 1;
+  return { x: monster.x + side * (MONSTER.radius + MONSTER.range + HERO_RADIUS * 3), y: monster.y };
+}
+
+/**
+ * A conta do Ciclope: o tempo para matá-lo com o dano desses heróis vezes o dano dele (ataque e
+ * golpe no chão) precisa caber na vida que eles têm acima de BOT.fleeHp (com folga, `epicWinMargin`).
+ * As poções que carregam entram na conta.
+ */
+export function canFinishEpic(monster: Monster, heroes: readonly Hero[]): boolean {
+  let dps = 0;
+  let pool = 0;
+  for (const h of heroes) {
+    dps += heroDamage(h) * heroAttacksPerSecond(h);
+    pool += Math.max(0, h.hp - h.maxHp * BOT.fleeHp) + h.potions * CONSUMABLES.pocao.healPerSecond * CONSUMABLES.pocao.seconds;
+  }
+  if (dps <= 0) return false;
+  const incoming = MONSTER.damage * MONSTER.attacksPerSecond + MONSTER.slamDamage / MONSTER.slamEverySeconds;
+  return incoming * (monster.hp / dps) < pool * BOT.epicWinMargin;
 }
 
 /** Monstro de acampamento que está brigando com o bot (ou que ele está atacando): o mais fraco. */

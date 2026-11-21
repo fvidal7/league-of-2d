@@ -312,6 +312,11 @@ export const BOT = {
   epicAllyRadius: 600,
   epicJoinRadius: 1100,
   epicEnemyRadius: 700,
+  /** Só começa (ou continua) se o dano esperado do Ciclope até ele morrer for menor que esta fração da vida do time. */
+  epicWinMargin: 0.8,
+  /** Com o Ciclope nele e abaixo desta fração de HP, sai do alcance para ele passar a um aliado com `epicSwapMargin` a mais de vida. */
+  epicSwapHp: 0.4,
+  epicSwapMargin: 0.15,
   /** Esperando a onda, fica num arbusto a até esta distância do ponto de espera (emboscada). */
   bushWaitRadius: 120,
   /**
