@@ -21,8 +21,9 @@ import type { MatchState } from "@moba/shared/schema";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { sfx } from "../audio/sfx";
 import { $, copyText, escapeHtml, mountHtml } from "../ui/dom";
-import { heroFace, heroSheet, skillIcon } from "../ui/icons";
+import { heroFace, heroSheet, roleIcon, skillIcon } from "../ui/icons";
 import { LANE_PICK_LABEL } from "../hud/names";
+import { CATEGORY_NAME, HERO_CATEGORY } from "../hud/shopLayout";
 
 const TEAM_LABEL: Record<Team, string> = { blue: "Time azul", red: "Time vermelho" };
 /** Formatos que dá para escolher: 1v1 até 4v4 (3v3 e 4v4 no mapa de 2 lanes). */
@@ -122,11 +123,18 @@ const HERO_INFO: Record<HeroType, { role: string; passive?: string } & Record<Sk
   },
 };
 
-/** Retrato de herói para a grade de escolha. */
+/** Selo da função (a classe da loja) com o nome dela no texto alternativo. */
+function roleBadge(type: HeroType): string {
+  const category = HERO_CATEGORY[type];
+  return `<img class="role-badge" src="${roleIcon(category)}" alt="${CATEGORY_NAME[category]}" />`;
+}
+
+/** Retrato de herói para a grade de escolha, com o selo da função no canto. */
 function heroPick(type: HeroType): string {
-  return `<button class="hero-pick" data-hero="${type}" title="${HEROES[type].displayName}">
-    <img src="${heroFace(type)}" alt="" />
-    <span>${HEROES[type].displayName}</span>
+  const name = HEROES[type].displayName;
+  return `<button class="hero-pick" data-hero="${type}" title="${name} · ${CATEGORY_NAME[HERO_CATEGORY[type]]}">
+    <span class="hero-face"><img class="face" src="${heroFace(type)}" alt="" />${roleBadge(type)}</span>
+    <span>${name}</span>
   </button>`;
 }
 
@@ -154,6 +162,7 @@ function heroDetail(type: HeroType): string {
   return `<div class="hero-side">
       <div class="hero-stage"><div class="hero-sprite" style="background-image:url('${heroSheet(type)}')"></div></div>
       <h2>${s.displayName}</h2>
+      <span class="hero-class">${roleBadge(type)}${CATEGORY_NAME[HERO_CATEGORY[type]]}</span>
       <span class="role">${info.role}</span>
       <div class="hero-stats">${stat("HP", s.hp)}${stat("Mana", s.mana)}${stat("Dano", s.damage)}${stat("Atq/s", s.attacksPerSecond)}${stat("Alcance", s.range)}${stat("Vel.", s.speed)}</div>
     </div>

@@ -20,6 +20,11 @@ export function skillIcon(heroType: string, slot: SkillSlot): string {
   return `${UI_DIR}/skills/${heroType}_${slot}.png`;
 }
 
+/** Selo 11×11 da função do herói (`ui/roles/<classe>.png`, nas cores das abas da loja). */
+export function roleIcon(category: string): string {
+  return `${UI_DIR}/roles/${category}.png`;
+}
+
 /** Retrato 38×38 do herói. */
 export function heroFace(heroType: string): string {
   return `${NINJA_DIR}/heroes/${heroType}_face.png`;

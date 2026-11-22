@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { HERO_TYPES, ITEMS, SKILL_SLOTS, type ItemId } from "@moba/shared";
 import { CATEGORY_NAME, HERO_CATEGORY, ITEM_CATEGORY, shopChains, type Category } from "./shopLayout";
-import { heroFace, heroSheet, itemIcon, skillIcon } from "../ui/icons";
+import { heroFace, heroSheet, itemIcon, roleIcon, skillIcon } from "../ui/icons";
 
 const PUBLIC = fileURLToPath(new URL("../../public/", import.meta.url));
 const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
@@ -18,6 +18,7 @@ describe("vitrine da loja", () => {
       expect(existsSync(PUBLIC + heroFace(type)), type).toBe(true);
       expect(existsSync(PUBLIC + heroSheet(type)), type).toBe(true);
       for (const slot of SKILL_SLOTS) expect(existsSync(PUBLIC + skillIcon(type, slot)), `${type} ${slot}`).toBe(true);
+      expect(existsSync(PUBLIC + roleIcon(HERO_CATEGORY[type])), `${type} função`).toBe(true);
     }
   });
 

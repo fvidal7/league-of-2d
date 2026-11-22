@@ -388,11 +388,33 @@
       .panel button.hero-pick:active:not(:disabled) {
         border-image: none;
       }
-      .hero-pick img {
+      .hero-face {
+        position: relative;
+        display: block;
         width: 100%;
         max-width: 57px;
+      }
+      .hero-face .face {
+        display: block;
+        width: 100%;
         height: auto;
         aspect-ratio: 1;
+      }
+      /* Selo da função (11×11 ampliado 2×) no canto de baixo do retrato. */
+      .role-badge {
+        width: 22px;
+        height: 22px;
+      }
+      .hero-face .role-badge {
+        position: absolute;
+        right: -4px;
+        bottom: -3px;
+      }
+      .hero-side .hero-class {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
       }
       .panel button.hero-pick.selected {
         border-color: var(--gold);
@@ -1108,8 +1130,14 @@
         .panel.shop .hint {
           display: none;
         }
-        .hero-pick img {
+        .hero-face {
           width: 38px;
+        }
+        .hero-face .role-badge {
+          width: 16px;
+          height: 16px;
+          right: -3px;
+          bottom: -2px;
         }
         .panel button.hero-pick {
           font-size: 10px;
