@@ -1447,7 +1447,7 @@ export const SKILLS = {
   /** Guardiã das marés, passiva Ressaca: inimigo que ela empurra e bate em parede, água ou torre fica atordoado. */
   ressacaStunSeconds: 1,
   /** Guardiã Q: feixe em linha que atravessa tudo; fere inimigos e cura heróis aliados no caminho (não ela). */
-  jatoLength: 500,
+  jatoLength: 380,
   jatoSpeed: 1200,
   jatoWidth: 18,
   /** Cura no nível 1 (cresce como as habilidades). */
