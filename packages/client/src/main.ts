@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { installErrorLog } from "./debug/errorLog";
+import { releaseStuckTouches } from "./input/stuckTouches";
 import { BootScene } from "./scenes/BootScene";
 import { HudScene } from "./scenes/HudScene";
 import { LobbyScene } from "./scenes/LobbyScene";
@@ -23,6 +24,8 @@ const game = new Phaser.Game({
   },
   scene: [BootScene, MenuScene, LobbyScene, MatchScene, HudScene],
 });
+
+releaseStuckTouches(game);
 
 // Em dev, deixa o jogo acessível no console do navegador para depuração.
 if (import.meta.env.DEV) {

@@ -111,6 +111,7 @@ export class ShopPanel {
   private tab?: Category;
   private lastKey = "";
   private lastSlotsKey = "";
+  private lastDetail = "";
 
   constructor(
     scene: Phaser.Scene,
@@ -247,7 +248,7 @@ export class ShopPanel {
   private renderDetail(me: Hero): void {
     const id = this.selected;
     if (!id) {
-      this.detail.innerHTML = `<p class="detail-empty">Escolha um item para ver o que ele dá.</p>`;
+      this.setDetail(`<p class="detail-empty">Escolha um item para ver o que ele dá.</p>`);
       return;
     }
     if (isConsumableId(id)) {
@@ -267,7 +268,7 @@ export class ShopPanel {
           }.</p>`
         : "";
     const costClass = block === "gold" ? "short" : cost < item.cost ? "discount" : "";
-    this.detail.innerHTML = `
+    this.setDetail(`
       <div class="detail-head">
         <span class="cell big"><img src="${itemIcon(id)}" alt="" /></span>
         <div>
@@ -282,13 +283,24 @@ export class ShopPanel {
       ${item.passive ? `<p class="passive"><b>${item.passive.name}:</b> ${item.passive.text}.</p>` : ""}
       ${tree}
       <button class="primary" data-buy-selected${block ? " disabled" : ""}>Comprar</button>
-      <p class="detail-block">${block ? BLOCK_TEXT[block] : items.includes(id) ? "Você já tem este item." : ""}</p>`;
+      <p class="detail-block">${block ? BLOCK_TEXT[block] : items.includes(id) ? "Você já tem este item." : ""}</p>`);
+  }
+
+  /**
+   * Só troca o HTML do detalhe quando ele muda. O ouro sobe a cada segundo: recriar o detalhe com o
+   * dedo em cima tira da página o elemento tocado, o toque perde o clique e o fim dele não chega à
+   * janela (o Phaser ficava com aquele dedo preso; ver `input/stuckTouches.ts`).
+   */
+  private setDetail(html: string): void {
+    if (html === this.lastDetail) return;
+    this.lastDetail = html;
+    this.detail.innerHTML = html;
   }
 
   private renderConsumableDetail(me: Hero, id: ConsumableId): void {
     const def = CONSUMABLES[id];
     const block = consumableBuyBlockedReason(this.map, me, id);
-    this.detail.innerHTML = `
+    this.setDetail(`
       <div class="detail-head">
         <span class="cell big"><img src="${CONSUMABLE_ICON[id]}" alt="" /></span>
         <div>
@@ -304,7 +316,7 @@ export class ShopPanel {
       </ul>
       <p class="detail-tree">Você tem ${me.potions}. Não dá para vender.</p>
       <button class="primary" data-buy-selected${block ? " disabled" : ""}>Comprar</button>
-      <p class="detail-block">${block ? CONSUMABLE_BLOCK_TEXT[block] : ""}</p>`;
+      <p class="detail-block">${block ? CONSUMABLE_BLOCK_TEXT[block] : ""}</p>`);
   }
 
   /** Item ou consumível da vitrine sob o cursor (os espaços do herói só mostram o detalhe, não compram). */
