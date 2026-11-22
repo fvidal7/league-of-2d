@@ -399,4 +399,4 @@ pnpm --filter server start
 Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor), `REPORTS_DIR` (servidor, pasta dos relatos de problema; no deploy, deixar num volume do Docker).
 
 ## Fora do escopo do MVP (não implementar ainda)
-Mais de 2 lanes, habilidade E, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo, anti-cheat além da validação básica, predição de movimento no cliente.
+Mais de 2 lanes, habilidade E, fog of war e sentinela de visão (já planejados em `docs/plano-nevoa-e-sentinela.md`, para fazer depois), matchmaking automático, contas e login, persistência em banco, app mobile nativo, anti-cheat além da validação básica, predição de movimento no cliente.
