@@ -157,3 +157,29 @@ export function skillTargeting(heroType: string, slot: SkillSlot): SkillTargetin
 export function skillName(heroType: string, slot: SkillSlot): string {
   return SKILL_NAME[heroType as HeroType]?.[slot] ?? slot;
 }
+
+/**
+ * Quanto o golpe de uma habilidade demora para chegar no ponto mirado: `speed` (px/s) de quem viaja
+ * desde o herói (projétil ou salto; 0 = chega na hora) e `delayMs` de quem cai depois de um tempo.
+ * Só as que valem a pena antecipar; o cliente usa para mirar no toque onde o alvo vai estar.
+ */
+export interface SkillHitTiming {
+  speed: number;
+  delayMs: number;
+}
+
+const SKILL_HIT_TIMING: Partial<Record<string, SkillHitTiming>> = {
+  "maga:Q": { speed: SKILLS.fireballSpeed, delayMs: 0 },
+  "maga:R": { speed: 0, delayMs: SKILLS.meteoroDelaySeconds * 1000 },
+  "arqueiro:Q": { speed: SKILLS.arrowSpeed, delayMs: 0 },
+  "arqueiro:R": { speed: SKILLS.cacadorSpeed, delayMs: 0 },
+  "ninja:Q": { speed: SKILLS.shurikenSpeed, delayMs: 0 },
+  "princesa:W": { speed: SKILLS.chamadoSpeed, delayMs: 0 },
+  "princesa:R": { speed: 0, delayMs: SKILLS.decretoDelaySeconds * 1000 },
+  "envenenador:Q": { speed: SKILLS.cuspeSpeed, delayMs: 0 },
+  "berserker:Q": { speed: SKILLS.saltoSpeed, delayMs: 0 },
+};
+
+export function skillHitTiming(heroType: string, slot: SkillSlot): SkillHitTiming | undefined {
+  return SKILL_HIT_TIMING[`${heroType}:${slot}`];
+}

@@ -15,6 +15,7 @@ import {
   isCampMonsterKind,
   heroAttackDamage,
   isCastBufferable,
+  skillHitTiming,
   isPingKind,
   type PingKind,
   isLethalHit,
@@ -99,6 +100,7 @@ import {
   pickAimedTarget,
   pickAttackTarget,
   pickLastHitTarget,
+  leadTarget,
   pickLockedTarget,
   pickSkillTarget,
   updateHeading,
@@ -137,6 +139,11 @@ const ATTACK_MARKER_COLOR = 0xff5050;
 const TOUCH_PAN_SPEED = 1.35;
 /** O alcance da torre inimiga aparece quando o herói chega a esta distância da borda dele. */
 const SHOW_TOWER_RANGE_MARGIN = 150;
+/**
+ * Toque: quanto o pedido de habilidade leva até o servidor lançar (o estado mais novo já tem esse
+ * atraso, mais um tick). Somado à antecipação de quem anda.
+ */
+const AIM_LATENCY_MS = 50;
 /** Toque: habilidades de cura que, tocadas sem inimigo no alcance, saem em cima do próprio herói. */
 const QUICK_CAST_ON_SELF = new Set(["monge:Q", "monge:R"]);
 /**
@@ -946,9 +953,20 @@ export class MatchScene extends Phaser.Scene {
     // Alcance contado da posição mais nova do próprio herói (o servidor lança dali).
     const prefer = this.touchLockId || hero.targetId;
     const target = pickSkillTarget({ x: hero.x, y: hero.y }, this.touchCandidates(true), range, prefer);
-    if (target) return send(target);
+    if (target) {
+      // Habilidade que viaja ou cai depois: mira onde o alvo vai estar quando o golpe chegar.
+      const timing = skillHitTiming(hero.heroType, slot);
+      const velocity = timing ? this.unitVelocity(target.id) : undefined;
+      return send(timing && velocity ? leadTarget({ x: hero.x, y: hero.y }, target, velocity, timing, AIM_LATENCY_MS) : target);
+    }
     if (QUICK_CAST_ON_SELF.has(key)) return send(at);
     send(aimPoint(at, stick ?? this.facing, range, "direction"));
+  }
+
+  /** Velocidade (px/s) de uma unidade que anda, pelas últimas posições do servidor. */
+  private unitVelocity(id: string): Vec | undefined {
+    const buffer = this.heroes.get(id)?.buffer ?? this.minions.get(id)?.buffer ?? this.camps.get(id)?.buffer;
+    return buffer?.velocity();
   }
 
   /**

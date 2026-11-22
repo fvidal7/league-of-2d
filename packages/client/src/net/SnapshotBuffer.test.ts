@@ -36,4 +36,18 @@ describe("SnapshotBuffer", () => {
   it("vazio devolve null", () => {
     expect(new SnapshotBuffer().sample(0)).toBeNull();
   });
+
+  it("velocidade nos últimos ms (px/s), parado e teleporte contam como zero", () => {
+    const buf = new SnapshotBuffer();
+    expect(buf.velocity()).toEqual({ x: 0, y: 0 });
+    for (let t = 0; t <= 400; t += 50) buf.push(t, t * 0.15, 0); // 150 px/s para a direita
+    expect(buf.velocity().x).toBeCloseTo(150);
+    expect(buf.velocity().y).toBe(0);
+    buf.push(450, 1000, 0); // voltou para a base
+    expect(buf.velocity()).toEqual({ x: 0, y: 0 });
+    const still = new SnapshotBuffer();
+    still.push(0, 10, 10);
+    still.push(50, 10, 10);
+    expect(still.velocity()).toEqual({ x: 0, y: 0 });
+  });
 });
