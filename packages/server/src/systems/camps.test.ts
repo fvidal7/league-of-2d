@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { CAMP, CAMP_MONSTERS, NEUTRAL_TEAM, campPower, campReward, distance, type CampMonsterKind } from "@moba/shared";
+import { CAMP, CAMP_MONSTERS, NEUTRAL_TEAM, WAVE, campFirstSpawnSeconds, campPower, campReward, distance, type CampMonsterKind } from "@moba/shared";
 import type { Monster } from "@moba/shared/schema";
 import { gameGrid } from "../grid";
 import { newWorld, run, tick } from "../testing/world";
 import { campHome, campOf } from "./camps";
 import { applyDamage } from "./damage";
 import { createHero } from "./heroLifecycle";
+import { spawnWave } from "./minionLifecycle";
 import { castSkill } from "./skills";
 
 /** Quando o último tipo de monstro de acampamento aparece pela primeira vez (ms). */
-const lastCampSpawnMs = Math.max(...Object.values(CAMP_MONSTERS).map((s) => s.firstSpawnSeconds)) * 1000;
+const lastCampSpawnMs = campFirstSpawnSeconds("lane1") * 1000;
 
 /** Partida com os acampamentos já de pé. */
 function setup(campId = "baixo_azul") {
@@ -30,7 +31,7 @@ function setup(campId = "baixo_azul") {
 const stats = (m: Monster) => CAMP_MONSTERS[m.kind as CampMonsterKind];
 
 describe("acampamentos da jungle", () => {
-  it("2 acampamentos por time; os monstros são neutros e cada tipo nasce no seu firstSpawnSeconds", () => {
+  it("2 acampamentos por time; os monstros são neutros e todos nascem juntos", () => {
     const world = newWorld({ monsters: true });
     const camps = new Set<string>();
     world.state.monsters.forEach((m) => {
@@ -42,14 +43,12 @@ describe("acampamentos da jungle", () => {
     expect(urso.team).toBe(NEUTRAL_TEAM);
     expect(urso.dead).toBe(true);
     expect(cogumelo.dead).toBe(true);
-    // Os cogumelos (acampamento de cima) aparecem antes do urso.
-    expect(CAMP_MONSTERS.cogumelo.firstSpawnSeconds).toBeLessThan(CAMP_MONSTERS.urso.firstSpawnSeconds);
-    world.state.time = CAMP_MONSTERS.cogumelo.firstSpawnSeconds * 1000 - 50;
+    world.state.time = campFirstSpawnSeconds("lane1") * 1000 - 150;
+    tick(world);
+    expect(cogumelo.dead).toBe(true);
+    world.state.time = campFirstSpawnSeconds("lane1") * 1000 - 50;
     tick(world);
     expect(cogumelo.dead).toBe(false);
-    expect(urso.dead).toBe(true);
-    world.state.time = CAMP_MONSTERS.urso.firstSpawnSeconds * 1000 - 50;
-    tick(world);
     expect(urso.dead).toBe(false);
     expect(urso.hp).toBe(CAMP_MONSTERS.urso.hp);
     // Não bloqueiam o caminho como o Ciclope: andam.
@@ -149,6 +148,24 @@ describe("acampamentos da jungle", () => {
     }
   });
 
+  it("nascem uns 3 s depois de as primeiras ondas se encontrarem na lane, nos dois mapas", () => {
+    for (const map of ["lane1", "lane2"] as const) {
+      const world = newWorld({ map, towers: true });
+      world.state.time = WAVE.firstWaveSeconds * 1000;
+      spawnWave(world, "blue");
+      spawnWave(world, "red");
+      world.nextWaveAt = Infinity;
+      let meet = 0;
+      while (!meet && world.state.time < 60_000) {
+        run(world, 100);
+        for (const m of world.state.minions.values()) if (world.state.minions.has(m.targetId)) meet = world.state.time;
+      }
+      const delay = campFirstSpawnSeconds(map) * 1000 - meet;
+      expect(delay, map).toBeGreaterThan(1500);
+      expect(delay, map).toBeLessThan(4500);
+    }
+  });
+
   it("cada vez que volta, o acampamento vem um nível acima: mais HP, dano, ouro e XP, até o máximo", () => {
     const { world, state, camp, center } = setup("cima_azul");
     const a = createHero("a", "A", "blue", "cavaleiro", center.x, center.y + 40);
@@ -189,7 +206,7 @@ describe("acampamentos da jungle", () => {
     const world = newWorld({ map: "lane2", monsters: true });
     world.nextRegenAt = Infinity;
     const { state } = world;
-    state.time = CAMP_MONSTERS.slime.firstSpawnSeconds * 1000;
+    state.time = campFirstSpawnSeconds("lane2") * 1000;
     tick(world);
     const camp = [...state.monsters.values()].filter((m) => campOf(m) === "slime_azul");
     const slime = camp.find((m) => m.kind === "slime")!;

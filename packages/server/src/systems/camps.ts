@@ -1,5 +1,5 @@
 // Acampamentos da jungle (2 por lado). Números em CAMP e CAMP_MONSTERS (balance.ts).
-// - Os monstros nascem em CAMP_MONSTERS[kind].firstSpawnSeconds, cada um no seu lugar do acampamento.
+// - Os monstros nascem todos juntos em campFirstSpawnSeconds(mapa), cada um no seu lugar do acampamento.
 // - Quem bate num puxa o acampamento inteiro. Eles perseguem quem os feriu enquanto esse herói
 //   estiver a até CAMP.leashRadius de casa; sem ninguém assim, voltam para casa recuperando o HP aos poucos.
 // - Casca da Troca de pele: enquanto existir, eles a tomam pelo Envenenador e vão nela (o golpe estoura).

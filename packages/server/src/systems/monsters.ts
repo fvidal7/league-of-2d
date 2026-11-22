@@ -10,6 +10,7 @@ import {
   CAMP,
   CAMP_MONSTERS,
   MONSTER,
+  campFirstSpawnSeconds,
   NEUTRAL_TEAM,
   distance,
   getMonsterSpawns,
@@ -25,7 +26,7 @@ import { giveGold, grantXp } from "./rewards";
 
 /**
  * Cria os monstros do mapa, ainda sem aparecer: o Ciclope nasce em MONSTER.firstSpawnSeconds e os
- * dos acampamentos em CAMP_MONSTERS[kind].firstSpawnSeconds.
+ * dos acampamentos, todos juntos, em campFirstSpawnSeconds(mapa).
  */
 export function createMonstersFromMap(state: MatchState, map: GameMap): void {
   for (const spawn of getMonsterSpawns(map.tiled)) {
@@ -38,8 +39,7 @@ export function createMonstersFromMap(state: MatchState, map: GameMap): void {
     m.maxHp = isCampMonsterKind(spawn.kind) ? CAMP_MONSTERS[spawn.kind].hp : MONSTER.hp;
     m.hp = 0;
     m.dead = true;
-    m.respawnAt =
-      (isCampMonsterKind(spawn.kind) ? CAMP_MONSTERS[spawn.kind].firstSpawnSeconds : MONSTER.firstSpawnSeconds) * 1000;
+    m.respawnAt = (isCampMonsterKind(spawn.kind) ? campFirstSpawnSeconds(map.id) : MONSTER.firstSpawnSeconds) * 1000;
     registerMonsterHome(m, spawn.camp, spawn);
     state.monsters.set(m.id, m);
     // Quem se divide (o Slime) já tem os filhos criados, mortos até ele morrer.

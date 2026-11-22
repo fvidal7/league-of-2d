@@ -446,8 +446,6 @@ export interface CampMonsterStats {
   gold: number;
   /** Dividido entre os heróis do time de quem deu o último golpe a até XP.shareRadius dele. */
   xp: number;
-  /** Segundo da partida em que aparece pela primeira vez. */
-  firstSpawnSeconds: number;
   /**
    * Ao morrer, solta `count` monstros desse tipo ali mesmo, já brigando (o Slime). Eles não nascem
    * sozinhos: só aparecem assim, e o acampamento conta como limpo quando eles também morrem.
@@ -457,9 +455,9 @@ export interface CampMonsterStats {
 
 export const CAMP_MONSTERS: Record<CampMonsterKind, CampMonsterStats> = {
   // Acampamento de cima (2 cogumelos): dá para limpar sozinho no nível 1 perdendo uns 35–55% da vida.
-  cogumelo: { name: "Cogumelo", hp: 250, damage: 12, attacksPerSecond: 0.8, range: 40, radius: 13, speed: 110, gold: 25, xp: 35, firstSpawnSeconds: 30 },
+  cogumelo: { name: "Cogumelo", hp: 250, damage: 12, attacksPerSecond: 0.8, range: 40, radius: 13, speed: 110, gold: 25, xp: 35 },
   // Acampamento de baixo (urso + 2 feras): sozinho a partir do nível 2–3, perdendo uns 40–50% da vida.
-  fera: { name: "Fera", hp: 200, damage: 10, attacksPerSecond: 0.9, range: 40, radius: 14, speed: 120, gold: 22, xp: 35, firstSpawnSeconds: 60 },
+  fera: { name: "Fera", hp: 200, damage: 10, attacksPerSecond: 0.9, range: 40, radius: 14, speed: 120, gold: 22, xp: 35 },
   // Acampamento do Slime (mapa de 2 lanes, perto da lane de baixo): o grande se divide em 2 pequenos.
   slime: {
     name: "Slime",
@@ -471,11 +469,10 @@ export const CAMP_MONSTERS: Record<CampMonsterKind, CampMonsterStats> = {
     speed: 90,
     gold: 30,
     xp: 40,
-    firstSpawnSeconds: 60,
     splitInto: { kind: "slimeMini", count: 2 },
   },
-  slimeMini: { name: "Slime pequeno", hp: 130, damage: 8, attacksPerSecond: 1, range: 36, radius: 11, speed: 130, gold: 15, xp: 20, firstSpawnSeconds: 60 },
-  urso: { name: "Urso", hp: 450, damage: 18, attacksPerSecond: 0.8, range: 48, radius: 20, speed: 110, gold: 45, xp: 75, firstSpawnSeconds: 60 },
+  slimeMini: { name: "Slime pequeno", hp: 130, damage: 8, attacksPerSecond: 1, range: 36, radius: 11, speed: 130, gold: 15, xp: 20 },
+  urso: { name: "Urso", hp: 450, damage: 18, attacksPerSecond: 0.8, range: 48, radius: 20, speed: 110, gold: 45, xp: 75 },
 };
 
 export function isCampMonsterKind(v: unknown): v is CampMonsterKind {
@@ -493,12 +490,17 @@ export function monsterName(kind: string): string {
 }
 
 /**
- * Acampamentos da jungle: 2 por lado. Os monstros ficam no acampamento; quem bate num puxa o
+ * Acampamentos da jungle: 2 por lado (3 no mapa de 2 lanes). Os monstros ficam no acampamento; quem bate num puxa o
  * acampamento inteiro, e eles perseguem até `leashRadius` de casa. Sem ninguém para brigar,
- * voltam para casa com o HP cheio. O acampamento volta `respawnSeconds` depois de limpo. A primeira
- * aparição é por tipo de monstro (`CAMP_MONSTERS[kind].firstSpawnSeconds`).
+ * voltam para casa com o HP cheio. O acampamento volta `respawnSeconds` depois de limpo. Na primeira
+ * vez, todos aparecem juntos em `firstSpawnSeconds` do mapa.
  */
 export const CAMP = {
+  /**
+   * Primeira aparição de todos os acampamentos (juntos), por mapa: uns 3 s depois de as primeiras
+   * ondas se encontrarem na lane (no mapa de 1 lane aos ~18 s; no de 2 lanes, aos ~23 s).
+   */
+  firstSpawnSeconds: { lane1: 21, lane2: 26 } as Readonly<Record<string, number>>,
   respawnSeconds: 75,
   /** Distância de casa até onde perseguem (px). */
   leashRadius: 300,
@@ -514,6 +516,11 @@ export const CAMP = {
   growthReward: 0.1,
   maxLevel: 7,
 } as const;
+
+/** Segundo da partida em que os acampamentos desse mapa aparecem pela primeira vez. */
+export function campFirstSpawnSeconds(mapId: string): number {
+  return CAMP.firstSpawnSeconds[mapId] ?? CAMP.firstSpawnSeconds.lane1!;
+}
 
 /** Multiplicador de HP e dano de um monstro de acampamento nesse nível (1 = como nasce a primeira vez). */
 export function campPower(level: number): number {
