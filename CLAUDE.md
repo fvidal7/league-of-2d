@@ -302,7 +302,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 
 - **Esquema de controle** escolhido no menu inicial (`client/src/input/controls.ts`, salvo no `localStorage`): **Mouse** (padrão, o que vem abaixo) ou **Teclado (WASD)**.
 - **Clique direito:** mover / atacar alvo (menu de contexto do navegador desativado). Segurando o botão, o herói segue o cursor.
-- **Q / W / R:** habilidades (miram no cursor; Escudo, Golpe sísmico e Bênção saem em volta do herói).
+- **Q / W / R:** habilidades. Segurar a tecla mostra a mira como no toque (alcance e onde cai, ou a faixa do skillshot, até o cursor) e soltar lança no cursor (`keyAim` na `MatchScene`); clique direito, Esc ou S desistem, e apertar outra troca a mira. As que saem em volta do herói (Escudo, Golpe sísmico, Bênção...) lançam ao apertar. Vale também no esquema WASD (Q / E / R).
 - **B:** voltar para a base (de novo: desiste). **1:** poção de vida (as próximas teclas numéricas ficam para outros consumíveis).
 - **I:** abre/fecha a loja (Esc fecha).
 - **S:** parar.

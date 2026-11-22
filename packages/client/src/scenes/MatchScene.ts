@@ -227,6 +227,8 @@ export class MatchScene extends Phaser.Scene {
   private cursor = "";
   /** Toque: habilidade sendo mirada (arrastando o botão) e o arraste (tamanho 0 a 1; null = cancelando). */
   private touchAim: { slot: SkillSlot; drag: Vec | null } | null = null;
+  /** PC: habilidade com a tecla segurada (mira no cursor; lança ao soltar). */
+  private keyAim: SkillSlot | null = null;
   /** Toque: mira arrastada do botão de ataque (foco) e se o dedo está em cima de Cancelar. */
   private touchAttackAim: { drag: Vec; cancelling: boolean } | null = null;
   /**
@@ -261,6 +263,7 @@ export class MatchScene extends Phaser.Scene {
     this.moveKeys = undefined;
     this.sentDir = { x: 0, y: 0 };
     this.touchAim = null;
+    this.keyAim = null;
     this.touchAttackAim = null;
     this.touchLockId = "";
     this.pingMarkers = [];
@@ -385,6 +388,7 @@ export class MatchScene extends Phaser.Scene {
     }
 
     if (this.touchAim && (!me || me.dead)) this.touchAim = null;
+    if (this.keyAim && (!me || me.dead)) this.keyAim = null;
     if (this.touchAttackAim && (!me || me.dead)) this.touchAttackAim = null;
     this.updateTouchLock();
     this.updateFacing();
@@ -493,9 +497,11 @@ export class MatchScene extends Phaser.Scene {
       g.lineStyle(2, ATTACK_MARKER_COLOR, 0.6).strokeCircle(me.view.x, me.view.y, range);
     }
 
-    // Toque: mira arrastada da habilidade (alcance e onde vai cair, ou a linha da direção).
-    if (this.touchAim && me && myHero) {
-      const { slot, drag } = this.touchAim;
+    // Mira da habilidade (alcance e onde vai cair, ou a linha da direção): arrastada no toque ou,
+    // no PC, com a tecla segurada, até o cursor.
+    const skillAim = this.touchAim ?? (this.keyAim && me && myHero ? this.keyAimDrag(this.keyAim, me.view, myHero.heroType) : null);
+    if (skillAim && me && myHero) {
+      const { slot, drag } = skillAim;
       const range = SKILL_RANGE[myHero.heroType as HeroType]?.[slot] ?? 0;
       const kind = skillTargeting(myHero.heroType, slot);
       g.fillStyle(0xffe066, 0.08).fillCircle(me.view.x, me.view.y, range);
@@ -604,10 +610,27 @@ export class MatchScene extends Phaser.Scene {
       this.lastHoldMoveAt = this.time.now;
     });
 
+    // Habilidades: segurar a tecla mostra a mira (como arrastar no toque) e soltar lança no cursor.
+    // As que saem em volta de si lançam na hora. Clique direito, Esc ou S desistem.
     for (const slot of SKILL_SLOTS) {
       const key = skillKey(slot, this.controls);
-      this.input.keyboard?.on(`keydown-${key}`, () => this.castSkill(slot, this.toWorld(this.input.activePointer)));
+      this.input.keyboard?.on(`keydown-${key}`, (e: KeyboardEvent) => {
+        if (!e.repeat) this.pressSkillKey(slot);
+      });
+      this.input.keyboard?.on(`keyup-${key}`, () => {
+        if (this.keyAim !== slot) return;
+        this.keyAim = null;
+        this.castSkill(slot, this.toWorld(this.input.activePointer));
+      });
     }
+    // Janela perdeu o foco: a tecla solta lá fora não chega, então a mira não pode ficar presa.
+    const cancelKeyAim = () => (this.keyAim = null);
+    this.game.events.on(Phaser.Core.Events.BLUR, cancelKeyAim);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.BLUR, cancelKeyAim));
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
+      if (!p.wasTouch && p.rightButtonDown()) this.keyAim = null;
+    });
+    this.input.keyboard?.on("keydown-ESC", cancelKeyAim);
 
     // Iguais nos dois esquemas: B volta para a base, os números usam os consumíveis.
     this.input.keyboard?.on("keydown-B", () => this.recall());
@@ -627,6 +650,7 @@ export class MatchScene extends Phaser.Scene {
       this.input.keyboard?.on("keydown-ESC", () => this.setAttackMoveArmed(false));
       this.input.keyboard?.on("keydown-S", () => {
         this.setAttackMoveArmed(false);
+        this.keyAim = null;
         sendCommand(this.room, "stop", {});
       });
       // Câmera presa (opção do menu): segue o herói; arrastar solta e Espaço prende de novo.
@@ -1160,6 +1184,40 @@ export class MatchScene extends Phaser.Scene {
     }
     sfx.play("heal");
     sendCommand(this.room, "useConsumable", { id });
+  }
+
+  /**
+   * Tecla da habilidade apertada (PC). Em volta de si: lança na hora. As outras começam a mira, que
+   * lança ao soltar (apertar outra troca a mira). Travada pelo nível: avisa e nem mira; recarga e
+   * mana são conferidas ao soltar, quando ela pode já ter voltado.
+   */
+  private pressSkillKey(slot: SkillSlot): void {
+    const state = this.room.state;
+    const me = state.players?.get(this.room.sessionId);
+    if (!me || me.dead || state.phase !== "playing") return;
+    const cursor = this.toWorld(this.input.activePointer);
+    if (skillTargeting(me.heroType, slot) === "self") {
+      this.keyAim = null;
+      this.castSkill(slot, cursor);
+      return;
+    }
+    if (skillBlockedReason(me, slot, state.time) === "locked") {
+      this.skillUsable(slot);
+      return;
+    }
+    this.keyAim = slot;
+  }
+
+  /** Mira da tecla segurada no formato da do toque: do herói até o cursor, dividido pelo alcance. */
+  private keyAimDrag(slot: SkillSlot, hero: Vec, heroType: string): { slot: SkillSlot; drag: Vec } {
+    const cursor = this.toWorld(this.input.activePointer);
+    const range = SKILL_RANGE[heroType as HeroType]?.[slot] ?? 0;
+    const dx = cursor.x - hero.x;
+    const dy = cursor.y - hero.y;
+    const len = Math.hypot(dx, dy);
+    if (range <= 0 || len < 1e-6) return { slot, drag: { x: 0, y: 0 } };
+    const scale = Math.min(len, range) / len / range;
+    return { slot, drag: { x: dx * scale, y: dy * scale } };
   }
 
   /** Habilidade no ponto (cursor ou toque). Se o servidor certamente vai recusar, avisa e nem envia. */
