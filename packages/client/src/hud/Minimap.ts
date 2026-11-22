@@ -7,12 +7,9 @@ import { TOUCH_EVENTS } from "../input/touch";
 import { isPingModifier } from "../input/pingInput";
 import { PING_COLOR } from "../gfx/pingStyle";
 import { NEUTRAL_COLOR, RUNE_COLOR, TEAM_COLOR, UI_FONT } from "../theme";
-import { MINIMAP_TILE_COLOR, minimapToWorld, worldToMinimap, type Rect } from "./minimapLayout";
+import { MINIMAP_FRAME_OUT, MINIMAP_TILE_COLOR, minimapToWorld, worldToMinimap, type Rect } from "./minimapLayout";
 import { clock } from "./names";
 import { resizePanel, woodPanel } from "./uiKit";
-
-/** A moldura de madeira passa um pouco por fora do minimapa (borda de 10 px, 2 px por cima do mapa). */
-const FRAME_OUT = 8;
 
 /** As unidades são redesenhadas neste intervalo (ms), não a cada quadro. */
 const REDRAW_MS = 100;
@@ -110,8 +107,8 @@ export class Minimap {
     this.terrain.setPosition(rect.x, rect.y).setDisplaySize(rect.width, rect.height);
     this.zone.setPosition(rect.x, rect.y).setSize(rect.width, rect.height);
     (this.zone.input?.hitArea as Phaser.Geom.Rectangle | undefined)?.setSize(rect.width, rect.height);
-    this.frame.setPosition(rect.x - FRAME_OUT, rect.y - FRAME_OUT);
-    resizePanel(this.frame, rect.width + FRAME_OUT * 2, rect.height + FRAME_OUT * 2);
+    this.frame.setPosition(rect.x - MINIMAP_FRAME_OUT, rect.y - MINIMAP_FRAME_OUT);
+    resizePanel(this.frame, rect.width + MINIMAP_FRAME_OUT * 2, rect.height + MINIMAP_FRAME_OUT * 2);
     this.nextDrawAt = 0;
   }
 

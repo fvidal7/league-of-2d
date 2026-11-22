@@ -10,6 +10,9 @@ export interface Rect {
   height: number;
 }
 
+/** A moldura de madeira passa um pouco por fora do minimapa (borda de 10 px, 2 px por cima do mapa). */
+export const MINIMAP_FRAME_OUT = 8;
+
 /** Largura máxima do minimapa em px de tela. */
 export const MINIMAP_MAX_WIDTH = 300;
 /** Abaixo disso, não cabe no canto de baixo e ele sobe para o canto de cima. */

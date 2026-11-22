@@ -19,7 +19,7 @@ import type { CameraController } from "../camera/CameraController";
 import { recentErrors } from "../debug/errorLog";
 import { KillFeed } from "../hud/KillFeed";
 import { Minimap } from "../hud/Minimap";
-import { minimapRect } from "../hud/minimapLayout";
+import { MINIMAP_FRAME_OUT, minimapRect } from "../hud/minimapLayout";
 import { LANE_NAME, clock, destroyedWord, multiKillName, towerName, unitName } from "../hud/names";
 import { PlayerPanel } from "../hud/PlayerPanel";
 import { ReportPanel } from "../hud/ReportPanel";
@@ -497,11 +497,18 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
         insetTop: insets.top,
       });
       this.minimap.layout(mini);
-      const besideX = mini.x + mini.width + 10;
+      // Alinhado com a moldura do minimapa (que passa MINIMAP_FRAME_OUT por fora dele): embaixo,
+      // com a mesma largura e a mesma borda esquerda; ao lado, com o mesmo topo.
+      const frame = {
+        x: mini.x - MINIMAP_FRAME_OUT,
+        y: mini.y - MINIMAP_FRAME_OUT,
+        width: mini.width + MINIMAP_FRAME_OUT * 2,
+        height: mini.height + MINIMAP_FRAME_OUT * 2,
+      };
+      const besideX = frame.x + frame.width + 6;
       const fits = besideX + TOUCH_STATUS_WIDTH <= width / 2 - bar.width / 2 - 8;
-      const statusX = fits ? besideX : mini.x;
-      const statusY = fits ? mini.y : mini.y + mini.height + 10;
-      this.touchStatus.layout(statusX, statusY, width / 2, height - insets.bottom - 10);
+      if (fits) this.touchStatus.layout(besideX, frame.y, TOUCH_STATUS_WIDTH, width / 2, height - insets.bottom - 10);
+      else this.touchStatus.layout(frame.x, frame.y + frame.height + 6, frame.width, width / 2, height - insets.bottom - 10);
       this.touch.layout(width, height, insets);
       this.feed.setPosition(width - Math.max(12, insets.right), this.touch.topButtonsBottom + 10);
       this.notice.setPosition(width / 2, Math.round(height * 0.62) + 11);
