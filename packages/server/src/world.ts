@@ -70,6 +70,8 @@ export interface BotRuntime {
   juke?: { region: number; spot: Vec2; holdUntil?: number };
   /** Já despistou (ou tentou) nesta fuga: segue direto para a base. */
   jukeDone?: boolean;
+  /** Lane que o bot acompanha ("mid", "top", "bot"); ver assignBotLanes em heroBot.ts. */
+  lane?: string;
   /** Na briga do Ciclope até este MatchState.time (vale também saindo do alcance para revezar). */
   epicUntil?: number;
 }
@@ -221,6 +223,8 @@ export interface World {
   /** Fração de ouro passivo que ainda não virou moeda inteira. */
   passiveGoldCarry: number;
   /** O aviso da virada (super minions para os dois times) já saiu. */
+  /** Quando os bots são divididos entre as lanes de novo (MatchState.time). */
+  botLanesAt: number;
   lateWavesAnnounced: boolean;
   idCounter: number;
 }
@@ -256,6 +260,7 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     nextWaveAt: WAVE.firstWaveSeconds * 1000,
     passiveGoldCarry: 0,
     lateWavesAnnounced: false,
+    botLanesAt: 0,
     idCounter: 0,
   };
 }

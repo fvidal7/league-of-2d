@@ -67,3 +67,46 @@ function distanceToSegment(p: Vec2, a: Vec2, b: Vec2): number {
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
   return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
 }
+
+/** Distância de `pos` até a lane (o trecho mais perto da rota). */
+export function distanceToRoute(route: Vec2[], pos: Vec2): number {
+  let best = Infinity;
+  for (let i = 1; i < route.length; i++) best = Math.min(best, distanceToSegment(pos, route[i - 1]!, route[i]!));
+  return best;
+}
+
+/** Quanto da rota (em px, desde o começo) já foi andado até o ponto da lane mais perto de `pos`. */
+export function routeProgress(route: Vec2[], pos: Vec2): number {
+  let bestDist = Infinity;
+  let best = 0;
+  let walked = 0;
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1]!;
+    const b = route[i]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const t = len === 0 ? 0 : Math.max(0, Math.min(1, ((pos.x - a.x) * (b.x - a.x) + (pos.y - a.y) * (b.y - a.y)) / (len * len)));
+    const d = Math.hypot(pos.x - (a.x + (b.x - a.x) * t), pos.y - (a.y + (b.y - a.y) * t));
+    if (d < bestDist - 0.01) {
+      bestDist = d;
+      best = walked + len * t;
+    }
+    walked += len;
+  }
+  return best;
+}
+
+/** Ponto do centro da lane depois de andar `progress` px pela rota (preso entre as pontas). */
+export function pointAtProgress(route: Vec2[], progress: number): Vec2 {
+  let left = Math.max(0, progress);
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1]!;
+    const b = route[i]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (left <= len || i === route.length - 1) {
+      const t = len === 0 ? 0 : Math.min(1, left / len);
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    }
+    left -= len;
+  }
+  return { x: route[0]!.x, y: route[0]!.y };
+}

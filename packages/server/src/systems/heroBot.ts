@@ -41,6 +41,7 @@ import {
   heroAttacksPerSecond,
   isCampMonsterKind,
   canUseShop,
+  inShopZone,
   isIncapacitated,
   skillBlockedReason,
   skillPower,
@@ -60,6 +61,7 @@ import { damageMultiplier, heroDamage, heroStats } from "./heroStats";
 import { remainingPoison } from "./poison";
 import { buyItem } from "./shop";
 import { castSkill } from "./skills";
+import { distanceToRoute, laneRoute, pointAtProgress, routeProgress } from "./lanes";
 import { buyConsumable, useConsumable } from "./consumables";
 import { isRecalling, startRecall } from "./recall";
 
@@ -96,6 +98,10 @@ export function addBot(world: World, id: string, name: string, team: Team, heroT
 
 export function updateBots(world: World): void {
   const { state } = world;
+  if (state.time >= world.botLanesAt) {
+    world.botLanesAt = state.time + BOT.laneAssignMs;
+    assignBotLanes(world);
+  }
   for (const [id, rt] of world.bots) {
     const hero = state.players.get(id);
     if (!hero || state.time < rt.nextThinkAt) continue;
@@ -207,7 +213,7 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   }
 
   // 9. Acompanhar a onda, escondido num arbusto se houver um ali do lado.
-  const spot = waitingSpot(world, team);
+  const spot = waitingSpot(world, team, rt.lane ?? world.map.lanes[0]!.id);
   moveTo(world, hero, rt, bushNear(world, hero, spot, known) ?? spot);
 }
 
@@ -440,11 +446,6 @@ function nearest<T extends Unit>(from: Vec2, units: Iterable<T>, accept: (u: T) 
   return best;
 }
 
-/** Sentido em x de avanço do time (o azul ataca para a direita). */
-function forward(team: Team): number {
-  return team === "blue" ? 1 : -1;
-}
-
 /** Uns passos (até `amount` px) pela rota até a base, sem bater em parede nem cair no rio. */
 function backOff(world: World, hero: Hero, amount: number): Vec2 {
   return baseField(world, hero.team as Team).stepToward(hero, amount);
@@ -541,24 +542,78 @@ function isUnsafe(world: World, hero: Hero, at: Vec2): boolean {
   return false;
 }
 
-/** Atrás do minion aliado mais à frente; sem minions, um pouco à frente da torre aliada mais avançada. */
-function waitingSpot(world: World, team: Team): Vec2 {
-  const dir = forward(team);
-  const laneY = world.map.lanes[0]!.points[0]!.y;
-  let front: Minion | undefined;
+/**
+ * Na lane do bot, atrás do minion aliado mais à frente; sem minions ali, um pouco à frente da torre
+ * aliada mais avançada daquela lane (ou do nexus). "À frente" é o quanto já andou pela rota da lane.
+ */
+function waitingSpot(world: World, team: Team, lane: string): Vec2 {
+  const route = laneRoute(world.map, lane, team);
+  let front = -Infinity;
   world.state.minions.forEach((m) => {
-    if (m.dead || m.team !== team) return;
-    if (!front || (m.x - front.x) * dir > 0) front = m;
+    if (m.dead || m.team !== team || m.lane !== lane) return;
+    front = Math.max(front, routeProgress(route, m));
   });
-  if (front) return { x: front.x - dir * BOT.followBehind, y: laneY };
+  if (front > -Infinity) return pointAtProgress(route, front - BOT.followBehind);
 
-  let tower: Tower | undefined;
+  let tower = -Infinity;
   world.state.towers.forEach((t) => {
-    if (t.dead || t.team !== team) return;
-    if (!tower || (t.x - tower.x) * dir > 0) tower = t;
+    if (t.dead || t.team !== team || (t.lane !== lane && t.tier !== "nexus")) return;
+    tower = Math.max(tower, routeProgress(route, t));
   });
-  if (tower) return { x: tower.x + dir * 60, y: laneY };
+  if (tower > -Infinity) return pointAtProgress(route, tower + 60);
   return spawnPoint(world.map, team);
+}
+
+/**
+ * Divide os bots de cada time entre as lanes (no mapa de 2 lanes): os humanos aliados contam pela
+ * lane em que estão (perto dela e fora da base). Bot sem lane vai para a mais vazia; um bot só troca
+ * de lane se a diferença entre a mais cheia e a mais vazia for de BOT.laneRebalanceGap ou mais.
+ */
+export function assignBotLanes(world: World): void {
+  const { state } = world;
+  const lanes = world.map.lanes.map((l) => l.id);
+  for (const team of ["blue", "red"] as Team[]) {
+    const count = new Map(lanes.map((l) => [l, 0]));
+    const bots: { rt: BotRuntime; id: string }[] = [];
+    state.players.forEach((h) => {
+      if (h.team !== team) return;
+      const rt = world.bots.get(h.id);
+      if (rt) {
+        bots.push({ rt, id: h.id });
+        if (rt.lane && count.has(rt.lane)) count.set(rt.lane, count.get(rt.lane)! + 1);
+        return;
+      }
+      if (h.dead || inShopZone(world.map, team, h.x, h.y)) return;
+      let best = "";
+      let bestDist: number = BOT.laneHumanRadius;
+      for (const l of lanes) {
+        const d = distanceToRoute(laneRoute(world.map, l, team), h);
+        if (d < bestDist) {
+          bestDist = d;
+          best = l;
+        }
+      }
+      if (best) count.set(best, count.get(best)! + 1);
+    });
+    const emptiest = () => lanes.reduce((a, b) => (count.get(b)! < count.get(a)! ? b : a));
+    const fullest = () => lanes.reduce((a, b) => (count.get(b)! > count.get(a)! ? b : a));
+    bots.sort((a, b) => a.id.localeCompare(b.id));
+    for (const b of bots) {
+      if (b.rt.lane && count.has(b.rt.lane)) continue;
+      b.rt.lane = emptiest();
+      count.set(b.rt.lane, count.get(b.rt.lane)! + 1);
+    }
+    for (let guard = 0; guard < bots.length; guard++) {
+      const from = fullest();
+      const to = emptiest();
+      if (count.get(from)! - count.get(to)! < BOT.laneRebalanceGap) break;
+      const mover = bots.find((b) => b.rt.lane === from);
+      if (!mover) break;
+      mover.rt.lane = to;
+      count.set(from, count.get(from)! - 1);
+      count.set(to, count.get(to)! + 1);
+    }
+  }
 }
 
 /**

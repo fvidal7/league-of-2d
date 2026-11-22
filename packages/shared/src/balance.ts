@@ -319,6 +319,12 @@ export const BOT = {
   /** Com o Ciclope nele e abaixo desta fração de HP, sai do alcance para ele passar a um aliado com `epicSwapMargin` a mais de vida. */
   epicSwapHp: 0.4,
   epicSwapMargin: 0.15,
+  /** Mapa de 2 lanes: de quanto em quanto tempo (ms) os bots se dividem de novo entre as lanes. */
+  laneAssignMs: 30_000,
+  /** Um bot só troca de lane se a mais cheia tiver isto de heróis a mais que a mais vazia. */
+  laneRebalanceGap: 2,
+  /** Humano aliado a até esta distância (px) de uma lane conta como estando nela. */
+  laneHumanRadius: 350,
   /** Esperando a onda, fica num arbusto a até esta distância do ponto de espera (emboscada). */
   bushWaitRadius: 120,
   /**

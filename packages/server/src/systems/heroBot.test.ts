@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BOT, MINION, RECALL, RUNE, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
+import { BOT, MAPS, MINION, RECALL, RUNE, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
 import { Minion, type Monster } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
 import { gameBushes } from "../grid";
 import { campHome, campOf } from "./camps";
-import { addBot } from "./heroBot";
+import { addBot, assignBotLanes } from "./heroBot";
 import { createHero } from "./heroLifecycle";
 import { levelUp } from "./rewards";
 import { LANE } from "../testing/world";
@@ -391,6 +391,51 @@ describe("bot", () => {
 
       run(world, BOT.memoryMs);
       expect(goingToRune()).toBe(true); // esqueceu: vai buscar
+    });
+  });
+
+  describe("mapa de 2 lanes", () => {
+    const laneY = (id: string) => MAPS.lane2.lanes.find((l) => l.id === id)!.points[1]!.y;
+
+    it("os bots de cada time se dividem entre as lanes", () => {
+      const world = newWorld({ map: "lane2" });
+      for (let i = 0; i < 4; i++) addBot(world, `b${i}`, `B${i}`, i < 2 ? "blue" : "red", "arqueiro");
+      assignBotLanes(world);
+      for (const team of ["blue", "red"]) {
+        const lanes = [...world.bots.entries()]
+          .filter(([id]) => world.state.players.get(id)!.team === team)
+          .map(([, rt]) => rt.lane)
+          .sort();
+        expect(lanes, team).toEqual(["bot", "top"]);
+      }
+    });
+
+    it("o humano conta na lane em que está, e os bots completam a outra", () => {
+      const world = newWorld({ map: "lane2" });
+      world.state.players.set("p", createHero("p", "P", "blue", "maga", 1200, laneY("top")));
+      addBot(world, "b1", "B1", "blue", "arqueiro");
+      addBot(world, "b2", "B2", "blue", "monge");
+      assignBotLanes(world);
+      expect([world.bots.get("b1")!.lane, world.bots.get("b2")!.lane].sort()).toEqual(["bot", "top"]);
+      // Chegou outro humano em cima (3 contra 1): o bot de cima desce e fica 2 em cada lane.
+      world.state.players.set("q", createHero("q", "Q", "blue", "ninja", 1300, laneY("top")));
+      assignBotLanes(world);
+      expect([world.bots.get("b1")!.lane, world.bots.get("b2")!.lane]).toEqual(["bot", "bot"]);
+    });
+
+    it("o bot acompanha a onda da lane dele", () => {
+      const world = newWorld({ map: "lane2" });
+      const bot = addBot(world, "bot", "Bot", "red", "arqueiro");
+      world.bots.get("bot")!.lane = "bot";
+      world.botLanesAt = Infinity; // não redivide
+      const front = addMinion(world, "aliado", "red", 2000, laneY("bot"));
+      front.lane = "bot";
+      world.minions.delete("aliado"); // fica parado: sem IA
+      bot.x = 2900;
+      bot.y = 800;
+      run(world, 12_000);
+      expect(Math.abs(bot.y - laneY("bot"))).toBeLessThan(60);
+      expect(Math.abs(bot.x - (front.x + BOT.followBehind))).toBeLessThan(60);
     });
   });
 });
