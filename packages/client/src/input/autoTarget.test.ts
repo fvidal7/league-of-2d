@@ -8,6 +8,8 @@ import {
   pickAimedTarget,
   pickAttackTarget,
   pickLastHitTarget,
+  pickLockedTarget,
+  lockKeepRadius,
   pickSkillTarget,
   type Candidate,
 } from "./autoTarget";
@@ -163,5 +165,32 @@ describe("para onde o herói está virado", () => {
     st = updateHeading(st.anchor, { x: 0, y: -20 }, st.heading);
     expect(st.heading).toEqual({ x: 0, y: -1 });
     expect(st.anchor).toEqual({ x: 0, y: -20 });
+  });
+});
+
+describe("alvo travado", () => {
+  it("continua no travado mesmo com herói mais fraco no alcance", () => {
+    const list = [unit("travado", "hero", 100, 500, 500), unit("fraco", "hero", 50, 50, 500)];
+    expect(pickLockedTarget(ME, list, "travado", 180, 250)?.id).toBe("travado");
+  });
+
+  it("vale para minion travado também", () => {
+    const list = [unit("m", "minion", 120), unit("h", "hero", 100)];
+    expect(pickLockedTarget(ME, list, "m", 180, 250)?.id).toBe("m");
+  });
+
+  it("solta quando o alvo some (morreu ou entrou no arbusto)", () => {
+    expect(pickLockedTarget(ME, [unit("h", "hero", 100)], "outro", 180, 250)).toBeUndefined();
+  });
+
+  it("solta quando o alvo passa do raio de trava, que conta da borda", () => {
+    const keep = lockKeepRadius(180, 250);
+    expect(pickLockedTarget(ME, [unit("h", "hero", keep)], "h", 180, 250)?.id).toBe("h");
+    expect(pickLockedTarget(ME, [unit("h", "hero", keep + 1)], "h", 180, 250)).toBeUndefined();
+    expect(pickLockedTarget(ME, [unit("t", "tower", keep + 20, 2000, 2000, 22)], "t", 180, 250)?.id).toBe("t");
+  });
+
+  it("sem trava, nada", () => {
+    expect(pickLockedTarget(ME, [unit("h", "hero", 100)], "", 180, 250)).toBeUndefined();
   });
 });

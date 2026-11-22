@@ -91,6 +91,7 @@ import {
   pickAimedTarget,
   pickAttackTarget,
   pickLastHitTarget,
+  pickLockedTarget,
   pickSkillTarget,
   updateHeading,
   type Candidate,
@@ -185,6 +186,11 @@ export class MatchScene extends Phaser.Scene {
   private touchAim: { slot: SkillSlot; drag: Vec | null } | null = null;
   /** Toque: mira arrastada do botão de ataque (foco) e se o dedo está em cima de Cancelar. */
   private touchAttackAim: { drag: Vec; cancelling: boolean } | null = null;
+  /**
+   * Toque: alvo travado (como no Wild Rift), escolhido mirando o ataque ou tocando no inimigo. Os
+   * toques seguintes no ataque e as habilidades tocadas preferem ele; "" = nenhum.
+   */
+  private touchLockId = "";
   /** Para onde o próprio herói está virado (última direção em que andou): mira do toque sem alvo. */
   private facing: Vec = { x: 1, y: 0 };
   private lastHeroPos?: Vec;
@@ -213,6 +219,7 @@ export class MatchScene extends Phaser.Scene {
     this.sentDir = { x: 0, y: 0 };
     this.touchAim = null;
     this.touchAttackAim = null;
+    this.touchLockId = "";
     this.lastHeroPos = undefined;
     this.heroes.clear();
     this.minions.clear();
@@ -330,6 +337,7 @@ export class MatchScene extends Phaser.Scene {
 
     if (this.touchAim && (!me || me.dead)) this.touchAim = null;
     if (this.touchAttackAim && (!me || me.dead)) this.touchAttackAim = null;
+    this.updateTouchLock();
     this.updateFacing();
     if (this.attackMoveArmed && (!me || me.dead)) this.setAttackMoveArmed(false);
     this.updateMoveKeys();
@@ -352,7 +360,8 @@ export class MatchScene extends Phaser.Scene {
       this.input.setDefaultCursor(cursor);
     }
     const hoverView = hover && !hover.blocked && hover.id !== targetId ? this.targetable(hover.id) : undefined;
-    this.targetMarker.draw(targetId ? this.targetable(targetId) : undefined, hoverView);
+    const locked = this.touchLockId ? this.targetable(this.touchLockId) : undefined;
+    this.targetMarker.draw(targetId ? this.targetable(targetId) : undefined, hoverView, locked);
   }
 
   /** View visível (viva) de qualquer unidade, para marcar e clicar. */
@@ -607,7 +616,12 @@ export class MatchScene extends Phaser.Scene {
    * no mapa ataca ele.
    */
   private setupTouch(): void {
-    this.camera.onTap = (p) => this.attackAt(this.toWorld(p));
+    // Tocar num inimigo ataca e trava nele.
+    this.camera.onTap = (p) => {
+      const world = this.toWorld(p);
+      const target = this.enemyAt(world.x, world.y);
+      if (this.attackAt(world) && target) this.touchLockId = target.id;
+    };
 
     const events = this.game.events;
     const onMove = (dir: Vec) => this.sendDir(dir);
@@ -753,9 +767,12 @@ export class MatchScene extends Phaser.Scene {
     const heading = this.sentDir.x !== 0 || this.sentDir.y !== 0 ? this.sentDir : undefined;
     const acquire = Math.max(range, ATTACK_MOVE.acquireRadius);
     const candidates = this.touchCandidates();
+    // Mirar escolhe e trava o alvo (mirar no vazio solta a trava); o botão de minion não mexe nela.
+    if (aim) this.touchLockId = this.attackAimTarget(aim)?.target?.id ?? "";
     // Mirou e não tinha ninguém perto do ponto: vale o alvo automático (o Cancelar é que desiste).
+    const locked = kind === "any" ? pickLockedTarget(at, candidates, this.touchLockId, range, acquire) : undefined;
     const target =
-      (aim ? this.attackAimTarget(aim)?.target : undefined) ??
+      locked ??
       (kind === "minion"
         ? pickLastHitTarget(at, candidates, range, heading ? range : acquire)
         : pickAttackTarget(at, candidates, range, acquire, heading));
@@ -770,6 +787,22 @@ export class MatchScene extends Phaser.Scene {
     if (target.id === hero.targetId) return;
     sendCommand(this.room, "attack", { targetId: target.id });
     showClickMarker(this, target.x, target.y, ATTACK_MARKER_COLOR);
+  }
+
+  /**
+   * Solta o alvo travado quando ele morre, some (arbusto, torre que voltou a ser protegida) ou
+   * passa de `lockKeepRadius`, ou quando o próprio herói morre.
+   */
+  private updateTouchLock(): void {
+    if (!this.touchLockId) return;
+    const origin = this.touchOrigin();
+    if (!origin) {
+      this.touchLockId = "";
+      return;
+    }
+    const range = HEROES[origin.hero.heroType as HeroType]?.range ?? 0;
+    const acquire = Math.max(range, ATTACK_MOVE.acquireRadius);
+    if (!pickLockedTarget(origin.at, this.touchCandidates(), this.touchLockId, range, acquire)) this.touchLockId = "";
   }
 
   /** Mira arrastada do ataque: raio, ponto mirado (no mundo) e o inimigo que seria escolhido. */
@@ -805,7 +838,8 @@ export class MatchScene extends Phaser.Scene {
     if (stick && isMobilitySkill(hero.heroType, slot)) return send(aimPoint(at, stick, range, "direction"));
     if (ESCAPE_SKILLS.has(key)) return send(aimPoint(at, this.facing, range, "direction"));
     // Alcance contado da posição mais nova do próprio herói (o servidor lança dali).
-    const target = pickSkillTarget({ x: hero.x, y: hero.y }, this.touchCandidates(true), range, hero.targetId);
+    const prefer = this.touchLockId || hero.targetId;
+    const target = pickSkillTarget({ x: hero.x, y: hero.y }, this.touchCandidates(true), range, prefer);
     if (target) return send(target);
     if (QUICK_CAST_ON_SELF.has(key)) return send(at);
     send(aimPoint(at, stick ?? this.facing, range, "direction"));

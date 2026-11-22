@@ -102,6 +102,36 @@ export function pickAimedTarget(point: Vec, candidates: Candidate[], snap = AIM_
 }
 
 /**
+ * Folga do alvo travado além do maior entre o alcance e o `acquire`: passou disso, a trava solta
+ * (o alvo fugiu para longe e o jogador já deve estar olhando para outra coisa).
+ */
+export const LOCK_BREAK_MARGIN = 200;
+
+/** Até onde o alvo travado continua travado: o maior entre o alcance e `acquire`, mais a folga. */
+export function lockKeepRadius(range: number, acquire: number): number {
+  return Math.max(range, acquire) + LOCK_BREAK_MARGIN;
+}
+
+/**
+ * Alvo travado (como no Wild Rift): quem o jogador escolheu mirando o ataque ou tocando nele.
+ * Os toques seguintes no ataque (e o ataque segurado) vão nele, até mirar de novo, ele morrer ou
+ * sumir (`candidates` só tem quem dá para escolher: escondido em arbusto não está) ou passar de
+ * `lockKeepRadius`. Devolve undefined quando a trava solta.
+ */
+export function pickLockedTarget(
+  from: Vec,
+  candidates: Candidate[],
+  lockId: string,
+  range: number,
+  acquire: number,
+): Candidate | undefined {
+  if (!lockId) return undefined;
+  const c = candidates.find((u) => u.id === lockId);
+  if (!c || reach(from, c) > lockKeepRadius(range, acquire)) return undefined;
+  return c;
+}
+
+/**
  * Botão de minion (último golpe): o minion ou monstro neutro no alcance com menos HP; sem nenhum,
  * o minion mais perto até `acquire`. Nunca herói nem estrutura.
  */
