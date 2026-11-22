@@ -42,6 +42,8 @@ export const MINION = {
   /** Recalcula o caminho no máximo a cada X ms (perseguindo / seguindo a lane). */
   chaseRepathMs: 300,
   laneRepathMs: 1000,
+  /** Chegou a esta distância (px) de um ponto da lane: passa a andar para o próximo. */
+  waypointReach: 48,
   /** Cada minion anda um pouco acima ou abaixo do centro da lane, até esta distância. */
   laneSpread: 36,
 } as const;

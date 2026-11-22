@@ -18,16 +18,29 @@ export function towerStats(tier: string): { hp: number; damage: number; range: n
 interface TowerLike {
   team: string;
   tier: string;
+  lane?: string;
   dead: boolean;
 }
 
-/** Uma estrutura fica invulnerável enquanto a anterior do mesmo time estiver de pé. */
+/**
+ * Uma estrutura fica invulnerável enquanto a anterior estiver de pé: a torre interna espera a
+ * externa da mesma lane, e o nexus espera cair a interna de qualquer lane.
+ */
 export function isTowerInvulnerable(towers: Iterable<TowerLike>, tower: TowerLike): boolean {
-  const index = TOWER_ORDER.indexOf(tower.tier as TowerTier);
-  if (index <= 0) return false;
-  const previous = TOWER_ORDER[index - 1];
-  for (const t of towers) {
-    if (t.team === tower.team && t.tier === previous && !t.dead) return true;
+  if (tower.tier === "inner") {
+    for (const t of towers) {
+      if (t.team === tower.team && t.tier === "outer" && (t.lane ?? "") === (tower.lane ?? "") && !t.dead) return true;
+    }
+    return false;
+  }
+  if (tower.tier === "nexus") {
+    let inners = 0;
+    for (const t of towers) {
+      if (t.team !== tower.team || t.tier !== "inner") continue;
+      if (t.dead) return false;
+      inners++;
+    }
+    return inners > 0;
   }
   return false;
 }

@@ -41,8 +41,10 @@ export interface HeroRuntime {
 export interface MinionRuntime {
   nextAttackAt: number;
   repathAt: number;
-  /** Deslocamento vertical em relação ao centro da lane, para a onda não andar em fila única. */
+  /** Deslocamento lateral em relação ao centro da lane, para a onda não andar em fila única. */
   laneOffset: number;
+  /** Próximo ponto da rota da lane (systems/lanes.ts) para onde está andando. Sem ele, 1. */
+  waypoint?: number;
   /** O que estava fazendo no tick anterior; ao trocar, o caminho é recalculado na hora. */
   mode: "lane" | "chase";
   /** Onde começou a perseguir o herói atual (limite de perseguição). */

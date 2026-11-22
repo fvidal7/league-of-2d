@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HEROES, findPath, getLane, getSpawnPoint, laneMap, towerRadius } from "@moba/shared";
+import { HEROES, MAPS, findPath, getSpawnPoint, laneMap, towerRadius } from "@moba/shared";
 import { gameGrid } from "./grid";
 import { createHero } from "./systems/heroLifecycle";
 import { startMatch } from "./systems/lobby";
@@ -30,7 +30,7 @@ describe("estruturas no grid", () => {
     for (const id of ids) {
       const h = world.state.players.get(id)!;
       const goalX = h.team === "blue" ? 700 : 2500; // fora da base, na lane
-      world.paths.set(id, findPath(gameGrid, h, { x: goalX, y: getLane(laneMap).blue.y }));
+      world.paths.set(id, findPath(gameGrid, h, { x: goalX, y: MAPS.lane1.lanes[0]!.points[0]!.y }));
     }
     run(world, 2000);
     for (const id of ids) {

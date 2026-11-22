@@ -20,6 +20,7 @@ import type { Hero, Minion, Unit } from "@moba/shared/schema";
 import { attackDistance, findUnit, type MinionRuntime, type World } from "../world";
 import { isValidTarget } from "./damage";
 import { performAttack } from "./combat";
+import { laneRoute, nextWaypoint, waypointTarget } from "./lanes";
 
 function nearest<T extends Unit>(from: Unit, units: Iterable<T>, accept: (u: T) => boolean): T | undefined {
   let best: T | undefined;
@@ -135,13 +136,20 @@ export function updateMinions(world: World): void {
       return;
     }
 
-    // Sem alvo: segue (ou volta para) a lane em direção à base inimiga.
+    // Sem alvo: segue (ou volta para) a lane em direção à base inimiga, ponto a ponto.
+    const route = laneRoute(world.map, minion.lane, minion.team);
+    if (rt.mode !== "lane") rt.waypoint = nextWaypoint(route, minion);
     setMode(rt, "lane");
+    let i = rt.waypoint ?? 1;
+    let goal = waypointTarget(route, i, rt.laneOffset, minion.team);
+    if (i < route.length - 1 && distance(minion, goal) <= MINION.waypointReach) {
+      rt.waypoint = ++i;
+      goal = waypointTarget(route, i, rt.laneOffset, minion.team);
+      rt.repathAt = 0;
+    }
     if (state.time >= rt.repathAt || !world.paths.has(minion.id)) {
       rt.repathAt = state.time + MINION.laneRepathMs;
-      const points = world.map.lanes[0]!.points;
-      const end = minion.team === "blue" ? points[points.length - 1]! : points[0]!;
-      world.paths.set(minion.id, findPath(world.grid, minion, { x: end.x, y: end.y + rt.laneOffset }));
+      world.paths.set(minion.id, findPath(world.grid, minion, goal));
     }
   });
 }

@@ -13,19 +13,6 @@ export { LAYOUT, mirrorCol } from "./generateLaneMap";
 /** Mapa da partida (gerado por `pnpm gen:map`, editável no Tiled). */
 export const laneMap: TiledMap = MAPS.lane1.tiled;
 
-/** Ponta azul (início) e ponta vermelha (fim) do caminho dos minions. */
-export function getLane(map: TiledMap): { blue: { x: number; y: number }; red: { x: number; y: number } } {
-  const lane = getObjectLayer(map, "objects").objects.find((o) => o.type === "lane" && o.polyline);
-  const points = lane?.polyline;
-  if (!lane || !points || points.length < 2) throw new Error("Mapa sem a polyline da lane");
-  const first = points[0]!;
-  const last = points[points.length - 1]!;
-  return {
-    blue: { x: lane.x + first.x, y: lane.y + first.y },
-    red: { x: lane.x + last.x, y: lane.y + last.y },
-  };
-}
-
 /** Pontos onde nascem os monstros neutros (o covil do monstro épico). */
 /** Monstros neutros do mapa. `camp` é o acampamento (vazio no Ciclope). */
 export function getMonsterSpawns(map: TiledMap): { id: string; kind: string; camp: string; x: number; y: number }[] {

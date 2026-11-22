@@ -3,6 +3,7 @@
 import { MINION, WAVE, minionPower, minionStats, type MinionKind, type Team } from "@moba/shared";
 import { Minion } from "@moba/shared/schema";
 import { nextId, type World } from "../world";
+import { laneRoute, routeStartDirection, spawnSideNormal } from "./lanes";
 import { rewardMinionKill } from "./rewards";
 
 /** Chegou a virada: as ondas dos dois times trazem super minions. */
@@ -11,13 +12,16 @@ export function isLateWaves(matchTimeMs: number): boolean {
 }
 
 /**
- * As ondas do time trazem super minions: ele já derrubou a torre interna (a segunda) do inimigo ou
- * a partida chegou à virada.
+ * As ondas do time nessa lane trazem super minions: ele já derrubou a torre interna (a segunda) do
+ * inimigo nessa lane ou a partida chegou à virada.
  */
-export function hasSuperMinions(world: World, team: Team): boolean {
+export function hasSuperMinions(world: World, team: Team, lane: string): boolean {
   if (isLateWaves(world.state.time)) return true;
-  const enemyInner = world.state.towers.get(`inner_${team === "blue" ? "red" : "blue"}`);
-  return !!enemyInner?.dead;
+  const enemy = team === "blue" ? "red" : "blue";
+  for (const t of world.state.towers.values()) {
+    if (t.team === enemy && t.tier === "inner" && t.lane === lane && t.dead) return true;
+  }
+  return false;
 }
 
 /** Ordem da onda: super minion (se tiver) e corpo a corpo na frente, à distância atrás. */
@@ -32,27 +36,33 @@ export function waveKinds(withSuper: boolean): MinionKind[] {
 /** Espalha a onda em leque em volta do centro da lane. */
 const OFFSETS = [0, -1, 1, -0.5, 0.5, 0];
 
+/** Uma onda do time em cada lane do mapa. */
 export function spawnWave(world: World, team: Team): void {
+  for (const lane of world.map.lanes) spawnLaneWave(world, team, lane.id);
+}
+
+function spawnLaneWave(world: World, team: Team, laneId: string): void {
   const { state } = world;
-  const points = world.map.lanes[0]!.points;
-  const start = team === "blue" ? points[0]! : points[points.length - 1]!;
-  const dir = team === "blue" ? 1 : -1;
+  const route = laneRoute(world.map, laneId, team);
+  const start = route[0]!;
+  const dir = routeStartDirection(route);
+  const side = spawnSideNormal(route, team);
   // Minions mais fortes com o tempo (HP aqui; o dano fica guardado no runtime).
   const power = minionPower(state.time);
-  waveKinds(hasSuperMinions(world, team)).forEach((kind, i) => {
+  waveKinds(hasSuperMinions(world, team, laneId)).forEach((kind, i) => {
     const stats = minionStats(kind);
     const offset = (OFFSETS[i % OFFSETS.length] ?? 0) * MINION.laneSpread;
     const m = new Minion();
     m.id = nextId(world, "m");
     m.team = team;
     m.kind = kind;
-    m.lane = "mid";
+    m.lane = laneId;
     // Quem nasce depois fica um pouco atrás, na direção da própria base.
-    m.x = start.x - dir * i * WAVE.spacing;
-    m.y = start.y + offset;
+    m.x = start.x - dir.x * i * WAVE.spacing + side.x * offset;
+    m.y = start.y - dir.y * i * WAVE.spacing + side.y * offset;
     m.hp = m.maxHp = Math.round(stats.hp * power);
     state.minions.set(m.id, m);
-    world.minions.set(m.id, { nextAttackAt: 0, repathAt: 0, laneOffset: offset, mode: "lane", power });
+    world.minions.set(m.id, { nextAttackAt: 0, repathAt: 0, laneOffset: offset, waypoint: 1, mode: "lane", power });
   });
 }
 
