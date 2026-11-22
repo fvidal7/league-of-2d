@@ -14,6 +14,7 @@ import {
   type GameMap,
   type ServerEvents,
   type SkillEffect,
+  type SkillSlot,
   type Vec2,
 } from "@moba/shared";
 import type { Decoy, Hero, MatchState, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
@@ -95,6 +96,14 @@ export interface ProjectileRuntime {
   lastHeroId?: string;
   /** Cuspe venenoso: veneno por segundo em quem ele acertar. */
   poisonDps?: number;
+}
+
+/** Habilidade pedida um pouco antes de poder sair (ver systems/castBuffer.ts). */
+export interface BufferedCast {
+  slot: SkillSlot;
+  aim: Vec2;
+  /** MatchState.time em que o pedido vence. */
+  until: number;
 }
 
 /** Deslocamento rápido em andamento (Investida do Cavaleiro, Passo ágil do Arqueiro, Mil cortes do Samurai...). */
@@ -208,6 +217,8 @@ export interface World {
   projectiles: Map<string, ProjectileRuntime>;
   /** Chave = id do herói que está avançando. */
   dashes: Map<string, Dash>;
+  /** Habilidade pedida um pouco antes de poder sair, esperando para sair (chave = id do herói). Ver systems/castBuffer.ts. */
+  castBuffer: Map<string, BufferedCast>;
   delayed: DelayedBlast[];
   zones: Zone[];
   /** Chave = id da unidade envenenada. */
@@ -250,6 +261,7 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     revealedUntil: new Map(),
     projectiles: new Map(),
     dashes: new Map(),
+    castBuffer: new Map(),
     delayed: [],
     zones: [],
     poisons: new Map(),

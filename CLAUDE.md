@@ -73,7 +73,7 @@ O cliente importa os schemas de `shared` só como tipo (`import type`); o estado
    - `recall {}`: voltar para a base (tecla B)
    - `buy { itemId }` / `sell { slot }`: loja (na própria base ou morto)
    - `buyConsumable { id }` / `useConsumable { id }`: consumíveis (comprar na loja; usar pelas teclas numéricas)
-4. **Validação no servidor:** checar alcance, cooldown, mana e se a unidade está viva, e descartar comandos inválidos.
+4. **Validação no servidor:** checar alcance, cooldown, mana e se a unidade está viva, e descartar comandos inválidos. Exceção: habilidade pedida até **200 ms** antes de poder sair (recarga, atordoar, medo ou prisão acabando, ou no meio de um avanço) fica guardada e sai no primeiro tick em que der (`server/src/systems/castBuffer.ts`, `INPUT_BUFFER` no `balance.ts`, `isCastBufferable` em `shared/src/skills.ts`; o cliente manda em vez de avisar "em recarga"). Um pedido por herói (o mais novo vale); `stop` e morrer desistem.
 5. **Cliente:**
    - Todas as entidades, inclusive o próprio herói, são **interpoladas** entre snapshots (~100 ms de buffer; buffer menor para o próprio herói).
    - **Sem predição no MVP.** A resposta imediata vem do indicador de clique. Só adicionar predição se o teste real mostrar que precisa.

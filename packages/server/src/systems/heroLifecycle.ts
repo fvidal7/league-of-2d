@@ -62,6 +62,7 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.potionUntil = 0;
   world.paths.delete(hero.id);
   world.dashes.delete(hero.id);
+  world.castBuffer.delete(hero.id);
   world.attackMoves.delete(hero.id);
   world.poisons.delete(hero.id);
   world.fears.delete(hero.id);

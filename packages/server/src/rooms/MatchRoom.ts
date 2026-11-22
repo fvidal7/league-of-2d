@@ -48,7 +48,7 @@ import { buyConsumable, useConsumable } from "../systems/consumables";
 import { cancelRecall, startRecall } from "../systems/recall";
 import { startAttackMove } from "../systems/attackMove";
 import { orderAttack, orderMoveDir } from "../systems/combat";
-import { castSkill } from "../systems/skills";
+import { clearCastBuffer, requestCast } from "../systems/castBuffer";
 import { paceSummary, type TowerFall } from "../systems/pace";
 import { createWorld, findUnit, type World } from "../world";
 import { formatClock, type ReportContext } from "../reports";
@@ -152,6 +152,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     this.world.steer.delete(client.sessionId);
     this.world.heroes.delete(client.sessionId);
     this.world.dashes.delete(client.sessionId);
+    this.world.castBuffer.delete(client.sessionId);
     console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} saiu`);
     reassignHost(this.state, RULES);
     // Quem saiu podia ser o único que faltava ficar pronto.
@@ -241,7 +242,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       const cmd = parseCast(msg);
       const hero = this.activeHero(client);
       if (!cmd || !hero) return;
-      castSkill(this.world, hero, cmd.slot, { x: cmd.x, y: cmd.y });
+      requestCast(this.world, hero, cmd.slot, { x: cmd.x, y: cmd.y });
     });
 
     // Loja: vale também morto (a regra de onde dá para comprar fica no sistema da loja).
@@ -287,6 +288,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       this.world.paths.delete(hero.id);
       this.world.steer.delete(hero.id);
       this.world.attackMoves.delete(hero.id);
+      clearCastBuffer(this.world, hero.id);
     });
 
     if (DEV_SOLO) {

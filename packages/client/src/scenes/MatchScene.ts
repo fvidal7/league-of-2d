@@ -14,6 +14,7 @@ import {
   getTileLayer,
   isCampMonsterKind,
   heroAttackDamage,
+  isCastBufferable,
   isLethalHit,
   isMinionEmpowered,
   isMobilitySkill,
@@ -892,6 +893,8 @@ export class MatchScene extends Phaser.Scene {
     const state = this.room.state;
     const me = state.players?.get(this.room.sessionId);
     if (!me || state.phase !== "playing") return false;
+    // Quase pronta (recarga ou atordoar acabando): manda assim mesmo, o servidor guarda e lança quando der.
+    if (isCastBufferable(me, slot, state.time)) return true;
     const blocked = skillBlockedReason(me, slot, state.time);
     const notice = (msg: string) => this.game.events.emit(HUD_NOTICE, msg);
     const key = skillKey(slot, this.controls);

@@ -6,6 +6,7 @@ import {
   SKILL_SLOTS,
   SKILL_UNLOCK_LEVEL,
   inShopZone,
+  isCastBufferable,
   isIncapacitated,
   skillBlockedReason,
   skillCooldownMs,
@@ -363,7 +364,9 @@ export class TouchControls {
     const me = this.me;
     if (!me) return;
     // Bloqueada (recarga, sem mana, nível) ou em volta de si: sai na hora; a partida avisa o motivo.
-    if (skillBlockedReason(me, slot, this.time) || skillTargeting(me.heroType, slot) === "self") {
+    // Quase pronta (o servidor guarda o pedido) conta como pronta: dá para arrastar e mirar.
+    const blocked = skillBlockedReason(me, slot, this.time) && !isCastBufferable(me, slot, this.time);
+    if (blocked || skillTargeting(me.heroType, slot) === "self") {
       this.scene.game.events.emit(TOUCH_EVENTS.cast, slot, null);
       return;
     }

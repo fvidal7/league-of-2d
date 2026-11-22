@@ -1,5 +1,5 @@
 // Regras de uso das habilidades compartilhadas: o servidor valida com elas e o cliente usa para dar feedback.
-import { SKILLS, SKILL_UNLOCK_LEVEL, type HeroType, type SkillSlot } from "./balance";
+import { INPUT_BUFFER, SKILLS, SKILL_UNLOCK_LEVEL, type HeroType, type SkillSlot } from "./balance";
 import { baseStats } from "./heroStats";
 
 export interface CasterLike {
@@ -80,6 +80,30 @@ export function skillBlockedReason(hero: CasterLike, slot: SkillSlot, time: numb
   if (time < skillReadyAt(hero, slot)) return "cooldown";
   if (hero.mana < baseStats(hero.heroType).skills[slot].manaCost) return "mana";
   return null;
+}
+
+/**
+ * Até quando (MatchState.time) a habilidade fica bloqueada por coisas que passam sozinhas: recarga,
+ * atordoar, medo e, se for de deslocamento, prisão. `time` ou menos = não está bloqueada por elas.
+ * null = bloqueada por algo que não passa logo (morto, nível, sem mana).
+ */
+export function skillBlockedUntil(hero: CasterLike, slot: SkillSlot, time: number): number | null {
+  if (hero.dead || hero.level < SKILL_UNLOCK_LEVEL[slot]) return null;
+  if (hero.mana < baseStats(hero.heroType).skills[slot].manaCost) return null;
+  let until = skillReadyAt(hero, slot);
+  if (isStunned(hero, time)) until = Math.max(until, hero.stunUntil);
+  if (isFeared(hero, time)) until = Math.max(until, hero.fearUntil);
+  if (isRooted(hero, time) && isMobilitySkill(hero.heroType, slot)) until = Math.max(until, hero.rootUntil);
+  return until;
+}
+
+/**
+ * Bloqueada agora, mas solta em até `INPUT_BUFFER.castMs`: o servidor guarda o pedido e lança
+ * quando der (o cliente manda em vez de avisar "em recarga").
+ */
+export function isCastBufferable(hero: CasterLike, slot: SkillSlot, time: number): boolean {
+  const until = skillBlockedUntil(hero, slot, time);
+  return until !== null && until > time && until - time <= INPUT_BUFFER.castMs;
 }
 
 /** Nome de cada habilidade, para HUD e mensagens. */

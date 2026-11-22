@@ -235,6 +235,15 @@ export const HERO_ATTACK = {
 } as const;
 
 /**
+ * Habilidade pedida um pouco antes de poder sair (recarga acabando, fim de atordoar, medo ou
+ * prisão, no meio de um avanço): o servidor guarda o pedido por até `castMs` e lança assim que der,
+ * em vez de descartar o toque. Ver `isCastBufferable` em `shared/src/skills.ts`.
+ */
+export const INPUT_BUFFER = {
+  castMs: 200,
+} as const;
+
+/**
  * Ataque-movimento (tecla A + clique, no esquema de mouse): anda até o ponto e ataca o inimigo
  * mais próximo (herói, minion ou estrutura; monstros neutros não) que chegar a até o maior entre
  * o alcance do herói e `acquireRadius`.

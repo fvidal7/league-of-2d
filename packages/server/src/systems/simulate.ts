@@ -2,6 +2,7 @@
 
 import type { World } from "../world";
 import { updateAttackMove } from "./attackMove";
+import { updateCastBuffer } from "./castBuffer";
 import { updateDecoys } from "./decoys";
 import { updateFear } from "./fear";
 import { updateBots } from "./heroBot";
@@ -32,6 +33,8 @@ export function simulate(world: World, dtMs: number): void {
   updateAttackMove(world);
   // Depois de quem dá ordens (bots, ataque-movimento) e antes de andar e atacar.
   updateRecall(world);
+  // Habilidade pedida um pouco antes de poder sair: lança assim que der (antes do auto-ataque).
+  updateCastBuffer(world);
   updateHeroCombat(world);
   updateMinions(world);
   updateTowers(world);
