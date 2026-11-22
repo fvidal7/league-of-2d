@@ -15,6 +15,7 @@ import {
   type BuyBlock,
   type ConsumableBuyBlock,
   type ConsumableId,
+  type HeroType,
   type ItemId,
   gameMap,
   type GameMap,
@@ -24,7 +25,7 @@ import { sfx } from "../audio/sfx";
 import { sendCommand, type MatchRoom } from "../net/connection";
 import { $, mountHtml } from "../ui/dom";
 import { COIN_ICON, POTION_ICON, itemIcon } from "../ui/icons";
-import { CATEGORY_NAME, shopChains, type Category } from "./shopLayout";
+import { CATEGORY_NAME, HERO_CATEGORY, ITEM_CATEGORY, shopChains, type Category } from "./shopLayout";
 
 const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 
@@ -45,23 +46,29 @@ function consumableTile(id: ConsumableId): string {
   </button>`;
 }
 
+const CATEGORIES = Object.keys(CATEGORY_NAME) as Category[];
+
+/** Abas da loja, uma por classe e a de utilidade. */
+function tabs(): string {
+  return CATEGORIES.map((cat) => `<button class="shop-tab" data-tab="${cat}">${CATEGORY_NAME[cat]}</button>`).join("");
+}
+
+/** Páginas das abas: cada item de origem seguido das melhorias dele; na utilidade, também os consumíveis. */
 function catalog(): string {
-  const consumables = `<section class="shop-cat">
-    <h3>Consumíveis</h3>
-    <div class="shop-chain">${CONSUMABLE_IDS.map(consumableTile).join("")}</div>
-  </section>`;
-  // Consumíveis por último: caem na segunda linha da grade, embaixo de Ataque.
-  const categories = (Object.keys(CATEGORY_NAME) as Category[])
-    .map(
-      (cat) => `<section class="shop-cat">
-        <h3>${CATEGORY_NAME[cat]}</h3>
-        ${shopChains(cat)
-          .map((chain) => `<div class="shop-chain">${chain.map(tile).join(`<span class="chain-arrow">▶</span>`)}</div>`)
-          .join("")}
-      </section>`,
-    )
-    .join("");
-  return categories + consumables;
+  return CATEGORIES.map((cat) => {
+    const chains = shopChains(cat)
+      .map(
+        ({ base, upgrades }) => `<div class="shop-chain">${tile(base)}${
+          upgrades.length ? `<span class="chain-arrow">▶</span><div class="chain-ups">${upgrades.map(tile).join("")}</div>` : ""
+        }</div>`,
+      )
+      .join("");
+    const consumables =
+      cat === "utilidade"
+        ? `<h3>Consumíveis</h3><div class="shop-chain">${CONSUMABLE_IDS.map(consumableTile).join("")}</div>`
+        : "";
+    return `<section class="shop-page" data-page="${cat}" hidden>${chains}${consumables}</section>`;
+  }).join("");
 }
 
 const BLOCK_TEXT: Record<BuyBlock, string> = {
@@ -69,6 +76,7 @@ const BLOCK_TEXT: Record<BuyBlock, string> = {
   away: "Só dá para comprar na base (ou morto)",
   full: "Espaços cheios: venda um item",
   unique: "Você já tem esse item",
+  group: "Você já tem um par de botas",
   gold: "Ouro insuficiente",
 };
 
@@ -99,6 +107,8 @@ export class ShopPanel {
   private readonly tiles = new Map<ItemId, HTMLButtonElement>();
   private readonly consumableTiles = new Map<ConsumableId, HTMLButtonElement>();
   private selected?: ItemId | ConsumableId;
+  /** Aba aberta (a primeira vez, a da função do herói). */
+  private tab?: Category;
   private lastKey = "";
   private lastSlotsKey = "";
 
@@ -116,6 +126,7 @@ export class ShopPanel {
           <button class="close" data-close title="Fechar (I ou Esc)">✕</button>
         </div>
         <p class="shop-where" data-where></p>
+        <div class="shop-tabs">${tabs()}</div>
         <div class="shop-body">
           <div class="shop-catalog">${catalog()}</div>
           <aside class="shop-detail" data-detail></aside>
@@ -172,6 +183,7 @@ export class ShopPanel {
 
   update(me: Hero): void {
     if (!this.open) return;
+    if (!this.tab) this.showTab(HERO_CATEGORY[me.heroType as HeroType] ?? "lutador");
     const items = [...me.items];
     const here = canUseShop(this.map, me);
     const key = `${me.gold}|${items.join(",")}|${me.potions}|${here}|${me.dead}|${this.selected ?? ""}`;
@@ -250,7 +262,9 @@ export class ShopPanel {
     const tree = item.upgradeFrom
       ? `<p class="detail-tree">Melhoria de <b>${ITEMS[item.upgradeFrom].name}</b>: quem tem ele paga só a diferença, no mesmo espaço.</p>`
       : upgrades.length
-        ? `<p class="detail-tree">Melhora para <b>${upgrades.map((u) => ITEMS[u].name).join(", ")}</b> no fim do jogo.</p>`
+        ? `<p class="detail-tree">Melhora para <b>${upgrades.map((u) => ITEMS[u].name).join(", ")}</b>${
+            upgrades.length > 1 ? " (escolha uma)" : ""
+          }.</p>`
         : "";
     const costClass = block === "gold" ? "short" : cost < item.cost ? "discount" : "";
     this.detail.innerHTML = `
@@ -258,7 +272,7 @@ export class ShopPanel {
         <span class="cell big"><img src="${itemIcon(id)}" alt="" /></span>
         <div>
           <strong>${item.name}</strong>
-          ${item.unique ? `<small>único</small>` : ""}
+          ${item.unique ? `<small>único</small>` : item.group ? `<small>um par por herói</small>` : ""}
           <span class="cost ${costClass}"><img class="coin" src="${COIN_ICON}" alt="" /><b>${cost}</b>${cost < item.cost ? ` <s>${item.cost}</s>` : ""}</span>
         </div>
       </div>
@@ -299,8 +313,19 @@ export class ShopPanel {
     return id && (isItemId(id) || isConsumableId(id)) ? id : undefined;
   }
 
+  /** Mostra a página da aba `cat`. */
+  private showTab(cat: Category): void {
+    this.tab = cat;
+    for (const page of this.panel.querySelectorAll<HTMLElement>("[data-page]")) page.hidden = page.dataset.page !== cat;
+    for (const button of this.panel.querySelectorAll<HTMLElement>("[data-tab]")) {
+      button.classList.toggle("selected", button.dataset.tab === cat);
+    }
+  }
+
   private select(id: ItemId | ConsumableId): void {
     if (this.selected === id) return;
+    // Item escolhido em "Seus itens": abre a aba dele, para ver a linha de melhoria.
+    this.showTab(isConsumableId(id) ? "utilidade" : ITEM_CATEGORY[id]);
     this.selected = id;
     this.lastKey = "";
     const me = this.room.state.players?.get(this.room.sessionId);
@@ -332,9 +357,14 @@ export class ShopPanel {
   }
 
   private onClick(e: MouseEvent): void {
-    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-item],[data-consumable],[data-buy-selected],[data-sell],[data-close]");
+    const el = (e.target as HTMLElement).closest<HTMLElement>(
+      "[data-item],[data-consumable],[data-buy-selected],[data-sell],[data-close],[data-tab]",
+    );
     if (!el) return;
-    if (el.dataset.close !== undefined) {
+    if (el.dataset.tab) {
+      sfx.play("click");
+      this.showTab(el.dataset.tab as Category);
+    } else if (el.dataset.close !== undefined) {
       this.setOpen(false);
     } else if (el.dataset.buySelected !== undefined) {
       if (this.selected) this.buy(this.selected);

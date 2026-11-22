@@ -70,16 +70,16 @@ describe("Cavaleiro", () => {
     castSkill(world, k, "W", k);
     const shield = power("cavaleiro", "W");
     expect(k.shieldHp).toBe(shield);
-    applyDamage(world, k, shield - 20, "x");
+    applyDamage(world, k, shield - 20, "x", { type: "verdadeiro" });
     expect(k.hp).toBe(k.maxHp);
-    applyDamage(world, k, 50, "x");
+    applyDamage(world, k, 50, "x", { type: "verdadeiro" });
     expect(k.hp).toBe(k.maxHp - 30);
     expect(k.shieldHp).toBe(0);
 
     castSkill(world, k, "W", k); // ainda em recarga
     run(world, SKILLS.escudoSeconds * 1000 + 100);
     const hp = k.hp;
-    applyDamage(world, k, 10, "x");
+    applyDamage(world, k, 10, "x", { type: "verdadeiro" });
     expect(k.hp).toBe(hp - 10);
   });
 

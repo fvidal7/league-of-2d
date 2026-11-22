@@ -68,7 +68,7 @@ describe("acampamentos da jungle", () => {
     const h = createHero("h", "H", "blue", "arqueiro", center.x - 160, center.y);
     state.players.set(h.id, h);
     const urso = camp.find((m) => m.kind === "urso")!;
-    applyDamage(world, urso, 10, h.id);
+    applyDamage(world, urso, 10, h.id, { type: "verdadeiro" });
     run(world, 2500);
     for (const m of camp) expect(m.targetId, m.id).toBe("h");
     expect(h.hp).toBeLessThan(h.maxHp);
@@ -82,7 +82,7 @@ describe("acampamentos da jungle", () => {
     h.level = 5;
     state.players.set(h.id, h);
     const urso = camp.find((m) => m.kind === "urso")!;
-    applyDamage(world, urso, 10, h.id);
+    applyDamage(world, urso, 10, h.id, { type: "verdadeiro" });
     run(world, 500);
     expect(castSkill(world, h, "W", center)).toBe(true);
     const decoy = [...state.decoys.values()][0]!;
@@ -98,7 +98,7 @@ describe("acampamentos da jungle", () => {
     const h = createHero("h", "H", "blue", "arqueiro", center.x - 120, center.y);
     state.players.set(h.id, h);
     const urso = camp.find((m) => m.kind === "urso")!;
-    applyDamage(world, urso, 200, h.id);
+    applyDamage(world, urso, 200, h.id, { type: "verdadeiro" });
     run(world, 1000);
     // Foge para bem longe do acampamento.
     h.x = center.x - CAMP.leashRadius - 200;
@@ -123,7 +123,7 @@ describe("acampamentos da jungle", () => {
     for (const h of [a, b, far]) state.players.set(h.id, h);
     const [first, ...rest] = camp;
     const goldBefore = a.gold;
-    applyDamage(world, first!, first!.hp, a.id);
+    applyDamage(world, first!, first!.hp, a.id, { type: "verdadeiro" });
     expect(first!.dead).toBe(true);
     expect(a.gold).toBe(goldBefore + stats(first!).gold);
     expect(b.gold).toBe(0);
@@ -136,7 +136,7 @@ describe("acampamentos da jungle", () => {
     run(world, (CAMP.respawnSeconds + 5) * 1000);
     expect(first!.dead).toBe(true);
 
-    for (const m of rest) applyDamage(world, m, m.hp, a.id);
+    for (const m of rest) applyDamage(world, m, m.hp, a.id, { type: "verdadeiro" });
     const at = state.time + CAMP.respawnSeconds * 1000;
     for (const m of camp) expect(m.respawnAt).toBe(at);
     state.time = at - 50;
@@ -173,7 +173,7 @@ describe("acampamentos da jungle", () => {
     const cogumelo = camp[0]!;
     expect(cogumelo.level).toBe(1);
     const clear = () => {
-      for (const m of camp) applyDamage(world, m, m.hp, a.id);
+      for (const m of camp) applyDamage(world, m, m.hp, a.id, { type: "verdadeiro" });
       state.time = cogumelo.respawnAt;
       tick(world);
     };
@@ -183,18 +183,18 @@ describe("acampamentos da jungle", () => {
     expect(cogumelo.hp).toBe(cogumelo.maxHp);
     // Mais ouro para quem mata.
     const gold = a.gold;
-    applyDamage(world, cogumelo, cogumelo.hp, a.id);
+    applyDamage(world, cogumelo, cogumelo.hp, a.id, { type: "verdadeiro" });
     expect(a.gold - gold).toBe(Math.round(CAMP_MONSTERS.cogumelo.gold * campReward(2)));
     // Mais dano em quem ele briga.
     const other = camp[1]!;
     a.x = other.x + 20;
     a.y = other.y;
-    applyDamage(world, other, 1, a.id);
+    applyDamage(world, other, 1, a.id, { type: "verdadeiro" });
     const hp = a.hp;
     run(world, 100);
     expect(hp - a.hp).toBeCloseTo(CAMP_MONSTERS.cogumelo.damage * campPower(2), 0);
     a.hp = a.maxHp;
-    applyDamage(world, other, other.hp, a.id);
+    applyDamage(world, other, other.hp, a.id, { type: "verdadeiro" });
     state.time = cogumelo.respawnAt;
     tick(world);
     for (let i = 0; i < CAMP.maxLevel + 3; i++) clear();
@@ -217,7 +217,7 @@ describe("acampamentos da jungle", () => {
 
     const h = createHero("h", "H", "blue", "cavaleiro", slime.x, slime.y + 40);
     state.players.set(h.id, h);
-    applyDamage(world, slime, slime.hp, h.id);
+    applyDamage(world, slime, slime.hp, h.id, { type: "verdadeiro" });
     expect(slime.dead).toBe(true);
     expect(slime.respawnAt).toBe(0); // os pequenos ainda estão de pé
     for (const m of minis) {
@@ -230,7 +230,7 @@ describe("acampamentos da jungle", () => {
     expect(h.hp).toBeLessThan(hp); // vieram brigar com quem matou o grande
 
     const gold = h.gold;
-    for (const m of minis) applyDamage(world, m, m.hp, h.id);
+    for (const m of minis) applyDamage(world, m, m.hp, h.id, { type: "verdadeiro" });
     expect(h.gold - gold).toBe(CAMP_MONSTERS.slimeMini.gold * minis.length);
     const at = state.time + CAMP.respawnSeconds * 1000;
     expect(slime.respawnAt).toBe(at);
@@ -241,7 +241,7 @@ describe("acampamentos da jungle", () => {
     expect(slime.level).toBe(2);
     for (const m of minis) expect(m.dead).toBe(true);
     // No nível 2, os pequenos que saem dele também são do nível 2.
-    applyDamage(world, slime, slime.hp, h.id);
+    applyDamage(world, slime, slime.hp, h.id, { type: "verdadeiro" });
     for (const m of minis) expect(m.maxHp).toBe(Math.round(CAMP_MONSTERS.slimeMini.hp * campPower(2)));
   });
 
@@ -249,7 +249,7 @@ describe("acampamentos da jungle", () => {
     const { world, state, camp, center } = setup("cima_vermelho");
     const h = createHero("h", "H", "blue", "cavaleiro", center.x, center.y + 40);
     state.players.set(h.id, h);
-    for (const m of camp) applyDamage(world, m, m.hp, h.id);
+    for (const m of camp) applyDamage(world, m, m.hp, h.id, { type: "verdadeiro" });
     expect(state.killsBlue).toBe(0);
     expect(h.kills).toBe(0);
     expect(world.events.some((e) => e.type === "kill")).toBe(false);

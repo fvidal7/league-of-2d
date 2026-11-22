@@ -90,7 +90,7 @@ describe("combate dos minions", () => {
     world.state.players.set("ally", ally);
     world.state.players.set("enemy", enemy);
     tick(world);
-    applyDamage(world, ally, 10, "enemy");
+    applyDamage(world, ally, 10, "enemy", { type: "verdadeiro" });
     expect(chooseMinionTarget(world, m)?.id).toBe("enemy");
   });
 
@@ -162,7 +162,7 @@ describe("ouro e XP", () => {
     const far = createHero("far", "Longe", "blue", "maga", 1500 - XP.shareRadius - 50, LANE_Y);
     [a, b, far].forEach((h) => world.state.players.set(h.id, h));
 
-    applyDamage(world, m, 9999, "a");
+    applyDamage(world, m, 9999, "a", { type: "verdadeiro" });
     expect(world.state.minions.has("r1")).toBe(false);
     expect(a.gold).toBe(GOLD.minionLastHit);
     expect(b.gold).toBe(Math.round(GOLD.minionLastHit * GOLD.minionShare));
@@ -183,7 +183,7 @@ describe("ouro e XP", () => {
     dead.dead = true;
     world.state.players.set("a", a);
     world.state.players.set("d", dead);
-    applyDamage(world, m, 9999, "outer_blue");
+    applyDamage(world, m, 9999, "outer_blue", { type: "verdadeiro" });
     expect(a.gold).toBe(Math.round(GOLD.minionLastHit * GOLD.minionShare));
     expect(a.xp).toBe(XP.minionMelee);
     expect(dead.gold).toBe(0);

@@ -31,7 +31,7 @@ export function spawnProjectile(
   damage: number,
   speed: number,
   kind: ProjectileKind,
-  hit?: HitInfo,
+  hit: HitInfo,
 ): void {
   const p = new Projectile();
   p.id = nextId(world, "p");
@@ -42,7 +42,7 @@ export function spawnProjectile(
   p.ownerTeam = source.team;
   p.speed = speed;
   world.state.projectiles.set(p.id, p);
-  world.projectiles.set(p.id, { damage, sourceId: source.id, ...(hit ? { hit } : {}) });
+  world.projectiles.set(p.id, { damage, sourceId: source.id, hit });
 }
 
 export function updateProjectiles(world: World, dt: number): void {
@@ -63,7 +63,7 @@ export function updateProjectiles(world: World, dt: number): void {
     const dist = Math.hypot(dx, dy);
     const step = p.speed * dt;
     if (dist <= step) {
-      applyDamage(world, target, rt.damage, rt.sourceId, rt.hit);
+      applyDamage(world, target, rt.damage, rt.sourceId, rt.hit ?? { type: "fisico" });
       if (p.kind === "cuspe") {
         const poisoned = state.players.get(target.id) ?? state.minions.get(target.id);
         if (poisoned) renewPoison(world, poisoned, SKILLS.toxinaRenewSeconds);

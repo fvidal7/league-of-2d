@@ -42,7 +42,7 @@ describe("super minions", () => {
     const sup = minionsOf(world, "red").find((m) => m.kind === "super")!;
     const hero = createHero("a", "A", "blue", "arqueiro", sup.x - 100, sup.y);
     world.state.players.set("a", hero);
-    applyDamage(world, sup, 99999, "a");
+    applyDamage(world, sup, 99999, "a", { type: "verdadeiro" });
     expect(hero.gold).toBe(GOLD.superMinionLastHit);
   });
 });
@@ -135,8 +135,8 @@ describe("Bênção do Ciclope empurrando", () => {
     world.state.minions.set("n", near);
     world.state.minions.set("f", far);
 
-    applyDamage(world, near, 100, "x");
-    applyDamage(world, far, 100, "x");
+    applyDamage(world, near, 100, "x", { type: "verdadeiro" });
+    applyDamage(world, far, 100, "x", { type: "verdadeiro" });
     expect(near.hp).toBe(300 - Math.round(100 * (1 - MONSTER.buffMinionDamageTaken)));
     expect(far.hp).toBe(200);
   });
@@ -155,18 +155,18 @@ describe("melhorias de item", () => {
   }
 
   it("com os espaços cheios troca o item de origem pagando só a diferença", () => {
-    const { world, hero } = setup(["botas", "espada", "cota", "luvas"]);
-    expect(buyItem(world, hero, "montante")).toBe(true);
-    expect([...hero.items]).toEqual(["botas", "montante", "cota", "luvas"]);
-    expect(hero.gold).toBe(5000 - (ITEMS.montante.cost - ITEMS.espada.cost));
+    const { world, hero } = setup(["botas", "machado", "colete", "arcoCurto"]);
+    expect(buyItem(world, hero, "carrasco")).toBe(true);
+    expect([...hero.items]).toEqual(["botas", "carrasco", "colete", "arcoCurto"]);
+    expect(hero.gold).toBe(5000 - (ITEMS.carrasco.cost - ITEMS.machado.cost));
   });
 
   it("sem o item de origem paga o preço cheio e precisa de espaço livre", () => {
     const { world, hero } = setup(["botas"]);
-    expect(buyItem(world, hero, "montante")).toBe(true);
-    expect(hero.gold).toBe(5000 - ITEMS.montante.cost);
+    expect(buyItem(world, hero, "carrasco")).toBe(true);
+    expect(hero.gold).toBe(5000 - ITEMS.carrasco.cost);
 
-    const full = setup(["botas", "cota", "luvas", "amuleto"]);
-    expect(buyBlockedReason(full.world.map, full.hero, "montante")).toBe("full");
+    const full = setup(["botas", "colete", "arcoCurto", "pingente"]);
+    expect(buyBlockedReason(full.world.map, full.hero, "carrasco")).toBe("full");
   });
 });

@@ -7,6 +7,7 @@ import {
   isMinionEmpowered,
   isTowerInvulnerable,
   minionDamageTaken,
+  resistDamageMultiplier,
   vampFraction,
 } from "@moba/shared";
 import type { Hero, MatchState, Unit } from "@moba/shared/schema";
@@ -37,7 +38,7 @@ export function isValidTarget(state: MatchState, attacker: Unit, target: Unit | 
 }
 
 /** Aplica dano numa unidade e resolve a morte. Ignora alvos mortos ou invulneráveis. */
-export function applyDamage(world: World, target: Unit, amount: number, sourceId: string, hit: HitInfo = {}): void {
+export function applyDamage(world: World, target: Unit, amount: number, sourceId: string, hit: HitInfo): void {
   const { state } = world;
   if (target.dead || amount <= 0 || state.phase !== "playing" || isInvulnerable(state, target)) return;
   // Casca da Troca de pele: o primeiro golpe estoura.
@@ -45,10 +46,13 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
     popDecoy(world, target);
     return;
   }
-  // Herói leva menos com os itens de tanque e a runa de escudo do time; minion perto de um herói
-  // aliado com a Bênção do Ciclope também.
+  // Herói leva menos pela armadura ou RM (menos a penetração de quem bateu), pelos itens de tanque e
+  // pela runa de escudo do time; minion perto de um herói aliado com a Bênção do Ciclope também.
+  const attacker = state.players.get(sourceId);
   const reduced = isHero(state, target)
-    ? amount * damageTakenMultiplier(target, state.time < target.runeGuardUntil ? RUNE.damageReduction : 0)
+    ? amount *
+      resistDamageMultiplier(target, hit.type, attacker) *
+      damageTakenMultiplier(target, state.time < target.runeGuardUntil ? RUNE.damageReduction : 0)
     : isMinion(state, target)
       ? minionDamageTaken(amount, isMinionEmpowered(target, state.players.values(), state.time))
       : amount;

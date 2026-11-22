@@ -149,7 +149,7 @@ describe("runas", () => {
     expect(rune.kind).toBe("");
     for (const h of [away, dead]) expect(h.speedUntil).toBeGreaterThan(state.time + RUNE.buffSeconds * 1000 - 500);
     expect(enemy.speedUntil).toBe(0);
-    applyDamage(world, away, away.hp + 1000, "x");
+    applyDamage(world, away, away.hp + 1000, "x", { type: "verdadeiro" });
     expect(away.dead).toBe(true);
     expect(away.speedUntil).toBeGreaterThan(state.time);
   });
@@ -180,7 +180,7 @@ describe("runas", () => {
     const hero = add("a", "blue");
     run(world, CAPTURE_MS + TICK);
     const hp = hero.hp;
-    applyDamage(world, hero, 100, "x");
+    applyDamage(world, hero, 100, "x", { type: "verdadeiro" });
     expect(hp - hero.hp).toBe(Math.round(100 * (1 - RUNE.damageReduction)));
   });
 });

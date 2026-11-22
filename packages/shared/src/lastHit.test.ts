@@ -8,7 +8,7 @@ const kuru = { heroType: "arqueiro", level: 1, items: [] as string[], hp: 625, m
 describe("aviso de último golpe", () => {
   it("o dano do auto-ataque conta nível e itens", () => {
     expect(heroAttackDamage(kuru, 0)).toBe(HEROES.arqueiro.damage);
-    const lv3 = { ...kuru, level: 3, items: ["espada"] };
+    const lv3 = { ...kuru, level: 3, items: ["machado"] };
     expect(heroAttackDamage(lv3, 0)).toBeCloseTo(HEROES.arqueiro.damage * levelMultiplier(3) + 12);
   });
 

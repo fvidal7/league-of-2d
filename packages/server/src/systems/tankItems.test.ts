@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ITEMS, MINION, SHOP } from "@moba/shared";
+import { ITEMS, MINION, RESIST } from "@moba/shared";
 import { Minion } from "@moba/shared/schema";
 import { newWorld } from "../testing/world";
 import type { World } from "../world";
@@ -21,22 +21,35 @@ function hero(world: World, id: string, team: "blue" | "red", items: string[] = 
 }
 
 describe("itens de tanque", () => {
-  it("redução de dano: a Cota tira 8% de tudo que o herói leva", () => {
+  const taken = (resist: number) => RESIST.formula / (RESIST.formula + resist);
+
+  it("Colete de couro: a armadura reduz o dano físico, não o mágico", () => {
     const world = newWorld();
     world.nextRegenAt = Infinity;
     hero(world, "src", "red");
-    const h = hero(world, "h", "blue", ["cota"]);
-    applyDamage(world, h, 100, "src");
-    expect(h.hp).toBe(5000 - Math.round(100 * (1 - ITEMS.cota.bonus.damageReduction!)));
+    const h = hero(world, "h", "blue", ["colete"]);
+    applyDamage(world, h, 100, "src", { type: "fisico" });
+    expect(h.hp).toBe(5000 - Math.round(100 * taken(ITEMS.colete.bonus.armor!)));
+    applyDamage(world, h, 100, "src", { type: "magico" });
+    expect(h.hp).toBe(5000 - Math.round(100 * taken(ITEMS.colete.bonus.armor!)) - 100);
   });
 
-  it("a redução somada para no limite", () => {
+  it("Manto da névoa: a RM reduz o dano mágico", () => {
     const world = newWorld();
     world.nextRegenAt = Infinity;
     hero(world, "src", "red");
-    const h = hero(world, "h", "blue", ["couraca", "egide", "armadura"]); // 15 + 20 + 12 = 47%
-    applyDamage(world, h, 1000, "src");
-    expect(h.hp).toBe(5000 - Math.round(1000 * (1 - SHOP.maxDamageReduction)));
+    const h = hero(world, "h", "blue", ["manto"]);
+    applyDamage(world, h, 100, "src", { type: "magico" });
+    expect(h.hp).toBe(5000 - Math.round(100 * taken(ITEMS.manto.bonus.magicResist!)));
+  });
+
+  it("a armadura de vários itens soma", () => {
+    const world = newWorld();
+    world.nextRegenAt = Infinity;
+    hero(world, "src", "red");
+    const h = hero(world, "h", "blue", ["colete", "ourico"]);
+    applyDamage(world, h, 100, "src", { type: "fisico" });
+    expect(h.hp).toBe(5000 - Math.round(100 * taken(ITEMS.colete.bonus.armor! + ITEMS.ourico.bonus.armor!)));
   });
 
   it("minion não ganha a redução de herói", () => {
@@ -50,17 +63,17 @@ describe("itens de tanque", () => {
     m.y = Y;
     m.hp = m.maxHp = MINION.melee.hp;
     world.state.minions.set("m", m);
-    applyDamage(world, m, 100, "src");
+    applyDamage(world, m, 100, "src", { type: "verdadeiro" });
     expect(m.hp).toBe(MINION.melee.hp - 100);
   });
 
-  it("Capa da firmeza: atordoar, prender, lentidão e medo duram 30% menos no herói", () => {
+  it("Coração do colosso: atordoar, prender, lentidão e medo duram menos no herói", () => {
     const world = newWorld();
     const src = hero(world, "src", "red");
-    const h = hero(world, "h", "blue", ["capa"]);
+    const h = hero(world, "h", "blue", ["colosso"]);
     const plain = hero(world, "p", "blue");
     const t = world.state.time;
-    const factor = 1 - ITEMS.capa.bonus.tenacity!;
+    const factor = 1 - ITEMS.colosso.bonus.tenacity!;
     for (const u of [h, plain]) {
       stun(world, u, 1);
       root(world, u, 1);

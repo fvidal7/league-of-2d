@@ -248,12 +248,12 @@ describe("Berserker", () => {
     const b = hero(world, "b", "berserker", "blue", X);
     hero(world, "e", "cavaleiro", "red", X + 300);
     expect(castSkill(world, b, "R", b)).toBe(true);
-    applyDamage(world, b, 99999, "e");
+    applyDamage(world, b, 99999, "e", { type: "verdadeiro" });
     expect(b.dead).toBe(false);
     expect(b.hp).toBe(1);
 
     run(world, SKILLS.imortalSeconds * 1000 + 50);
-    applyDamage(world, b, 10, "e");
+    applyDamage(world, b, 10, "e", { type: "verdadeiro" });
     expect(b.dead).toBe(true);
   });
 });

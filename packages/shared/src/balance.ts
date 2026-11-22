@@ -76,6 +76,8 @@ export function minionPower(matchTimeMs: number): number {
 export const SEPARATION_STRENGTH = 0.5;
 
 export const GOLD = {
+  /** Ouro de cada herói ao começar a partida (dá para um item inicial e uma poção). */
+  start: 500,
   minionLastHit: 20,
   superMinionLastHit: 50,
   heroKill: 300,
@@ -163,6 +165,22 @@ export const CRIT = {
 } as const;
 
 /**
+ * Armadura (contra dano físico) e resistência mágica (contra mágico): o herói leva
+ * `formula / (formula + resistência)` do dano (com 100, leva metade). A penetração do herói atacante
+ * tira um valor fixo da armadura (`armorPen`) ou uma fração da RM (`magicPen`), sem passar de zero.
+ * Só heróis têm armadura e RM; minions, torres e monstros levam o dano inteiro.
+ */
+export const RESIST = {
+  formula: 100,
+} as const;
+
+/**
+ * Tipo de cada golpe: físico (auto-ataques, torres, minions, monstros e habilidades físicas), mágico
+ * (habilidades mágicas e veneno) ou verdadeiro (ignora armadura e RM).
+ */
+export type DamageType = "fisico" | "magico" | "verdadeiro";
+
+/**
  * Como as habilidades crescem com os itens (além do nível). As mágicas (`skillType: "magico"`) ganham
  * `perAbilityPower` por ponto de poder de habilidade; as físicas, `perBonusDamage` por ponto de dano
  * dos itens. Vale para dano, cura e escudo das habilidades.
@@ -204,6 +222,14 @@ export interface ItemBonus {
   abilityPower?: number;
   /** Força de cura e escudo: curas e escudos das habilidades do herói ficam esta fração maiores. */
   healShieldPower?: number;
+  /** Armadura: reduz o dano físico recebido (ver RESIST). */
+  armor?: number;
+  /** Resistência mágica: reduz o dano mágico recebido (ver RESIST). */
+  magicResist?: number;
+  /** Penetração de armadura: ignora este tanto da armadura do herói atingido (valor fixo). */
+  armorPen?: number;
+  /** Penetração mágica: ignora esta fração da RM do herói atingido (0.1 = 10%). */
+  magicPen?: number;
 }
 
 export interface ItemDef {
@@ -213,6 +239,11 @@ export interface ItemDef {
   /** Só um por herói. */
   unique?: boolean;
   /**
+   * Grupo de itens dos quais o herói só pode ter um (as Botas e as melhorias delas). Melhorar o item
+   * do grupo que já tem continua valendo.
+   */
+  group?: "botas";
+  /**
    * Melhoria: quem tem este item pode trocá-lo por esta, pagando só a diferença, no mesmo espaço
    * (não precisa de espaço livre).
    */
@@ -220,40 +251,119 @@ export interface ItemDef {
 }
 
 export type ItemId =
-  | "espada"
-  | "cota"
-  | "botas"
-  | "luvas"
+  // Lutador
+  | "machado"
+  | "carrasco"
+  | "laminaSanguinaria"
+  | "presaSanguinario"
+  | "martelo"
+  | "trovejante"
+  // Assassino
+  | "adaga"
+  | "ceifadora"
+  | "capuz"
+  | "emboscada"
+  | "laminaCurva"
+  | "crepuscular"
+  // Atirador
+  | "arcoCurto"
+  | "tresPenas"
+  | "aljava"
+  | "olhoFalcao"
+  | "presaMorcego"
+  | "sanguessuga"
+  // Mago
+  | "tomo"
+  | "grimorio"
   | "cristal"
-  | "amuleto"
-  | "lamina"
-  | "armadura"
-  | "capa"
-  | "montante"
-  | "couraca"
-  | "manoplas"
-  | "orbe"
-  | "sabre"
-  | "egide";
+  | "cajado"
+  | "varinha"
+  | "pergaminho"
+  // Tanque
+  | "colete"
+  | "ourico"
+  | "manto"
+  | "bastiao"
+  | "gema"
+  | "colosso"
+  // Suporte
+  | "pingente"
+  | "relicario"
+  | "calice"
+  | "flauta"
+  | "estandarte"
+  | "vanguarda"
+  // Botas
+  | "botas"
+  | "botasGuerreiro"
+  | "botasFirmeza"
+  | "botasSombrias"
+  | "botasCacador"
+  | "botasSabio"
+  | "botasAladas";
 
-/** Itens da loja, na ordem em que aparecem. */
+/**
+ * Itens da loja, na ordem em que aparecem. Por classe, 3 itens iniciais (400–450, para comprar com o
+ * ouro do começo) e a melhoria de cada um (o preço é o total; com o inicial, paga a diferença). As
+ * melhorias são únicas. As Botas têm uma melhoria por classe, e o herói só pode ter um par.
+ */
 export const ITEMS: Record<ItemId, ItemDef> = {
-  espada: { name: "Espada curta", cost: 350, bonus: { damage: 12 } },
-  cota: { name: "Cota de malha", cost: 400, bonus: { hp: 120, damageReduction: 0.08 } },
-  botas: { name: "Botas", cost: 300, bonus: { speed: 25 }, unique: true },
-  luvas: { name: "Luvas ágeis", cost: 450, bonus: { attackSpeed: 0.2 } },
-  cristal: { name: "Cristal de mana", cost: 400, bonus: { mana: 150, manaRegen: 2 } },
-  amuleto: { name: "Amuleto do sábio", cost: 500, bonus: { cooldown: 0.15 }, unique: true },
-  lamina: { name: "Lâmina longa", cost: 900, bonus: { damage: 25, attackSpeed: 0.1 } },
-  armadura: { name: "Armadura pesada", cost: 950, bonus: { hp: 250, hpRegen: 4, damageReduction: 0.12 } },
-  capa: { name: "Capa da firmeza", cost: 600, bonus: { hp: 100, tenacity: 0.3 }, unique: true },
-  // Melhorias (fim de jogo): o preço é o total; com o item de origem, paga a diferença.
-  montante: { name: "Montante", cost: 1500, bonus: { damage: 30 }, upgradeFrom: "espada" },
-  couraca: { name: "Couraça encantada", cost: 1500, bonus: { hp: 350, hpRegen: 3, damageReduction: 0.15 }, upgradeFrom: "cota" },
-  manoplas: { name: "Manoplas do vento", cost: 1500, bonus: { attackSpeed: 0.35 }, upgradeFrom: "luvas" },
-  orbe: { name: "Orbe arcano", cost: 1500, bonus: { mana: 350, manaRegen: 5, cooldown: 0.1 }, upgradeFrom: "cristal" },
-  sabre: { name: "Sabre real", cost: 2200, bonus: { damage: 40, attackSpeed: 0.2 }, upgradeFrom: "lamina" },
-  egide: { name: "Égide do titã", cost: 2300, bonus: { hp: 550, hpRegen: 8, damageReduction: 0.2 }, upgradeFrom: "armadura" },
+  // Lutador: dano com vida, vampirismo ou recarga.
+  machado: { name: "Machado de guerra", cost: 450, bonus: { damage: 12, hp: 80 } },
+  carrasco: { name: "Machado do carrasco", cost: 1500, bonus: { damage: 30, hp: 250 }, unique: true, upgradeFrom: "machado" },
+  laminaSanguinaria: { name: "Lâmina sanguinária", cost: 450, bonus: { damage: 10, omnivamp: 0.08 } },
+  presaSanguinario: { name: "Presa do sanguinário", cost: 1500, bonus: { damage: 25, omnivamp: 0.15 }, unique: true, upgradeFrom: "laminaSanguinaria" },
+  martelo: { name: "Martelo de ferro", cost: 450, bonus: { damage: 8, hp: 60, cooldown: 0.1 } },
+  trovejante: { name: "Martelo trovejante", cost: 1500, bonus: { damage: 22, hp: 200, cooldown: 0.2 }, unique: true, upgradeFrom: "martelo" },
+
+  // Assassino: dano com penetração de armadura, velocidade ou recarga.
+  adaga: { name: "Adaga serrilhada", cost: 450, bonus: { damage: 12, armorPen: 6 } },
+  ceifadora: { name: "Ceifadora", cost: 1500, bonus: { damage: 28, armorPen: 15 }, unique: true, upgradeFrom: "adaga" },
+  capuz: { name: "Capuz das sombras", cost: 450, bonus: { damage: 8, speed: 15 } },
+  emboscada: { name: "Manto da emboscada", cost: 1400, bonus: { damage: 20, speed: 25 }, unique: true, upgradeFrom: "capuz" },
+  laminaCurva: { name: "Lâmina curva", cost: 450, bonus: { damage: 8, armorPen: 4, cooldown: 0.1 } },
+  crepuscular: { name: "Lâmina crepuscular", cost: 1500, bonus: { damage: 22, armorPen: 8, cooldown: 0.2 }, unique: true, upgradeFrom: "laminaCurva" },
+
+  // Atirador: velocidade de ataque, crítico e roubo de vida.
+  arcoCurto: { name: "Arco curto", cost: 450, bonus: { attackSpeed: 0.15, critChance: 0.1 } },
+  tresPenas: { name: "Arco das três penas", cost: 1600, bonus: { attackSpeed: 0.35, critChance: 0.2 }, unique: true, upgradeFrom: "arcoCurto" },
+  aljava: { name: "Aljava ferina", cost: 450, bonus: { damage: 10, critChance: 0.1 } },
+  olhoFalcao: { name: "Olho do falcão", cost: 1700, bonus: { damage: 30, critChance: 0.25, critDamage: 0.4 }, unique: true, upgradeFrom: "aljava" },
+  presaMorcego: { name: "Presa de morcego", cost: 450, bonus: { damage: 8, lifesteal: 0.08 } },
+  sanguessuga: { name: "Presa da sanguessuga", cost: 1500, bonus: { damage: 22, lifesteal: 0.15, attackSpeed: 0.1 }, unique: true, upgradeFrom: "presaMorcego" },
+
+  // Mago: poder de habilidade com mana, recarga ou penetração mágica.
+  tomo: { name: "Tomo antigo", cost: 450, bonus: { abilityPower: 25 } },
+  grimorio: { name: "Grimório do grão-mago", cost: 1700, bonus: { abilityPower: 60 }, unique: true, upgradeFrom: "tomo" },
+  cristal: { name: "Cristal de mana", cost: 400, bonus: { mana: 150, manaRegen: 2, abilityPower: 10 } },
+  cajado: { name: "Cajado de cristal", cost: 1500, bonus: { mana: 350, manaRegen: 4, abilityPower: 35 }, unique: true, upgradeFrom: "cristal" },
+  varinha: { name: "Varinha de brasa", cost: 450, bonus: { abilityPower: 20, cooldown: 0.05 } },
+  pergaminho: { name: "Pergaminho do feiticeiro", cost: 1500, bonus: { abilityPower: 45, cooldown: 0.1, magicPen: 0.1 }, unique: true, upgradeFrom: "varinha" },
+
+  // Tanque: vida, armadura, resistência mágica e tenacidade.
+  colete: { name: "Colete de couro", cost: 450, bonus: { hp: 100, armor: 15 } },
+  ourico: { name: "Carapaça de ouriço", cost: 1500, bonus: { hp: 250, armor: 45 }, unique: true, upgradeFrom: "colete" },
+  manto: { name: "Manto da névoa", cost: 450, bonus: { hp: 100, magicResist: 15 } },
+  bastiao: { name: "Escudo do bastião", cost: 1500, bonus: { hp: 300, magicResist: 40 }, unique: true, upgradeFrom: "manto" },
+  gema: { name: "Gema vital", cost: 400, bonus: { hp: 200 } },
+  colosso: { name: "Coração do colosso", cost: 1700, bonus: { hp: 550, hpRegen: 3, tenacity: 0.2 }, unique: true, upgradeFrom: "gema" },
+
+  // Suporte: mana, recarga, força de cura e escudo.
+  pingente: { name: "Pingente do peregrino", cost: 400, bonus: { manaRegen: 3, cooldown: 0.1 } },
+  relicario: { name: "Relicário do guardião", cost: 1400, bonus: { hp: 250, manaRegen: 5, cooldown: 0.2 }, unique: true, upgradeFrom: "pingente" },
+  calice: { name: "Cálice da aurora", cost: 450, bonus: { abilityPower: 15, healShieldPower: 0.1 } },
+  flauta: { name: "Flauta da harmonia", cost: 1500, bonus: { abilityPower: 35, healShieldPower: 0.2 }, unique: true, upgradeFrom: "calice" },
+  estandarte: { name: "Estandarte de pano", cost: 450, bonus: { hp: 150, cooldown: 0.05 } },
+  vanguarda: { name: "Estandarte da vanguarda", cost: 1400, bonus: { hp: 300, cooldown: 0.1 }, unique: true, upgradeFrom: "estandarte" },
+
+  // Botas: um par por herói; a melhoria troca as botas no mesmo espaço.
+  botas: { name: "Botas", cost: 300, bonus: { speed: 25 }, group: "botas" },
+  botasGuerreiro: { name: "Grevas do guerreiro", cost: 900, bonus: { speed: 35, damage: 12, omnivamp: 0.05 }, group: "botas", upgradeFrom: "botas" },
+  botasFirmeza: { name: "Botas da firmeza", cost: 900, bonus: { speed: 35, magicResist: 15, tenacity: 0.25 }, group: "botas", upgradeFrom: "botas" },
+  botasSombrias: { name: "Sapatilhas sombrias", cost: 900, bonus: { speed: 35, armorPen: 10 }, group: "botas", upgradeFrom: "botas" },
+  botasCacador: { name: "Botas do caçador", cost: 900, bonus: { speed: 35, attackSpeed: 0.2 }, group: "botas", upgradeFrom: "botas" },
+  botasSabio: { name: "Sandálias do sábio", cost: 900, bonus: { speed: 35, cooldown: 0.15 }, group: "botas", upgradeFrom: "botas" },
+  botasAladas: { name: "Botas aladas", cost: 900, bonus: { speed: 45 }, group: "botas", upgradeFrom: "botas" },
 };
 
 /** Velocidade dos projéteis de auto-ataque (px/s). */
@@ -698,8 +808,11 @@ export interface SkillStats {
   damage: number;
 }
 
-/** Tipo das habilidades do herói: decide com que atributo de item elas crescem (ver SKILL_SCALING). */
-export type SkillDamageType = "fisico" | "magico";
+/**
+ * Tipo das habilidades do herói: decide com que atributo de item elas crescem (ver SKILL_SCALING) e
+ * se o dano delas é reduzido pela armadura ou pela RM.
+ */
+export type SkillDamageType = Exclude<DamageType, "verdadeiro">;
 
 export interface HeroStats {
   displayName: string;

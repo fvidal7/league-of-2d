@@ -1,11 +1,13 @@
-// Atributos novos de item: crítico, roubo de vida, vampirismo, poder de habilidade e força de cura e
-// escudo. Ainda não há item na loja com eles, então os testes emprestam o espaço da Espada curta.
+// Atributos novos de item: crítico, roubo de vida, vampirismo, poder de habilidade, força de cura e
+// escudo, armadura, RM e penetração. Os testes trocam o bônus de um item da loja pelo do teste (o
+// Machado de guerra e, quando precisam de dois itens diferentes, a Gema vital).
 import { afterEach, describe, expect, it } from "vitest";
 import {
   CRIT,
   HEROES,
   ITEMS,
   MINION,
+  RESIST,
   SKILL_SCALING,
   heroDamage,
   levelMultiplier,
@@ -23,14 +25,21 @@ import { castSkill } from "./skills";
 const Y = LANE.blue.y;
 const X = 1500; // meio da lane azul, longe das torres
 
-const original = ITEMS.espada.bonus;
-/** Troca o bônus da Espada curta pelo do teste (desfeito depois de cada teste). */
+const original = ITEMS.machado.bonus;
+const originalCota = ITEMS.gema.bonus;
+/** Troca o bônus do Machado de guerra pelo do teste (desfeito depois de cada teste). */
 function testItem(bonus: ItemBonus): string {
-  ITEMS.espada.bonus = bonus;
-  return "espada";
+  ITEMS.machado.bonus = bonus;
+  return "machado";
+}
+/** Segundo item de teste, no lugar da Gema vital. */
+function otherItem(bonus: ItemBonus): string {
+  ITEMS.gema.bonus = bonus;
+  return "gema";
 }
 afterEach(() => {
-  ITEMS.espada.bonus = original;
+  ITEMS.machado.bonus = original;
+  ITEMS.gema.bonus = originalCota;
 });
 
 function hero(world: World, id: string, type: HeroType, team: "blue" | "red", x: number, items: string[] = []) {
@@ -118,11 +127,11 @@ describe("roubo de vida e vampirismo", () => {
     const a = hero(world, "a", "maga", "blue", X, [testItem({ lifesteal: 0.2 })]);
     const m = minion(world, "m", "red", X + 40);
     a.hp -= 500;
-    applyDamage(world, m, 100, "a");
+    applyDamage(world, m, 100, "a", { type: "verdadeiro" });
     expect(a.hp).toBe(2500);
 
-    ITEMS.espada.bonus = { omnivamp: 0.1 };
-    applyDamage(world, m, 100, "a");
+    ITEMS.machado.bonus = { omnivamp: 0.1 };
+    applyDamage(world, m, 100, "a", { type: "verdadeiro" });
     expect(a.hp).toBe(2510);
   });
 
@@ -131,7 +140,7 @@ describe("roubo de vida e vampirismo", () => {
     const h = hero(world, "h", "cavaleiro", "blue", X, [testItem({ lifesteal: 0.5, omnivamp: 0.5 })]);
     h.hp -= 500;
     const tower = [...world.state.towers.values()].find((t) => t.team === "red" && t.tier === "outer")!;
-    applyDamage(world, tower, 100, "h", { basicAttack: true });
+    applyDamage(world, tower, 100, "h", { type: "fisico", basicAttack: true });
     expect(h.hp).toBe(2500);
   });
 });
@@ -176,5 +185,85 @@ describe("força de cura e escudo", () => {
     h.hp -= 1000;
     expect(castSkill(world, h, "Q", h)).toBe(true);
     expect(h.hp).toBe(2000 + Math.round(HEROES.monge.skills.Q.damage * 1.25));
+  });
+});
+
+describe("armadura, resistência mágica e penetração", () => {
+  const taken = (resist: number) => RESIST.formula / (RESIST.formula + resist);
+
+  it("armadura reduz o auto-ataque (físico); RM não", () => {
+    const world = setup(0.99);
+    const a = hero(world, "a", "cavaleiro", "red", X + 40);
+    const armored = hero(world, "h", "cavaleiro", "blue", X, [testItem({ armor: 50 })]);
+    a.targetId = "h";
+    tick(world);
+    expect(armored.hp).toBe(3000 - Math.round(heroDamage(a) * taken(50)));
+
+    const world2 = setup(0.99);
+    const a2 = hero(world2, "a", "cavaleiro", "red", X + 40);
+    const mr = hero(world2, "h", "cavaleiro", "blue", X, [testItem({ magicResist: 50 })]);
+    a2.targetId = "h";
+    tick(world2);
+    expect(mr.hp).toBe(3000 - Math.round(heroDamage(a2)));
+  });
+
+  it("RM reduz habilidade mágica; armadura reduz habilidade física", () => {
+    const world = setup(0.99);
+    const maga = hero(world, "m", "maga", "red", X + 200);
+    maga.level = 3;
+    const h = hero(world, "h", "cavaleiro", "blue", X, [testItem({ magicResist: 100 })]);
+    expect(castSkill(world, maga, "W", h)).toBe(true);
+    expect(h.hp).toBe(3000 - Math.round(HEROES.maga.skills.W.damage * levelMultiplier(3) * taken(100)));
+
+    const world2 = setup(0.99);
+    const samurai = hero(world2, "s", "samurai", "red", X + 60);
+    const h2 = hero(world2, "h", "cavaleiro", "blue", X, [testItem({ armor: 100 })]);
+    expect(castSkill(world2, samurai, "Q", h2)).toBe(true);
+    expect(h2.hp).toBe(3000 - Math.round(HEROES.samurai.skills.Q.damage * taken(100)));
+  });
+
+  it("veneno é mágico", () => {
+    const world = setup(0.99);
+    hero(world, "s", "envenenador", "red", X + 300);
+    const h = hero(world, "h", "cavaleiro", "blue", X, [testItem({ magicResist: 100 })]);
+    applyDamage(world, h, 100, "s", { type: "magico" });
+    expect(h.hp).toBe(3000 - Math.round(100 * taken(100)));
+  });
+
+  it("penetração de armadura tira um valor fixo; penetração mágica, uma fração", () => {
+    const world = setup(0.99);
+    hero(world, "a", "ninja", "red", X + 300, [testItem({ armorPen: 20, magicPen: 0.5 })]);
+    const h = hero(world, "h", "cavaleiro", "blue", X, [otherItem({ armor: 50, magicResist: 60 })]);
+    applyDamage(world, h, 100, "a", { type: "fisico" });
+    expect(h.hp).toBe(3000 - Math.round(100 * taken(30)));
+    applyDamage(world, h, 100, "a", { type: "magico" });
+    expect(h.hp).toBe(3000 - Math.round(100 * taken(30)) - Math.round(100 * taken(30)));
+  });
+
+  it("penetração maior que a armadura não faz levar mais que o dano", () => {
+    const world = setup(0.99);
+    hero(world, "a", "ninja", "red", X + 300, [testItem({ armorPen: 80 })]);
+    const h = hero(world, "h", "cavaleiro", "blue", X, [otherItem({ armor: 20 })]);
+    applyDamage(world, h, 100, "a", { type: "fisico" });
+    expect(h.hp).toBe(2900);
+  });
+
+  it("dano verdadeiro passa inteiro; minion não tem armadura", () => {
+    const world = setup(0.99);
+    hero(world, "a", "ninja", "red", X + 300);
+    const h = hero(world, "h", "cavaleiro", "blue", X, [testItem({ armor: 100, magicResist: 100 })]);
+    applyDamage(world, h, 100, "a", { type: "verdadeiro" });
+    expect(h.hp).toBe(2900);
+    const m = minion(world, "m", "red", X + 500);
+    applyDamage(world, m, 100, "h", { type: "fisico" });
+    expect(m.hp).toBe(MINION.melee.hp - 100);
+  });
+
+  it("a armadura soma com a redução de dano dos itens de tanque", () => {
+    const world = setup(0.99);
+    hero(world, "a", "ninja", "red", X + 300);
+    const h = hero(world, "h", "cavaleiro", "blue", X, [testItem({ armor: 100, damageReduction: 0.1 })]);
+    applyDamage(world, h, 100, "a", { type: "fisico" });
+    expect(h.hp).toBe(3000 - Math.round(100 * taken(100) * 0.9));
   });
 });

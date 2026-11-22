@@ -5,10 +5,12 @@ import {
   ITEMS,
   MONSTER,
   REGEN,
+  RESIST,
   SHOP,
   SKILLS,
   SKILL_SCALING,
   levelMultiplier,
+  type DamageType,
   type HeroStats,
   type HeroType,
   type ItemBonus,
@@ -52,6 +54,10 @@ export function itemBonus(items: Iterable<string>): TotalBonus {
     critDamage: 0,
     abilityPower: 0,
     healShieldPower: 0,
+    armor: 0,
+    magicResist: 0,
+    armorPen: 0,
+    magicPen: 0,
   };
   for (const id of items) {
     if (!isItemId(id)) continue;
@@ -192,4 +198,30 @@ export function heroAttackDamage(
   time: number,
 ): number {
   return heroDamage(hero) * heroDamageMultiplier(hero, time);
+}
+
+/** Armadura do herói (itens). */
+export function heroArmor(hero: HeroLike): number {
+  return itemBonus(hero.items).armor;
+}
+
+/** Resistência mágica do herói (itens). */
+export function heroMagicResist(hero: HeroLike): number {
+  return itemBonus(hero.items).magicResist;
+}
+
+/** Fração do dano que passa por uma resistência (armadura ou RM) já descontada a penetração. */
+export function resistMultiplier(resist: number): number {
+  return RESIST.formula / (RESIST.formula + Math.max(0, resist));
+}
+
+/**
+ * Fração de um golpe do tipo `type` que o herói `target` leva pela armadura ou RM, com a penetração
+ * do herói atacante (`attacker`, se houver). Dano verdadeiro passa inteiro.
+ */
+export function resistDamageMultiplier(target: HeroLike, type: DamageType, attacker?: HeroLike): number {
+  if (type === "verdadeiro") return 1;
+  const pen = attacker ? itemBonus(attacker.items) : undefined;
+  if (type === "fisico") return resistMultiplier(heroArmor(target) - (pen?.armorPen ?? 0));
+  return resistMultiplier(heroMagicResist(target) * (1 - Math.min(1, pen?.magicPen ?? 0)));
 }

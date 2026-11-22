@@ -311,7 +311,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       this.onMessage("dev:damage", (client, msg: unknown) => {
         const cmd = parseAttack(msg);
         const target = cmd && findUnit(this.state, cmd.targetId);
-        if (target) applyDamage(this.world, target, 1000, client.sessionId);
+        if (target) applyDamage(this.world, target, 1000, client.sessionId, { type: "verdadeiro" });
       });
     }
   }

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BOT, MAPS, MINION, RECALL, RUNE, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
+import { BOT, GOLD, MAPS, MINION, RECALL, RUNE, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
 import { Minion, type Monster } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
 import { gameBushes } from "../grid";
 import { campHome, campOf } from "./camps";
-import { addBot, assignBotLanes } from "./heroBot";
+import { addBot, assignBotLanes, nextBuildItem } from "./heroBot";
 import { createHero } from "./heroLifecycle";
 import { levelUp } from "./rewards";
 import { LANE } from "../testing/world";
@@ -467,5 +467,38 @@ describe("bot", () => {
       expect(Math.abs(bot.y - laneY("bot"))).toBeLessThan(60);
       expect(Math.abs(bot.x - (front.x + BOT.followBehind))).toBeLessThan(60);
     });
+  });
+});
+
+describe("compras dos bots", () => {
+  const build = ["grimorio", "botasSabio", "pergaminho", "cajado"] as const;
+
+  it("compra primeiro os itens de origem, na ordem da lista", () => {
+    expect(nextBuildItem(build, [])).toBe("tomo");
+    expect(nextBuildItem(build, ["tomo"])).toBe("botas");
+    expect(nextBuildItem(build, ["tomo", "botas"])).toBe("varinha");
+    expect(nextBuildItem(build, ["tomo", "botas", "varinha"])).toBe("cristal");
+  });
+
+  it("com os itens de origem, faz as melhorias na ordem da lista", () => {
+    expect(nextBuildItem(build, ["tomo", "botas", "varinha", "cristal"])).toBe("grimorio");
+    expect(nextBuildItem(build, ["grimorio", "botas", "varinha", "cristal"])).toBe("botasSabio");
+    expect(nextBuildItem(build, ["grimorio", "botasSabio", "pergaminho", "cajado"])).toBeUndefined();
+  });
+
+  it("um item final já comprado sem o de origem conta como feito", () => {
+    expect(nextBuildItem(build, ["grimorio"])).toBe("botas");
+  });
+
+  it("no começo da partida, com o ouro inicial, compra um item inicial e uma poção", () => {
+    const world = newWorld();
+    const spawn = getSpawnPoint(laneMap, "blue");
+    const bot = addBot(world, "b", "Bot", "blue", "maga");
+    bot.x = spawn.x;
+    bot.y = spawn.y;
+    bot.gold = GOLD.start;
+    run(world, 2000);
+    expect([...bot.items]).toEqual(["tomo"]);
+    expect(bot.potions).toBe(1);
   });
 });

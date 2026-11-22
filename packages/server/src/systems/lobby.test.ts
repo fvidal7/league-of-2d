@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HEROES, LOBBY, WAVE, getSpawnPoint, laneMap } from "@moba/shared";
+import { GOLD, HEROES, LOBBY, WAVE, getSpawnPoint, laneMap } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import { createWorld } from "../world";
 import { createHero } from "./heroLifecycle";
@@ -189,6 +189,7 @@ describe("lobby", () => {
     expect(state.time).toBe(0);
     expect(world.nextWaveAt).toBe(WAVE.firstWaveSeconds * 1000);
     expect(a.hp).toBe(a.maxHp);
+    for (const h of [a, b, c]) expect(h.gold).toBe(GOLD.start);
     for (const h of [a, b, c]) {
       const spawn = getSpawnPoint(laneMap, h.team as "blue" | "red");
       expect(Math.hypot(h.x - spawn.x, h.y - spawn.y)).toBeLessThanOrEqual(90);

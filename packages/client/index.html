@@ -762,12 +762,31 @@
         gap: 12px;
         align-items: start;
       }
-      .shop-catalog {
-        display: grid;
-        grid-template-columns: repeat(3, auto);
-        justify-content: space-between;
-        gap: 4px 12px;
+      .shop-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-bottom: 10px;
       }
+      .panel button.shop-tab {
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: 14px;
+      }
+      /* Altura da aba mais alta, para o painel não pular ao trocar de aba. */
+      .shop-catalog {
+        min-height: 236px;
+      }
+      .shop-page[hidden] {
+        display: none;
+      }
+      /* Melhorias de um item (as Botas têm várias): quebram a linha se não couberem. */
+      .chain-ups {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+      }
+      .shop-page h3,
       .shop-cat h3 {
         margin: 0 0 6px;
         color: var(--orange);

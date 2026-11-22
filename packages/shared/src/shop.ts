@@ -27,7 +27,7 @@ export function canUseShop(map: GameMap, hero: ShopperLike): boolean {
   return hero.dead || inShopZone(map, hero.team, hero.x, hero.y);
 }
 
-export type BuyBlock = "unknown" | "away" | "full" | "unique" | "gold";
+export type BuyBlock = "unknown" | "away" | "full" | "unique" | "group" | "gold";
 
 /**
  * Espaço do item que a compra substitui: o de origem de uma melhoria (o primeiro, se tiver mais de
@@ -36,6 +36,18 @@ export type BuyBlock = "unknown" | "away" | "full" | "unique" | "gold";
 export function upgradeSlot(items: Iterable<string>, itemId: ItemId): number {
   const from = ITEMS[itemId].upgradeFrom;
   return from ? [...items].indexOf(from) : -1;
+}
+
+/**
+ * O herói já tem outro item do mesmo grupo (outro par de botas). O item de origem de uma melhoria
+ * não conta, porque a melhoria fica no lugar dele.
+ */
+export function hasOtherOfGroup(items: Iterable<string>, itemId: ItemId): boolean {
+  const group = ITEMS[itemId].group;
+  if (!group) return false;
+  const owned = [...items];
+  const replaced = upgradeSlot(owned, itemId);
+  return owned.some((id, i) => i !== replaced && isItemId(id) && ITEMS[id].group === group);
 }
 
 /** Quanto a compra custa agora: o preço cheio, ou só a diferença se for melhoria de um item que já tem. */
@@ -50,6 +62,7 @@ export function buyBlockedReason(map: GameMap, hero: ShopperLike, itemId: string
   if (!canUseShop(map, hero)) return "away";
   if (hero.items.length >= SHOP.slots && upgradeSlot(hero.items, itemId) < 0) return "full";
   if (ITEMS[itemId].unique && [...hero.items].includes(itemId)) return "unique";
+  if (hasOtherOfGroup(hero.items, itemId)) return "group";
   if (hero.gold < buyCost(hero.items, itemId)) return "gold";
   return null;
 }
@@ -122,5 +135,9 @@ export function itemBonusLines(itemId: ItemId): string[] {
   if (b.lifesteal) parts.push(`+${Math.round(b.lifesteal * 100)}% roubo de vida`);
   if (b.omnivamp) parts.push(`+${Math.round(b.omnivamp * 100)}% vampirismo`);
   if (b.healShieldPower) parts.push(`+${Math.round(b.healShieldPower * 100)}% cura e escudo`);
+  if (b.armor) parts.push(`+${b.armor} armadura`);
+  if (b.magicResist) parts.push(`+${b.magicResist} resistência mágica`);
+  if (b.armorPen) parts.push(`+${b.armorPen} penetração de armadura`);
+  if (b.magicPen) parts.push(`+${Math.round(b.magicPen * 100)}% penetração mágica`);
   return parts;
 }

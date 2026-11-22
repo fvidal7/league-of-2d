@@ -57,7 +57,7 @@ describe("voltar para a base", () => {
   it("levar dano, ficar atordoado ou morrer cancela", () => {
     const hurt = setup();
     startRecall(hurt.world, hurt.hero);
-    applyDamage(hurt.world, hurt.hero, 10, "x");
+    applyDamage(hurt.world, hurt.hero, 10, "x", { type: "verdadeiro" });
     expect(hurt.hero.recallUntil).toBe(0);
 
     const stunned = setup();
@@ -68,7 +68,7 @@ describe("voltar para a base", () => {
 
     const dead = setup();
     startRecall(dead.world, dead.hero);
-    applyDamage(dead.world, dead.hero, 99999, "x");
+    applyDamage(dead.world, dead.hero, 99999, "x", { type: "verdadeiro" });
     expect(dead.hero.recallUntil).toBe(0);
   });
 
@@ -127,7 +127,7 @@ describe("poção de vida", () => {
     useConsumable(world, hero, "pocao");
     tick(world);
     expect(hero.recallUntil).toBeGreaterThan(0);
-    applyDamage(world, hero, 99999, "x");
+    applyDamage(world, hero, 99999, "x", { type: "verdadeiro" });
     expect(hero.potionUntil).toBe(0);
     expect(useConsumable(world, hero, "pocao")).toBe(false);
   });

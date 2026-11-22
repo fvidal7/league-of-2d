@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { HERO_TYPES, ITEMS, SKILL_SLOTS, type ItemId } from "@moba/shared";
-import { ITEM_CATEGORY, shopChains } from "./shopLayout";
+import { CATEGORY_NAME, HERO_CATEGORY, ITEM_CATEGORY, shopChains, type Category } from "./shopLayout";
 import { heroFace, heroSheet, itemIcon, skillIcon } from "../ui/icons";
 
 const PUBLIC = fileURLToPath(new URL("../../public/", import.meta.url));
@@ -21,15 +21,29 @@ describe("vitrine da loja", () => {
     }
   });
 
-  it("cada item aparece uma vez, com a melhoria na mesma categoria e logo depois do item de origem", () => {
-    const shown = (["ataque", "defesa", "magia"] as const).flatMap((cat) => shopChains(cat));
-    expect(shown.flat().sort()).toEqual([...ITEM_IDS].sort());
-    for (const chain of shown) {
-      const [base, ...upgrades] = chain;
+  it("cada item aparece uma vez, com a melhoria na mesma aba e logo depois do item de origem", () => {
+    const shown = (Object.keys(CATEGORY_NAME) as Category[]).flatMap((cat) => shopChains(cat));
+    expect(shown.flatMap((c) => [c.base, ...c.upgrades]).sort()).toEqual([...ITEM_IDS].sort());
+    for (const { base, upgrades } of shown) {
       for (const up of upgrades) {
         expect(ITEMS[up].upgradeFrom).toBe(base);
-        expect(ITEM_CATEGORY[up]).toBe(ITEM_CATEGORY[base!]);
+        expect(ITEM_CATEGORY[up]).toBe(ITEM_CATEGORY[base]);
       }
     }
+  });
+
+  it("cada classe tem 3 itens iniciais com uma melhoria cada; as Botas têm uma melhoria por classe", () => {
+    for (const cat of ["lutador", "assassino", "atirador", "mago", "tanque", "suporte"] as const) {
+      const chains = shopChains(cat);
+      expect(chains, cat).toHaveLength(3);
+      for (const { upgrades } of chains) expect(upgrades).toHaveLength(1);
+    }
+    const [boots] = shopChains("utilidade");
+    expect(boots?.base).toBe("botas");
+    expect(boots?.upgrades).toHaveLength(6);
+  });
+
+  it("todo herói abre a loja numa aba de classe", () => {
+    for (const type of HERO_TYPES) expect(HERO_CATEGORY[type]).not.toBe("utilidade");
   });
 });

@@ -148,7 +148,7 @@ export function updateMonsters(world: World, dt: number): void {
     if (monster.targetId !== targetId) monster.targetId = targetId;
     if (!target || state.time < rt.nextAttackAt) return;
     rt.nextAttackAt = state.time + 1000 / MONSTER.attacksPerSecond;
-    applyDamage(world, target, MONSTER.damage, monster.id);
+    applyDamage(world, target, MONSTER.damage, monster.id, { type: "fisico" });
   });
 }
 

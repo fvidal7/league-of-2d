@@ -46,7 +46,7 @@ export function performAttack(
   range: number,
   projectileSpeed: number = PROJECTILE_SPEED.hero,
   projectileKind: ProjectileKind = "ranged",
-  hit?: HitInfo,
+  hit: HitInfo = { type: "fisico" },
 ): void {
   if (range >= RANGED_THRESHOLD) spawnProjectile(world, attacker, target, damage, projectileSpeed, projectileKind, hit);
   else applyDamage(world, target, damage, attacker.id, hit);
@@ -60,7 +60,7 @@ function heroAttackHit(world: World, hero: Hero, target: Unit): { damage: number
   const base = heroDamage(hero) * damageMultiplier(hero, world.state.time, isTower(world.state, target));
   const crit = world.random() < critChance(hero);
   const damage = (crit ? base * critMultiplier(hero) : base) + takeEmpowered(world, hero);
-  return { damage, hit: crit ? { basicAttack: true, crit: true } : { basicAttack: true } };
+  return { damage, hit: crit ? { type: "fisico", basicAttack: true, crit: true } : { type: "fisico", basicAttack: true } };
 }
 
 /**

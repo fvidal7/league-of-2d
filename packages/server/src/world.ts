@@ -11,6 +11,7 @@ import {
   towerRadius,
   type BushMap,
   type CollisionGrid,
+  type DamageType,
   type GameMap,
   type ServerEvents,
   type SkillEffect,
@@ -92,6 +93,8 @@ export interface HeroAggression {
 
 /** Detalhes do golpe que mudam o que acontece além do dano (ver `applyDamage`). */
 export interface HitInfo {
+  /** Físico (armadura), mágico (RM) ou verdadeiro (passa inteiro). */
+  type: DamageType;
   /** Auto-ataque de herói (vale o roubo de vida dos itens). */
   basicAttack?: boolean;
   /** Acerto crítico (o número aparece maior no cliente). */

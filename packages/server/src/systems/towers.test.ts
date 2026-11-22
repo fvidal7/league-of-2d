@@ -34,10 +34,10 @@ describe("estruturas", () => {
     state.players.set("a", hero);
 
     expect(isValidTarget(state, hero, inner)).toBe(false);
-    applyDamage(world, inner, 500, "a");
+    applyDamage(world, inner, 500, "a", { type: "verdadeiro" });
     expect(inner.hp).toBe(TOWER.hp);
 
-    applyDamage(world, outer, TOWER.hp, "a");
+    applyDamage(world, outer, TOWER.hp, "a", { type: "verdadeiro" });
     expect(outer.dead).toBe(true);
     expect(isValidTarget(state, hero, inner)).toBe(true);
     expect(isValidTarget(state, hero, nexus)).toBe(false);
@@ -49,15 +49,15 @@ describe("estruturas", () => {
     const b = createHero("b", "B", "blue", "maga", 0, 0);
     const c = createHero("c", "C", "red", "maga", 0, 0);
     [a, b, c].forEach((h) => state.players.set(h.id, h));
-    applyDamage(world, outer, TOWER.hp, "a");
+    applyDamage(world, outer, TOWER.hp, "a", { type: "verdadeiro" });
     expect([a.gold, b.gold, c.gold]).toEqual([GOLD.towerPerTeamMember, GOLD.towerPerTeamMember, 0]);
   });
 
   it("nexus destruído encerra a partida com o vencedor certo e congela tudo", () => {
     const { world, state } = setup();
-    applyDamage(world, tower(world, "outer_red"), TOWER.hp, "x");
-    applyDamage(world, tower(world, "inner_red"), TOWER.hp, "x");
-    applyDamage(world, tower(world, "nexus_red"), NEXUS.hp, "x");
+    applyDamage(world, tower(world, "outer_red"), TOWER.hp, "x", { type: "verdadeiro" });
+    applyDamage(world, tower(world, "inner_red"), TOWER.hp, "x", { type: "verdadeiro" });
+    applyDamage(world, tower(world, "nexus_red"), NEXUS.hp, "x", { type: "verdadeiro" });
     expect(state.phase).toBe("ended");
     expect(state.winner).toBe("blue");
     const time = state.time;

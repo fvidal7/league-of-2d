@@ -136,7 +136,7 @@ export function updateCampMonster(world: World, monster: Monster, dt: number): v
     world.paths.delete(monster.id);
     if (state.time < rt.nextAttackAt) return;
     rt.nextAttackAt = state.time + 1000 / s.attacksPerSecond;
-    applyDamage(world, target, s.damage * campPower(monster.level), monster.id);
+    applyDamage(world, target, s.damage * campPower(monster.level), monster.id, { type: "fisico" });
     return;
   }
   if (state.time >= rt.repathAt) {

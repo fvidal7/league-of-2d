@@ -75,19 +75,37 @@ const ARRIVED = 16;
 /** Quanto recua de uma vez quando está debaixo da torre inimiga. */
 const TOWER_BACKOFF = 200;
 
-/** Ordem de compra de cada herói (repete itens não únicos se sobrar espaço). */
+/**
+ * Itens finais de cada herói, na ordem de prioridade (um por espaço). O bot compra primeiro o item
+ * de origem de cada um (os iniciais e as Botas, na ordem da lista) e depois faz as melhorias.
+ */
 const BUILD: Record<HeroType, ItemId[]> = {
-  cavaleiro: ["botas", "cota", "capa", "armadura"],
-  maga: ["botas", "cristal", "amuleto", "espada"],
-  arqueiro: ["botas", "luvas", "espada", "lamina"],
-  monge: ["botas", "cristal", "amuleto", "cota"],
-  ninja: ["botas", "espada", "luvas", "lamina"],
-  samurai: ["botas", "espada", "cota", "lamina"],
-  xama: ["botas", "cristal", "amuleto", "espada"],
-  princesa: ["botas", "cota", "capa", "armadura"],
-  envenenador: ["botas", "cristal", "luvas", "amuleto"],
-  berserker: ["botas", "espada", "capa", "lamina"],
+  cavaleiro: ["ourico", "botasFirmeza", "bastiao", "colosso"],
+  maga: ["grimorio", "botasSabio", "pergaminho", "cajado"],
+  arqueiro: ["olhoFalcao", "botasCacador", "tresPenas", "sanguessuga"],
+  monge: ["flauta", "botasAladas", "relicario", "vanguarda"],
+  ninja: ["ceifadora", "botasSombrias", "crepuscular", "emboscada"],
+  samurai: ["presaSanguinario", "botasGuerreiro", "carrasco", "ourico"],
+  xama: ["pergaminho", "botasSabio", "grimorio", "cajado"],
+  princesa: ["vanguarda", "botasFirmeza", "ourico", "flauta"],
+  envenenador: ["pergaminho", "botasSabio", "cajado", "grimorio"],
+  berserker: ["carrasco", "botasGuerreiro", "presaSanguinario", "colosso"],
 };
+
+/**
+ * Próximo item que o bot quer, com a lista de itens finais `build`: primeiro o item de origem de cada
+ * final que ainda não tem (nem ele nem o final), na ordem da lista; com todos, a primeira melhoria que
+ * falta. Undefined = já tem tudo.
+ */
+export function nextBuildItem(build: readonly ItemId[], owned: readonly string[]): ItemId | undefined {
+  const missing = build.filter((id) => !owned.includes(id));
+  const component = missing.find((id) => {
+    const from = ITEMS[id].upgradeFrom;
+    return !from || !owned.includes(from);
+  });
+  if (component) return ITEMS[component].upgradeFrom ?? component;
+  return missing[0];
+}
 
 /** Cria o herói do bot e passa a controlá-lo. */
 export function addBot(world: World, id: string, name: string, team: Team, heroType: HeroType): Hero {
@@ -862,26 +880,11 @@ function tryFireballFarm(world: World, hero: Hero, minions: Minion[]): boolean {
   return false;
 }
 
-/** Melhorias de cada item (a do item de origem). */
-const UPGRADE_OF = new Map<string, ItemId>(
-  (Object.keys(ITEMS) as ItemId[]).flatMap((id) => {
-    const from = ITEMS[id].upgradeFrom;
-    return from ? [[from, id] as const] : [];
-  }),
-);
-
-/**
- * Na base ou morto: compra o próximo item da lista que der para pagar. Com a lista completa, repete
- * o último enquanto houver espaço e, com os espaços cheios, melhora os itens na ordem dos espaços.
- */
+/** Na base ou morto: compra o próximo item da lista do herói (`nextBuildItem`) que der para pagar. */
 function shop(world: World, hero: Hero): void {
   if (!canUseShop(world.map, hero)) return;
   const build = BUILD[hero.heroType as HeroType] ?? BUILD.cavaleiro;
-  const owned = [...hero.items];
-  const missing = build.find((id) => !owned.includes(id));
-  let next: ItemId | undefined = missing;
-  if (!next && owned.length < SHOP.slots) next = build[build.length - 1];
-  if (!next) next = owned.map((id) => UPGRADE_OF.get(id)).find((id) => id !== undefined);
+  const next = nextBuildItem(build, [...hero.items]);
   if (next && !buyBlockedReason(world.map, hero, next)) {
     buyItem(world, hero, next);
     return;

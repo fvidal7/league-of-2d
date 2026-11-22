@@ -73,7 +73,7 @@ describe("Ciclope (monstro épico)", () => {
 
   it("esquece quem parou de bater há MONSTER.forgetSeconds", () => {
     const { world, monster, a } = setup();
-    applyDamage(world, monster, 100, a.id);
+    applyDamage(world, monster, 100, a.id, { type: "verdadeiro" });
     tick(world);
     expect(monster.targetId).toBe("a");
     run(world, MONSTER.forgetSeconds * 1000 + 100);
@@ -88,9 +88,9 @@ describe("Ciclope (monstro épico)", () => {
     b.x = monster.x + MONSTER.slamRadius + 60; // fora da área do golpe, mas ainda brigando
     const hpB = b.hp;
     a.targetId = monster.id; // o Cavaleiro bate sem parar (e vira o alvo, por estar mais perto)
-    applyDamage(world, monster, 1, b.id);
+    applyDamage(world, monster, 1, b.id, { type: "verdadeiro" });
     run(world, 4000);
-    applyDamage(world, monster, 1, b.id); // a Maga cutuca de vez em quando, para não ser esquecida
+    applyDamage(world, monster, 1, b.id, { type: "verdadeiro" }); // a Maga cutuca de vez em quando, para não ser esquecida
     const slamWarned = () => world.events.some((e) => e.type === "skill" && e.payload.kind === "golpeAviso");
     while (!slamWarned()) tick(world);
     expect(world.state.time).toBeLessThanOrEqual(MONSTER.firstSpawnSeconds * 1000 + MONSTER.slamEverySeconds * 1000 + 200);
@@ -108,7 +108,7 @@ describe("Ciclope (monstro épico)", () => {
     const goldA = a.gold;
     const goldB = b.gold;
     const goldR = r.gold;
-    applyDamage(world, monster, MONSTER.hp, a.id);
+    applyDamage(world, monster, MONSTER.hp, a.id, { type: "verdadeiro" });
     expect(monster.dead).toBe(true);
     expect(a.gold).toBe(goldA + MONSTER.goldPerHero);
     expect(b.gold).toBe(goldB + MONSTER.goldPerHero); // morto também ganha
@@ -134,13 +134,13 @@ describe("Ciclope (monstro épico)", () => {
     a.targetId = r.id;
     tick(world);
     expect(r.maxHp - r.hp).toBeCloseTo(HEROES.cavaleiro.damage * (1 + MONSTER.buffDamage), 5);
-    applyDamage(world, a, a.hp + 1000, r.id);
+    applyDamage(world, a, a.hp + 1000, r.id, { type: "verdadeiro" });
     expect(a.epicBuffUntil).toBe(0);
   });
 
   it("morrer para o Ciclope não conta abate para o outro time", () => {
     const { world, state, monster, a } = setup();
-    applyDamage(world, a, a.hp + 1000, monster.id);
+    applyDamage(world, a, a.hp + 1000, monster.id, { type: "verdadeiro" });
     expect(a.dead).toBe(true);
     expect(state.killsRed).toBe(0);
     expect(state.killsBlue).toBe(0);
@@ -149,7 +149,7 @@ describe("Ciclope (monstro épico)", () => {
 
   it("o aviso de derrota do Ciclope sai depois das subidas de nível", () => {
     const { world, monster, a } = setup();
-    applyDamage(world, monster, MONSTER.hp, a.id);
+    applyDamage(world, monster, MONSTER.hp, a.id, { type: "verdadeiro" });
     const types = world.events.map((e) => e.type);
     expect(types.lastIndexOf("monster")).toBeGreaterThan(types.lastIndexOf("levelUp"));
   });

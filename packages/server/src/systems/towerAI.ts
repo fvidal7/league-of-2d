@@ -72,6 +72,6 @@ export function updateTowers(world: World): void {
     }
     if (state.time < rt.nextAttackAt) return;
     rt.nextAttackAt = state.time + 1000 / stats.attacksPerSecond;
-    spawnProjectile(world, tower, target, stats.damage, PROJECTILE_SPEED.tower, "tower");
+    spawnProjectile(world, tower, target, stats.damage, PROJECTILE_SPEED.tower, "tower", { type: "fisico" });
   });
 }

@@ -30,7 +30,7 @@ import {
   type Vec2,
 } from "@moba/shared";
 import { Projectile, type Hero, type Minion, type Unit } from "@moba/shared/schema";
-import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type Dash, type World } from "../world";
+import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type Dash, type HitInfo, type World } from "../world";
 import { applyDamage, healHero } from "./damage";
 import { createDecoy } from "./decoys";
 import { fear } from "./fear";
@@ -68,6 +68,15 @@ export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2):
 }
 
 type SkillImpl = (world: World, hero: Hero, aim: Vec2, power: number) => boolean;
+
+/**
+ * Golpe de habilidade: físico ou mágico conforme o herói que lançou (`skillType`). Sem herói (golpe
+ * no chão do Ciclope), físico.
+ */
+export function skillHit(world: World, sourceId: string): HitInfo {
+  const hero = world.state.players.get(sourceId);
+  return { type: hero ? baseStats(hero.heroType).skillType : "fisico" };
+}
 
 const SKILL_IMPL: Record<string, SkillImpl> = {
   "cavaleiro:Q": (world, hero, aim, power) => startDash(world, hero, aim, SKILLS.investidaDistance, power, "investida"),
@@ -191,7 +200,7 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     const dir = direction(hero, target) ?? { x: 1, y: 0 };
     effect(world, "marca", hero, target, 0);
     teleport(world, hero, dashEnd(world, target, dir, SKILLS.marcaBehind));
-    applyDamage(world, target, power + (target.maxHp - target.hp) * SKILLS.marcaMissingHpFraction, hero.id);
+    applyDamage(world, target, power + (target.maxHp - target.hp) * SKILLS.marcaMissingHpFraction, hero.id, skillHit(world, hero.id));
     // Continua batendo nele, se sobreviveu.
     hero.targetId = target.dead ? "" : target.id;
     return true;
@@ -200,7 +209,7 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
   "samurai:Q": (world, hero, aim, power) => {
     const dir = direction(hero, aim);
     if (!dir) return false;
-    for (const unit of coneTargets(world, hero, dir, SKILLS.corteRange, SKILLS.corteAngle)) applyDamage(world, unit, power, hero.id);
+    for (const unit of coneTargets(world, hero, dir, SKILLS.corteRange, SKILLS.corteAngle)) applyDamage(world, unit, power, hero.id, skillHit(world, hero.id));
     const tip = { x: hero.x + dir.x * SKILLS.corteRange, y: hero.y + dir.y * SKILLS.corteRange };
     effect(world, "corte", hero, tip, SKILLS.corteRange, hero);
     return true;
@@ -230,7 +239,7 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
       hit.add(unit.id);
       const at = { x: unit.x, y: unit.y };
       effect(world, "raio", hero, at, 0, from);
-      applyDamage(world, unit, damage, hero.id);
+      applyDamage(world, unit, damage, hero.id, skillHit(world, hero.id));
       from = at;
       damage *= SKILLS.raioJumpFalloff;
       unit = nearestEnemy(world, hero.team, at, SKILLS.raioJumpRadius, (u) => !hit.has(u.id));
@@ -347,7 +356,7 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
       clearPoison(world, unit);
       // Inimigo escondido num arbusto não aparece pelo efeito.
       if (!(isHero(state, unit) && unit.hidden)) effect(world, "erupcao", hero, unit, 0, hero);
-      applyDamage(world, unit, damage, hero.id);
+      applyDamage(world, unit, damage, hero.id, skillHit(world, hero.id));
       if (isHero(state, unit) && !unit.dead) unit.woundUntil = Math.max(unit.woundUntil, state.time + SKILLS.erupcaoWoundSeconds * 1000);
     }
     return true;
@@ -594,7 +603,7 @@ export function hitAlongSegment(
     }
   }
   hit.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
-  for (const unit of hit) applyDamage(world, unit, damage, sourceId);
+  for (const unit of hit) applyDamage(world, unit, damage, sourceId, skillHit(world, sourceId));
   return hit;
 }
 
@@ -633,7 +642,7 @@ export function hitFirstEnemy(
 ): Unit | undefined {
   const unit = firstAlongSegment(world, team, from, to, padding, () => true);
   if (!unit) return undefined;
-  applyDamage(world, unit, damage, sourceId);
+  applyDamage(world, unit, damage, sourceId, skillHit(world, sourceId));
   return unit;
 }
 
@@ -661,7 +670,7 @@ export function pierceMinions(
   inLine.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
   for (const unit of inLine) {
     hitIds.add(unit.id);
-    applyDamage(world, unit, damage, sourceId);
+    applyDamage(world, unit, damage, sourceId, skillHit(world, sourceId));
     onHit(unit);
     if (isHero(world.state, unit) || hitIds.size >= maxMinions) return unit;
   }
@@ -684,7 +693,7 @@ export function hitFirstHero(
   const best = firstAlongSegment(world, team, from, to, padding, (u) => isHero(world.state, u)) as Hero | undefined;
   if (!best) return undefined;
   const at = { x: best.x, y: best.y };
-  applyDamage(world, best, damage, sourceId);
+  applyDamage(world, best, damage, sourceId, skillHit(world, sourceId));
   if (!best.dead) stun(world, best, SKILLS.cacadorStunSeconds);
   world.events.push({ type: "skill", payload: { kind: "cacador", heroId: sourceId, x: at.x, y: at.y, radius: 0 } });
   return at;
@@ -703,7 +712,7 @@ function areaBlast(
   const { state } = world;
   for (const { unit, radius: r } of skillTargets(state, team)) {
     if (Math.hypot(unit.x - at.x, unit.y - at.y) > radius + r) continue;
-    applyDamage(world, unit, damage, sourceId);
+    applyDamage(world, unit, damage, sourceId, skillHit(world, sourceId));
     if (!onHit || unit.dead) continue;
     const affected = state.players.get(unit.id) ?? state.minions.get(unit.id);
     if (affected) onHit(affected);
