@@ -92,6 +92,20 @@ const HERO_INFO: Record<HeroType, { role: string; passive?: string } & Record<Sk
     W: `inimigos em volta fogem dele por ${SKILLS.gritoFearSeconds} s; ele fica mais rápido`,
     R: `por ${SKILLS.imortalSeconds} s o HP não cai abaixo de 1`,
   },
+  malabarista: {
+    role: "À distância, dano contínuo",
+    passive: `<b>Ricochete</b> — todo ${SKILLS.ricocheteEvery}º ataque e todo crítico pulam para o inimigo mais perto com ${SKILLS.ricocheteFraction * 100}% do dano`,
+    Q: `faca que vai ${SKILLS.bumerangueLength} px e volta; o herói pego na ida e na volta leva a volta como crítico`,
+    W: `pirueta curta; o próximo ataque sai na hora e alcança +${SKILLS.piruetaRange} px`,
+    R: `por ${SKILLS.lequeSeconds} s ataca mais rápido e cada ataque solta ${SKILLS.lequeKnives} facas em inimigos perto do alvo`,
+  },
+  coruja: {
+    role: "Corpo a corpo, assassina",
+    passive: `<b>Olhos da noite</b> — vê heróis inimigos escondidos em arbusto a até ${SKILLS.olhosNoiteRadius} px`,
+    Q: `avança e para no primeiro inimigo, que fica marcado: o próximo golpe nele fere mais e a cura`,
+    W: `voa até ${SKILLS.vooDistance} px por cima de paredes e água`,
+    R: `sobe, some por ${SKILLS.mergulhoSeconds} s e cai no ponto: atordoa no centro e deixa lento em volta`,
+  },
 };
 
 /** Retrato de herói para a grade de escolha. */

@@ -10,6 +10,7 @@ import {
   findPath,
   spawnPoint,
   isHeroType,
+  xpToNextLevel,
   type JoinOptions,
   type Team,
 } from "@moba/shared";
@@ -31,6 +32,7 @@ import {
 } from "../commands";
 import { applyDamage, isValidTarget } from "../systems/damage";
 import { createHero } from "../systems/heroLifecycle";
+import { grantXp } from "../systems/rewards";
 import {
   balancedTeam,
   canStart,
@@ -313,6 +315,11 @@ export class MatchRoom extends Room<{ state: MatchState }> {
         const cmd = parseAttack(msg);
         const target = cmd && findUnit(this.state, cmd.targetId);
         if (target) applyDamage(this.world, target, 1000, client.sessionId, { type: "verdadeiro" });
+      });
+      // Sobe o próprio herói um nível (testar W e R sem esperar).
+      this.onMessage("dev:level", (client) => {
+        const hero = this.playingHero(client);
+        if (hero) grantXp(hero, xpToNextLevel(hero.level) - hero.xp, this.world);
       });
     }
   }

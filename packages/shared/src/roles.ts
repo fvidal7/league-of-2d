@@ -22,8 +22,8 @@ export const ROLE_LABEL: Record<Role, string> = {
  */
 export const ROLE_HEROES: Record<Role, { main: readonly HeroType[]; situational: readonly HeroType[] }> = {
   top: { main: ["cavaleiro", "samurai", "berserker"], situational: ["princesa", "envenenador", "ninja"] },
-  jungle: { main: ["ninja", "samurai", "berserker", "cavaleiro"], situational: [] },
-  carry: { main: ["arqueiro", "maga", "xama", "envenenador"], situational: [] },
+  jungle: { main: ["ninja", "samurai", "berserker", "cavaleiro", "coruja"], situational: [] },
+  carry: { main: ["arqueiro", "maga", "xama", "envenenador", "malabarista"], situational: [] },
   support: { main: ["monge", "princesa", "cavaleiro", "xama"], situational: ["envenenador", "maga"] },
 };
 

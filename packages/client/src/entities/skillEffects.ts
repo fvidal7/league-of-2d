@@ -459,3 +459,98 @@ export function showSlimeSplit(scene: Phaser.Scene, x: number, y: number): void 
     });
   }
 }
+
+/** Cor das habilidades da Coruja (noite). */
+export const OWL_COLOR = 0x7b4fd6;
+
+/** Voo da Coruja: penas escuras ao longo do caminho, do ponto de partida até o pouso. */
+export function showFlightTrail(scene: Phaser.Scene, fromX: number, fromY: number, toX: number, toY: number): void {
+  const feathers = 6;
+  for (let i = 0; i < feathers; i++) {
+    const t = i / (feathers - 1);
+    const f = scene.add
+      .ellipse(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t - 6, 8, 3, i % 2 ? 0x3b2a5c : OWL_COLOR, 0.9)
+      .setRotation((i * 0.9) % Math.PI)
+      .setDepth(44)
+      .setVisible(false);
+    scene.time.delayedCall(i * 45, () => {
+      f.setVisible(true);
+      scene.tweens.add({ targets: f, y: f.y + 18, alpha: 0, rotation: f.rotation + 1.5, duration: 600, ease: "Quad.In", onComplete: () => f.destroy() });
+    });
+  }
+}
+
+/**
+ * Mergulho da Coruja: a sombra cresce no chão onde ela vai cair (o centro, que atordoa, mais escuro)
+ * pelo tempo que ela fica no ar.
+ */
+export function showDiveWarning(scene: Phaser.Scene, x: number, y: number, radius: number, center: number, ms: number): void {
+  const area = scene.add.circle(x, y, radius, 0x1b1030, 0.18).setStrokeStyle(2, OWL_COLOR, 0.8).setDepth(7);
+  const inner = scene.add.circle(x, y, center, 0x1b1030, 0.3).setStrokeStyle(2, 0xc9b6ff, 0.9).setDepth(7);
+  const shadow = scene.add.ellipse(x, y + 6, 40, 16, 0x000000, 0.45).setDepth(8).setScale(0.2);
+  scene.tweens.add({ targets: shadow, scale: 1.2, duration: ms, ease: "Quad.In" });
+  scene.tweens.add({ targets: [area, inner], alpha: 0.55, duration: 160, yoyo: true, repeat: -1 });
+  scene.time.delayedCall(ms, () => {
+    area.destroy();
+    inner.destroy();
+    shadow.destroy();
+  });
+}
+
+/** A Coruja subindo: penas saindo de onde ela estava. */
+export function showTakeoff(scene: Phaser.Scene, x: number, y: number): void {
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const f = scene.add.ellipse(x, y, 8, 3, i % 2 ? 0x3b2a5c : OWL_COLOR, 0.9).setRotation(a).setDepth(44);
+    scene.tweens.add({
+      targets: f,
+      x: x + Math.cos(a) * 26,
+      y: y - 20 + Math.sin(a) * 12,
+      alpha: 0,
+      duration: 500,
+      ease: "Quad.Out",
+      onComplete: () => f.destroy(),
+    });
+  }
+}
+
+/** A Coruja caiu: onda escura e poeira. */
+export function showDiveImpact(scene: Phaser.Scene, x: number, y: number, radius: number): void {
+  ring(scene, x, y, radius, OWL_COLOR, 0.3, 420);
+  ring(scene, x, y, radius * 0.45, 0xc9b6ff, 0.25, 300);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const puff = scene.add.sprite(x + Math.cos(a) * radius * 0.6, y + 8 + Math.sin(a) * radius * 0.4, FX.smoke).setScale(1.3).setTint(0x9a85c8).setDepth(38);
+    puff.play(FX.smoke);
+    puff.once("animationcomplete", () => puff.destroy());
+  }
+}
+
+/** Marca do Rasante gasta: estalo roxo no alvo. */
+export function showMarkBurst(scene: Phaser.Scene, x: number, y: number): void {
+  ring(scene, x, y - 6, 26, OWL_COLOR, 0.35, 320);
+}
+
+/** Leque de lâminas ligando: facas girando em volta do Malabarista. */
+export function showBladeFan(scene: Phaser.Scene, x: number, y: number): void {
+  ring(scene, x, y, 40, 0xffb347, 0.2, 420);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const k = scene.add.image(x, y, FX.kunai).setScale(2).setRotation(a).setDepth(46);
+    scene.tweens.add({
+      targets: k,
+      x: x + Math.cos(a) * 36,
+      y: y + Math.sin(a) * 36,
+      rotation: a + Math.PI * 2,
+      alpha: 0,
+      duration: 480,
+      ease: "Quad.Out",
+      onComplete: () => k.destroy(),
+    });
+  }
+}
+
+/** A faca bumerangue voltou como crítico: estalo laranja no herói. */
+export function showBoomerangCrit(scene: Phaser.Scene, x: number, y: number): void {
+  ring(scene, x, y - 6, 30, 0xff8c1a, 0.35, 320);
+}

@@ -1,9 +1,10 @@
 // Projéteis teleguiados: seguem o alvo e aplicam o dano ao chegar.
 
-import { SKILLS } from "@moba/shared";
+import { SKILLS, type Vec2 } from "@moba/shared";
 import { Projectile, type Unit } from "@moba/shared/schema";
 import { findUnit, isHero, nextId, type HitInfo, type ProjectileRuntime, type World } from "../world";
 import { applyDamage } from "./damage";
+import { ricochet, updateBoomerang } from "./malabarista";
 import { renewPoison } from "./poison";
 import { explodeFireball, hitAlongSegment, hitFirstEnemy, hitFirstHero, pierceMinions, pullToHero, spitPoison } from "./skills";
 
@@ -11,6 +12,7 @@ import { explodeFireball, hitAlongSegment, hitFirstEnemy, hitFirstHero, pierceMi
  * "basicArrow" é o ataque básico do Arqueiro; "arrow" é a Flecha perfurante (Q); "cacador", a R dele.
  * "shuriken" é a Q do Ninja; "chamado", a W da Princesa. "cuspe" é o ataque básico do Envenenador
  * (renova o veneno: passiva Toxina); "cuspeVenenoso", a Q dele (atravessa até 3 minions).
+ * "faca" é o ataque básico do Malabarista (e as facas que pulam); "bumerangue", a Q dele.
  */
 export type ProjectileKind =
   | "tower"
@@ -22,7 +24,9 @@ export type ProjectileKind =
   | "shuriken"
   | "chamado"
   | "cuspe"
-  | "cuspeVenenoso";
+  | "cuspeVenenoso"
+  | "faca"
+  | "bumerangue";
 
 export function spawnProjectile(
   world: World,
@@ -32,17 +36,20 @@ export function spawnProjectile(
   speed: number,
   kind: ProjectileKind,
   hit: HitInfo,
-): void {
+  /** De onde sai (padrão: de quem atirou); a faca que ricocheteia sai de quem ela acertou. */
+  from: Vec2 = source,
+): string {
   const p = new Projectile();
   p.id = nextId(world, "p");
   p.kind = kind;
-  p.x = source.x;
-  p.y = source.y;
+  p.x = from.x;
+  p.y = from.y;
   p.targetId = target.id;
   p.ownerTeam = source.team;
   p.speed = speed;
   world.state.projectiles.set(p.id, p);
   world.projectiles.set(p.id, { damage, sourceId: source.id, hit });
+  return p.id;
 }
 
 export function updateProjectiles(world: World, dt: number): void {
@@ -68,6 +75,8 @@ export function updateProjectiles(world: World, dt: number): void {
         const poisoned = state.players.get(target.id) ?? state.minions.get(target.id);
         if (poisoned) renewPoison(world, poisoned, SKILLS.toxinaRenewSeconds);
       }
+      // Ricochete do Malabarista: a faca pula para o inimigo mais perto (sem crítico de novo).
+      if (rt.bounce) ricochet(world, rt.sourceId, target, rt.bounce, { type: rt.hit?.type ?? "fisico", basicAttack: true });
       removeProjectile(world, id);
     } else {
       p.x += (dx / dist) * step;
@@ -81,6 +90,7 @@ export function updateProjectiles(world: World, dt: number): void {
  * a Flecha do caçador para no primeiro herói; a shuriken, no primeiro inimigo; a bola de fogo explode ao chegar. Devolve true quando acabou.
  */
 function updateSkillshot(world: World, p: Projectile, rt: ProjectileRuntime, dt: number): boolean {
+  if (p.kind === "bumerangue") return updateBoomerang(world, p, rt, dt);
   const from = { x: p.x, y: p.y };
   const end = { x: p.targetX, y: p.targetY };
   const dx = end.x - from.x;

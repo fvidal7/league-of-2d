@@ -27,6 +27,8 @@ export const CHARACTER_KEYS = {
   princesa: "hero-princesa",
   envenenador: "hero-envenenador",
   berserker: "hero-berserker",
+  malabarista: "hero-malabarista",
+  coruja: "hero-coruja",
   melee_blue: "minion-melee-blue",
   melee_red: "minion-melee-red",
   ranged_blue: "minion-ranged-blue",
@@ -50,6 +52,9 @@ const CHARACTER_FILES: Record<string, string> = {
   // Heróis feitos de monstro (folha 64×64): Snake2 e Beast.
   [CHARACTER_KEYS.envenenador]: "heroes/envenenador.png",
   [CHARACTER_KEYS.berserker]: "heroes/berserker.png",
+  [CHARACTER_KEYS.malabarista]: "heroes/malabarista.png",
+  // Owl2 (folha de monstro 64×64).
+  [CHARACTER_KEYS.coruja]: "heroes/coruja.png",
   [CHARACTER_KEYS.melee_blue]: "minions/melee_blue.png",
   [CHARACTER_KEYS.melee_red]: "minions/melee_red.png",
   [CHARACTER_KEYS.ranged_blue]: "minions/ranged_blue.png",
@@ -68,7 +73,7 @@ export function heroTexture(heroType: string): string {
 }
 
 /** Heróis desenhados com folha de monstro: sem pose de ataque, atacam com um bote. */
-const MONSTER_HEROES: ReadonlySet<HeroType> = new Set(["envenenador", "berserker"]);
+const MONSTER_HEROES: ReadonlySet<HeroType> = new Set(["envenenador", "berserker", "coruja"]);
 
 export function heroIsMonster(heroType: string): boolean {
   return MONSTER_HEROES.has(heroType as HeroType);
@@ -98,6 +103,8 @@ const FACE_FILES: Record<string, string> = {
   princesa: "heroes/princesa_face.png",
   envenenador: "heroes/envenenador_face.png",
   berserker: "heroes/berserker_face.png",
+  malabarista: "heroes/malabarista_face.png",
+  coruja: "heroes/coruja_face.png",
 };
 
 export function idleFrame(dir: Direction): number {
@@ -139,6 +146,8 @@ export const FX = {
   canonball: "fx-canonball",
   arrow: "fx-arrow",
   shuriken: "fx-shuriken",
+  /** Kunai 14×5 (faca do Malabarista). */
+  kunai: "fx-kunai",
   explosion: "fx-explosion",
   smoke: "fx-smoke",
 } as const;
@@ -171,6 +180,7 @@ export function preloadAssets(scene: Phaser.Scene): void {
   load.spritesheet(MONSTER_KEYS.ciclopeIdle, "monsters/ciclope_idle.png", { frameWidth: 50, frameHeight: 50 });
   for (const name of SOUND_NAMES) load.audio(soundKey(name), `sfx/${name}.wav`);
   load.image(FX.arrow, "fx/arrow.png");
+  load.image(FX.kunai, "fx/kunai.png");
   for (const fx of FX_SHEETS) load.spritesheet(fx.key, fx.file, { frameWidth: fx.w, frameHeight: fx.h });
   // Interface (tema de madeira) e ícones de item e habilidade do HUD.
   for (const [key, file] of Object.entries(UI_FILES)) load.image(key, file);

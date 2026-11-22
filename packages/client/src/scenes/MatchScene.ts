@@ -46,6 +46,7 @@ import { showFloatingText } from "../entities/floatingText";
 import { decoyLook, HeroView } from "../entities/HeroView";
 import { bodyHit, type Targetable } from "../entities/hitArea";
 import { MinionView } from "../entities/MinionView";
+import { OwlMark } from "../entities/OwlMark";
 import { PingMarker } from "../entities/PingMarker";
 import { drawPingIcon, PING_COLOR } from "../gfx/pingStyle";
 import { isPingModifier, pingFromDrag, PING_EVENT, PING_WHEEL, PING_WHEEL_DEAD_ZONE, PING_WHEEL_RADIUS } from "../input/pingInput";
@@ -54,8 +55,15 @@ import { MonsterView } from "../entities/MonsterView";
 import { RuneView } from "../entities/RuneView";
 import { ProjectileView } from "../entities/ProjectileView";
 import {
+  showBladeFan,
   showBladeTrail,
   showBlessing,
+  showBoomerangCrit,
+  showDiveImpact,
+  showDiveWarning,
+  showFlightTrail,
+  showMarkBurst,
+  showTakeoff,
   showBloodlust,
   showDecree,
   showDecreeWarning,
@@ -150,7 +158,7 @@ const QUICK_CAST_ON_SELF = new Set(["monge:Q", "monge:R"]);
  * Fugas: tocadas sem joystick vão para onde o herói está virado, nunca na direção do inimigo
  * (quem foge está andando para longe dele).
  */
-const ESCAPE_SKILLS = new Set(["arqueiro:W", "envenenador:W"]);
+const ESCAPE_SKILLS = new Set(["arqueiro:W", "envenenador:W", "malabarista:W"]);
 /** Toque: "Nenhum alvo" aparece no máximo uma vez neste intervalo. */
 const NO_TARGET_NOTICE_MS = 1500;
 
@@ -179,6 +187,8 @@ export class MatchScene extends Phaser.Scene {
   private overlay!: Phaser.GameObjects.Graphics;
   /** Sinais de aliados na tela. */
   private pingMarkers: PingMarker[] = [];
+  /** Marcas do Rasante da Coruja (uma por unidade marcada). */
+  private owlMarks: OwlMark[] = [];
   /** PC: Alt/G + botão esquerdo apertado (sinal rápido ou roda), de onde começou e o inimigo embaixo. */
   private pingGesture: { pointerId: number; screen: Vec; world: Vec; enemyId: string } | null = null;
   /** Roda de sinais (desenhada no mundo, com tamanho de tela). */
@@ -242,6 +252,7 @@ export class MatchScene extends Phaser.Scene {
     this.touchAttackAim = null;
     this.touchLockId = "";
     this.pingMarkers = [];
+    this.owlMarks = [];
     this.pingGesture = null;
     this.lastHeroPos = undefined;
     this.heroes.clear();
@@ -368,6 +379,7 @@ export class MatchScene extends Phaser.Scene {
     this.updateMoveKeys();
     this.drawOverlay();
     this.updatePings();
+    this.updateOwlMarks(now);
     this.drawTargets(me?.targetId ?? "");
   }
 
@@ -731,6 +743,27 @@ export class MatchScene extends Phaser.Scene {
     this.drawPingWheel();
   }
 
+  /** Marcas do Rasante: acompanham a unidade marcada (enquanto está à vista) e somem no fim. */
+  private updateOwlMarks(now: number): void {
+    this.owlMarks = this.owlMarks.filter((m) => {
+      if (m.expired(now)) {
+        m.destroy();
+        return false;
+      }
+      m.update(this.targetable(m.targetId) ? this.drawnPosition(m.targetId) : undefined);
+      return true;
+    });
+  }
+
+  /** Tira a marca do Rasante de uma unidade (gasta ou trocada por outra). */
+  private dropOwlMark(targetId: string): void {
+    this.owlMarks = this.owlMarks.filter((m) => {
+      if (m.targetId !== targetId) return true;
+      m.destroy();
+      return false;
+    });
+  }
+
   /** Roda de sinais do PC, enquanto o Alt/G + botão esquerdo está apertado e o mouse arrastou. */
   private drawPingWheel(): void {
     const g = this.pingWheel;
@@ -1081,7 +1114,9 @@ export class MatchScene extends Phaser.Scene {
     const play = (name: SoundName, px: number, py: number) => this.playAt(name, px, py, volume);
     switch (skill.kind) {
       case "investida":
-      case "passo": {
+      case "passo":
+      case "pirueta":
+      case "rasante": {
         // O rastro sai de onde o herói está sendo desenhado agora até o fim do salto.
         const from = this.drawnPosition(skill.heroId);
         if (from) showDashTrail(this, from.x, from.y, x, y);
@@ -1162,6 +1197,36 @@ export class MatchScene extends Phaser.Scene {
         const ms = (Math.hypot(x - from.x, y - from.y) / SKILLS.saltoSpeed) * 1000 + REMOTE_DELAY_MS;
         showLeapTarget(this, x, y, radius, ms);
         play("dash", from.x, from.y);
+        return;
+      }
+      case "voo": {
+        // Penas pelo caminho, de onde ela está sendo desenhada até o pouso.
+        const from = this.drawnPosition(skill.heroId) ?? { x: skill.fromX ?? x, y: skill.fromY ?? y };
+        showFlightTrail(this, from.x, from.y, x, y);
+        play("smoke", from.x, from.y);
+        return;
+      }
+      case "mergulhoAviso": {
+        // Ela some de onde estava (se eu a via) e a sombra aparece na hora onde vai cair: é o aviso.
+        const from = this.drawnPosition(skill.heroId);
+        if (from && this.isDrawn(skill.heroId)) showTakeoff(this, from.x, from.y);
+        showDiveWarning(this, x, y, radius, SKILLS.mergulhoCenterRadius, SKILLS.mergulhoSeconds * 1000);
+        play("smoke", x, y);
+        return;
+      }
+      case "marcaCoruja": {
+        if (!skill.targetId) return;
+        // Uma marca por Coruja: a nova troca a anterior.
+        for (const m of this.owlMarks.filter((m) => m.targetId === skill.targetId)) this.dropOwlMark(m.targetId);
+        this.owlMarks.push(new OwlMark(this, skill.targetId, performance.now() + SKILLS.rasanteMarkSeconds * 1000));
+        play("hit", x, y);
+        return;
+      }
+      case "marcaGasta": {
+        if (skill.targetId) this.dropOwlMark(skill.targetId);
+        const at = (skill.targetId && this.drawnPosition(skill.targetId)) || { x, y };
+        showMarkBurst(this, at.x, at.y);
+        play("hurt", at.x, at.y);
         return;
       }
       case "milCortes": {
@@ -1269,6 +1334,21 @@ export class MatchScene extends Phaser.Scene {
           play("ready", at.x, at.y);
           break;
         }
+        case "leque": {
+          const at = this.drawnPosition(skill.heroId) ?? { x, y };
+          showBladeFan(this, at.x, at.y);
+          play("arrow", at.x, at.y);
+          break;
+        }
+        case "bumerangue":
+          showBoomerangCrit(this, x, y);
+          play("hit", x, y);
+          break;
+        case "mergulho":
+          showDiveImpact(this, x, y, radius);
+          play("explosion", x, y);
+          if (this.onScreen(x, y)) this.cameras.main.shake(140, 0.004);
+          break;
         default:
           showExplosion(this, x, y, radius);
           play("explosion", x, y);

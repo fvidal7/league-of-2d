@@ -16,13 +16,15 @@ Origem de cada arquivo (pasta do pacote → arquivo aqui):
 - `Actor/Character/Princess` → `heroes/princesa*.png`
 - `Actor/Monster/Snake2` → `heroes/envenenador*.png` (herói feito de monstro: folha 64×64, só andar)
 - `Actor/Monster/Beast` → `heroes/berserker*.png` (idem)
+- `Actor/Character/MaskRacoon` → `heroes/malabarista*.png`
+- `Actor/Monster/Owl2` → `heroes/coruja*.png` (herói feito de monstro, como o Envenenador)
 - `Actor/Character/GladiatorBlue`, `RedGladiator` → `minions/melee_*.png`
 - `Actor/Character/NinjaBlue`, `NinjaRed` → `minions/ranged_*.png`
 - `Actor/Boss/DemonCyclop/Idle.png` → `monsters/ciclope_idle.png`
 - `Actor/Monster/Mushroom/mushroom.png`, `Beast2/Beast2.png`, `Bear/SpriteSheet.png` → `monsters/cogumelo|fera|urso.png`
 - `Items/Scroll/ScrollThunder|ScrollPlant|ScrollIce` → `runes/velocidade|cura|escudo.png`
 - `Backgrounds/Tilesets/TilesetFloor|Water|Nature|Towers` → `tiles/*.png`
-- `Backgrounds/Animated/Flag`, `FX/Projectile`, `FX/Elemental/Explosion`, `FX/Smoke/Smoke`, `FX/Projectile/Shuriken`, `Actor/Character/Shadow.png` → `fx/*.png`
+- `Backgrounds/Animated/Flag`, `FX/Projectile`, `FX/Elemental/Explosion`, `FX/Smoke/Smoke`, `FX/Projectile/Shuriken`, `FX/Projectile/Kunai`, `Actor/Character/Shadow.png` → `fx/*.png`
 
 Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.wav`:
 - `Sounds/Menu/Accept4`, `Accept2`, `Cancel2` → `click`, `ready`, `error`
@@ -47,4 +49,5 @@ Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.
   Arqueiro `Items & Weapon/Arrow`, `Items & Weapon/Boot`, `Spell/Vision`; Monge `Spell/Heal`, `Spell/LuckUpgrade`, `Meteo/Sun`;
   Ninja `Items & Weapon/Shuriken`, `Spell/Mist`, `Spell/Death`; Samurai `Spell/Cut`, `Spell/OrbFire`, `Items & Weapon/Kunai`;
   Xamã `Spell/BookThunder`, `Job & Action/Harvest`, `Meteo/Rain`; Princesa `Job & Action/Sing`, `Spell/BookLight`, `Items & Weapon/Scroll`;
-  Envenenador `Job & Action/Potion`, `Spell/Camouflage`, `Spell/OrbPlant`; Berserker `Spell/Downgrade`, `Job & Action/Talk`, `Spell/Necromancy`
+  Envenenador `Job & Action/Potion`, `Spell/Camouflage`, `Spell/OrbPlant`; Berserker `Spell/Downgrade`, `Job & Action/Talk`, `Spell/Necromancy`;
+  Malabarista `Meteo/Moon`, `Spell/BookWind`, `Items & Weapon/Guard`; Coruja `Spell/OrbDarkness`, `Spell/Upgrade`, `Spell/BookDarkness`

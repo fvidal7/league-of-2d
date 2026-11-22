@@ -47,6 +47,9 @@ export function forgetRoom(): void {
 function track(room: MatchRoom): MatchRoom {
   saveToken(room);
   room.onReconnect(() => saveToken(room));
+  // Só no `pnpm dev`: a sala fica no console do navegador para os atalhos de dev
+  // (ex.: `__room.send("dev:level")`, `__room.send("dev:damage", { targetId })`).
+  if (import.meta.env.DEV) (globalThis as { __room?: MatchRoom }).__room = room;
   return room;
 }
 

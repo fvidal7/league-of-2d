@@ -49,6 +49,11 @@ export function isPoisoned(unit: { poisonUntil: number }, time: number): boolean
   return time < unit.poisonUntil;
 }
 
+/** No ar (Mergulho da Coruja): não é alvo, não leva dano e não age. */
+export function isAirborne(unit: { airborneUntil: number }, time: number): boolean {
+  return time < unit.airborneUntil;
+}
+
 /** Preso (Raízes do Xamã): não anda nem usa deslocamento, mas ataca e usa as outras habilidades. */
 export function isRooted(unit: { rootUntil: number }, time: number): boolean {
   return time < unit.rootUntil;
@@ -64,6 +69,10 @@ const MOBILITY_SKILLS: ReadonlySet<string> = new Set([
   "princesa:W",
   "envenenador:W",
   "berserker:Q",
+  "malabarista:W",
+  "coruja:Q",
+  "coruja:W",
+  "coruja:R",
 ]);
 
 export function isMobilitySkill(heroType: string, slot: SkillSlot): boolean {
@@ -118,6 +127,8 @@ export const SKILL_NAME: Record<HeroType, Record<SkillSlot, string>> = {
   princesa: { Q: "Brado real", W: "Chamado da coroa", R: "Decreto real" },
   envenenador: { Q: "Cuspe venenoso", W: "Troca de pele", R: "Erupção" },
   berserker: { Q: "Salto brutal", W: "Grito aterrorizante", R: "Fúria imortal" },
+  malabarista: { Q: "Faca bumerangue", W: "Pirueta", R: "Leque de lâminas" },
+  coruja: { Q: "Rasante", W: "Voo", R: "Mergulho da meia-noite" },
 };
 
 /** "self": usa na hora, sem mira; "point"/"direction": mira no cursor (ou no próximo toque). */
@@ -134,6 +145,8 @@ export const SKILL_TARGETING: Record<HeroType, Record<SkillSlot, SkillTargeting>
   princesa: { Q: "self", W: "direction", R: "point" },
   envenenador: { Q: "direction", W: "direction", R: "self" },
   berserker: { Q: "point", W: "self", R: "self" },
+  malabarista: { Q: "direction", W: "direction", R: "self" },
+  coruja: { Q: "direction", W: "point", R: "point" },
 };
 
 /** Até onde a habilidade chega (círculo da mira por toque). Habilidades em volta de si: o raio. */
@@ -148,6 +161,8 @@ export const SKILL_RANGE: Record<HeroType, Record<SkillSlot, number>> = {
   princesa: { Q: SKILLS.bradoRadius, W: SKILLS.chamadoLength, R: SKILLS.decretoCastRange },
   envenenador: { Q: SKILLS.cuspeLength, W: SKILLS.trocaDistance, R: SKILLS.erupcaoRange },
   berserker: { Q: SKILLS.saltoDistance, W: SKILLS.gritoRadius, R: 0 },
+  malabarista: { Q: SKILLS.bumerangueLength, W: SKILLS.piruetaDistance, R: 0 },
+  coruja: { Q: SKILLS.rasanteDistance, W: SKILLS.vooDistance, R: SKILLS.mergulhoCastRange },
 };
 
 export function skillTargeting(heroType: string, slot: SkillSlot): SkillTargeting {
@@ -178,6 +193,9 @@ const SKILL_HIT_TIMING: Partial<Record<string, SkillHitTiming>> = {
   "princesa:R": { speed: 0, delayMs: SKILLS.decretoDelaySeconds * 1000 },
   "envenenador:Q": { speed: SKILLS.cuspeSpeed, delayMs: 0 },
   "berserker:Q": { speed: SKILLS.saltoSpeed, delayMs: 0 },
+  "malabarista:Q": { speed: SKILLS.bumerangueSpeed, delayMs: 0 },
+  "coruja:Q": { speed: SKILLS.rasanteSpeed, delayMs: 0 },
+  "coruja:R": { speed: 0, delayMs: SKILLS.mergulhoSeconds * 1000 },
 };
 
 export function skillHitTiming(heroType: string, slot: SkillSlot): SkillHitTiming | undefined {

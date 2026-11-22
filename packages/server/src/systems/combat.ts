@@ -20,6 +20,7 @@ import { applyDamage, isValidTarget } from "./damage";
 import { revealHero } from "./vision";
 import { damageMultiplier, heroDamage, heroStats } from "./heroStats";
 import { attackPassiveDamage, attackSpeedPassive } from "./itemPassives";
+import { onMalabaristaAttack } from "./malabarista";
 import { spawnProjectile, type ProjectileKind } from "./projectiles";
 
 export { heroDamage } from "./heroStats";
@@ -27,6 +28,7 @@ export { heroDamage } from "./heroStats";
 /** Projétil do ataque básico de cada herói à distância (só muda o desenho no cliente). */
 function basicProjectile(hero: Hero): ProjectileKind {
   if (hero.heroType === "arqueiro") return "basicArrow";
+  if (hero.heroType === "malabarista") return "faca";
   return hero.heroType === "envenenador" ? "cuspe" : "ranged";
 }
 
@@ -48,9 +50,10 @@ export function performAttack(
   projectileSpeed: number = PROJECTILE_SPEED.hero,
   projectileKind: ProjectileKind = "ranged",
   hit: HitInfo = { type: "fisico" },
-): void {
-  if (range >= RANGED_THRESHOLD) spawnProjectile(world, attacker, target, damage, projectileSpeed, projectileKind, hit);
-  else applyDamage(world, target, damage, attacker.id, hit);
+): string | undefined {
+  if (range >= RANGED_THRESHOLD) return spawnProjectile(world, attacker, target, damage, projectileSpeed, projectileKind, hit);
+  applyDamage(world, target, damage, attacker.id, hit);
+  return undefined;
 }
 
 /**
@@ -125,19 +128,24 @@ export function updateHeroCombat(world: World): void {
       return;
     }
 
-    if (attackDistance(state, hero, target) <= stats.range) {
+    // Pirueta do Malabarista: o próximo auto-ataque alcança mais longe.
+    const range = stats.range + (state.time < rt.piruetaUntil ? SKILLS.piruetaRange : 0);
+    if (attackDistance(state, hero, target) <= range) {
       world.paths.delete(hero.id);
       if (state.time >= rt.nextAttackAt) {
         const haste =
           (state.time < rt.hasteUntil ? SKILLS.passoAttackSpeed : 0) +
+          (state.time < rt.lequeUntil ? SKILLS.lequeAttackSpeed : 0) +
           SKILLS.furiaAttackSpeed * rageLevel(hero) +
           attackSpeedPassive(world, hero);
         const interval = 1000 / heroAttacksPerSecond(hero, haste);
         rt.nextAttackAt = state.time + interval;
         rt.attackLockUntil = state.time + Math.min(HERO_ATTACK.moveLockMaxMs, interval * HERO_ATTACK.moveLockFraction);
         revealHero(world, hero.id);
+        rt.piruetaUntil = 0;
         const { damage, hit } = heroAttackHit(world, hero, target);
-        performAttack(world, hero, target, damage, stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero), hit);
+        const projectileId = performAttack(world, hero, target, damage, stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero), hit);
+        if (hero.heroType === "malabarista") onMalabaristaAttack(world, hero, target, damage, hit, projectileId);
         // Andando: um golpe por pedido (segurar o botão de ataque pede de novo).
         if (steering) hero.targetId = "";
       }

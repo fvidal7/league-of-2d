@@ -56,6 +56,7 @@ export const Hero = Unit.extend(
     potionUntil: t.number().default(0), // poção fazendo efeito até este MatchState.time
     runeRegenUntil: t.number().default(0), // runa de cura do time: regenera RUNE.regenFraction/s até este MatchState.time
     runeGuardUntil: t.number().default(0), // runa de escudo do time: leva RUNE.damageReduction a menos até este MatchState.time
+    airborneUntil: t.number().default(0), // no ar (Mergulho da Coruja): não é alvo nem leva dano até este MatchState.time
   },
   "Hero",
 );

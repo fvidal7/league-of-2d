@@ -121,7 +121,7 @@ export function onDamageLanded(world: World, target: Unit, landed: number, sourc
   }
 
   // Espinhos: só o auto-ataque de herói volta (o dano devolvido não é auto-ataque, então não ricocheteia).
-  if (source && targetHero && hit.basicAttack && !source.dead && hasItem(targetHero, "ourico")) {
+  if (source && targetHero && hit.basicAttack && !hit.ricochet && !source.dead && hasItem(targetHero, "ourico")) {
     applyDamage(world, source, P.espinhosDamage + heroArmor(targetHero) * P.espinhosArmorFraction, targetHero.id, { type: "magico" });
     if (!source.dead) source.woundUntil = Math.max(source.woundUntil, now + P.espinhosWoundSeconds * 1000);
   }

@@ -70,7 +70,7 @@ export function updateMovement(
 }
 
 /** O ponto e os quatro pontos a `clearance` px dele (para os lados e para cima/baixo) estão livres. */
-function fits(grid: CollisionGrid, x: number, y: number, clearance: number): boolean {
+export function fits(grid: CollisionGrid, x: number, y: number, clearance: number): boolean {
   if (grid.isBlockedAt(x, y)) return false;
   if (clearance <= 0) return true;
   return (

@@ -63,6 +63,7 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.epicBuffUntil = 0;
   hero.recallUntil = 0;
   hero.potionUntil = 0;
+  hero.airborneUntil = 0;
   world.paths.delete(hero.id);
   world.dashes.delete(hero.id);
   world.castBuffer.delete(hero.id);
@@ -71,7 +72,12 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   world.burns.delete(hero.id);
   world.fears.delete(hero.id);
   const rt = world.heroes.get(hero.id);
-  if (rt) rt.camoUntil = 0;
+  if (rt) {
+    rt.camoUntil = 0;
+    rt.piruetaUntil = 0;
+    rt.lequeUntil = 0;
+    rt.markUntil = 0;
+  }
 
   // Morrer para o monstro neutro não dá ponto ao outro time.
   if (!state.monsters.has(killerId)) {

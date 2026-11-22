@@ -59,6 +59,16 @@ export interface HeroRuntime {
   relicReadyAt: number;
   /** Último dano causado ou levado (Andarilho das Botas aladas). */
   lastCombatAt: number;
+  // Heróis (systems/malabarista.ts e systems/coruja.ts); horários em MatchState.time.
+  /** Malabarista: auto-ataques que podiam ricochetear (a passiva sai a cada SKILLS.ricocheteEvery). */
+  ricocheteCount: number;
+  /** Malabarista: o próximo auto-ataque até aqui tem o alcance a mais da Pirueta. */
+  piruetaUntil: number;
+  /** Malabarista: Leque de lâminas ligado até aqui. */
+  lequeUntil: number;
+  /** Coruja: unidade marcada pelo Rasante e até quando. */
+  markId: string;
+  markUntil: number;
 }
 
 export interface MinionRuntime {
@@ -121,6 +131,8 @@ export interface HitInfo {
   skill?: boolean;
   /** Acerto crítico (o número aparece maior no cliente). */
   crit?: boolean;
+  /** Faca que pulou ou extra do Malabarista: não ricocheteia de novo e não aciona os Espinhos. */
+  ricochet?: boolean;
 }
 
 export interface ProjectileRuntime {
@@ -134,6 +146,10 @@ export interface ProjectileRuntime {
   lastHeroId?: string;
   /** Cuspe venenoso: veneno por segundo em quem ele acertar. */
   poisonDps?: number;
+  /** Auto-ataque do Malabarista que ricocheteia ao chegar: dano da faca que pula. */
+  bounce?: number;
+  /** Faca bumerangue: já está voltando; heróis acertados na ida (a volta neles é crítica). */
+  boomerang?: { returning: boolean; outHeroIds: Set<string> };
 }
 
 /** Habilidade pedida um pouco antes de poder sair (ver systems/castBuffer.ts). */
@@ -153,8 +169,15 @@ export interface Dash {
   hitIds: Set<string>;
   /** Ao chegar em `end`, volta até aqui (Mil cortes), ferindo de novo quem estiver no caminho. */
   returnTo?: Vec2;
-  /** Salto brutal: ao chegar, fere em volta e deixa lento. */
-  landing?: { radius: number; damage: number; slowSeconds: number };
+  /**
+   * Ao chegar, fere em volta e deixa lento (Salto brutal). Mergulho da Coruja: quem está a até
+   * `stunRadius` do centro fica atordoado em vez de lento; `effect` é o efeito mandado ao cair.
+   */
+  landing?: { radius: number; damage: number; slowSeconds: number; stunRadius?: number; stunSeconds?: number; effect?: SkillEffect };
+  /** Rasante da Coruja: para no primeiro inimigo do caminho, fere e marca. */
+  strike?: boolean;
+  /** Só termina neste MatchState.time, mesmo que chegue antes (Mergulho: o tempo no ar). */
+  arriveAt?: number;
 }
 
 /** Veneno ativo numa unidade (chave = id dela). O fim também vai para o estado (`poisonUntil`). */
@@ -364,6 +387,11 @@ export function heroRuntime(world: World, id: string): HeroRuntime {
       inspiredUntil: 0,
       relicReadyAt: 0,
       lastCombatAt: -Infinity,
+      ricocheteCount: 0,
+      piruetaUntil: 0,
+      lequeUntil: 0,
+      markId: "",
+      markUntil: 0,
     };
     world.heroes.set(id, rt);
   }
@@ -405,11 +433,12 @@ export function attackDistance(state: MatchState, from: Vec2, target: Unit): num
   return monster === target ? d - monsterRadius(monster.kind) : d;
 }
 
-/** Inimigos que skills podem atingir (heróis, minions e monstros vivos; estruturas não levam dano de skill). */
+/** Inimigos que skills podem atingir (heróis, minions e monstros vivos; estruturas não levam dano de skill; herói no ar não). */
 export function skillTargets(state: MatchState, team: string): { unit: Unit; radius: number }[] {
   const out: { unit: Unit; radius: number }[] = [];
   state.players.forEach((h) => {
-    if (!h.dead && h.team !== team) out.push({ unit: h, radius: HERO_RADIUS });
+    // No ar (Mergulho da Coruja) nada acerta.
+    if (!h.dead && h.team !== team && state.time >= h.airborneUntil) out.push({ unit: h, radius: HERO_RADIUS });
   });
   state.minions.forEach((m) => {
     if (!m.dead && m.team !== team) out.push({ unit: m, radius: minionRadius(m.kind) });

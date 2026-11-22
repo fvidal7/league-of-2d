@@ -71,6 +71,18 @@ export class ProjectileView {
         this.sprite = scene.add.sprite(x, y, FX.arrow).setScale(1.75);
         this.angleOffset = 0;
         break;
+      case "faca":
+        // Ataque básico do Malabarista (e as facas que ricocheteiam ou saem do Leque).
+        this.sprite = scene.add.sprite(x, y, FX.kunai).setScale(2);
+        this.angleOffset = 0;
+        break;
+      case "bumerangue":
+        // Faca bumerangue (Q do Malabarista): grande, girando no ar.
+        this.sprite = scene.add.sprite(x, y, FX.kunai).setScale(3.2).setTint(0xffd08a);
+        this.angleOffset = 0;
+        this.spins = true;
+        scene.tweens.add({ targets: this.sprite, rotation: Math.PI * 2, duration: 280, repeat: -1 });
+        break;
       default:
         // Ataque básico à distância: bolinha de energia, avermelhada no time vermelho.
         this.sprite = scene.add.sprite(x, y, FX.energyball).setScale(1.25).play(FX.energyball);
@@ -92,6 +104,7 @@ export class ProjectileView {
   }
 
   destroy(): void {
+    this.scene.tweens.killTweensOf(this.sprite);
     this.sprite.destroy();
     // O feixe não some de uma vez: apaga rápido onde parou.
     const g = this.beam?.g;

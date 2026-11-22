@@ -66,7 +66,16 @@ export type SkillEffect =
   | "imortal" // Fúria imortal ligou (x, y = ele)
   | "golpeAviso" // Ciclope vai bater no chão (x, y = ele; radius = área)
   | "golpe" // Ciclope bateu no chão
-  | "retorno"; // o herói chegou na base pelo retorno (fromX, fromY = de onde saiu; x, y = onde chegou)
+  | "retorno" // o herói chegou na base pelo retorno (fromX, fromY = de onde saiu; x, y = onde chegou)
+  | "bumerangue" // a faca bumerangue do Malabarista voltou como crítico num herói (x, y = ele)
+  | "pirueta" // Pirueta do Malabarista (x, y = ponto final)
+  | "leque" // Leque de lâminas do Malabarista ligou (x, y = ele)
+  | "rasante" // Rasante da Coruja começou (x, y = ponto mais longe)
+  | "marcaCoruja" // o Rasante marcou um inimigo (targetId; dura SKILLS.rasanteMarkSeconds)
+  | "marcaGasta" // a marca do Rasante foi gasta (targetId; x, y = ele)
+  | "voo" // Voo da Coruja (fromX, fromY → x, y = onde pousa)
+  | "mergulhoAviso" // a Coruja subiu: sombra onde ela vai cair (radius = área; o centro que atordoa é SKILLS.mergulhoCenterRadius)
+  | "mergulho"; // a Coruja caiu (radius = área)
 
 /** Eventos que o servidor manda para todos (efeitos visuais; o estado continua no schema). */
 export interface ServerEvents {
@@ -83,7 +92,17 @@ export interface ServerEvents {
   /** Um herói ganhou ouro por last hit, abate ou torre (mostrado como "+20" no lugar). */
   reward: { heroId: string; gold: number; x: number; y: number };
   /** Efeito visual de habilidade (explosão, investida, aviso do meteoro...). */
-  skill: { kind: SkillEffect; heroId: string; x: number; y: number; radius: number; fromX?: number; fromY?: number };
+  skill: {
+    kind: SkillEffect;
+    heroId: string;
+    x: number;
+    y: number;
+    radius: number;
+    fromX?: number;
+    fromY?: number;
+    /** Unidade em que o efeito fica (marca do Rasante). */
+    targetId?: string;
+  };
   /**
    * Herói abatido (killerId pode ser torre ou minion). Vai para o feed de abates. Quando quem abateu
    * é herói: `multi` = abates seguidos dele (1 = só este, 2 = abate duplo...), `streak` = a sequência

@@ -52,6 +52,7 @@ export type HeroLook = Pick<
   | "rushUntil"
   | "runeRegenUntil"
   | "runeGuardUntil"
+  | "airborneUntil"
 >;
 
 /** A casca vista pelos inimigos: o dono parado, vivo, sem efeito (só as runas do time; HP do dono agora). */
@@ -85,6 +86,7 @@ export function decoyLook(owner: Hero, at: { x: number; y: number }): HeroLook {
     rushUntil: 0,
     runeRegenUntil: owner.runeRegenUntil,
     runeGuardUntil: owner.runeGuardUntil,
+    airborneUntil: 0,
   };
 }
 
@@ -189,7 +191,9 @@ export class HeroView implements Targetable {
    */
   syncStats(hero: HeroLook, time: number, viewerTeam: string): void {
     const enemyHidden = hero.hidden && hero.team !== viewerTeam;
-    this.container.setVisible(!hero.dead && !enemyHidden);
+    // No ar (Mergulho da Coruja): some para todos; no chão fica só a sombra do aviso.
+    const airborne = time < hero.airborneUntil;
+    this.container.setVisible(!hero.dead && !enemyHidden && !airborne);
     // Conexão caída: herói apagado até ele voltar. Escondido no arbusto: os aliados o veem translúcido.
     this.container.setAlpha(!hero.connected ? 0.45 : hero.hidden ? 0.55 : 1);
     const label = hero.connected ? hero.name : `${hero.name} (caiu)`;

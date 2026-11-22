@@ -9,6 +9,8 @@
 //   Princesa:  Q Brado real · W Chamado da coroa · R Decreto real
 //   Envenenador: Q Cuspe venenoso · W Troca de pele · R Erupção (passiva Toxina, em projectiles.ts)
 //   Berserker: Q Salto brutal · W Grito aterrorizante · R Fúria imortal (passiva Fúria, em heroStats.ts)
+//   Malabarista: Q Faca bumerangue · W Pirueta · R Leque de lâminas (passiva Ricochete; facas em malabarista.ts)
+//   Coruja:    Q Rasante · W Voo · R Mergulho da meia-noite (passiva Olhos da noite, em vision.ts; marca em coruja.ts)
 
 import {
   HERO_RADIUS,
@@ -32,6 +34,7 @@ import {
 import { Projectile, type Hero, type Minion, type Unit } from "@moba/shared/schema";
 import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type Dash, type HitInfo, type World } from "../world";
 import { applyDamage, healHero } from "./damage";
+import { landingSpot, markUnit } from "./coruja";
 import { createDecoy } from "./decoys";
 import { fear } from "./fear";
 import { damageMultiplier, heroStats } from "./heroStats";
@@ -47,7 +50,7 @@ const DASH_STEP = 4;
 /** Deslocamento mais curto que isso (encostado em obstáculo) não acontece e não gasta nada. */
 const MIN_DASH = 16;
 
-export type SkillshotKind = "fireball" | "arrow" | "cacador" | "shuriken" | "chamado" | "cuspeVenenoso";
+export type SkillshotKind = "fireball" | "arrow" | "cacador" | "shuriken" | "chamado" | "cuspeVenenoso" | "bumerangue";
 
 /** Tenta usar a habilidade mirando em `aim`. Devolve false se não pôde (e nada é gasto). */
 export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2): boolean {
@@ -398,6 +401,83 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     effect(world, "imortal", hero, hero, 0);
     return true;
   },
+
+  "malabarista:Q": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    const target = { x: hero.x + dir.x * SKILLS.bumerangueLength, y: hero.y + dir.y * SKILLS.bumerangueLength };
+    const id = spawnSkillshot(world, hero, "bumerangue", target, SKILLS.bumerangueSpeed, power, true);
+    const rt = world.projectiles.get(id);
+    if (rt) rt.boomerang = { returning: false, outHeroIds: new Set() };
+    return true;
+  },
+  "malabarista:W": (world, hero, aim) => {
+    if (!startDash(world, hero, aim, SKILLS.piruetaDistance, 0, "pirueta", SKILLS.piruetaSpeed)) return false;
+    // O próximo auto-ataque sai na hora e alcança mais longe.
+    const rt = heroRuntime(world, hero.id);
+    rt.nextAttackAt = world.state.time;
+    rt.attackLockUntil = 0;
+    rt.piruetaUntil = world.state.time + SKILLS.piruetaSeconds * 1000;
+    return true;
+  },
+  "malabarista:R": (world, hero) => {
+    heroRuntime(world, hero.id).lequeUntil = world.state.time + SKILLS.lequeSeconds * 1000;
+    effect(world, "leque", hero, hero, SKILLS.lequeRadius);
+    return true;
+  },
+
+  "coruja:Q": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    const end = dashEnd(world, hero, dir, SKILLS.rasanteDistance);
+    if (Math.hypot(end.x - hero.x, end.y - hero.y) < MIN_DASH) return false; // colada no obstáculo
+    hero.targetId = "";
+    world.paths.delete(hero.id);
+    world.dashes.set(hero.id, { end, speed: SKILLS.rasanteSpeed, damage: power, hitIds: new Set(), strike: true });
+    effect(world, "rasante", hero, end, 0);
+    return true;
+  },
+  "coruja:W": (world, hero, aim) => {
+    const start = { x: hero.x, y: hero.y };
+    const end = landingSpot(world, start, clampToRange(hero, aim, SKILLS.vooDistance));
+    if (Math.hypot(end.x - hero.x, end.y - hero.y) < MIN_DASH) return false;
+    hero.targetId = "";
+    world.paths.delete(hero.id);
+    world.attackMoves.delete(hero.id);
+    // Voa reto: o deslocamento não olha o chão no caminho (só o pouso precisa ser livre).
+    world.dashes.set(hero.id, { end, speed: SKILLS.vooSpeed, damage: 0, hitIds: new Set() });
+    effect(world, "voo", hero, end, 0, start);
+    return true;
+  },
+  "coruja:R": (world, hero, aim, power) => {
+    const now = world.state.time;
+    const start = { x: hero.x, y: hero.y };
+    const end = landingSpot(world, start, clampToRange(hero, aim, SKILLS.mergulhoCastRange));
+    const flyMs = SKILLS.mergulhoSeconds * 1000;
+    const dist = Math.hypot(end.x - start.x, end.y - start.y);
+    hero.targetId = "";
+    world.paths.delete(hero.id);
+    world.attackMoves.delete(hero.id);
+    hero.airborneUntil = now + flyMs;
+    hero.hidden = true; // já no patch em que ela sobe
+    world.dashes.set(hero.id, {
+      end,
+      speed: Math.max(dist, 1) / SKILLS.mergulhoSeconds,
+      damage: 0,
+      hitIds: new Set(),
+      arriveAt: now + flyMs,
+      landing: {
+        radius: SKILLS.mergulhoRadius,
+        damage: power,
+        slowSeconds: SKILLS.mergulhoSlowSeconds,
+        stunRadius: SKILLS.mergulhoCenterRadius,
+        stunSeconds: SKILLS.mergulhoStunSeconds,
+        effect: "mergulho",
+      },
+    });
+    effect(world, "mergulhoAviso", hero, end, SKILLS.mergulhoRadius, start);
+    return true;
+  },
 };
 
 /** Quanto a habilidade cresceu desde o nível 1 (nível e Bênção), para números que ficam em SKILLS. */
@@ -412,10 +492,21 @@ export function spitPoison(world: World, sourceId: string, unit: Unit, dps: numb
   if (affected && !affected.dead) applyPoison(world, affected, dps, SKILLS.cuspePoisonSeconds, sourceId);
 }
 
-/** Salto brutal caiu: dano em volta e lentidão. */
+/**
+ * Caiu (Salto brutal, Mergulho): dano em volta e lentidão; no Mergulho, quem está no centro fica
+ * atordoado em vez de lento.
+ */
 function land(world: World, hero: Hero, landing: NonNullable<Dash["landing"]>): void {
-  areaBlast(world, hero.id, hero.team, hero, landing.radius, landing.damage, (unit) => slow(world, unit, landing.slowSeconds));
-  effect(world, "saltoImpacto", hero, hero, landing.radius);
+  hero.airborneUntil = 0;
+  hero.hidden = false;
+  const onHit = (unit: Hero | Minion) => {
+    const body = isHero(world.state, unit) ? HERO_RADIUS : minionRadius((unit as Minion).kind);
+    const centered = landing.stunRadius !== undefined && Math.hypot(unit.x - hero.x, unit.y - hero.y) <= landing.stunRadius + body;
+    if (centered && landing.stunSeconds) stun(world, unit, landing.stunSeconds);
+    else slow(world, unit, landing.slowSeconds);
+  };
+  areaBlast(world, hero.id, hero.team, hero, landing.radius, landing.damage, onHit);
+  effect(world, landing.effect ?? "saltoImpacto", hero, hero, landing.radius);
 }
 
 /**
@@ -544,7 +635,7 @@ function startDash(
   aim: Vec2,
   distance: number,
   damage: number,
-  kind: "investida" | "passo" | "milCortes",
+  kind: "investida" | "passo" | "milCortes" | "pirueta",
   speed: number = SKILLS.investidaSpeed,
 ): boolean {
   const dir = direction(hero, aim);
@@ -806,12 +897,35 @@ export function updateDashes(world: World, dt: number): void {
     const dist = Math.hypot(dx, dy);
     const step = dash.speed * dt;
     const to = dist <= step ? dash.end : { x: from.x + (dx / dist) * step, y: from.y + (dy / dist) * step };
+    if (dash.strike) {
+      // Rasante: para colado no primeiro inimigo do caminho, fere e marca.
+      const unit = firstAlongSegment(world, hero.team, from, to, HERO_RADIUS + SKILLS.investidaHitPadding, (u) => !(isHero(state, u) && u.hidden));
+      if (unit) {
+        const len = Math.hypot(to.x - from.x, to.y - from.y);
+        const ahead = len > 0 ? ((unit.x - from.x) * (to.x - from.x) + (unit.y - from.y) * (to.y - from.y)) / len : 0;
+        const stop = Math.max(0, Math.min(len, ahead - HERO_RADIUS * 2));
+        if (len > 0) {
+          hero.x = from.x + ((to.x - from.x) / len) * stop;
+          hero.y = from.y + ((to.y - from.y) / len) * stop;
+        }
+        world.dashes.delete(heroId);
+        applyDamage(world, unit, dash.damage, heroId, skillHit(world, heroId));
+        if (!unit.dead) {
+          markUnit(world, hero, unit);
+          // Continua batendo nele (o próximo golpe gasta a marca).
+          hero.targetId = unit.id;
+        }
+        continue;
+      }
+    }
     hero.x = to.x;
     hero.y = to.y;
-    if (dash.damage > 0) {
+    if (dash.damage > 0 && !dash.strike) {
       hitAlongSegment(world, heroId, hero.team, from, to, HERO_RADIUS + SKILLS.investidaHitPadding, dash.damage, dash.hitIds);
     }
     if (to !== dash.end) continue;
+    // Mergulho: espera no ar até a hora de cair.
+    if (dash.arriveAt !== undefined && state.time < dash.arriveAt) continue;
     if (dash.landing) {
       world.dashes.delete(heroId);
       land(world, hero, dash.landing);

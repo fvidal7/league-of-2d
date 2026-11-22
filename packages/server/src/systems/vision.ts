@@ -3,7 +3,7 @@
 // a cada tick. Quem respeita o campo: alvos válidos (clique, combate, minions, bots) e o cliente,
 // que deixa de desenhar o inimigo escondido. Torres revelam quem está no alcance delas.
 
-import { BUSH, distance, towerStats } from "@moba/shared";
+import { BUSH, SKILLS, distance, towerStats } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import type { World } from "../world";
 
@@ -27,6 +27,8 @@ export function isConcealed(world: World, hero: Hero): boolean {
   const { state } = world;
   if (hero.dead) return false;
   if (isCamouflaged(world, hero.id)) return true;
+  // No ar (Mergulho da Coruja): ninguém mira nela; o time inimigo só vê a sombra onde ela vai cair.
+  if (state.time < hero.airborneUntil) return true;
   const bush = world.bushes.regionAt(hero.x, hero.y);
   if (bush < 0) return false;
   if ((world.revealedUntil.get(hero.id) ?? 0) > state.time) return false;
@@ -34,6 +36,8 @@ export function isConcealed(world: World, hero: Hero): boolean {
   for (const enemy of state.players.values()) {
     if (enemy.dead || enemy.team === hero.team) continue;
     if (world.bushes.regionAt(enemy.x, enemy.y) === bush || distance(enemy, hero) <= BUSH.revealRadius) return false;
+    // Olhos da noite (Coruja): vê quem está no arbusto de bem mais longe.
+    if (enemy.heroType === "coruja" && distance(enemy, hero) <= SKILLS.olhosNoiteRadius) return false;
   }
   for (const minion of state.minions.values()) {
     if (!minion.dead && minion.team !== hero.team && distance(minion, hero) <= BUSH.revealRadius) return false;

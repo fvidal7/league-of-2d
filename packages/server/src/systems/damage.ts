@@ -12,6 +12,7 @@ import {
 } from "@moba/shared";
 import type { Hero, MatchState, Unit } from "@moba/shared/schema";
 import { isDecoy, isHero, isMinion, isMonster, isTower, type HitInfo, type World } from "../world";
+import { onCorujaHit } from "./coruja";
 import { popDecoy } from "./decoys";
 import { killHero } from "./heroLifecycle";
 import { killMinion } from "./minionLifecycle";
@@ -42,6 +43,8 @@ export function isValidTarget(state: MatchState, attacker: Unit, target: Unit | 
 export function applyDamage(world: World, target: Unit, amount: number, sourceId: string, hit: HitInfo): void {
   const { state } = world;
   if (target.dead || amount <= 0 || state.phase !== "playing" || isInvulnerable(state, target)) return;
+  // No ar (Mergulho da Coruja): nada pega, nem projétil que já vinha nem veneno.
+  if (isHero(state, target) && state.time < target.airborneUntil) return;
   // Casca da Troca de pele: o primeiro golpe estoura.
   if (isDecoy(state, target)) {
     popDecoy(world, target);
@@ -90,7 +93,11 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
 
   if (isMonster(state, target)) recordMonsterHit(world, target, sourceId);
 
-  if (target.hp > 0) return;
+  if (target.hp > 0) {
+    // Marca do Rasante: o golpe da Coruja na unidade marcada causa o dano a mais (resolve a própria morte).
+    onCorujaHit(world, target, sourceId, hit);
+    return;
+  }
   if (isHero(state, target)) killHero(world, target, sourceId);
   else if (isMonster(state, target)) killMonster(world, target, sourceId);
   else if (isTower(state, target)) destroyTower(world, target);

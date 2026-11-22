@@ -871,7 +871,9 @@ export type HeroType =
   | "xama"
   | "princesa"
   | "envenenador"
-  | "berserker";
+  | "berserker"
+  | "malabarista"
+  | "coruja";
 
 export const HERO_TYPES: readonly HeroType[] = [
   "cavaleiro",
@@ -884,6 +886,8 @@ export const HERO_TYPES: readonly HeroType[] = [
   "princesa",
   "envenenador",
   "berserker",
+  "malabarista",
+  "coruja",
 ];
 
 export function isHeroType(v: unknown): v is HeroType {
@@ -1071,6 +1075,36 @@ export const HEROES: Record<HeroType, HeroStats> = {
       Q: { cooldownSeconds: 9, manaCost: 50, damage: 90 }, // Salto brutal: salta até o ponto e fere em volta ao cair
       W: { cooldownSeconds: 13, manaCost: 60, damage: 0 }, // Grito aterrorizante: inimigos em volta fogem dele
       R: { cooldownSeconds: 60, manaCost: 100, damage: 0 }, // Fúria imortal: o HP não cai abaixo de 1
+    },
+  },
+  malabarista: {
+    displayName: "Rocco",
+    skillType: "fisico",
+    hp: 600,
+    mana: 290,
+    damage: 38,
+    attacksPerSecond: 0.95,
+    range: 170,
+    speed: 140,
+    skills: {
+      Q: { cooldownSeconds: 7, manaCost: 55, damage: 65 }, // Faca bumerangue: dano em cada passada (ida e volta)
+      W: { cooldownSeconds: 10, manaCost: 40, damage: 0 }, // Pirueta: avanço curto, ataque pronto e com mais alcance
+      R: { cooldownSeconds: 50, manaCost: 100, damage: 0 }, // Leque de lâminas: cada auto-ataque solta facas extras
+    },
+  },
+  coruja: {
+    displayName: "Nyx",
+    skillType: "fisico",
+    hp: 640,
+    mana: 240,
+    damage: 47,
+    attacksPerSecond: 1.05,
+    range: 55,
+    speed: 150,
+    skills: {
+      Q: { cooldownSeconds: 7, manaCost: 45, damage: 75 }, // Rasante: avança e para no primeiro inimigo, que fica marcado
+      W: { cooldownSeconds: 14, manaCost: 60, damage: 0 }, // Voo: voa até o ponto por cima de paredes e água
+      R: { cooldownSeconds: 55, manaCost: 110, damage: 180 }, // Mergulho da meia-noite: sobe, some e cai no ponto
     },
   },
 };
@@ -1263,4 +1297,70 @@ export const SKILLS = {
   fearFleeSpeed: 0.5,
   /** Berserker R: por este tempo o HP dele não cai abaixo de 1. */
   imortalSeconds: 5,
+
+  /**
+   * Malabarista, passiva Ricochete: todo `ricocheteEvery`-ésimo auto-ataque e todo crítico pulam para
+   * o inimigo mais perto do alvo (até `ricocheteRadius`; herói primeiro) com `ricocheteFraction` do
+   * dano. O ricochete não crita de novo nem pula outra vez; conta roubo de vida e vampirismo, mas não
+   * as passivas de item do auto-ataque. Não sai de estrutura e não pula de minion para monstro neutro.
+   */
+  ricocheteEvery: 3,
+  ricocheteRadius: 200,
+  ricocheteFraction: 0.5,
+  /** Velocidade das facas do ricochete e do Leque (px/s). */
+  facaSpeed: 900,
+  /**
+   * Malabarista Q: faca em linha até `bumerangueLength` que volta até ele, atravessando tudo e ferindo
+   * em cada passada. O mesmo herói acertado na ida e na volta leva a volta como crítico (com o dano
+   * crítico dele), e ela ricocheteia.
+   */
+  bumerangueLength: 520,
+  bumerangueSpeed: 900,
+  bumerangueWidth: 16,
+  /** Malabarista W: avança, zera o tempo do auto-ataque e o próximo (até `piruetaSeconds`) tem mais alcance. */
+  piruetaDistance: 150,
+  piruetaSpeed: 1000,
+  piruetaSeconds: 3,
+  piruetaRange: 90,
+  /**
+   * Malabarista R: por `lequeSeconds`, mais velocidade de ataque e cada auto-ataque solta `lequeKnives`
+   * facas em outros inimigos perto do alvo (até `lequeRadius`; heróis primeiro) com `lequeFraction` do
+   * dano (cada uma sorteia o crítico, mas não ricocheteia nem conta para a passiva).
+   */
+  lequeSeconds: 5,
+  lequeAttackSpeed: 0.25,
+  lequeKnives: 2,
+  lequeRadius: 250,
+  lequeFraction: 0.5,
+
+  /** Coruja, passiva Olhos da noite: herói inimigo num arbusto a até isto dela fica visível para o time dela. */
+  olhosNoiteRadius: 300,
+  /**
+   * Coruja Q: avança em linha e para no primeiro inimigo (herói, minion ou monstro), que leva o dano e
+   * fica marcado por `rasanteMarkSeconds`. O próximo auto-ataque ou habilidade dela no marcado gasta a
+   * marca: `rasanteMarkDamage` a mais e cura `rasanteMarkHeal` (os dois crescem como as habilidades).
+   */
+  rasanteDistance: 260,
+  rasanteSpeed: 1000,
+  rasanteMarkSeconds: 4,
+  rasanteMarkDamage: 50,
+  rasanteMarkHeal: 30,
+  /**
+   * Coruja W: voa até o ponto (no máximo `vooDistance`) por cima de paredes, água e unidades. Se o
+   * ponto for bloqueado, pousa no chão livre mais perto dele, voltando pela linha do voo. Pode levar
+   * dano no caminho.
+   */
+  vooDistance: 380,
+  vooSpeed: 850,
+  /**
+   * Coruja R: escolhe um ponto (até `mergulhoCastRange`), sobe e fica no ar por `mergulhoSeconds`
+   * (não é alvo, não leva dano e não age; os inimigos veem só a sombra onde ela vai cair) e cai lá:
+   * dano em `mergulhoRadius`, atordoa quem está no centro (`mergulhoCenterRadius`) e deixa lento o resto.
+   */
+  mergulhoCastRange: 900,
+  mergulhoSeconds: 1.2,
+  mergulhoRadius: 130,
+  mergulhoCenterRadius: 60,
+  mergulhoStunSeconds: 0.8,
+  mergulhoSlowSeconds: 1.5,
 } as const;

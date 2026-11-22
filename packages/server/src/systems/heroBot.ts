@@ -98,6 +98,8 @@ const BUILD: Record<HeroType, ItemId[]> = {
   princesa: ["vanguarda", "botasFirmeza", "ourico", "flauta"],
   envenenador: ["pergaminho", "botasSabio", "cajado", "grimorio"],
   berserker: ["carrasco", "botasGuerreiro", "presaSanguinario", "colosso"],
+  malabarista: ["tresPenas", "botasCacador", "olhoFalcao", "sanguessuga"],
+  coruja: ["crepuscular", "botasSombrias", "emboscada", "ceifadora"],
 };
 
 /**
@@ -878,6 +880,11 @@ function qReach(hero: Hero): number {
       return SKILLS.cuspeLength;
     case "berserker":
       return SKILLS.saltoDistance;
+    case "malabarista":
+      // Mais perto que a ponta: a volta passa de novo por ele.
+      return SKILLS.bumerangueLength * 0.7;
+    case "coruja":
+      return SKILLS.rasanteDistance;
     default:
       return 0;
   }
@@ -953,6 +960,18 @@ function trySkillsOnHero(world: World, hero: Hero, enemy: Hero): boolean {
       // Não salta para debaixo da torre inimiga.
       if (isUnsafe(world, hero, enemy)) return false;
       break;
+    case "malabarista":
+      // Leque quando a briga começa; inimigo colado: pirueta para trás (o próximo ataque sai na hora).
+      if (d <= heroStats(hero).range + HERO_RADIUS && cast("R", hero)) return true;
+      if (d <= BOT.kiteDistance && cast("W", backOff(world, hero, SKILLS.piruetaDistance))) return true;
+      break;
+    case "coruja":
+      // Nunca mergulha nem avança para debaixo da torre inimiga.
+      if (isUnsafe(world, hero, enemy)) return false;
+      if (d <= SKILLS.mergulhoCastRange && hpRatio(enemy) < BOT.markBelowHp && cast("R")) return true;
+      // Longe demais para o Rasante: voa para perto dele.
+      if (d > SKILLS.rasanteDistance && d <= SKILLS.vooDistance + heroStats(hero).range && cast("W")) return true;
+      break;
   }
   return d <= qReach(hero) && cast("Q");
 }
@@ -1009,6 +1028,13 @@ function escape(world: World, hero: Hero): void {
     case "berserker":
       if (distance(hero, threat) <= SKILLS.gritoRadius && ready(world, hero, "W")) castSkill(world, hero, "W", hero);
       else if (hpRatio(hero) < BOT.imortalBelowHp && ready(world, hero, "R")) castSkill(world, hero, "R", hero);
+      break;
+    case "malabarista":
+      if (ready(world, hero, "W")) castSkill(world, hero, "W", escapeAim(world, hero, SKILLS.piruetaDistance));
+      break;
+    case "coruja":
+      // Voa pela rota de fuga (por cima de parede e rio, se for o caso).
+      if (ready(world, hero, "W")) castSkill(world, hero, "W", escapeAim(world, hero, SKILLS.vooDistance));
       break;
   }
 }
