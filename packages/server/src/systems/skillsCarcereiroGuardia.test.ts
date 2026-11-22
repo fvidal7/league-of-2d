@@ -115,6 +115,18 @@ describe("Carcereiro", () => {
     expect(e.stunUntil).toBeGreaterThan(world.state.time);
   });
 
+  it("Elo de ferro: o tempo acabou sem esticar, o herói fica lento", () => {
+    const world = setup();
+    const c = hero(world, "c", "carcereiro", "blue", X);
+    const e = hero(world, "e", "maga", "red", X + 100);
+    expect(castSkill(world, c, "W", { x: X + 100, y: Y })).toBe(true);
+    expect(e.slowUntil).toBeLessThanOrEqual(world.state.time);
+    run(world, SKILLS.eloSeconds * 1000 + 100);
+    expect(world.tethers.has(c.id)).toBe(false);
+    expect(e.slowUntil).toBeGreaterThan(world.state.time);
+    expect(e.stunUntil).toBeLessThanOrEqual(world.state.time);
+  });
+
   it("Elo de ferro: sem herói inimigo perto da mira, não sai (nada é gasto)", () => {
     const world = setup();
     const c = hero(world, "c", "carcereiro", "blue", X);

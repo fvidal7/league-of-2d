@@ -1428,15 +1428,17 @@ export const SKILLS = {
    * Carcereiro W: prende a corrente no herói inimigo mais perto do ponto mirado (até `eloSearchRadius`
    * dele, a até `eloCastRange` do Carcereiro) por `eloSeconds`. Se os dois ficarem a mais de
    * `eloBreakRange`, a corrente estica: o herói é puxado até `eloPullStop` px do Carcereiro e fica
-   * atordoado. Enquanto o elo dura, o Carcereiro leva menos dano desse herói.
+   * atordoado. Se o tempo acabar sem esticar, o herói fica lento por `eloEndSlowSeconds`. Enquanto o
+   * elo dura, o Carcereiro leva menos dano desse herói.
    */
   eloCastRange: 350,
   eloSearchRadius: 150,
   eloSeconds: 3,
-  eloBreakRange: 450,
+  eloBreakRange: 380,
   eloPullSpeed: 900,
   eloPullStop: 70,
   eloStunSeconds: 1,
+  eloEndSlowSeconds: 1.5,
   eloDamageReduction: 0.2,
   /**
    * Carcereiro R: herói inimigo mais perto do ponto mirado (mesma busca do Elo, até `sentencaCastRange`)

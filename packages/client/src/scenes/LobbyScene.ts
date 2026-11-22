@@ -111,7 +111,7 @@ const HERO_INFO: Record<HeroType, { role: string; passive?: string } & Record<Sk
     role: "Corpo a corpo, tanque",
     passive: `<b>Grilhões</b> — cada golpe dele num herói põe um grilhão; no ${SKILLS.grilhoesStacks}º o herói fica preso por ${SKILLS.grilhoesRootSeconds} s`,
     Q: `chicotada da corrente num leque à frente (${SKILLS.acoiteRange} px); cura ${SKILLS.acoiteHeal * 100}% do dano causado em heróis`,
-    W: `prende a corrente num herói por ${SKILLS.eloSeconds} s; se ele se afastar mais de ${SKILLS.eloBreakRange} px, é puxado de volta e atordoado`,
+    W: `prende a corrente num herói por ${SKILLS.eloSeconds} s; se ele se afastar mais de ${SKILLS.eloBreakRange} px, é puxado de volta e atordoado; senão, fica lento no fim`,
     R: `sentencia um herói: por ${SKILLS.sentencaSeconds} s ele leva +${SKILLS.sentencaDamageBonus * 100}% de dano do time; se morrer, ele se cura e a W volta`,
   },
   guardia: {

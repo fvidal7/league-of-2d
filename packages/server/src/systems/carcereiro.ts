@@ -6,7 +6,7 @@ import type { Hero, Unit } from "@moba/shared/schema";
 import { findUnit, isHero, type HitInfo, type World } from "../world";
 import { healHero } from "./damage";
 import { displace } from "./displacement";
-import { root } from "./status";
+import { root, slow } from "./status";
 
 function skillEvent(world: World, kind: SkillEffect, heroId: string, at: Vec2, targetId?: string, stacks?: number): void {
   world.events.push({
@@ -141,7 +141,7 @@ export function onSentencedDeath(world: World, hero: Hero): void {
 /**
  * A cada tick: o Elo de ferro acaba (tempo, morte de um dos dois) ou estica (os dois a mais de
  * `SKILLS.eloBreakRange`): o herói é puxado até o Carcereiro e fica atordoado ao parar. Também limpa
- * sentenças e grilhões vencidos.
+ * sentenças e grilhões vencidos. Acabou o tempo sem esticar: o herói fica lento.
  */
 export function updateCarcereiro(world: World): void {
   const { state } = world;
@@ -150,6 +150,7 @@ export function updateCarcereiro(world: World): void {
     const target = state.players.get(t.targetId);
     if (!hero || hero.dead || !target || target.dead || state.time >= t.until) {
       world.tethers.delete(sourceId);
+      if (hero && !hero.dead && target && !target.dead) slow(world, target, SKILLS.eloEndSlowSeconds);
       skillEvent(world, "eloFim", sourceId, hero ?? { x: 0, y: 0 });
       continue;
     }
