@@ -89,6 +89,23 @@ export const GOLD = {
   passivePerSecond: 1.5,
 } as const;
 
+/**
+ * Sequência de abates (Hero.streak = abates desde a última morte) e abates seguidos.
+ * Quem abate um herói em sequência ganha, além de `GOLD.heroKill`, `bountyPerKill` por abate da
+ * sequência dele além do primeiro, até `bountyMax` (ajuda quem está perdendo a voltar). Abates do
+ * mesmo herói com até `multiKillWindowMs` entre um e outro viram abate duplo, triplo...
+ */
+export const KILL_STREAK = {
+  bountyPerKill: 100,
+  bountyMax: 500,
+  multiKillWindowMs: 10_000,
+} as const;
+
+/** Ouro a mais por abater um herói com essa sequência (0 até 1 abate). */
+export function killBounty(streak: number): number {
+  return Math.min(KILL_STREAK.bountyMax, KILL_STREAK.bountyPerKill * Math.max(0, streak - 1));
+}
+
 export const XP = {
   /** XP para ir do nível 1 ao 2; cada nível seguinte pede `perLevelIncrease` a mais. */
   firstLevel: 100,

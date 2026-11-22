@@ -30,6 +30,7 @@ export const Hero = Unit.extend(
     gold: t.number().default(0),
     kills: t.uint16().default(0),
     deaths: t.uint16().default(0),
+    streak: t.uint8().default(0), // abates desde a última morte (recompensa de quem o abater: killBounty)
     qReadyAt: t.number().default(0), // MatchState.time em que a Q volta
     respawnAt: t.number().default(0), // MatchState.time do respawn
     targetId: t.string().default(""),

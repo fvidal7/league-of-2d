@@ -20,7 +20,7 @@ import { recentErrors } from "../debug/errorLog";
 import { KillFeed } from "../hud/KillFeed";
 import { Minimap } from "../hud/Minimap";
 import { minimapRect } from "../hud/minimapLayout";
-import { LANE_NAME, clock, destroyedWord, towerName, unitName } from "../hud/names";
+import { LANE_NAME, clock, destroyedWord, multiKillName, towerName, unitName } from "../hud/names";
 import { PlayerPanel } from "../hud/PlayerPanel";
 import { ReportPanel } from "../hud/ReportPanel";
 import { Scoreboard } from "../hud/Scoreboard";
@@ -83,6 +83,9 @@ export class HudScene extends Phaser.Scene {
   private reportButton!: TextButton;
   private notice!: Phaser.GameObjects.Text;
   private noticeTween?: Phaser.Tweens.Tween;
+  /** Aviso importante na tela até este horário (this.time.now); um comum que chegar antes espera. */
+  private importantNoticeUntil = 0;
+  private queuedNotice?: { msg: string; holdMs: number };
   private shade!: Phaser.GameObjects.Rectangle;
   private death!: Phaser.GameObjects.Text;
   private endTitle!: Phaser.GameObjects.Text;
@@ -106,6 +109,8 @@ export class HudScene extends Phaser.Scene {
     this.camera = data.camera;
     this.killedBy = "";
     this.endPlayed = false;
+    this.importantNoticeUntil = 0;
+    this.queuedNotice = undefined;
   }
 
   create(): void {
@@ -122,7 +127,8 @@ export class HudScene extends Phaser.Scene {
     this.panel = new PlayerPanel(this);
     this.feed = new KillFeed(this);
     this.minimap = new Minimap(this, this.room, this.camera);
-    this.notice = text(18, "#ffd84a").setOrigin(0.5).setAlpha(0);
+    // Ancorado pela base: aviso de várias linhas cresce para cima, sem cobrir o painel de baixo.
+    this.notice = text(18, "#ffd84a").setOrigin(0.5, 1).setAlpha(0);
 
     // Sobreposições: morte e fim de partida escurecem a tela.
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x000000, 0.5).setOrigin(0).setVisible(false);
@@ -221,6 +227,11 @@ export class HudScene extends Phaser.Scene {
     this.help.setY(this.info.y + this.info.height + 2);
     this.feed.update(time);
     this.minimap.update(time);
+    if (this.queuedNotice && this.time.now >= this.importantNoticeUntil) {
+      const { msg, holdMs } = this.queuedNotice;
+      this.queuedNotice = undefined;
+      this.showNotice(msg, holdMs);
+    }
 
     const me = state.players.get(this.room.sessionId);
     if (!me) return;
@@ -275,19 +286,41 @@ export class HudScene extends Phaser.Scene {
     const state = this.room.state;
     const killer = unitName(state, e.killerId);
     const victim = unitName(state, e.victimId);
+    const multi = multiKillName(e.multi);
     this.feed.push([
       [killer.name, killer.team],
       [" abateu ", ""],
       [victim.name, victim.team],
+      ...(multi ? ([[` (${multi.toLowerCase()})`, ""]] as [string, string][]) : []),
     ]);
+    if (e.bounty > 0) {
+      this.feed.push([
+        [killer.name, killer.team],
+        [" encerrou a sequência de ", ""],
+        [victim.name, victim.team],
+        [` (+${e.bounty})`, ""],
+      ]);
+    }
     const myId = this.room.sessionId;
+    const mine = e.killerId === myId;
+    // Abates seguidos e sequência encerrada: anúncio para todos.
+    const lines: string[] = [];
+    if (multi) lines.push(mine ? `${multi}!` : `${killer.name}: ${multi}!`);
+    if (e.bounty > 0) {
+      lines.push(
+        mine
+          ? `Você encerrou a sequência de ${victim.name}! +${e.bounty} de ouro`
+          : `${killer.name} encerrou a sequência de ${victim.name} (${e.victimStreak} abates)`,
+      );
+    }
     if (e.victimId === myId) {
       this.killedBy = killer.name;
       sfx.play("death");
-    } else if (e.killerId === myId) {
+    } else if (mine || lines.length > 0) {
       sfx.play("kill");
-      this.showNotice(`Você abateu ${victim.name}!`, 1200);
     }
+    if (lines.length > 0) this.showNotice(lines.join("\n"), 2200, true);
+    else if (mine) this.showNotice(`Você abateu ${victim.name}!`, 1200);
   }
 
   private onTowerDown(e: ServerEvents["towerDown"]): void {
@@ -422,7 +455,17 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
   }
 
   /** Aviso curto no centro de baixo. `holdMs = 0` deixa fixo até o próximo aviso. */
-  private showNotice(msg: string, holdMs = 700): void {
+  /**
+   * Aviso no meio da tela. `important` (abates seguidos, sequência encerrada) não é substituído por
+   * um aviso comum que chegue enquanto ele está na tela: o comum espera ele acabar (o último fica).
+   */
+  private showNotice(msg: string, holdMs = 700, important = false): void {
+    const now = this.time.now;
+    if (!important && now < this.importantNoticeUntil) {
+      this.queuedNotice = { msg, holdMs };
+      return;
+    }
+    if (important) this.importantNoticeUntil = now + holdMs;
     this.noticeTween?.stop();
     this.notice.setText(msg).setAlpha(1);
     if (holdMs === 0) return;
@@ -461,7 +504,7 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
       this.touchStatus.layout(statusX, statusY, width / 2, height - insets.bottom - 10);
       this.touch.layout(width, height, insets);
       this.feed.setPosition(width - Math.max(12, insets.right), this.touch.topButtonsBottom + 10);
-      this.notice.setPosition(width / 2, Math.round(height * 0.62));
+      this.notice.setPosition(width / 2, Math.round(height * 0.62) + 11);
     } else {
       this.panel.fitWidth(width - 24);
       this.panel.setPosition(12, height - this.panel.height - 12);
@@ -469,7 +512,7 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
       const mini = minimapRect({ width, height }, world, { touch: false, panelWidth: this.panel.width });
       this.minimap.layout(mini);
       this.feed.setPosition(width - 12, mini.corner === "top" ? mini.y + mini.height + 10 : 10);
-      this.notice.setPosition(width / 2, height - 150);
+      this.notice.setPosition(width / 2, height - 139);
     }
     // Ajuda no canto superior esquerdo, embaixo da linha de informações, para não brigar com o painel.
     const leftWidth = Math.max(120, width / 2 - 190);

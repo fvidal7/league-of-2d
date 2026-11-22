@@ -2,6 +2,8 @@
 
 import {
   GOLD,
+  KILL_STREAK,
+  killBounty,
   REGEN,
   RESPAWN,
   RUNE,
@@ -12,7 +14,7 @@ import {
   type Team,
 } from "@moba/shared";
 import { Hero } from "@moba/shared/schema";
-import type { World } from "../world";
+import { heroRuntime, type World } from "../world";
 import { woundedHeal } from "./damage";
 import { potionHealPerSecond } from "./consumables";
 import { applyHeroStats } from "./heroStats";
@@ -74,14 +76,27 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
     if (hero.team === "blue") state.killsRed += 1;
     else state.killsBlue += 1;
   }
-  world.events.push({ type: "kill", payload: { killerId, victimId: hero.id } });
+  // A sequência acaba com a morte, para quem for (torre e minion também encerram, sem recompensa).
+  const victimStreak = hero.streak;
+  hero.streak = 0;
 
   const killer = state.players.get(killerId);
-  if (killer && killer.team !== hero.team) {
-    killer.kills += 1;
-    giveGold(world, killer, GOLD.heroKill, hero);
-    grantXp(killer, heroKillXp(hero.level), world);
+  if (!killer || killer.team === hero.team) {
+    world.events.push({ type: "kill", payload: { killerId, victimId: hero.id, multi: 0, streak: 0, bounty: 0, victimStreak } });
+    return;
   }
+  killer.kills += 1;
+  killer.streak = Math.min(255, killer.streak + 1);
+  const krt = heroRuntime(world, killer.id);
+  krt.multiKill = state.time - krt.lastKillAt <= KILL_STREAK.multiKillWindowMs ? krt.multiKill + 1 : 1;
+  krt.lastKillAt = state.time;
+  const bounty = killBounty(victimStreak);
+  world.events.push({
+    type: "kill",
+    payload: { killerId, victimId: hero.id, multi: krt.multiKill, streak: killer.streak, bounty, victimStreak },
+  });
+  giveGold(world, killer, GOLD.heroKill + bounty, hero);
+  grantXp(killer, heroKillXp(hero.level), world);
 }
 
 /** Revive quem já cumpriu o tempo de respawn, na base do time. */

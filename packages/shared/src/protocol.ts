@@ -78,8 +78,12 @@ export interface ServerEvents {
   reward: { heroId: string; gold: number; x: number; y: number };
   /** Efeito visual de habilidade (explosão, investida, aviso do meteoro...). */
   skill: { kind: SkillEffect; heroId: string; x: number; y: number; radius: number; fromX?: number; fromY?: number };
-  /** Herói abatido (killerId pode ser torre ou minion). Vai para o feed de abates. */
-  kill: { killerId: string; victimId: string };
+  /**
+   * Herói abatido (killerId pode ser torre ou minion). Vai para o feed de abates. Quando quem abateu
+   * é herói: `multi` = abates seguidos dele (1 = só este, 2 = abate duplo...), `streak` = a sequência
+   * dele agora e `bounty` = ouro a mais pago por encerrar a sequência da vítima (`victimStreak`).
+   */
+  kill: { killerId: string; victimId: string; multi: number; streak: number; bounty: number; victimStreak: number };
   /** Estrutura destruída. */
   /** `lane`: "mid", "top" ou "bot" ("" no nexus). */
   towerDown: { towerId: string; team: Team; tier: string; lane: string };

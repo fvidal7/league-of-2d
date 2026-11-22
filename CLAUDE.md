@@ -110,7 +110,7 @@ MatchState
 
 Unit (base): id, team, x, y, hp, maxHp, dead
 Hero extends Unit: name, heroType, ready, lanePick, connected, mana, maxMana, level, xp, gold,
-                   kills, deaths, qReadyAt, respawnAt, targetId,
+                   kills, deaths, streak, qReadyAt, respawnAt, targetId,
                    wReadyAt, rReadyAt, items (ArraySchema<string>), stunUntil, slowUntil,
                    shieldHp, shieldUntil, hidden, epicBuffUntil, speedUntil, rootUntil, lifestealUntil,
                    poisonUntil, woundUntil, fearUntil, undyingUntil, rushUntil,
@@ -204,6 +204,8 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (`isTowerInvul
 - Ondas de minions: a cada **30 s**, 3 melee + 2 ranged por time em cada lane do mapa. **Minions mais fortes com o tempo:** quem nasce ganha +4% de HP e dano por minuto de partida, até +60% (`minionPower` no `balance.ts`; o dano fica em `MinionRuntime.power`), para a lane não ficar parada.
 - **Super minion:** depois que um time derruba a torre interna (a segunda) do inimigo numa lane, toda onda dele naquela lane traz na frente 1 super minion (900 HP, 45 de dano corpo a corpo, `MINION.super`; desenhado como o melee, bem maior). Aviso para os dois times quando a torre cai. **Virada:** a partir dos **8:00** (`WAVE.superForAllMinutes`) as ondas dos dois times trazem o super minion, com ou sem torre interna (evento `lateWaves`, aviso e linha no feed).
 - Ouro: 20 por last hit em minion (50 no super minion), 300 por kill de herói, 150 por torre (para o time inteiro) e 1,5 por segundo para todos (vivos ou mortos; a fração acumula em `World.passiveGoldCarry`). Quando um minion inimigo morre, os heróis vivos a até 600 px que não deram o último golpe ganham **20%** do ouro dele (`GOLD.minionShare`; vale também se ele morreu para minion ou torre), sem número flutuante. Gasto na loja.
+- **Sequência de abates** (`KILL_STREAK` e `killBounty` no `balance.ts`, em `killHero` de `heroLifecycle.ts`): `Hero.streak` conta os abates desde a última morte (morrer para qualquer coisa zera). Quem abate um herói em sequência ganha, além dos 300, **+100 por abate da sequência dele além do primeiro, até +500** (ajuda quem está perdendo a voltar). O placar mostra quanto cada um vale a mais ("+200" embaixo do K/D) e o feed e um aviso dizem quem encerrou a sequência de quem.
+- **Abates seguidos:** abates do mesmo herói com até **10 s** entre um e outro (`HeroRuntime.multiKill`/`lastKillAt`) viram **Abate duplo**, **triplo**, **quádruplo** e, de 5 em diante, **Massacre**: aviso para todos, linha no feed e som. O evento `kill` traz `multi`, `streak`, `bounty` e `victimStreak`. Esses avisos são importantes (`showNotice(..., true)` no `HudScene`): um aviso comum que chega enquanto eles estão na tela (subir de nível, por exemplo) espera eles acabarem.
 - XP: minion melee 30, ranged 25, super 60, dividido entre os heróis aliados num raio de 600 px de onde ele morreu. Kill de herói: 60 + 20 × nível da vítima para quem matou.
 - Nível: do 1 para o 2 custa 100 de XP e cada nível seguinte pede 45 a mais (100, 145, 190...; `xpToNextLevel`). Nível máximo 8. Cada nível dá +8% de HP, mana e dano (auto-ataque e habilidades).
 - Respawn de herói: `5 s + 2 s × nível` e, a partir dos **5 min** de partida, mais 2 s por minuto, até 60 s (`RESPAWN`, `respawnSeconds` em `server/src/systems/heroLifecycle.ts`). No fim do jogo uma morte abre espaço para derrubar torre.

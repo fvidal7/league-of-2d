@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { HEROES, ITEMS, SHOP, isItemId, netWorth, type HeroType } from "@moba/shared";
+import { HEROES, ITEMS, SHOP, isItemId, killBounty, netWorth, type HeroType } from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
 import { $, escapeHtml, mountHtml } from "../ui/dom";
 import { COIN_ICON, heroFace, itemIcon } from "../ui/icons";
@@ -23,13 +23,20 @@ function itemCells(items: Iterable<string>): string {
   return cells.join("");
 }
 
+/** Em sequência: quanto de ouro a mais ganha quem o abater (killBounty). */
+function bountyBadge(streak: number): string {
+  const bounty = killBounty(streak);
+  if (bounty <= 0) return "";
+  return `<small class="board-bounty" title="Sequência de ${streak} abates: vale +${bounty} de ouro">+${bounty}</small>`;
+}
+
 function row(h: Hero, myId: string): string {
   const heroName = HEROES[h.heroType as HeroType]?.displayName ?? h.heroType;
   // Ouro total = patrimônio (ouro na mão + preço dos itens), para comparar quem está mais forte.
   return `<div class="board-row${h.id === myId ? " me" : ""}${h.dead ? " dead" : ""}">
     <span class="board-face"><img src="${heroFace(h.heroType)}" alt="" /><b>${h.level}</b></span>
     <span class="board-name">${escapeHtml(h.name)}<small>${heroName}</small></span>
-    <span class="board-kd">${h.kills} / ${h.deaths}</span>
+    <span class="board-kd">${h.kills} / ${h.deaths}${bountyBadge(h.streak)}</span>
     <span class="board-gold"><img class="coin" src="${COIN_ICON}" alt="" />${netWorth(h)}</span>
     <span class="board-items">${itemCells(h.items)}</span>
   </div>`;
