@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { HEROES, MAPS, findPath, getSpawnPoint, laneMap, towerRadius } from "@moba/shared";
-import { gameGrid } from "./grid";
+import { HEROES, MAPS, findPath, getSpawnPoint, hasLineOfSight, laneMap, towerRadius } from "@moba/shared";
+import { gameGrid, mapGrid } from "./grid";
+import { destroyTower } from "./systems/structures";
 import { createHero } from "./systems/heroLifecycle";
 import { startMatch } from "./systems/lobby";
 import { newWorld, run } from "./testing/world";
@@ -12,6 +13,29 @@ describe("estruturas no grid", () => {
     for (const team of ["blue", "red"] as const) {
       const s = getSpawnPoint(laneMap, team);
       expect(gameGrid.isBlockedAt(s.x, s.y)).toBe(false);
+    }
+  });
+
+  it("torre destruída para de bloquear o caminho", () => {
+    const world = newWorld({ towers: true });
+    const tower = world.state.towers.get("outer_blue")!;
+    expect(world.grid.isBlockedAt(tower.x, tower.y)).toBe(true);
+    destroyTower(world, tower);
+    expect(world.grid.isBlockedAt(tower.x, tower.y)).toBe(false);
+    // As outras continuam bloqueando.
+    const inner = world.state.towers.get("inner_blue")!;
+    expect(world.grid.isBlockedAt(inner.x, inner.y)).toBe(true);
+  });
+
+  it("nasce na frente do nexus: a linha reta até a saída da base não passa por ele", () => {
+    for (const id of ["lane1", "lane2"] as const) {
+      const map = MAPS[id];
+      const grid = mapGrid(map);
+      for (const team of ["blue", "red"] as const) {
+        const s = getSpawnPoint(map.tiled, team);
+        const exitX = team === "blue" ? 12 * 32 : map.widthPx - 12 * 32;
+        expect(hasLineOfSight(grid, s, { x: exitX, y: s.y }), `${id} ${team}`).toBe(true);
+      }
     }
   });
 

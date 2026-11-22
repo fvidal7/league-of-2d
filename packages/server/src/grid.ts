@@ -1,8 +1,8 @@
 // Grid de colisão usado pela simulação: o do mapa mais as torres e os nexus, que são fixos.
 // Sem isso, o caminho atravessava a estrutura e a colisão suave empurrava o herói de volta
 // a cada tick (o herói ficava preso no próprio nexus ao sair da base).
-// Torre destruída continua bloqueando: os escombros ficam no lugar.
-// Calculado uma vez por mapa e dividido por todas as salas que usam aquele mapa.
+// Torre destruída para de bloquear: os escombros dão passagem (antes fechavam quase a lane toda).
+// Calculado uma vez por mapa (e por conjunto de torres caídas) e dividido entre as salas.
 
 import {
   BushMap,
@@ -19,9 +19,9 @@ import {
 } from "@moba/shared";
 
 /** Torres, nexus e o monstro do covil (que não sai do lugar) bloqueiam o caminho. Os dos acampamentos andam. */
-function structureCircles(map: GameMap): { x: number; y: number; r: number }[] {
+function structureCircles(map: GameMap, fallen: ReadonlySet<string>): { x: number; y: number; r: number }[] {
   const towers = getObjectLayer(map.tiled, "objects")
-    .objects.filter((o) => o.type === "tower")
+    .objects.filter((o) => o.type === "tower" && !fallen.has(o.name))
     .map((o) => ({ x: o.x, y: o.y, r: towerRadius(String(getProperty(o, "tier") ?? "")) }));
   const monsters = getMonsterSpawns(map.tiled)
     .filter((m) => !m.camp)
@@ -29,15 +29,17 @@ function structureCircles(map: GameMap): { x: number; y: number; r: number }[] {
   return [...towers, ...monsters];
 }
 
-const grids = new Map<MapId, CollisionGrid>();
+const grids = new Map<string, CollisionGrid>();
 const bushes = new Map<MapId, BushMap>();
 
-/** Grid de colisão do mapa, com as estruturas. */
-export function mapGrid(map: GameMap): CollisionGrid {
-  let grid = grids.get(map.id);
+/** Grid de colisão do mapa, com as estruturas de pé (`fallen`: ids das torres já destruídas). */
+export function mapGrid(map: GameMap, fallen: Iterable<string> = []): CollisionGrid {
+  const down = new Set(fallen);
+  const key = `${map.id}|${[...down].sort().join(",")}`;
+  let grid = grids.get(key);
   if (!grid) {
-    grid = CollisionGrid.fromMap(map.tiled).withBlockedCircles(structureCircles(map));
-    grids.set(map.id, grid);
+    grid = CollisionGrid.fromMap(map.tiled).withBlockedCircles(structureCircles(map, down));
+    grids.set(key, grid);
   }
   return grid;
 }

@@ -21,7 +21,7 @@ export const LAYOUT = {
   baseOpeningTop: 11,
   baseOpeningBottom: 18,
   riverLeft: 48, // rio de 4 tiles no centro (48–51)
-  spawnCol: 3,
+  spawnCol: 8, // na frente do nexus (entre ele e a saída), para não nascer de cara nele
   towers: { nexus: 5, inner: 20, outer: 38 },
   /**
    * Arbustos (retângulos de tiles, inclusive) do lado azul; o vermelho é espelhado.

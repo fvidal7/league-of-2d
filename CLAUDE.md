@@ -138,7 +138,7 @@ Dois mapas, gerados por `pnpm gen:map` em `shared/maps/` (o que é comum aos ger
 
 - Grid de tiles 32×32, mapa de **100×30 tiles** (3200×960 px), **uma lane horizontal** de pedra no meio.
 - Por time: 2 torres + 1 nexus. A base azul fica à esquerda e a vermelha à direita.
-- Posições aproximadas (coluna do tile): nexus 5, inner 20, outer 38; o lado vermelho é espelhado (61, 79, 94). Isso deixa uns 300 px de zona neutra entre as torres externas.
+- Posições aproximadas (coluna do tile): nexus 5, inner 20, outer 38; o lado vermelho é espelhado (61, 79, 94). O herói nasce na coluna 8, **na frente do nexus** (entre ele e a saída da base), para não sair de cara nele; no mapa de 2 lanes também. Isso deixa uns 300 px de zona neutra entre as torres externas.
 - Camada de colisão (`collision`) usada pelo servidor para gerar o grid do A*.
 - Água e paredes bloqueiam a passagem; a lane de pedra é o caminho dos minions.
 - **Arbustos** (tile `BUSH`, retângulos em `LAYOUT.bushes` no gerador, espelhados): 7 por lado — beira da lane na zona neutra (acima e abaixo), beira da lane entre as torres, bosques de cima e de baixo, na entrada da passarela do covil e na entrada da passarela da runa. Dá para andar neles.
@@ -184,6 +184,7 @@ Dois mapas, gerados por `pnpm gen:map` em `shared/maps/` (o que é comum aos ger
 ### Movimento e colisão
 - A* no grid de tiles, com suavização do caminho por linha de visão.
 - Unidades não entram no A*. Elas se separam com um empurrão suave no servidor para não se empilharem.
+- Torres, nexus e o Ciclope bloqueiam o grid (`server/src/grid.ts`). Torre destruída deixa de bloquear: `destroyTower` troca `World.grid` pelo grid sem as caídas (`mapGrid(map, caídas)`, guardado por combinação).
 - Habilidades de deslocamento (Investida, Passo ágil, Bomba de fumaça, Marca da morte, Mil cortes, Chamado da coroa, Troca de pele, Salto brutal, Pirueta, Rasante) param ao encontrar um tile bloqueado. As exceções são o **Voo** e o **Mergulho** da Nyx: passam por cima de paredes e água e só o pouso precisa ser chão livre (em `server/src/systems/coruja.ts`: no Mergulho, `landingSpot` volta pela linha até o chão livre; no fim do Voo, `nearestGround` procura em volta e, sem nada, ela volta ao último chão por onde passou).
 
 ### Auto-ataque e kite

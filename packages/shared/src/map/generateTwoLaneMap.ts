@@ -30,7 +30,7 @@ export const TWO_LANE_LAYOUT = {
   baseWallX: 11,
   /** Porta lateral da base para a jungle. */
   door: { top: 23, bottom: 26 },
-  spawn: { col: 2, row: 24.5 },
+  spawn: { col: 8, row: 24.5 }, // na frente do nexus, para não nascer de cara nele
   nexus: { col: 5, row: 24.5 },
   towers: { inner: 20, outer: 38 },
   riverLeft: 48,

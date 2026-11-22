@@ -2,6 +2,7 @@
 
 import { GOLD, getObjectLayer, getProperty, isTeam, isTowerTier, towerStats, type GameMap, type Team } from "@moba/shared";
 import { Tower, type MatchState } from "@moba/shared/schema";
+import { mapGrid } from "../grid";
 import type { World } from "../world";
 import { giveGold } from "./rewards";
 
@@ -34,6 +35,12 @@ export function destroyTower(world: World, tower: Tower): void {
   tower.dead = true;
   tower.hp = 0;
   tower.targetId = "";
+  // Os escombros não bloqueiam: o caminho passa por onde a torre estava.
+  const fallen: string[] = [];
+  state.towers.forEach((t) => {
+    if (t.dead) fallen.push(t.id);
+  });
+  world.grid = mapGrid(world.map, fallen);
   world.events.push({
     type: "towerDown",
     payload: { towerId: tower.id, team: tower.team as Team, tier: tower.tier, lane: tower.lane },
