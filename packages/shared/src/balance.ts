@@ -1151,8 +1151,8 @@ export const SKILLS = {
   investidaHitPadding: 6,
   /** Maga: projétil até o ponto (no máximo castRange) e explode em área. */
   fireballRadius: 60,
-  fireballCastRange: 600,
-  fireballSpeed: 550,
+  fireballCastRange: 500,
+  fireballSpeed: 450,
   /** Arqueiro: linha reta que atravessa todos no caminho. */
   arrowLength: 300,
   arrowSpeed: 750,
@@ -1171,14 +1171,14 @@ export const SKILLS = {
   /** Maga R: aviso no chão e, depois de um tempo, a queda. */
   meteoroCastRange: 700,
   meteoroRadius: 140,
-  meteoroDelaySeconds: 1,
+  meteoroDelaySeconds: 1.3,
 
   /** Arqueiro W: salto curto (sem dano) e bônus de velocidade de ataque. */
   passoDistance: 130,
   passoHasteSeconds: 3,
   passoAttackSpeed: 0.4,
   /** Arqueiro R: flecha longa que só para no primeiro herói inimigo, que fica atordoado. */
-  cacadorLength: 1600,
+  cacadorLength: 1200,
   cacadorSpeed: 1100,
   cacadorWidth: 26,
   cacadorStunSeconds: 1,
@@ -1200,7 +1200,7 @@ export const SKILLS = {
   santuarioSlowSeconds: 0.7,
 
   /** Ninja Q: shuriken em linha reta que para no primeiro inimigo (herói ou minion). */
-  shurikenLength: 550,
+  shurikenLength: 420,
   shurikenSpeed: 800,
   shurikenWidth: 20,
   /** Ninja W: teleporte até o ponto (no máximo esta distância; para em obstáculo). */
@@ -1280,7 +1280,7 @@ export const SKILLS = {
    * Envenenador Q: cuspe em linha que atravessa minions (e monstros), ferindo e envenenando cada um,
    * e para no primeiro herói inimigo ou no `cuspeMaxMinions`-ésimo minion.
    */
-  cuspeLength: 480,
+  cuspeLength: 400,
   cuspeMaxMinions: 3,
   cuspeSpeed: 650,
   cuspeWidth: 24,
@@ -1348,9 +1348,9 @@ export const SKILLS = {
    * em cada passada. O mesmo herói acertado na ida e na volta leva a volta como crítico (com o dano
    * crítico dele), e ela ricocheteia.
    */
-  bumerangueLength: 520,
+  bumerangueLength: 420,
   bumerangueSpeed: 700,
-  bumerangueWidth: 22,
+  bumerangueWidth: 18,
   /** Malabarista W: avança, zera o tempo do auto-ataque e o próximo (até `piruetaSeconds`) tem mais alcance. */
   piruetaDistance: 150,
   piruetaSpeed: 1000,
@@ -1466,7 +1466,7 @@ export const SKILLS = {
    * Guardiã R: onda que sai dela em linha (`maremotoLength`, meia largura `maremotoWidth`): fere cada
    * inimigo e o leva junto até o fim; no fim, quem foi levado fica lento.
    */
-  maremotoLength: 700,
+  maremotoLength: 550,
   maremotoWidth: 100,
   maremotoSpeed: 600,
   maremotoSlowSeconds: 1.5,

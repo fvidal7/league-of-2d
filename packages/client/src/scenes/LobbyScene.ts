@@ -40,7 +40,7 @@ const HERO_INFO: Record<HeroType, { role: string; passive?: string } & Record<Sk
     role: "À distância, dano explosivo",
     Q: `bola de fogo que explode em área (raio ${SKILLS.fireballRadius})`,
     W: `área de gelo que fere e deixa lento por ${SKILLS.geadaSlowSeconds} s`,
-    R: `meteoro que cai ${SKILLS.meteoroDelaySeconds} s depois numa área grande`,
+    R: `meteoro que cai ${String(SKILLS.meteoroDelaySeconds).replace(".", ",")} s depois numa área grande`,
   },
   arqueiro: {
     role: "À distância, dano contínuo",
