@@ -1,6 +1,6 @@
 # League of 2D — Especificação do Projeto
 
-**League of 2D** (nome provisório): jogo MOBA 2D top-down em pixel art, jogado no navegador, feito para partidas casuais entre amigos (2v2 até 5v5). Visual de referência: mapa em tiles visto de cima (grama, pedra, água), torres nas lanes, heróis com nome e barra de vida acima da cabeça, câmera com arraste para mover e scroll para zoom.
+**League of 2D** (nome provisório): jogo MOBA 2D top-down em pixel art, jogado no navegador, feito para partidas casuais entre amigos (1v1 até 4v4). Visual de referência: mapa em tiles visto de cima (grama, pedra, água), torres nas lanes, heróis com nome e barra de vida acima da cabeça, câmera com arraste para mover e scroll para zoom.
 
 ## Objetivo do MVP
 
@@ -85,7 +85,8 @@ O cliente importa os schemas de `shared` só como tipo (`import type`); o estado
 
 - **Uma room só: `MatchRoom`**, que começa em `phase: "lobby"` e passa para `"playing"` e `"ended"`.
 - O `roomId` é o próprio código curto da sala (ex.: `K7QF`); entrar é `joinById(codigo)`.
-- No fim da partida o servidor escreve no log uma linha de **ritmo** (`paceSummary` em `server/src/systems/pace.ts`): duração, vencedor, abates, quando cada torre caiu, nível e ouro total médios. Serve para calibrar a duração (alvo: ~10 min).
+- **Mapa por formato:** a sala nasce no mapa de 1 lane (`lane1`) e, ao começar a partida, passa para o do formato (`mapForTeamSize` em `shared/src/map/gameMap.ts`: 1v1 e 2v2 → `lane1`; 3v3 e 4v4 → `lane2`, de 2 lanes) e cria as torres, os monstros e as runas dele (`useMatchMap` em `server/src/systems/lobby.ts`). Tudo o que depende do mapa (grid, arbustos, lanes, nascimento, loja) vem do mapa da partida: `World.map`, `World.grid` e `World.bushes` no servidor; `gameMap(state.mapId)` no cliente.
+- No fim da partida o servidor escreve no log uma linha de **ritmo** (`paceSummary` em `server/src/systems/pace.ts`): formato e mapa, duração, vencedor, abates, quando cada torre caiu, nível e ouro total médios. Serve para calibrar a duração (alvo: ~10 min). Os testes de duração do dono são em 2v2.
 
 ## Estado sincronizado (`@colyseus/schema`)
 
@@ -99,11 +100,12 @@ MatchState
   minions: MapSchema<Minion>
   towers:  MapSchema<Tower>
   projectiles: MapSchema<Projectile>
-  teamSize: number                   // formato da sala: 1 (1v1) a 5 (5v5), padrão 2
+  teamSize: number                   // formato da sala: 1 (1v1) a 4 (4v4), padrão 2
   hostId: string                     // sessionId do dono da sala (muda o formato)
   monsters: MapSchema<Monster>       // Ciclope (chave = "ciclope") e monstros dos acampamentos (ex.: "urso_baixo_azul_1")
   runes: MapSchema<Rune>             // ponto de runa da ilha do rio de baixo (chave = "runa")
   decoys: MapSchema<Decoy>           // cascas da Troca de pele do Switch
+  mapId: "lane1" | "lane2"           // mapa da partida (escolhido pelo formato ao começar)
 
 Unit (base): id, team, x, y, hp, maxHp, dead
 Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, gold,
@@ -114,7 +116,7 @@ Hero extends Unit: name, heroType, ready, connected, mana, maxMana, level, xp, g
                    recallUntil, potions, potionUntil, runeRegenUntil, runeGuardUntil
 Minion extends Unit: kind ("melee" | "ranged" | "super"), lane, targetId, stunUntil, slowUntil, rootUntil,
                      poisonUntil, fearUntil
-Tower extends Unit: tier ("outer" | "inner" | "nexus")
+Tower extends Unit: tier ("outer" | "inner" | "nexus"), lane ("mid" | "top" | "bot"; "" no nexus)
 Monster extends Unit: kind ("ciclope" | "cogumelo" | "fera" | "urso"), targetId, respawnAt   // team = "neutral"
 Rune: id, kind ("velocidade" | "cura" | "escudo" | "" = nenhuma agora), x, y, respawnAt,
       capTeam, capProgress, capAt, capRate   // captura: progresso em capAt e quanto muda por segundo
@@ -129,6 +131,8 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 ## Regras do jogo (MVP)
 
 ### Mapa
+Dois mapas, gerados por `pnpm gen:map` em `shared/maps/` (o que é comum aos geradores fica em `shared/src/map/mapBuilder.ts`): **`lane1`** (`lane.json`, 1v1 e 2v2), descrito logo abaixo, e **`lane2`** (`twolanes.json`, 3v3 e 4v4), descrito em *Mapa de 2 lanes*. Cada mapa traz, além dos tiles, os pontos de nascimento, as torres (com `tier` e `lane`), um retângulo `shop` por time (a base, onde a loja funciona), os monstros, a runa e uma polyline por lane (`lane_mid`, `lane_top`, `lane_bot`), da base azul até a vermelha.
+
 - Grid de tiles 32×32, mapa de **100×30 tiles** (3200×960 px), **uma lane horizontal** de pedra no meio.
 - Por time: 2 torres + 1 nexus. A base azul fica à esquerda e a vermelha à direita.
 - Posições aproximadas (coluna do tile): nexus 5, inner 20, outer 38; o lado vermelho é espelhado (61, 79, 94). Isso deixa uns 300 px de zona neutra entre as torres externas.
@@ -138,6 +142,13 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 - **Covil do monstro épico:** o rio alarga num lago acima da ponte (`LAYOUT.lake`) com uma ilha de terra no meio (`LAYOUT.lair`, tile `LAIR`), ligada a cada margem por uma passarela de madeira (`LAYOUT.walkway`, tile `WALKWAY`). O ponto `ciclope` (tipo `monster`) fica no centro, no eixo do espelho.
 - **Ilha da runa:** o mesmo esquema, menor, no rio abaixo da ponte (`LAYOUT.runePond`, `runeIsland`, `runeWalkway`); é também uma segunda travessia do rio. O ponto `runa` (tipo `rune`) fica no centro.
 - **Acampamentos e trilhas** (`LAYOUT.camps` e `LAYOUT.trails`, espelhados): 2 acampamentos por lado, cada um numa clareira com chão de terra (tile `TRAIL`); os monstros são pontos tipo `monster` com as propriedades `kind` e `camp` (`cima_azul`, `baixo_vermelho`...). Trilhas de terra (também `TRAIL`, andáveis) ligam a lane aos acampamentos, ao covil e à ilha da runa, com um atalho saindo da lane perto de cada torre.
+
+### Mapa de 2 lanes (3v3 e 4v4)
+- Gerador em `shared/src/map/generateTwoLaneMap.ts` (`TWO_LANE_LAYOUT`, espelhado em `99 - coluna`): **100×50 tiles** (3200×1600 px). Lanes paralelas de pedra em cima (linhas 5–8) e embaixo (41–44).
+- Base no meio da altura (colunas 1–10, linhas 19–30), com uma saída de pedra para cada lane (colunas 5–8) e uma porta para a jungle (linhas 23–26). Nexus em (5, 24,5).
+- Por time e por lane: torre interna (coluna 20) e externa (38). Ids `inner_top_blue`, `outer_bot_red` etc.; nexus `nexus_blue`.
+- Rio no centro com uma ponte em cada lane; entre as lanes, o lago do Ciclope (ilha nas linhas 14–21) e o laguinho da runa (ilha nas linhas 30–34), cada um com passarelas.
+- 3 acampamentos por lado: cogumelos perto da lane de cima (`cogumelos_azul`), urso + 2 feras no centro da jungle (`urso_azul`) e 3 feras perto da lane de baixo (`feras_azul`). Trilhas: porta da base → urso, uma espinha de lane a lane, cogumelos → covil, cada lane → seus acampamentos e runa → trilha do urso.
 
 ### Arbustos (esconderijo)
 - Herói dentro de um arbusto fica **invisível para o time inimigo** (`Hero.hidden`, calculado no servidor em `server/src/systems/vision.ts` no começo de cada tick). Os aliados o veem translúcido.
@@ -152,7 +163,7 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 - Evento `rune` (`spawn`/`capturing`/`taken`, com o `team`): aviso para todos quando aparece, aviso para o outro time quando um time começa a capturar (uma vez por time a cada runa), aviso com o efeito para o time que capturou e linha no feed. Cliente: o círculo no chão e um anel na cor do time que enche no sentido horário (meio apagado quando disputado) em `entities/RuneView.ts`; no minimapa, contorno na cor do time que está capturando (piscando quando disputado). Os bots vão para o centro do círculo a até 900 px se nenhum herói inimigo à vista estiver mais perto dela, e ficam até capturar; se um aliado já está capturando sozinho, deixam para ele.
 
 ### Acampamentos da jungle
-- Lógica em `server/src/systems/camps.ts`, números em `CAMP` e `CAMP_MONSTERS` no `balance.ts`. Por lado: **acampamento de cima**, perto da base (2 cogumelos: 250 HP, 12 de dano), e **acampamento de baixo**, longe e perto da runa (1 urso: 650 HP, 26 de dano; 2 feras: 300 HP, 14 de dano). Neutros, imunes a atordoar e lentidão. O de cima dá para fazer sozinho no nível 1; o de baixo pede nível mais alto ou dois heróis.
+- Lógica em `server/src/systems/camps.ts`, números em `CAMP` e `CAMP_MONSTERS` no `balance.ts`. Por lado: **acampamento de cima**, perto da base (2 cogumelos: 250 HP, 12 de dano), e **acampamento de baixo**, longe e perto da runa (1 urso: 650 HP, 26 de dano; 2 feras: 300 HP, 14 de dano). Neutros, imunes a atordoar e lentidão. O de cima dá para fazer sozinho no nível 1; o de baixo pede nível mais alto ou dois heróis. No mapa de 2 lanes são 3 por lado (ver *Mapa de 2 lanes*): o urso com as feras fica no centro da jungle e entra um acampamento de 3 feras perto da lane de baixo.
 - Os cogumelos nascem aos **0:30** e o acampamento de baixo aos **1:00** (`firstSpawnSeconds` de cada tipo em `CAMP_MONSTERS`). Ficam parados até alguém bater: bater em um puxa o acampamento inteiro, que persegue (andando, com A*) quem os feriu nos últimos 4 s enquanto ele estiver a até 300 px de casa. Sem ninguém assim (ou escondido em arbusto), voltam para casa recuperando o HP aos poucos (25% do máximo por segundo, `CAMP.recoverHpFractionPerSecond`). Não bloqueiam o grid (diferente do Ciclope) e entram na separação entre unidades.
 - **Último golpe:** ouro para quem matou (cogumelo 25, fera 22, urso 45) e XP dividido entre os heróis do time dele a até 600 px (35 / 30 / 60). Não conta abate. O acampamento volta **75 s** depois que o último monstro dele morre (os já mortos ficam com `respawnAt = 0` até lá).
 - Cliente: `entities/CampMonsterView.ts` (sprites de 16 px do pacote, andando nas 4 direções; o ataque é um bote para a frente), interpolados como os minions; pontinhos roxos no minimapa enquanto estão vivos.
@@ -175,7 +186,7 @@ Projectile: id, kind ("tower" | "ranged" | "basicArrow" | "fireball" | "arrow" |
 - **Atacar andando pelo joystick ou WASD** (`orderAttack`/`orderMoveDir` em `server/src/systems/combat.ts`): o pedido de ataque não para o herói nem cancela a direção. Ele bate uma vez quando o alvo estiver no alcance e o ataque pronto, sem perseguir; o pedido vale até o próximo ataque ficar pronto + 1 s. Soltar a direção com o pedido ainda valendo vira um ataque normal (persegue). Mudar de direção andando mantém o pedido; começar a andar cancela o alvo.
 
 ### Condição de vitória
-Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inner → nexus); uma torre fica invulnerável enquanto a anterior estiver de pé.
+Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (`isTowerInvulnerable` em `shared/src/towers.ts`): a interna fica invulnerável enquanto a externa **da mesma lane** estiver de pé, e o nexus enquanto todas as internas do time estiverem de pé (no mapa de 2 lanes, basta derrubar uma lane inteira).
 
 ### Valores iniciais (em `shared/src/balance.ts`, fáceis de ajustar)
 
@@ -186,8 +197,8 @@ Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (outer → inn
 | Minion melee | 300 | 15 | 40 | 1.0/s | 90 px/s |
 | Minion ranged | 200 | 20 | 160 | 0.8/s | 90 px/s |
 
-- Ondas de minions: a cada **30 s**, 3 melee + 2 ranged por time. **Minions mais fortes com o tempo:** quem nasce ganha +4% de HP e dano por minuto de partida, até +60% (`minionPower` no `balance.ts`; o dano fica em `MinionRuntime.power`), para a lane não ficar parada.
-- **Super minion:** depois que um time derruba a torre interna (a segunda) do inimigo, toda onda dele traz na frente 1 super minion (900 HP, 45 de dano corpo a corpo, `MINION.super`; desenhado como o melee, bem maior). Aviso para os dois times quando a torre cai. **Virada:** a partir dos **8:00** (`WAVE.superForAllMinutes`) as ondas dos dois times trazem o super minion, com ou sem torre interna (evento `lateWaves`, aviso e linha no feed).
+- Ondas de minions: a cada **30 s**, 3 melee + 2 ranged por time em cada lane do mapa. **Minions mais fortes com o tempo:** quem nasce ganha +4% de HP e dano por minuto de partida, até +60% (`minionPower` no `balance.ts`; o dano fica em `MinionRuntime.power`), para a lane não ficar parada.
+- **Super minion:** depois que um time derruba a torre interna (a segunda) do inimigo numa lane, toda onda dele naquela lane traz na frente 1 super minion (900 HP, 45 de dano corpo a corpo, `MINION.super`; desenhado como o melee, bem maior). Aviso para os dois times quando a torre cai. **Virada:** a partir dos **8:00** (`WAVE.superForAllMinutes`) as ondas dos dois times trazem o super minion, com ou sem torre interna (evento `lateWaves`, aviso e linha no feed).
 - Ouro: 20 por last hit em minion (50 no super minion), 300 por kill de herói, 150 por torre (para o time inteiro) e 1,5 por segundo para todos (vivos ou mortos; a fração acumula em `World.passiveGoldCarry`). Quando um minion inimigo morre, os heróis vivos a até 600 px que não deram o último golpe ganham **20%** do ouro dele (`GOLD.minionShare`; vale também se ele morreu para minion ou torre), sem número flutuante. Gasto na loja.
 - XP: minion melee 30, ranged 25, super 60, dividido entre os heróis aliados num raio de 600 px de onde ele morreu. Kill de herói: 60 + 20 × nível da vítima para quem matou.
 - Nível: do 1 para o 2 custa 100 de XP e cada nível seguinte pede 45 a mais (100, 145, 190...; `xpToNextLevel`). Nível máximo 8. Cada nível dá +8% de HP, mana e dano (auto-ataque e habilidades).
@@ -251,7 +262,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - Atributos com nível e itens ficam em `shared/src/heroStats.ts` (servidor simula, cliente mostra); regras de compra em `shared/src/shop.ts`.
 
 ### IA dos minions
-- Seguem waypoints da lane em direção à base inimiga.
+- Seguem os pontos da polyline da lane deles (`Minion.lane`) em direção à base inimiga (`server/src/systems/lanes.ts`), passando ao próximo a `MINION.waypointReach` px; o deslocamento lateral da onda fica perpendicular ao trecho. Depois de perseguir alguém, retomam pelo trecho da lane mais perto.
 - Atacam o inimigo mais próximo dentro do raio de aggro (200 px), com prioridade minion > torre > herói, exceto quando um herói inimigo ataca um herói aliado próximo.
 - Voltam à lane quando o alvo sai de alcance.
 - Perseguem um herói por pouco tempo (160 px a partir de onde começaram) e depois o ignoram por 3 s. Se um minion inimigo entra no raio enquanto perseguem um herói, trocam para o minion.
@@ -304,12 +315,12 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 ## Lobby
 - Tela inicial: campo de nome + botões **Criar sala** / **Entrar com código**.
 - Sala com código curto (ex.: `K7QF`), escolha de formato, time e herói e botão "Pronto" (sempre à vista, preso embaixo). Os times ficam dos lados, com o retrato do herói de cada um (borda verde = pronto); no meio, a grade de retratos (cantinho azul/vermelho = alguém daquele time já escolheu) e o detalhe do herói: boneco andando, função, atributos, passiva e Q/W/R com ícone (`ui/skills/<herói>_<slot>.png`). Passar o mouse num retrato mostra o herói sem escolher; clicar escolhe.
-- **Formato:** a sala nasce **2v2**; o dono (quem criou, marcado com ★; se ele sair, passa para outro) escolhe de 1v1 a 5v5 (`lobby:format { teamSize }`). Cada time aceita no máximo esse número e a sala recusa quem entrar além de `2 × formato`. Mudar o formato desmarca o "Pronto" de todos e não pode deixar um time acima do limite.
+- **Formato:** a sala nasce **2v2**; o dono (quem criou, marcado com ★; se ele sair, passa para outro) escolhe de 1v1 a 4v4 (`lobby:format { teamSize }`; o lobby mostra qual mapa o formato usa). Cada time aceita no máximo esse número e a sala recusa quem entrar além de `2 × formato`. Mudar o formato desmarca o "Pronto" de todos e não pode deixar um time acima do limite.
 - A partida começa quando todos marcam pronto (mínimo 2 jogadores, 1 por time). **As vagas que sobrarem viram bots** (`fillWithBots` em `server/src/systems/lobby.ts`, mesma IA de `heroBot.ts`), cada um com um herói que ninguém do time dele escolheu e um nome sorteado da lista `BOT_NAMES` (`server/src/systems/botNames.ts`; sem repetir nem pegar o nome de um jogador; acabando a lista, vira "Bot N"). Ex.: 3 amigos num 2v2 → 2 contra 1 + bot.
 - Link para compartilhar: `?sala=K7QF` já abre o menu com o código preenchido.
 - Trocar de time ou de herói desmarca o "Pronto". Depois que a partida começa, a sala é trancada (só quem caiu pode voltar).
 - Reconexão: se a conexão cair, o SDK tenta voltar sozinho; se a página for recarregada, o token salvo em `sessionStorage` leva de volta à mesma sala. O herói espera 20 s parado e depois sai da partida.
-- **Bots** (`server/src/systems/heroBot.ts`): acompanham a onda (esperando escondidos num arbusto quando há um ao lado do ponto de espera), farmam, brigam, usam Q/W/R, capturam runas, fazem o Ciclope com um aliado, limpam acampamentos quando não há minion para farmar (só os que a conta de dano diz que aguentam, sem herói inimigo à vista perto), empurram torre, recuam quando estão machucados (pelo retorno, se for seguro), bebem poção e compram itens na base ou mortos. Leitura do mapa em `server/src/systems/botMap.ts`: distâncias a pé (campos de distância de `DistanceField`, em `shared/src/pathfinding/`, até base, runa, acampamentos e covil), recuo pela rota até a base (sem bater em parede nem cair no rio), rotas com custo extra (`findPath(..., { extraCost })`) para não passar debaixo de torre inimiga desprotegida e, fugindo ou machucado, longe dos heróis inimigos; fugindo de um perseguidor, despistam num arbusto do caminho e esperam escondidos (`BOT.juke*`); e lembram por `BOT.memoryMs` onde viram um inimigo que sumiu num arbusto (contam com ele na runa, nos acampamentos e no Ciclope, e não esperam naquele arbusto).
+- **Bots** (`server/src/systems/heroBot.ts`): no mapa de 2 lanes se dividem entre as lanes (`assignBotLanes`, `BotRuntime.lane`: os humanos aliados contam pela lane em que estão; a cada `BOT.laneAssignMs` redividem e só trocam com `BOT.laneRebalanceGap` de diferença); acompanham a onda da lane deles (esperando escondidos num arbusto quando há um ao lado do ponto de espera), farmam, brigam, usam Q/W/R, capturam runas, fazem o Ciclope com um aliado, limpam acampamentos quando não há minion para farmar (só os que a conta de dano diz que aguentam, sem herói inimigo à vista perto), empurram torre, recuam quando estão machucados (pelo retorno, se for seguro), bebem poção e compram itens na base ou mortos. Leitura do mapa em `server/src/systems/botMap.ts`: distâncias a pé (campos de distância de `DistanceField`, em `shared/src/pathfinding/`, até base, runa, acampamentos e covil), recuo pela rota até a base (sem bater em parede nem cair no rio), rotas com custo extra (`findPath(..., { extraCost })`) para não passar debaixo de torre inimiga desprotegida e, fugindo ou machucado, longe dos heróis inimigos; fugindo de um perseguidor, despistam num arbusto do caminho e esperam escondidos (`BOT.juke*`); e lembram por `BOT.memoryMs` onde viram um inimigo que sumiu num arbusto (contam com ele na runa, nos acampamentos e no Ciclope, e não esperam naquele arbusto).
 - **Modo dev solo:** com `DEV_SOLO=1` no servidor (copie `packages/server/.env.example` para `.env.development`), dá para começar com 1 jogador; os bots completam os dois times no formato da sala. `DEV_BOT_HERO` fixa o herói de todos os bots (padrão: sorteado); `DEV_BOT=0` troca os bots por um boneco parado. Os limites de decisão ficam em `BOT` no `balance.ts`. Também fica disponível a mensagem `dev:damage { targetId }` (1000 de dano), para testar torres e fim de partida pelo console do navegador. `DEV_MONSTER_SECONDS` faz o Ciclope nascer nesse segundo da partida, em vez de aos 3:00.
 
 ---
@@ -359,4 +370,4 @@ pnpm --filter server start
 Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor), `REPORTS_DIR` (servidor, pasta dos relatos de problema; no deploy, deixar num volume do Docker).
 
 ## Fora do escopo do MVP (não implementar ainda)
-Múltiplas lanes, habilidade E, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo, anti-cheat além da validação básica, predição de movimento no cliente.
+Mais de 2 lanes, habilidade E, fog of war, matchmaking automático, contas e login, persistência em banco, app mobile nativo, anti-cheat além da validação básica, predição de movimento no cliente.

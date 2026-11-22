@@ -9,13 +9,14 @@ export interface TowerFall {
   time: number;
 }
 
-/** Uma linha: duração, vencedor, abates, quando cada estrutura caiu, nível e ouro total médios. */
+/** Uma linha: formato e mapa, duração, vencedor, abates, quando cada estrutura caiu, nível e ouro total médios. */
 export function paceSummary(state: MatchState, towerFalls: readonly TowerFall[]): string {
   const heroes = [...state.players.values()];
   const avg = (f: (h: (typeof heroes)[number]) => number) =>
     heroes.length ? heroes.reduce((sum, h) => sum + f(h), 0) / heroes.length : 0;
   const towers = towerFalls.map((t) => `${t.towerId} ${formatClock(t.time)}`).join(", ") || "nenhuma";
   return [
+    `${state.teamSize}v${state.teamSize} ${state.mapId}`,
     `duração ${formatClock(state.time)}`,
     `vencedor ${state.winner || "-"}`,
     `abates ${state.killsBlue}x${state.killsRed}`,

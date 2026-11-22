@@ -91,11 +91,12 @@ describe("ouro passivo", () => {
 });
 
 describe("resumo de ritmo", () => {
-  it("diz duração, vencedor e quando cada torre caiu", () => {
+  it("diz formato e mapa, duração, vencedor e quando cada torre caiu", () => {
     const world = newWorld();
     world.state.time = 10 * 60_000 + 5_000;
     world.state.winner = "blue";
     const line = paceSummary(world.state, [{ towerId: "outer_red", time: 4 * 60_000 }]);
+    expect(line).toContain("2v2 lane1");
     expect(line).toContain("duração 10:05");
     expect(line).toContain("vencedor blue");
     expect(line).toContain("outer_red 4:00");
