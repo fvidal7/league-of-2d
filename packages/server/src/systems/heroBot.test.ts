@@ -74,6 +74,32 @@ describe("bot", () => {
     expect(bot.mana).toBeLessThan(bot.maxMana);
   });
 
+  it("suporte com o parceiro de lane por perto não tira o último golpe e fica atrás dele", () => {
+    const { world, bot } = setup("monge");
+    world.bots.get("bot")!.role = "support";
+    const weak = addMinion(world, "m1", "blue", MID_X - 200);
+    weak.hp = 10;
+    const partner = createHero("a", "A", "red", "arqueiro", MID_X - 60, LANE_Y);
+    world.state.players.set(partner.id, partner);
+    tick(world);
+    expect(bot.targetId).not.toBe("m1");
+    // Sozinho, farma.
+    world.state.players.delete(partner.id);
+    tick(world, 300);
+    expect(bot.targetId).toBe("m1");
+  });
+
+  it("Monge cura o aliado machucado com a Palma", () => {
+    const { world, bot } = setup("monge");
+    const ally = createHero("a", "A", "red", "arqueiro", MID_X + 150, LANE_Y);
+    ally.hp = Math.round(ally.maxHp * (BOT.healAllyBelowHp - 0.15));
+    world.state.players.set(ally.id, ally);
+    const before = ally.hp;
+    tick(world);
+    expect(bot.qReadyAt).toBeGreaterThan(0);
+    expect(ally.hp).toBeGreaterThan(before);
+  });
+
   it("Monge machucado usa a Palma curativa nele mesmo", () => {
     const { world, bot } = setup("monge");
     world.state.players.set("p", createHero("p", "P", "blue", "cavaleiro", MID_X - 200, LANE_Y));
@@ -451,6 +477,65 @@ describe("bot", () => {
       addBot(world2, "b2", "B2", "blue", "monge");
       assignBotLanes(world2);
       expect([world2.bots.get("b1")!.lane, world2.bots.get("b2")!.lane].sort()).toEqual(["bot", "top"]);
+    });
+
+    it("4v4 com papéis: top sozinho, dupla no bot e a selva fora da conta das lanes", () => {
+      const world = newWorld({ map: "lane2" });
+      world.state.teamSize = 4;
+      addBot(world, "b1", "B1", "blue", "cavaleiro", "top");
+      addBot(world, "b2", "B2", "blue", "arqueiro", "carry");
+      addBot(world, "b3", "B3", "blue", "monge", "support");
+      addBot(world, "b4", "B4", "blue", "ninja", "jungle");
+      assignBotLanes(world);
+      const lane = (id: string) => world.bots.get(id)!.lane;
+      expect([lane("b1"), lane("b2"), lane("b3")]).toEqual(["top", "bot", "bot"]);
+      expect(world.bots.get("b4")!.role).toBe("jungle");
+    });
+
+    it("humano que foi para o top no lugar do suporte: o top bot desce para o bot", () => {
+      const world = newWorld({ map: "lane2" });
+      world.state.teamSize = 4;
+      world.state.players.set("p", createHero("p", "P", "blue", "princesa", 1200, laneY("top")));
+      addBot(world, "b1", "B1", "blue", "samurai", "top");
+      addBot(world, "b2", "B2", "blue", "arqueiro", "carry");
+      addBot(world, "b4", "B4", "blue", "ninja", "jungle");
+      assignBotLanes(world);
+      expect(world.bots.get("b1")!.lane).toBe("bot");
+      expect(world.bots.get("b1")!.role).toBe("carry");
+      expect(world.bots.get("b2")!.lane).toBe("bot");
+      expect(world.bots.get("b4")!.role).toBe("jungle");
+    });
+
+    it("o bot da selva vai para o acampamento do lado dele antes de nascer e limpa quando nasce", () => {
+      const world = newWorld({ map: "lane2", monsters: true });
+      world.state.teamSize = 4;
+      const bot = addBot(world, "bot", "Bot", "blue", "samurai", "jungle");
+      world.botLanesAt = Infinity;
+      tick(world);
+      const rt = world.bots.get("bot")!;
+      const homes = [...world.state.monsters.values()].filter((m) => campOf(m)).map((m) => campHome(m));
+      expect(rt.moveTo && homes.some((h) => distance(h, rt.moveTo!) < 5)).toBe(true);
+      expect(rt.moveTo!.x).toBeLessThan(MAPS.lane2.widthPx / 2);
+
+      run(world, 45_000);
+      const camps = [...world.state.monsters.values()].filter((m) => campOf(m));
+      expect(camps.some((m) => m.dead && m.respawnAt > 0)).toBe(true); // limpou pelo menos um
+      expect(bot.dead).toBe(false);
+    });
+
+    it("o bot da selva faz gank no inimigo que briga com um aliado por perto", () => {
+      const world = newWorld({ map: "lane2" });
+      const bot = addBot(world, "bot", "Bot", "blue", "ninja", "jungle");
+      world.botLanesAt = Infinity;
+      bot.x = 1000;
+      bot.y = laneY("bot") - 400;
+      const ally = createHero("a", "A", "blue", "arqueiro", 1100, laneY("bot"));
+      world.state.players.set(ally.id, ally);
+      const enemy = createHero("p", "P", "red", "maga", 1250, laneY("bot"));
+      world.state.players.set(enemy.id, enemy);
+      tick(world);
+      const rt = world.bots.get("bot")!;
+      expect(bot.targetId === enemy.id || (rt.moveTo && distance(rt.moveTo, enemy) < 30)).toBe(true);
     });
 
     it("o bot acompanha a onda da lane dele", () => {

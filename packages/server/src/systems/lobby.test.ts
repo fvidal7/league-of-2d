@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GOLD, HEROES, LOBBY, WAVE, getSpawnPoint, laneMap } from "@moba/shared";
+import { GOLD, HEROES, LOBBY, WAVE, getSpawnPoint, laneMap, roleFit, type HeroType } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import { createWorld } from "../world";
 import { createHero } from "./heroLifecycle";
@@ -142,6 +142,38 @@ describe("lobby", () => {
     expect(all).toHaveLength(5);
     expect(all.every((h) => h.heroType === "ninja")).toBe(true);
     expect(new Set(all.map((h) => h.id)).size).toBe(5);
+  });
+
+  it("no 4v4 os bots pegam os papéis que sobraram, com heróis do papel", () => {
+    const { state, join } = lobby(4);
+    const a = join("a"); // azul
+    expect(setLanePick(state, a, "top")).toBe(true);
+    const world = createWorld(state);
+    let seed = 1;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const bots = fillWithBots(world, RULES, undefined, rng);
+    const roleOf = (team: string) =>
+      bots
+        .filter((b) => b.team === team)
+        .map((b) => world.bots.get(b.id)!.role!)
+        .sort();
+    expect(roleOf("blue")).toEqual(["carry", "jungle", "support"]);
+    expect(roleOf("red")).toEqual(["carry", "jungle", "support", "top"]);
+    for (const b of bots) expect(roleFit(b.heroType as HeroType, world.bots.get(b.id)!.role!), b.heroType).toBeLessThan(2);
+    for (const team of ["blue", "red"]) {
+      const heroes = [...state.players.values()].filter((h) => h.team === team).map((h) => h.heroType);
+      expect(new Set(heroes).size, team).toBe(heroes.length);
+    }
+    // O top e a dupla já começam na lane do papel; a selva não tem lane.
+    const lanes = bots.filter((b) => b.team === "red").map((b) => [world.bots.get(b.id)!.role, world.bots.get(b.id)!.lane]);
+    expect(Object.fromEntries(lanes)).toEqual({ top: "top", carry: "bot", support: "bot", jungle: undefined });
+  });
+
+  it("no 2v2 (1 lane) os bots não têm papel", () => {
+    const { state, join } = lobby(2);
+    join("a");
+    const world = createWorld(state);
+    for (const b of fillWithBots(world, RULES)) expect(world.bots.get(b.id)!.role).toBeUndefined();
   });
 
   it("trocar de herói atualiza HP e mana e desmarca o pronto", () => {

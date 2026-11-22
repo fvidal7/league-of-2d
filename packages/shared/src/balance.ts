@@ -596,6 +596,35 @@ export const BOT = {
   jukeLead: 120,
   /** Escondido no arbusto com o perseguidor por perto, espera até X ms antes de seguir. */
   jukeHoldMs: 3000,
+  /**
+   * Papéis (mapa de 2 lanes, shared/src/roles.ts): chance de o bot pegar um herói situacional do
+   * papel em vez de um dos comuns.
+   */
+  roleSituationalChance: 0.2,
+  /**
+   * Bot da selva: limpa acampamentos a até `jungleCampRadius` a pé (os do lado inimigo contam
+   * `jungleInvadePenalty` px a mais, para preferir os do próprio lado) e, sem nenhum vivo, espera no
+   * que volta primeiro se faltar até `jungleWaitSeconds`; senão ajuda na lane com menos gente.
+   */
+  jungleCampRadius: 2400,
+  jungleInvadePenalty: 700,
+  jungleWaitSeconds: 30,
+  /**
+   * Gank: vai atrás de um herói inimigo a até `gankRadius` a pé que está brigando com um aliado (a
+   * até `gankAllyRadius` dele), fora da torre dele, se os aliados ali (com o bot) forem pelo menos
+   * tantos quanto os inimigos e o bot tiver `gankMinHp` de vida.
+   */
+  gankRadius: 1400,
+  gankAllyRadius: 450,
+  gankMinHp: 0.6,
+  /**
+   * Suporte: com o parceiro de lane (aliado que não é suporte) a até `supportStickRadius`, não tira
+   * o último golpe dos minions e fica `supportBehind` px atrás dele, do lado da base.
+   */
+  supportStickRadius: 700,
+  supportBehind: 70,
+  /** Monge cura (Palma) um aliado abaixo desta fração de HP e protege (Bênção) quem está abaixo de shieldBelowHp brigando. */
+  healAllyBelowHp: 0.55,
 } as const;
 
 /**

@@ -13,3 +13,4 @@ export * from "./shop";
 export * from "./epic";
 export * from "./runes";
 export * from "./pings";
+export * from "./roles";

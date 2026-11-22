@@ -15,6 +15,10 @@
 //   8. jungle  — sem minion para farmar, limpa um acampamento por perto que dê para aguentar;
 //   9. acompanhar a onda — logo atrás do minion aliado mais à frente (ou na própria torre),
 //      de preferência escondido num arbusto ali do lado.
+// No mapa de 2 lanes cada bot tem um papel (shared/src/roles.ts): top e a dupla dano + suporte
+// ficam na lane do papel; o suporte não tira último golpe com o parceiro por perto e fica atrás
+// dele; o da selva, depois do passo 5, faz gank, limpa acampamentos e espera o próximo voltar
+// (só sem nada disso ajuda na lane com menos gente).
 // Machucado (abaixo de BOT.cautiousHp) ele não briga nem empurra: só farma de longe.
 // O mapa ele lê por botMap.ts: distâncias são a pé (contornando rio e paredes), recuar é andar pela
 // rota até a base, os caminhos evitam torre inimiga desprotegida e ele lembra por um tempo do
@@ -43,6 +47,9 @@ import {
   campPower,
   isCampMonsterKind,
   JUNGLE_PICK,
+  roleFit,
+  roleLane,
+  teamRoles,
   canUseShop,
   inShopZone,
   isIncapacitated,
@@ -50,6 +57,7 @@ import {
   skillPower,
   type HeroType,
   type ItemId,
+  type Role,
   type SkillSlot,
   type Team,
   type Vec2,
@@ -57,7 +65,7 @@ import {
 import type { Hero, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
 import { attackDistance, type BotRuntime, type World } from "../world";
 import { baseField, dangerCosts, updateEnemyMemory, walkDistance, walkField, type KnownEnemy } from "./botMap";
-import { campHome, campOf } from "./camps";
+import { campHome, campOf, isSplitChild } from "./camps";
 import { isValidTarget } from "./damage";
 import { createHero } from "./heroLifecycle";
 import { damageMultiplier, heroDamage, heroStats } from "./heroStats";
@@ -107,13 +115,13 @@ export function nextBuildItem(build: readonly ItemId[], owned: readonly string[]
   return missing[0];
 }
 
-/** Cria o herói do bot e passa a controlá-lo. */
-export function addBot(world: World, id: string, name: string, team: Team, heroType: HeroType): Hero {
+/** Cria o herói do bot e passa a controlá-lo. `role`: papel no mapa de 2 lanes (já vai para a lane dele). */
+export function addBot(world: World, id: string, name: string, team: Team, heroType: HeroType, role?: Role): Hero {
   const spawn = spawnPoint(world.map, team);
   const hero = createHero(id, name, team, heroType, spawn.x, spawn.y);
   hero.ready = true;
   world.state.players.set(id, hero);
-  world.bots.set(id, { nextThinkAt: 0, retreating: false });
+  world.bots.set(id, { nextThinkAt: 0, retreating: false, role, lane: role ? roleLane(role) : undefined });
   return hero;
 }
 
@@ -168,6 +176,8 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
     return;
   }
 
+  healAllies(world, hero);
+
   // 2. Lutar.
   if (enemy && (hp >= BOT.fightMinHp || finishing) && !isUnsafe(world, hero, enemy)) {
     // Deslocamentos substituem a ordem atual; o ataque volta no próximo pensamento.
@@ -200,6 +210,9 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
     return;
   }
 
+  // 5b. Selva: gank, acampamentos e espera do próximo que volta.
+  if (rt.role === "jungle" && jungle(world, hero, rt, known)) return;
+
   // 6. Farmar: o minion que morre no próximo golpe; senão o mais fraco.
   const minions = [...state.minions.values()].filter(
     (m) =>
@@ -208,6 +221,12 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
       !isUnsafe(world, hero, m) &&
       !(cautious && enemy && distance(m, enemy) < threatRange(enemy)),
   );
+  // Suporte com o parceiro por perto: deixa o farm para ele e fica logo atrás.
+  const partner = rt.role === "support" ? lanePartner(world, hero) : undefined;
+  if (partner && minions.length > 0) {
+    moveTo(world, hero, rt, baseField(world, team).stepToward(partner, BOT.supportBehind));
+    return;
+  }
   if (minions.length > 0) {
     if (!tryFireballFarm(world, hero, minions)) tryChainFarm(world, hero, minions);
     const damage = heroDamage(hero);
@@ -372,8 +391,11 @@ function campFight(world: World, hero: Hero): Monster | undefined {
   return best;
 }
 
-/** Acampamento a limpar agora: perto (a pé), seguro e que dá para aguentar. Devolve o monstro mais fraco dele. */
-function campToClear(world: World, hero: Hero, enemies: readonly KnownEnemy[]): Monster | undefined {
+/**
+ * Acampamento a limpar agora: perto (a pé), seguro e que dá para aguentar. Devolve o monstro mais
+ * fraco dele. O bot da selva (`jungler`) procura mais longe e prefere os do próprio lado.
+ */
+function campToClear(world: World, hero: Hero, enemies: readonly KnownEnemy[], jungler = false): Monster | undefined {
   const { state } = world;
   if (hpRatio(hero) < BOT.campMinHp) return undefined;
   const camps = new Map<string, Monster[]>();
@@ -383,13 +405,14 @@ function campToClear(world: World, hero: Hero, enemies: readonly KnownEnemy[]): 
     camps.set(id, [...(camps.get(id) ?? []), m]);
   }
   let best: Monster | undefined;
-  let bestDist: number = BOT.campRadius;
-  const jungler = hasHumanJungler(world, hero.team);
+  let bestDist: number = jungler ? BOT.jungleCampRadius : BOT.campRadius;
+  const allyJungler = !jungler && hasJungler(world, hero.team, hero.id);
   for (const monsters of camps.values()) {
     const home = campHome(monsters[0]!);
-    // Com um aliado humano na selva, os acampamentos do nosso lado são dele.
-    if (jungler && isOwnSide(world, hero.team, home)) continue;
-    const d = walkDistance(world, hero, home);
+    // Com um aliado na selva (humano ou bot), os acampamentos do nosso lado são dele.
+    const ownSide = isOwnSide(world, hero.team, home);
+    if (allyJungler && ownSide) continue;
+    const d = walkDistance(world, hero, home) + (jungler && !ownSide ? BOT.jungleInvadePenalty : 0);
     if (d > bestDist || isUnsafe(world, hero, home)) continue;
     if (enemies.some((e) => distance(e, home) <= BOT.campEnemyRadius)) continue;
     if (!canClearCamp(world, hero, monsters)) continue;
@@ -399,12 +422,127 @@ function campToClear(world: World, hero: Hero, enemies: readonly KnownEnemy[]): 
   return best;
 }
 
-/** Algum humano do time escolheu jogar na selva no lobby. */
-function hasHumanJungler(world: World, team: string): boolean {
+/** Outro herói do time joga na selva: humano que a escolheu no lobby ou bot com o papel. */
+function hasJungler(world: World, team: string, exceptId: string): boolean {
   for (const h of world.state.players.values()) {
-    if (h.team === team && h.lanePick === JUNGLE_PICK && !world.bots.has(h.id)) return true;
+    if (h.team !== team || h.id === exceptId) continue;
+    const rt = world.bots.get(h.id);
+    if (rt ? rt.role === "jungle" : h.lanePick === JUNGLE_PICK) return true;
   }
   return false;
+}
+
+/**
+ * Bot da selva, depois de lutar, runa, Ciclope e do acampamento em que já está: gank num aliado
+ * brigando perto, acampamento para limpar ou, sem nenhum vivo, espera no que volta primeiro.
+ * Machucado (abaixo de BOT.campMinHp), volta para a base. False = nada disso: ajuda na lane.
+ */
+function jungle(world: World, hero: Hero, rt: BotRuntime, known: readonly KnownEnemy[]): boolean {
+  const team = hero.team as Team;
+  if (hpRatio(hero) < BOT.campMinHp) {
+    if (recallWhenSafe(world, hero, rt, known)) return true;
+    if (baseField(world, team).at(hero) < BOT.recallMinWalkPx) {
+      moveTo(world, hero, rt, spawnPoint(world.map, team), known);
+      return true;
+    }
+    return false;
+  }
+  const gank = gankTarget(world, hero, known);
+  if (gank) {
+    moveTo(world, hero, rt, gank);
+    return true;
+  }
+  const camp = campToClear(world, hero, known, true);
+  if (camp) {
+    attack(world, hero, rt, camp);
+    return true;
+  }
+  const next = nextCampHome(world, hero, known);
+  if (next) {
+    moveTo(world, hero, rt, next);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Herói inimigo à vista (a até BOT.gankRadius a pé, fora da torre dele) brigando com um aliado:
+ * vai para cima se o bot e os aliados ali forem pelo menos tantos quanto os inimigos. O mais fraco.
+ */
+function gankTarget(world: World, hero: Hero, known: readonly KnownEnemy[]): Hero | undefined {
+  if (hpRatio(hero) < BOT.gankMinHp) return undefined;
+  const { state } = world;
+  const allies = [...state.players.values()].filter((h) => !h.dead && h.team === hero.team && h.id !== hero.id);
+  let best: Hero | undefined;
+  for (const { hero: enemy, visible } of known) {
+    if (!visible || !isValidTarget(state, hero, enemy) || isUnsafe(world, hero, enemy)) continue;
+    const near = allies.filter((a) => distance(a, enemy) <= BOT.gankAllyRadius).length;
+    if (near === 0) continue;
+    const enemies = known.filter((e) => e.visible && distance(e, enemy) <= BOT.gankAllyRadius).length;
+    if (near + 1 < enemies) continue;
+    if (walkDistance(world, hero, enemy) > BOT.gankRadius) continue;
+    if (!best || hpRatio(enemy) < hpRatio(best)) best = enemy;
+  }
+  return best;
+}
+
+/**
+ * Sem acampamento vivo para limpar: a casa do que volta primeiro, se faltar até
+ * BOT.jungleWaitSeconds (os do lado inimigo contam como mais longe), longe da torre e de inimigos.
+ */
+function nextCampHome(world: World, hero: Hero, known: readonly KnownEnemy[]): Vec2 | undefined {
+  const { state } = world;
+  const camps = new Map<string, { at: number; home: Vec2 }>();
+  for (const m of state.monsters.values()) {
+    if (!isCampMonsterKind(m.kind) || isSplitChild(m)) continue;
+    const id = campOf(m);
+    // Vivo (ou esperando o resto morrer): o acampamento não está esperando para voltar.
+    const at = !m.dead || m.respawnAt <= 0 ? Infinity : m.respawnAt;
+    const cur = camps.get(id);
+    camps.set(id, { at: Math.max(cur?.at ?? 0, at), home: cur?.home ?? campHome(m) });
+  }
+  let best: Vec2 | undefined;
+  let bestScore = Infinity;
+  for (const { at, home } of camps.values()) {
+    if (at - state.time > BOT.jungleWaitSeconds * 1000) continue;
+    if (isUnsafe(world, hero, home) || known.some((e) => distance(e, home) <= BOT.campEnemyRadius)) continue;
+    const score = walkDistance(world, hero, home) + (isOwnSide(world, hero.team, home) ? 0 : BOT.jungleInvadePenalty);
+    if (score < bestScore) {
+      bestScore = score;
+      best = home;
+    }
+  }
+  return best;
+}
+
+/** Suporte: o aliado vivo mais perto (a até BOT.supportStickRadius) que não é suporte nem da selva. */
+function lanePartner(world: World, hero: Hero): Hero | undefined {
+  return nearest(hero, world.state.players.values(), (h) => {
+    if (h.dead || h.team !== hero.team || h.id === hero.id || distance(h, hero) > BOT.supportStickRadius) return false;
+    const role = world.bots.get(h.id)?.role;
+    return role !== "support" && role !== "jungle";
+  });
+}
+
+/**
+ * Monge: Palma curativa no aliado machucado ao alcance (abaixo de BOT.healAllyBelowHp) e Bênção
+ * quando um aliado por perto está brigando abaixo de BOT.shieldBelowHp. Não muda a ordem atual.
+ */
+function healAllies(world: World, hero: Hero): void {
+  if (hero.heroType !== "monge") return;
+  const { state } = world;
+  const allies = [...state.players.values()].filter((h) => !h.dead && h.team === hero.team && h.id !== hero.id);
+  const hurt = allies
+    .filter((a) => hpRatio(a) < BOT.healAllyBelowHp && distance(hero, a) <= SKILLS.palmaCastRange)
+    .sort((a, b) => hpRatio(a) - hpRatio(b))[0];
+  if (hurt && ready(world, hero, "Q") && castSkill(world, hero, "Q", { x: hurt.x, y: hurt.y })) return;
+  const fighting = allies.some(
+    (a) =>
+      hpRatio(a) < BOT.shieldBelowHp &&
+      distance(hero, a) <= SKILLS.bencaoRadius &&
+      [...state.players.values()].some((e) => isValidTarget(state, hero, e) && distance(a, e) <= BOT.fightRadius),
+  );
+  if (fighting && ready(world, hero, "W")) castSkill(world, hero, "W", hero);
 }
 
 /** O ponto fica na metade do mapa do time (o mapa é espelhado esquerda/direita). */
@@ -611,21 +749,35 @@ function waitingSpot(world: World, team: Team, lane: string): Vec2 {
 }
 
 /**
- * Divide os bots de cada time entre as lanes (no mapa de 2 lanes): os humanos aliados contam pela
- * lane em que estão (perto dela e fora da base). Bot sem lane vai para a mais vazia; um bot só troca
- * de lane se a diferença entre a mais cheia e a mais vazia for de BOT.laneRebalanceGap ou mais.
+ * Divide os bots de cada time entre as lanes (no mapa de 2 lanes). Cada lane espera os papéis do
+ * formato (top: 1; bot: o dano e, no 4v4, o suporte; teamRoles em shared/src/roles.ts), e os bots com
+ * papel já começam na lane dele. Os humanos aliados contam pela lane em que estão (perto dela e fora
+ * da base) ou, na base, pela que escolheram no lobby. Bot sem lane vai para a que mais falta gente;
+ * um bot só troca de lane se a que mais sobra gente (além do esperado) tiver BOT.laneRebalanceGap a
+ * mais que a que mais falta, e quem troca é o que mais combina com o papel da lane nova (e fica com
+ * ele). O bot da selva não conta: guarda a lane que mais falta gente para quando não tiver o que fazer.
  */
 export function assignBotLanes(world: World): void {
   const { state } = world;
   const lanes = world.map.lanes.map((l) => l.id);
+  const expected = new Map(lanes.map((l) => [l, 0]));
+  for (const role of teamRoles(state.teamSize)) {
+    const lane = roleLane(role);
+    if (lane && expected.has(lane)) expected.set(lane, expected.get(lane)! + 1);
+  }
   for (const team of ["blue", "red"] as Team[]) {
     const count = new Map(lanes.map((l) => [l, 0]));
-    const bots: { rt: BotRuntime; id: string }[] = [];
+    const bots: { rt: BotRuntime; hero: Hero }[] = [];
+    const junglers: BotRuntime[] = [];
     state.players.forEach((h) => {
       if (h.team !== team) return;
       const rt = world.bots.get(h.id);
+      if (rt?.role === "jungle") {
+        junglers.push(rt);
+        return;
+      }
       if (rt) {
-        bots.push({ rt, id: h.id });
+        bots.push({ rt, hero: h });
         if (rt.lane && count.has(rt.lane)) count.set(rt.lane, count.get(rt.lane)! + 1);
         return;
       }
@@ -648,9 +800,10 @@ export function assignBotLanes(world: World): void {
       }
       if (best) count.set(best, count.get(best)! + 1);
     });
-    const emptiest = () => lanes.reduce((a, b) => (count.get(b)! < count.get(a)! ? b : a));
-    const fullest = () => lanes.reduce((a, b) => (count.get(b)! > count.get(a)! ? b : a));
-    bots.sort((a, b) => a.id.localeCompare(b.id));
+    const surplus = (l: string) => count.get(l)! - expected.get(l)!;
+    const emptiest = () => lanes.reduce((a, b) => (surplus(b) < surplus(a) ? b : a));
+    const fullest = () => lanes.reduce((a, b) => (surplus(b) > surplus(a) ? b : a));
+    bots.sort((a, b) => a.hero.id.localeCompare(b.hero.id));
     for (const b of bots) {
       if (b.rt.lane && count.has(b.rt.lane)) continue;
       b.rt.lane = emptiest();
@@ -659,13 +812,17 @@ export function assignBotLanes(world: World): void {
     for (let guard = 0; guard < bots.length; guard++) {
       const from = fullest();
       const to = emptiest();
-      if (count.get(from)! - count.get(to)! < BOT.laneRebalanceGap) break;
-      const mover = bots.find((b) => b.rt.lane === from);
+      if (surplus(from) - surplus(to) < BOT.laneRebalanceGap) break;
+      const newRole = (rt: BotRuntime): Role => (to === "top" ? "top" : rt.role === "support" ? "support" : "carry");
+      const fit = (b: { rt: BotRuntime; hero: Hero }) => roleFit(b.hero.heroType as HeroType, newRole(b.rt));
+      const mover = bots.filter((b) => b.rt.lane === from).sort((a, b) => fit(a) - fit(b))[0];
       if (!mover) break;
       mover.rt.lane = to;
+      if (mover.rt.role) mover.rt.role = newRole(mover.rt);
       count.set(from, count.get(from)! - 1);
       count.set(to, count.get(to)! + 1);
     }
+    for (const rt of junglers) rt.lane = emptiest();
   }
 }
 

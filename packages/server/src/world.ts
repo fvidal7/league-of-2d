@@ -13,6 +13,7 @@ import {
   type CollisionGrid,
   type DamageType,
   type GameMap,
+  type Role,
   type ServerEvents,
   type SkillEffect,
   type SkillSlot,
@@ -94,6 +95,8 @@ export interface BotRuntime {
   jukeDone?: boolean;
   /** Lane que o bot acompanha ("mid", "top", "bot"); ver assignBotLanes em heroBot.ts. */
   lane?: string;
+  /** Papel no mapa de 2 lanes (top, selva, dano ou suporte no bot); sem papel no mapa de 1 lane. */
+  role?: Role;
   /** Na briga do Ciclope até este MatchState.time (vale também saindo do alcance para revezar). */
   epicUntil?: number;
 }

@@ -2,6 +2,7 @@ import { Room, type Client } from "colyseus";
 import {
   CollisionGrid,
   LOBBY,
+  ROLE_LABEL,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   TICK_MS,
@@ -422,7 +423,12 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   private addBots(): void {
     const bots = fillWithBots(this.world, RULES, DEV_BOT_HERO);
     if (bots.length > 0) {
-      const list = bots.map((b) => `${b.heroType} (${b.team === "blue" ? "azul" : "vermelho"})`).join(", ");
+      const list = bots
+        .map((b) => {
+          const role = this.world.bots.get(b.id)?.role;
+          return `${b.heroType} (${b.team === "blue" ? "azul" : "vermelho"}${role ? `, ${ROLE_LABEL[role]}` : ""})`;
+        })
+        .join(", ");
       console.log(`[sala ${this.roomId}] bots: ${list}`);
     }
   }

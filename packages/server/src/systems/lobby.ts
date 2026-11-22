@@ -1,7 +1,23 @@
 // Lobby: formato da sala (1v1 a 4v4), times, escolha de herói, pronto e início da partida.
 // Ao começar, a sala passa a usar o mapa do formato (mapForTeamSize) e cria as estruturas dele.
 
-import { GOLD, HERO_TYPES, LOBBY, WAVE, gameMap, isLanePick, mapForTeamSize, spawnPoint, type HeroType, type Team } from "@moba/shared";
+import {
+  BOT,
+  GOLD,
+  HERO_TYPES,
+  LOBBY,
+  ROLE_HEROES,
+  WAVE,
+  gameMap,
+  isLanePick,
+  mapForTeamSize,
+  rolesLeftForBots,
+  spawnPoint,
+  teamRoles,
+  type HeroType,
+  type Role,
+  type Team,
+} from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
 import { mapBushes, mapGrid } from "../grid";
 import type { World } from "../world";
@@ -99,8 +115,10 @@ export function reassignHost(state: MatchState, rules: LobbyRules): void {
 }
 
 /**
- * Completa os dois times até o formato da sala com bots. Cada bot pega, se der, um herói que
- * ninguém do time dele escolheu, e um nome sorteado de BOT_NAMES (botNames.ts). `forcedHero` (DEV_BOT_HERO) vale para todos. Devolve os bots criados.
+ * Completa os dois times até o formato da sala com bots. No mapa de 2 lanes cada bot pega um dos
+ * papéis que os humanos deixaram (rolesLeftForBots em shared/src/roles.ts) e um herói do papel
+ * (`heroForRole`); sem papel, um herói que ninguém do time dele escolheu. O nome é sorteado de
+ * BOT_NAMES (botNames.ts). `forcedHero` (DEV_BOT_HERO) vale para todos. Devolve os bots criados.
  */
 export function fillWithBots(world: World, rules: LobbyRules, forcedHero?: HeroType, rng = Math.random): Hero[] {
   const { state } = world;
@@ -110,18 +128,38 @@ export function fillWithBots(world: World, rules: LobbyRules, forcedHero?: HeroT
   const names = pickBotNames(missingByTeam[0]! + missingByTeam[1]!, [...state.players.values()].map((h) => h.name), rng);
   for (const [ti, team] of (["blue", "red"] as const).entries()) {
     const missing = missingByTeam[ti]!;
+    const roles = rolesLeftForBots(
+      teamRoles(state.teamSize),
+      players(state, rules).filter((h) => h.team === team),
+    );
     for (let i = 0; i < missing; i++) {
-      const taken = new Set([...state.players.values()].filter((h) => h.team === team).map((h) => h.heroType));
-      const free = HERO_TYPES.filter((t) => !taken.has(t));
-      const pool = free.length > 0 ? free : HERO_TYPES;
-      const heroType = forcedHero ?? pool[Math.floor(rng() * pool.length)]!;
+      const taken = new Set([...state.players.values()].filter((h) => h.team === team).map((h) => h.heroType as HeroType));
+      const role = roles[i];
+      const heroType = forcedHero ?? heroForRole(role, taken, rng);
       let id: string;
       do id = `bot${++n}`;
       while (state.players.has(id));
-      created.push(addBot(world, id, names[created.length]!, team, heroType));
+      created.push(addBot(world, id, names[created.length]!, team, heroType, role));
     }
   }
   return created;
+}
+
+/**
+ * Herói do bot para o papel, entre os que o time ainda não tem: um dos comuns do papel ou, com
+ * chance BOT.roleSituationalChance (ou sem comum livre), um situacional. Sem papel ou sem nenhum do
+ * papel livre, qualquer um livre.
+ */
+export function heroForRole(role: Role | undefined, taken: ReadonlySet<HeroType>, rng = Math.random): HeroType {
+  const pick = (list: readonly HeroType[]) => list[Math.floor(rng() * list.length)]!;
+  const free = HERO_TYPES.filter((t) => !taken.has(t));
+  if (role) {
+    const main = ROLE_HEROES[role].main.filter((t) => !taken.has(t));
+    const situational = ROLE_HEROES[role].situational.filter((t) => !taken.has(t));
+    if (situational.length > 0 && (main.length === 0 || rng() < BOT.roleSituationalChance)) return pick(situational);
+    if (main.length > 0) return pick(main);
+  }
+  return pick(free.length > 0 ? free : HERO_TYPES);
 }
 
 /** Todos prontos, gente suficiente e (fora do modo solo) pelo menos um em cada time. */
