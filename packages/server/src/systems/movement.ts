@@ -3,6 +3,7 @@ import type { MatchState } from "@moba/shared/schema";
 import type { World } from "../world";
 import { isAttackLocked } from "./combat";
 import { currentSpeed } from "./status";
+import { moveSpeedScale } from "./itemPassives";
 
 /** Caminho que cada unidade móvel (herói ou minion) está seguindo. Só no servidor. */
 export type PathTable = Map<string, Vec2[]>;
@@ -37,7 +38,13 @@ export function advanceAlongPath(pos: Vec2, path: Vec2[], maxDist: number): bool
  * (atordoadas esperam com o caminho guardado). `dt` em segundos. `paused`: quem espera neste tick
  * com o caminho guardado (herói logo depois de um auto-ataque).
  */
-export function updateMovement(state: MatchState, paths: PathTable, dt: number, paused?: (id: string) => boolean): void {
+export function updateMovement(
+  state: MatchState,
+  paths: PathTable,
+  dt: number,
+  paused?: (id: string) => boolean,
+  heroSpeedScale?: (id: string) => number,
+): void {
   for (const [id, path] of paths) {
     if (paused?.(id)) continue;
     const hero = state.players.get(id);
@@ -49,7 +56,7 @@ export function updateMovement(state: MatchState, paths: PathTable, dt: number, 
       continue;
     }
     let speed = 0;
-    if (hero) speed = currentSpeed(state.time, hero, true);
+    if (hero) speed = currentSpeed(state.time, hero, true) * (heroSpeedScale?.(id) ?? 1);
     else if (minion) speed = currentSpeed(state.time, minion, false);
     else if (monster && isCampMonsterKind(monster.kind)) speed = CAMP_MONSTERS[monster.kind].speed;
     if (speed <= 0) continue;
@@ -107,7 +114,7 @@ export function updateSteering(world: World, dt: number): void {
       continue;
     }
     if (hero.dead || world.dashes.has(id) || isAttackLocked(world, id)) continue;
-    const speed = currentSpeed(state.time, hero, true);
+    const speed = currentSpeed(state.time, hero, true) * moveSpeedScale(world, id);
     if (speed <= 0) continue;
     const pos = { x: hero.x, y: hero.y };
     stepWithCollision(grid, pos, dir, speed * dt);

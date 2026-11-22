@@ -19,6 +19,7 @@ import { woundedHeal } from "./damage";
 import { potionHealPerSecond } from "./consumables";
 import { applyHeroStats } from "./heroStats";
 import { giveGold, grantXp, heroKillXp } from "./rewards";
+import { onHeroKill } from "./itemPassives";
 
 export { applyHeroStats } from "./heroStats";
 
@@ -67,6 +68,7 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   world.castBuffer.delete(hero.id);
   world.attackMoves.delete(hero.id);
   world.poisons.delete(hero.id);
+  world.burns.delete(hero.id);
   world.fears.delete(hero.id);
   const rt = world.heroes.get(hero.id);
   if (rt) rt.camoUntil = 0;
@@ -87,6 +89,7 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   }
   killer.kills += 1;
   killer.streak = Math.min(255, killer.streak + 1);
+  onHeroKill(world, killer);
   const krt = heroRuntime(world, killer.id);
   krt.multiKill = state.time - krt.lastKillAt <= KILL_STREAK.multiKillWindowMs ? krt.multiKill + 1 : 1;
   krt.lastKillAt = state.time;

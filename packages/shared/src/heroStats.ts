@@ -3,6 +3,7 @@ import {
   CRIT,
   HEROES,
   ITEMS,
+  ITEM_PASSIVE,
   MONSTER,
   REGEN,
   RESIST,
@@ -137,9 +138,21 @@ export function skillMultiplier(hero: HeroLike): number {
   const bonus = itemBonus(hero.items);
   const items =
     baseStats(hero.heroType).skillType === "magico"
-      ? bonus.abilityPower * SKILL_SCALING.perAbilityPower
+      ? heroAbilityPower(hero) * SKILL_SCALING.perAbilityPower
       : bonus.damage * SKILL_SCALING.perBonusDamage;
   return levelMultiplier(hero.level) * (1 + items);
+}
+
+/**
+ * Poder de habilidade do herói: o dos itens, mais a Fonte arcana do Cajado de cristal (fração da
+ * mana máxima), tudo aumentado pelo Amplificar do Grimório do grão-mago.
+ */
+export function heroAbilityPower(hero: HeroLike): number {
+  const items = [...hero.items];
+  let ap = itemBonus(items).abilityPower;
+  if (items.includes("cajado")) ap += heroMaxMana(hero) * ITEM_PASSIVE.fonteArcanaManaFraction;
+  if (items.includes("grimorio")) ap *= 1 + ITEM_PASSIVE.amplificarFraction;
+  return ap;
 }
 
 /** Dano (ou escudo, ou cura) da habilidade no nível atual, com os itens. */
@@ -168,11 +181,14 @@ export function averageCritFactor(hero: HeroLike): number {
 }
 
 /**
- * Fração do dano causado que vira cura: roubo de vida (só auto-ataque) mais vampirismo (tudo).
+ * Fração do dano causado que vira cura: roubo de vida (só auto-ataque) mais vampirismo (tudo). Com
+ * a Presa do sanguinário e o HP abaixo de `ITEM_PASSIVE.frenesiHp`, o vampirismo dobra (Frenesi).
  */
-export function vampFraction(hero: HeroLike, basicAttack: boolean): number {
+export function vampFraction(hero: HeroLike & { hp?: number; maxHp?: number }, basicAttack: boolean): number {
   const bonus = itemBonus(hero.items);
-  return bonus.omnivamp + (basicAttack ? bonus.lifesteal : 0);
+  const frenzy =
+    [...hero.items].includes("presaSanguinario") && hero.hp !== undefined && !!hero.maxHp && hero.hp < hero.maxHp * ITEM_PASSIVE.frenesiHp;
+  return bonus.omnivamp * (frenzy ? 2 : 1) + (basicAttack ? bonus.lifesteal : 0);
 }
 
 /**
@@ -217,11 +233,12 @@ export function resistMultiplier(resist: number): number {
 
 /**
  * Fração de um golpe do tipo `type` que o herói `target` leva pela armadura ou RM, com a penetração
- * do herói atacante (`attacker`, se houver). Dano verdadeiro passa inteiro.
+ * do herói atacante (`attacker`, se houver). `extraResist` soma armadura e RM de fora dos itens
+ * (aura do Estandarte da vanguarda). Dano verdadeiro passa inteiro.
  */
-export function resistDamageMultiplier(target: HeroLike, type: DamageType, attacker?: HeroLike): number {
+export function resistDamageMultiplier(target: HeroLike, type: DamageType, attacker?: HeroLike, extraResist = 0): number {
   if (type === "verdadeiro") return 1;
   const pen = attacker ? itemBonus(attacker.items) : undefined;
-  if (type === "fisico") return resistMultiplier(heroArmor(target) - (pen?.armorPen ?? 0));
-  return resistMultiplier(heroMagicResist(target) * (1 - Math.min(1, pen?.magicPen ?? 0)));
+  if (type === "fisico") return resistMultiplier(heroArmor(target) + extraResist - (pen?.armorPen ?? 0));
+  return resistMultiplier((heroMagicResist(target) + extraResist) * (1 - Math.min(1, pen?.magicPen ?? 0)));
 }

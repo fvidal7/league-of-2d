@@ -279,6 +279,7 @@ export class ShopPanel {
       <ul class="detail-bonus">${itemBonusLines(id)
         .map((line) => `<li>${line}</li>`)
         .join("")}</ul>
+      ${item.passive ? `<p class="passive"><b>${item.passive.name}:</b> ${item.passive.text}.</p>` : ""}
       ${tree}
       <button class="primary" data-buy-selected${block ? " disabled" : ""}>Comprar</button>
       <p class="detail-block">${block ? BLOCK_TEXT[block] : items.includes(id) ? "Você já tem este item." : ""}</p>`;

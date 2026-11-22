@@ -20,6 +20,7 @@ import {
 } from "@moba/shared";
 import type { Decoy, Hero, MatchState, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
 import { mapBushes, mapGrid } from "./grid";
+import type { Burn } from "./systems/itemPassives";
 
 /** Dados de combate de cada herói que o cliente não precisa ver. */
 export interface HeroRuntime {
@@ -41,6 +42,22 @@ export interface HeroRuntime {
   /** Abates seguidos (KILL_STREAK.multiKillWindowMs entre um e outro) e quando foi o último. */
   multiKill: number;
   lastKillAt: number;
+  // Passivas de item (systems/itemPassives.ts); horários em MatchState.time.
+  /** Martelo trovejante: o próximo auto-ataque até aqui causa a Pancada. */
+  pancadaUntil: number;
+  /** Manto da emboscada: o próximo auto-ataque até aqui causa a Emboscada. */
+  ambushUntil: number;
+  /** Lâmina crepuscular: auto-ataque neste herói até `comboUntil` causa o Combo. */
+  comboTargetId: string;
+  comboUntil: number;
+  /** Arco das três penas: auto-ataques dados (o Tiro triplo sai a cada N). */
+  attackCount: number;
+  /** Flauta da harmonia (de um aliado): Inspirado até aqui. */
+  inspiredUntil: number;
+  /** Relicário do guardião: o Sacrifício fica pronto de novo aqui. */
+  relicReadyAt: number;
+  /** Último dano causado ou levado (Andarilho das Botas aladas). */
+  lastCombatAt: number;
 }
 
 export interface MinionRuntime {
@@ -97,6 +114,8 @@ export interface HitInfo {
   type: DamageType;
   /** Auto-ataque de herói (vale o roubo de vida dos itens). */
   basicAttack?: boolean;
+  /** Dano de habilidade (direto; veneno e queimadura não contam). Ativa passivas de item. */
+  skill?: boolean;
   /** Acerto crítico (o número aparece maior no cliente). */
   crit?: boolean;
 }
@@ -243,6 +262,10 @@ export interface World {
   zones: Zone[];
   /** Chave = id da unidade envenenada. */
   poisons: Map<string, Poison>;
+  /** Queimadura do Pergaminho do feiticeiro (chave = id da unidade). Ver systems/itemPassives.ts. */
+  burns: Map<string, Burn>;
+  /** Próximo pulso da Imolação do Coração do colosso (MatchState.time). */
+  nextImolacaoAt: number;
   /** Chave = id da unidade com medo. */
   fears: Map<string, FearSource>;
   /** Casca da Troca de pele (chave = id da casca): veneno da nuvem que ela solta. */
@@ -287,6 +310,8 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     delayed: [],
     zones: [],
     poisons: new Map(),
+    burns: new Map(),
+    nextImolacaoAt: 0,
     fears: new Map(),
     decoys: new Map(),
     events: [],
@@ -316,7 +341,27 @@ export function nextId(world: World, prefix: string): string {
 export function heroRuntime(world: World, id: string): HeroRuntime {
   let rt = world.heroes.get(id);
   if (!rt) {
-    rt = { nextAttackAt: 0, repathAt: 0, hasteUntil: 0, empoweredUntil: 0, empoweredDamage: 0, camoUntil: 0, camoFrom: 0, attackLockUntil: 0, steerAttackUntil: 0, multiKill: 0, lastKillAt: -Infinity };
+    rt = {
+      nextAttackAt: 0,
+      repathAt: 0,
+      hasteUntil: 0,
+      empoweredUntil: 0,
+      empoweredDamage: 0,
+      camoUntil: 0,
+      camoFrom: 0,
+      attackLockUntil: 0,
+      steerAttackUntil: 0,
+      multiKill: 0,
+      lastKillAt: -Infinity,
+      pancadaUntil: 0,
+      ambushUntil: 0,
+      comboTargetId: "",
+      comboUntil: 0,
+      attackCount: 0,
+      inspiredUntil: 0,
+      relicReadyAt: 0,
+      lastCombatAt: -Infinity,
+    };
     world.heroes.set(id, rt);
   }
   return rt;

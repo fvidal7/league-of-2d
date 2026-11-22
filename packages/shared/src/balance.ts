@@ -248,7 +248,74 @@ export interface ItemDef {
    * (não precisa de espaço livre).
    */
   upgradeFrom?: ItemId;
+  /** Passiva da melhoria (a regra fica no servidor, em systems/itemPassives.ts; os números, em ITEM_PASSIVE). */
+  passive?: { name: string; text: string };
 }
+
+/** Números das passivas das melhorias (ver `passive` em ITEMS e server/src/systems/itemPassives.ts). */
+export const ITEM_PASSIVE = {
+  /** Machado do carrasco: o auto-ataque em herói causa esta fração do HP atual dele a mais. */
+  retalharHpFraction: 0.04,
+  /** Presa do sanguinário: abaixo desta fração do HP, o vampirismo dos itens dobra. */
+  frenesiHp: 0.4,
+  /** Martelo trovejante: depois de usar habilidade, o próximo auto-ataque (até `pancadaWindowMs`) causa esta fração do dano base a mais. */
+  pancadaBaseFraction: 1,
+  pancadaWindowMs: 4000,
+  /** Ceifadora: dar o último golpe num herói zera a recarga da Q e dá o bônus de velocidade do Grito por estes segundos. */
+  colheitaHasteSeconds: 2,
+  /** Manto da emboscada: até `emboscadaWindowMs` depois de estar num arbusto, o primeiro auto-ataque causa isto a mais. */
+  emboscadaDamage: 60,
+  emboscadaWindowMs: 3000,
+  /** Lâmina crepuscular: acertar herói com habilidade e depois com auto-ataque em até `comboWindowMs` causa isto a mais. */
+  comboDamage: 60,
+  comboWindowMs: 2000,
+  /** Arco das três penas: a cada `tiroTriploEvery` auto-ataques, um causa esta fração a mais. */
+  tiroTriploEvery: 3,
+  tiroTriploBonus: 0.5,
+  /** Presa da sanguessuga: com o HP cheio, o roubo de vida vira escudo (até `saciarShieldMax`, por `saciarShieldSeconds`). */
+  saciarShieldMax: 100,
+  saciarShieldSeconds: 3,
+  /** Grimório do grão-mago: o poder de habilidade total fica esta fração maior. */
+  amplificarFraction: 0.25,
+  /** Cajado de cristal: ganha em poder de habilidade esta fração da mana máxima. */
+  fonteArcanaManaFraction: 0.02,
+  /** Pergaminho do feiticeiro: dano de habilidade queima o alvo (esta fração do HP máximo dele, ao longo de `queimarSeconds`). */
+  queimarMaxHpFraction: 0.03,
+  queimarSeconds: 3,
+  queimarTickMs: 500,
+  /** Carapaça de ouriço: quem acerta auto-ataque nele leva isto (+ fração da armadura dele) de dano mágico e cura reduzida. */
+  espinhosDamage: 15,
+  espinhosArmorFraction: 0.25,
+  espinhosWoundSeconds: 2,
+  /** Escudo do bastião: heróis inimigos a até `auraGelidaRadius` px atacam esta fração mais devagar. */
+  auraGelidaRadius: 150,
+  auraGelidaAttackSpeed: 0.15,
+  /** Coração do colosso: inimigos (heróis e minions) a até `imolacaoRadius` px levam isto + fração do HP máximo dele por segundo. */
+  imolacaoRadius: 120,
+  imolacaoDamage: 15,
+  imolacaoMaxHpFraction: 0.01,
+  imolacaoPulseMs: 1000,
+  /** Relicário do guardião: herói aliado a até `sacrificioRadius` px que cai abaixo de `sacrificioHp` ganha escudo (1 vez a cada `sacrificioCooldownSeconds`). */
+  sacrificioRadius: 400,
+  sacrificioHp: 0.25,
+  sacrificioShield: 150,
+  sacrificioShieldMaxHp: 0.1,
+  sacrificioShieldSeconds: 3,
+  sacrificioCooldownSeconds: 60,
+  /** Flauta da harmonia: aliado curado ou com escudo das habilidades dele ganha vel. de ataque e dano por `inspirarSeconds`. */
+  inspirarSeconds: 4,
+  inspirarAttackSpeed: 0.2,
+  inspirarDamage: 15,
+  /** Estandarte da vanguarda: heróis aliados a até `vanguardaRadius` px (ele incluso) ganham armadura e RM (não soma entre estandartes). */
+  vanguardaRadius: 400,
+  vanguardaResist: 10,
+  /** Botas aladas: `andarilhoIdleSeconds` sem causar nem levar dano, anda esta fração mais rápido. */
+  andarilhoIdleSeconds: 5,
+  andarilhoSpeed: 0.15,
+} as const;
+
+const P = ITEM_PASSIVE;
+const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 export type ItemId =
   // Lutador
@@ -310,51 +377,51 @@ export type ItemId =
 export const ITEMS: Record<ItemId, ItemDef> = {
   // Lutador: dano com vida, vampirismo ou recarga.
   machado: { name: "Machado de guerra", cost: 450, bonus: { damage: 12, hp: 80 } },
-  carrasco: { name: "Machado do carrasco", cost: 1500, bonus: { damage: 30, hp: 250 }, unique: true, upgradeFrom: "machado" },
+  carrasco: { name: "Machado do carrasco", cost: 1500, bonus: { damage: 30, hp: 250 }, unique: true, upgradeFrom: "machado", passive: { name: "Retalhar", text: `o auto-ataque em herói causa +${pct(P.retalharHpFraction)} do HP atual dele` } },
   laminaSanguinaria: { name: "Lâmina sanguinária", cost: 450, bonus: { damage: 10, omnivamp: 0.08 } },
-  presaSanguinario: { name: "Presa do sanguinário", cost: 1500, bonus: { damage: 25, omnivamp: 0.15 }, unique: true, upgradeFrom: "laminaSanguinaria" },
+  presaSanguinario: { name: "Presa do sanguinário", cost: 1500, bonus: { damage: 25, omnivamp: 0.15 }, unique: true, upgradeFrom: "laminaSanguinaria", passive: { name: "Frenesi", text: `abaixo de ${pct(P.frenesiHp)} do HP, o vampirismo dobra` } },
   martelo: { name: "Martelo de ferro", cost: 450, bonus: { damage: 8, hp: 60, cooldown: 0.1 } },
-  trovejante: { name: "Martelo trovejante", cost: 1500, bonus: { damage: 22, hp: 200, cooldown: 0.2 }, unique: true, upgradeFrom: "martelo" },
+  trovejante: { name: "Martelo trovejante", cost: 1500, bonus: { damage: 22, hp: 200, cooldown: 0.2 }, unique: true, upgradeFrom: "martelo", passive: { name: "Pancada", text: `depois de usar habilidade, o próximo auto-ataque (em até ${P.pancadaWindowMs / 1000} s) causa +${pct(P.pancadaBaseFraction)} do dano base` } },
 
   // Assassino: dano com penetração de armadura, velocidade ou recarga.
   adaga: { name: "Adaga serrilhada", cost: 450, bonus: { damage: 12, armorPen: 6 } },
-  ceifadora: { name: "Ceifadora", cost: 1500, bonus: { damage: 28, armorPen: 15 }, unique: true, upgradeFrom: "adaga" },
+  ceifadora: { name: "Ceifadora", cost: 1500, bonus: { damage: 28, armorPen: 15 }, unique: true, upgradeFrom: "adaga", passive: { name: "Colheita", text: `dar o último golpe num herói zera a recarga da Q e dá velocidade por ${P.colheitaHasteSeconds} s` } },
   capuz: { name: "Capuz das sombras", cost: 450, bonus: { damage: 8, speed: 15 } },
-  emboscada: { name: "Manto da emboscada", cost: 1400, bonus: { damage: 20, speed: 25 }, unique: true, upgradeFrom: "capuz" },
+  emboscada: { name: "Manto da emboscada", cost: 1400, bonus: { damage: 20, speed: 25 }, unique: true, upgradeFrom: "capuz", passive: { name: "Emboscada", text: `até ${P.emboscadaWindowMs / 1000} s depois de sair de um arbusto, o primeiro auto-ataque causa +${P.emboscadaDamage}` } },
   laminaCurva: { name: "Lâmina curva", cost: 450, bonus: { damage: 8, armorPen: 4, cooldown: 0.1 } },
-  crepuscular: { name: "Lâmina crepuscular", cost: 1500, bonus: { damage: 22, armorPen: 8, cooldown: 0.2 }, unique: true, upgradeFrom: "laminaCurva" },
+  crepuscular: { name: "Lâmina crepuscular", cost: 1500, bonus: { damage: 22, armorPen: 8, cooldown: 0.2 }, unique: true, upgradeFrom: "laminaCurva", passive: { name: "Combo", text: `acertar um herói com habilidade e depois com auto-ataque em até ${P.comboWindowMs / 1000} s causa +${P.comboDamage}` } },
 
   // Atirador: velocidade de ataque, crítico e roubo de vida.
   arcoCurto: { name: "Arco curto", cost: 450, bonus: { attackSpeed: 0.15, critChance: 0.1 } },
-  tresPenas: { name: "Arco das três penas", cost: 1600, bonus: { attackSpeed: 0.35, critChance: 0.2 }, unique: true, upgradeFrom: "arcoCurto" },
+  tresPenas: { name: "Arco das três penas", cost: 1600, bonus: { attackSpeed: 0.35, critChance: 0.2 }, unique: true, upgradeFrom: "arcoCurto", passive: { name: "Tiro triplo", text: `a cada ${P.tiroTriploEvery} auto-ataques, um causa +${pct(P.tiroTriploBonus)} de dano` } },
   aljava: { name: "Aljava ferina", cost: 450, bonus: { damage: 10, critChance: 0.1 } },
   olhoFalcao: { name: "Olho do falcão", cost: 1700, bonus: { damage: 30, critChance: 0.25, critDamage: 0.4 }, unique: true, upgradeFrom: "aljava" },
   presaMorcego: { name: "Presa de morcego", cost: 450, bonus: { damage: 8, lifesteal: 0.08 } },
-  sanguessuga: { name: "Presa da sanguessuga", cost: 1500, bonus: { damage: 22, lifesteal: 0.15, attackSpeed: 0.1 }, unique: true, upgradeFrom: "presaMorcego" },
+  sanguessuga: { name: "Presa da sanguessuga", cost: 1500, bonus: { damage: 22, lifesteal: 0.15, attackSpeed: 0.1 }, unique: true, upgradeFrom: "presaMorcego", passive: { name: "Saciar", text: `com o HP cheio, o roubo de vida vira escudo (até ${P.saciarShieldMax})` } },
 
   // Mago: poder de habilidade com mana, recarga ou penetração mágica.
   tomo: { name: "Tomo antigo", cost: 450, bonus: { abilityPower: 25 } },
-  grimorio: { name: "Grimório do grão-mago", cost: 1700, bonus: { abilityPower: 60 }, unique: true, upgradeFrom: "tomo" },
+  grimorio: { name: "Grimório do grão-mago", cost: 1700, bonus: { abilityPower: 60 }, unique: true, upgradeFrom: "tomo", passive: { name: "Amplificar", text: `+${pct(P.amplificarFraction)} no poder de habilidade total` } },
   cristal: { name: "Cristal de mana", cost: 400, bonus: { mana: 150, manaRegen: 2, abilityPower: 10 } },
-  cajado: { name: "Cajado de cristal", cost: 1500, bonus: { mana: 350, manaRegen: 4, abilityPower: 35 }, unique: true, upgradeFrom: "cristal" },
+  cajado: { name: "Cajado de cristal", cost: 1500, bonus: { mana: 350, manaRegen: 4, abilityPower: 35 }, unique: true, upgradeFrom: "cristal", passive: { name: "Fonte arcana", text: `ganha ${pct(P.fonteArcanaManaFraction)} da mana máxima como poder de habilidade` } },
   varinha: { name: "Varinha de brasa", cost: 450, bonus: { abilityPower: 20, cooldown: 0.05 } },
-  pergaminho: { name: "Pergaminho do feiticeiro", cost: 1500, bonus: { abilityPower: 45, cooldown: 0.1, magicPen: 0.1 }, unique: true, upgradeFrom: "varinha" },
+  pergaminho: { name: "Pergaminho do feiticeiro", cost: 1500, bonus: { abilityPower: 45, cooldown: 0.1, magicPen: 0.1 }, unique: true, upgradeFrom: "varinha", passive: { name: "Queimar", text: `dano de habilidade queima ${pct(P.queimarMaxHpFraction)} do HP máximo do alvo em ${P.queimarSeconds} s` } },
 
   // Tanque: vida, armadura, resistência mágica e tenacidade.
   colete: { name: "Colete de couro", cost: 450, bonus: { hp: 100, armor: 15 } },
-  ourico: { name: "Carapaça de ouriço", cost: 1500, bonus: { hp: 250, armor: 45 }, unique: true, upgradeFrom: "colete" },
+  ourico: { name: "Carapaça de ouriço", cost: 1500, bonus: { hp: 250, armor: 45 }, unique: true, upgradeFrom: "colete", passive: { name: "Espinhos", text: `quem acerta auto-ataque nele leva ${P.espinhosDamage} + ${pct(P.espinhosArmorFraction)} da armadura dele de dano mágico e fica com cura reduzida por ${P.espinhosWoundSeconds} s` } },
   manto: { name: "Manto da névoa", cost: 450, bonus: { hp: 100, magicResist: 15 } },
-  bastiao: { name: "Escudo do bastião", cost: 1500, bonus: { hp: 300, magicResist: 40 }, unique: true, upgradeFrom: "manto" },
+  bastiao: { name: "Escudo do bastião", cost: 1500, bonus: { hp: 300, magicResist: 40 }, unique: true, upgradeFrom: "manto", passive: { name: "Aura gélida", text: `heróis inimigos a até ${P.auraGelidaRadius} px atacam ${pct(P.auraGelidaAttackSpeed)} mais devagar` } },
   gema: { name: "Gema vital", cost: 400, bonus: { hp: 200 } },
-  colosso: { name: "Coração do colosso", cost: 1700, bonus: { hp: 550, hpRegen: 3, tenacity: 0.2 }, unique: true, upgradeFrom: "gema" },
+  colosso: { name: "Coração do colosso", cost: 1700, bonus: { hp: 550, hpRegen: 3, tenacity: 0.2 }, unique: true, upgradeFrom: "gema", passive: { name: "Imolação", text: `inimigos a até ${P.imolacaoRadius} px levam ${P.imolacaoDamage} + ${pct(P.imolacaoMaxHpFraction)} do HP máximo dele por segundo` } },
 
   // Suporte: mana, recarga, força de cura e escudo.
   pingente: { name: "Pingente do peregrino", cost: 400, bonus: { manaRegen: 3, cooldown: 0.1 } },
-  relicario: { name: "Relicário do guardião", cost: 1400, bonus: { hp: 250, manaRegen: 5, cooldown: 0.2 }, unique: true, upgradeFrom: "pingente" },
+  relicario: { name: "Relicário do guardião", cost: 1400, bonus: { hp: 250, manaRegen: 5, cooldown: 0.2 }, unique: true, upgradeFrom: "pingente", passive: { name: "Sacrifício", text: `herói aliado a até ${P.sacrificioRadius} px que cai abaixo de ${pct(P.sacrificioHp)} do HP ganha escudo de ${P.sacrificioShield} + ${pct(P.sacrificioShieldMaxHp)} do HP máximo dele (1 vez a cada ${P.sacrificioCooldownSeconds} s)` } },
   calice: { name: "Cálice da aurora", cost: 450, bonus: { abilityPower: 15, healShieldPower: 0.1 } },
-  flauta: { name: "Flauta da harmonia", cost: 1500, bonus: { abilityPower: 35, healShieldPower: 0.2 }, unique: true, upgradeFrom: "calice" },
+  flauta: { name: "Flauta da harmonia", cost: 1500, bonus: { abilityPower: 35, healShieldPower: 0.2 }, unique: true, upgradeFrom: "calice", passive: { name: "Inspirar", text: `aliado curado ou com escudo das suas habilidades ganha +${pct(P.inspirarAttackSpeed)} de vel. de ataque e +${P.inspirarDamage} de dano por ${P.inspirarSeconds} s` } },
   estandarte: { name: "Estandarte de pano", cost: 450, bonus: { hp: 150, cooldown: 0.05 } },
-  vanguarda: { name: "Estandarte da vanguarda", cost: 1400, bonus: { hp: 300, cooldown: 0.1 }, unique: true, upgradeFrom: "estandarte" },
+  vanguarda: { name: "Estandarte da vanguarda", cost: 1400, bonus: { hp: 300, cooldown: 0.1 }, unique: true, upgradeFrom: "estandarte", passive: { name: "Aura", text: `heróis aliados a até ${P.vanguardaRadius} px (você incluso) ganham +${P.vanguardaResist} de armadura e de RM` } },
 
   // Botas: um par por herói; a melhoria troca as botas no mesmo espaço.
   botas: { name: "Botas", cost: 300, bonus: { speed: 25 }, group: "botas" },
@@ -363,7 +430,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   botasSombrias: { name: "Sapatilhas sombrias", cost: 900, bonus: { speed: 35, armorPen: 10 }, group: "botas", upgradeFrom: "botas" },
   botasCacador: { name: "Botas do caçador", cost: 900, bonus: { speed: 35, attackSpeed: 0.2 }, group: "botas", upgradeFrom: "botas" },
   botasSabio: { name: "Sandálias do sábio", cost: 900, bonus: { speed: 35, cooldown: 0.15 }, group: "botas", upgradeFrom: "botas" },
-  botasAladas: { name: "Botas aladas", cost: 900, bonus: { speed: 45 }, group: "botas", upgradeFrom: "botas" },
+  botasAladas: { name: "Botas aladas", cost: 900, bonus: { speed: 45 }, group: "botas", upgradeFrom: "botas", passive: { name: "Andarilho", text: `${P.andarilhoIdleSeconds} s sem causar nem levar dano, +${pct(P.andarilhoSpeed)} de velocidade` } },
 };
 
 /** Velocidade dos projéteis de auto-ataque (px/s). */

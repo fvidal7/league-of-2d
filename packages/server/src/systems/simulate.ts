@@ -10,6 +10,7 @@ import { isAttackLocked, updateHeroCombat } from "./combat";
 import { updateRegen, updateRespawn } from "./heroLifecycle";
 import { updateMinions } from "./minionAI";
 import { updateWaves } from "./minionLifecycle";
+import { moveSpeedScale, updateItemPassives } from "./itemPassives";
 import { updateMovement, updateSteering } from "./movement";
 import { updatePoison } from "./poison";
 import { updateProjectiles } from "./projectiles";
@@ -40,7 +41,13 @@ export function simulate(world: World, dtMs: number): void {
   updateTowers(world);
   updateMonsters(world, dt);
   updateRunes(world);
-  updateMovement(world.state, world.paths, dt, (id) => isAttackLocked(world, id));
+  updateMovement(
+    world.state,
+    world.paths,
+    dt,
+    (id) => isAttackLocked(world, id),
+    (id) => moveSpeedScale(world, id),
+  );
   updateSteering(world, dt);
   updateFear(world, dt);
   updateDashes(world, dt);
@@ -49,6 +56,7 @@ export function simulate(world: World, dtMs: number): void {
   updateDelayed(world);
   updateZones(world);
   updatePoison(world);
+  updateItemPassives(world);
   updateDecoys(world);
   updateRegen(world);
 }

@@ -16,6 +16,7 @@ import { popDecoy } from "./decoys";
 import { killHero } from "./heroLifecycle";
 import { killMinion } from "./minionLifecycle";
 import { killMonster, recordMonsterHit } from "./monsters";
+import { auraResist, onDamageLanded, onOverheal, onSupport } from "./itemPassives";
 import { cancelRecall } from "./recall";
 import { absorbWithShield } from "./status";
 import { destroyTower } from "./structures";
@@ -51,7 +52,7 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   const attacker = state.players.get(sourceId);
   const reduced = isHero(state, target)
     ? amount *
-      resistDamageMultiplier(target, hit.type, attacker) *
+      resistDamageMultiplier(target, hit.type, attacker, auraResist(world, target)) *
       damageTakenMultiplier(target, state.time < target.runeGuardUntil ? RUNE.damageReduction : 0)
     : isMinion(state, target)
       ? minionDamageTaken(amount, isMinionEmpowered(target, state.players.values(), state.time))
@@ -76,8 +77,13 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   // itens. Bater em estrutura não conta.
   if (source && !isTower(state, target)) {
     const fraction = (state.time < source.lifestealUntil ? SKILLS.sedeLifesteal : 0) + vampFraction(source, !!hit.basicAttack);
-    if (fraction > 0) healHero(world, source, landed * fraction, source.id);
+    if (fraction > 0) {
+      const heal = woundedHeal(source, landed * fraction, state.time);
+      onOverheal(world, source, heal - healHero(world, source, landed * fraction, source.id));
+    }
   }
+
+  onDamageLanded(world, target, landed, sourceId, hit);
 
   // Herói batendo em herói: as torres do time da vítima ficam sabendo.
   if (source && isHero(state, target)) world.aggression.set(source.id, { victimId: target.id, at: state.time });
@@ -105,6 +111,8 @@ export function woundedHeal(hero: Hero, amount: number, time: number): number {
 
 export function healHero(world: World, hero: Hero, amount: number, sourceId: string): number {
   if (hero.dead || world.state.phase !== "playing") return 0;
+  // Inspirar (Flauta da harmonia) vale mesmo se o aliado já estava com o HP cheio.
+  onSupport(world, sourceId, hero);
   const healed = Math.min(hero.maxHp - hero.hp, Math.round(woundedHeal(hero, amount, world.state.time)));
   if (healed <= 0) return 0;
   hero.hp += healed;

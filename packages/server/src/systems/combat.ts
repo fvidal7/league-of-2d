@@ -19,6 +19,7 @@ import { attackDistance, findUnit, heroRuntime, isTower, type HitInfo, type Worl
 import { applyDamage, isValidTarget } from "./damage";
 import { revealHero } from "./vision";
 import { damageMultiplier, heroDamage, heroStats } from "./heroStats";
+import { attackPassiveDamage, attackSpeedPassive } from "./itemPassives";
 import { spawnProjectile, type ProjectileKind } from "./projectiles";
 
 export { heroDamage } from "./heroStats";
@@ -59,7 +60,7 @@ export function performAttack(
 function heroAttackHit(world: World, hero: Hero, target: Unit): { damage: number; hit: HitInfo } {
   const base = heroDamage(hero) * damageMultiplier(hero, world.state.time, isTower(world.state, target));
   const crit = world.random() < critChance(hero);
-  const damage = (crit ? base * critMultiplier(hero) : base) + takeEmpowered(world, hero);
+  const damage = (crit ? base * critMultiplier(hero) : base) + attackPassiveDamage(world, hero, target, base) + takeEmpowered(world, hero);
   return { damage, hit: crit ? { type: "fisico", basicAttack: true, crit: true } : { type: "fisico", basicAttack: true } };
 }
 
@@ -127,7 +128,10 @@ export function updateHeroCombat(world: World): void {
     if (attackDistance(state, hero, target) <= stats.range) {
       world.paths.delete(hero.id);
       if (state.time >= rt.nextAttackAt) {
-        const haste = (state.time < rt.hasteUntil ? SKILLS.passoAttackSpeed : 0) + SKILLS.furiaAttackSpeed * rageLevel(hero);
+        const haste =
+          (state.time < rt.hasteUntil ? SKILLS.passoAttackSpeed : 0) +
+          SKILLS.furiaAttackSpeed * rageLevel(hero) +
+          attackSpeedPassive(world, hero);
         const interval = 1000 / heroAttacksPerSecond(hero, haste);
         rt.nextAttackAt = state.time + interval;
         rt.attackLockUntil = state.time + Math.min(HERO_ATTACK.moveLockMaxMs, interval * HERO_ATTACK.moveLockFraction);

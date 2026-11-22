@@ -15,6 +15,7 @@ import {
 } from "@moba/shared";
 import type { Hero, Minion } from "@moba/shared/schema";
 import { isHero, type World } from "../world";
+import { onSupport } from "./itemPassives";
 
 type Affectable = Hero | Minion;
 
@@ -39,10 +40,11 @@ export function slow(world: World, unit: Affectable, seconds: number): void {
   if (until > unit.slowUntil) unit.slowUntil = until;
 }
 
-/** Escudo novo substitui o anterior (não acumula). */
-export function shield(world: World, hero: Hero, amount: number, seconds: number): void {
+/** Escudo novo substitui o anterior (não acumula). `sourceId`: quem deu (passivas de item). */
+export function shield(world: World, hero: Hero, amount: number, seconds: number, sourceId?: string): void {
   hero.shieldHp = Math.round(amount);
   hero.shieldUntil = world.state.time + seconds * 1000;
+  onSupport(world, sourceId, hero);
 }
 
 /** Escudo ativo absorve o dano primeiro. Devolve o dano que sobra para o HP. */

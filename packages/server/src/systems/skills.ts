@@ -35,6 +35,7 @@ import { applyDamage, healHero } from "./damage";
 import { createDecoy } from "./decoys";
 import { fear } from "./fear";
 import { damageMultiplier, heroStats } from "./heroStats";
+import { onSkillCast } from "./itemPassives";
 import { applyPoison, clearPoison, remainingPoison } from "./poison";
 import { cancelRecall } from "./recall";
 import { root, shield, slow, stun } from "./status";
@@ -57,6 +58,7 @@ export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2):
   const power = skillPower(hero, slot) * damageMultiplier(hero, state.time);
   const cast = SKILL_IMPL[`${hero.heroType}:${slot}`]?.(world, hero, aim, power) ?? false;
   if (!cast) return false;
+  onSkillCast(world, hero);
   cancelRecall(hero);
   revealHero(world, hero.id);
   hero.mana -= heroStats(hero).skills[slot].manaCost;
@@ -75,13 +77,13 @@ type SkillImpl = (world: World, hero: Hero, aim: Vec2, power: number) => boolean
  */
 export function skillHit(world: World, sourceId: string): HitInfo {
   const hero = world.state.players.get(sourceId);
-  return { type: hero ? baseStats(hero.heroType).skillType : "fisico" };
+  return { type: hero ? baseStats(hero.heroType).skillType : "fisico", skill: true };
 }
 
 const SKILL_IMPL: Record<string, SkillImpl> = {
   "cavaleiro:Q": (world, hero, aim, power) => startDash(world, hero, aim, SKILLS.investidaDistance, power, "investida"),
   "cavaleiro:W": (world, hero, _aim, power) => {
-    shield(world, hero, power * healShieldMultiplier(hero), SKILLS.escudoSeconds);
+    shield(world, hero, power * healShieldMultiplier(hero), SKILLS.escudoSeconds, hero.id);
     effect(world, "escudo", hero, hero, 0);
     return true;
   },
@@ -146,7 +148,7 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
   },
   "monge:W": (world, hero, _aim, power) => {
     for (const ally of alliedHeroes(world.state, hero.team, hero, SKILLS.bencaoRadius)) {
-      shield(world, ally, power * healShieldMultiplier(hero), SKILLS.bencaoSeconds);
+      shield(world, ally, power * healShieldMultiplier(hero), SKILLS.bencaoSeconds, hero.id);
     }
     effect(world, "bencao", hero, hero, SKILLS.bencaoRadius);
     return true;
@@ -280,7 +282,7 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     }
     areaBlast(world, hero.id, hero.team, hero, SKILLS.bradoRadius, power, (unit) => slow(world, unit, SKILLS.bradoSlowSeconds));
     const amount = (SKILLS.bradoShieldBase + SKILLS.bradoShieldPerHero * heroes) * skillMultiplier(hero) * healShieldMultiplier(hero);
-    shield(world, hero, amount, SKILLS.bradoShieldSeconds);
+    shield(world, hero, amount, SKILLS.bradoShieldSeconds, hero.id);
     effect(world, "brado", hero, hero, SKILLS.bradoRadius);
     return true;
   },
