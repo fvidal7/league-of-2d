@@ -14,6 +14,8 @@ export class ProjectileView {
   private readonly beam?: { g: Phaser.GameObjects.Graphics; x: number; y: number; colors: readonly number[] };
   /** Maremoto: a onda (desenhada de lado, gira para onde vai) e de onde ela saiu, para o rastro. */
   private readonly wave?: { g: Phaser.GameObjects.Graphics; x: number; y: number };
+  /** Jato d'água: o jorro (desenhado de lado a partir de onde saiu, gira para a ponta). */
+  private readonly jet?: { g: Phaser.GameObjects.Graphics; x: number; y: number };
   private readonly angleOffset: number;
   private readonly spins: boolean;
   private lastX: number;
@@ -87,10 +89,10 @@ export class ProjectileView {
         scene.tweens.add({ targets: this.sprite, rotation: Math.PI * 2, duration: 280, repeat: -1 });
         break;
       case "jato":
-        // Jato d'água (Q da Guardiã): feixe azul saindo dela, com a ponta de água.
-        this.sprite = scene.add.sprite(x, y, FX.energyball).setScale(2).setTint(0x8fdcff).play(FX.energyball);
+        // Jato d'água (Q da Guardiã): jorro de água ondulando, com gotas e espirro na ponta (desenhado a cada quadro).
+        this.sprite = scene.add.sprite(x, y, FX.energyball).setVisible(false);
         this.angleOffset = POINTS_UP;
-        this.beam = { g: scene.add.graphics().setDepth(49), x, y, colors: WATER_BEAM };
+        this.jet = { g: scene.add.graphics({ x, y }).setDepth(49), x, y };
         break;
       case "maremoto":
         // Maremoto (R da Guardiã): parede de água da largura da onda, com espuma e rastro (desenhada a cada quadro).
@@ -123,6 +125,12 @@ export class ProjectileView {
     this.lastX = x;
     this.lastY = y;
     this.sprite.setPosition(x, y);
+    if (this.jet) {
+      const { g } = this.jet;
+      const len = Math.hypot(x - this.jet.x, y - this.jet.y);
+      if (len > 0.5) g.setRotation(Math.atan2(y - this.jet.y, x - this.jet.x));
+      drawJet(g, len, this.scene.time.now);
+    }
     if (this.beam) drawBeam(this.beam.g, this.beam.x, this.beam.y, x, y, this.beam.colors);
   }
 
@@ -132,6 +140,18 @@ export class ProjectileView {
     // O feixe não some de uma vez: apaga rápido onde parou.
     const g = this.beam?.g;
     if (g) this.scene.tweens.add({ targets: g, alpha: 0, duration: 180, onComplete: () => g.destroy() });
+    const j = this.jet?.g;
+    if (j) {
+      // O jorro afina e some; na ponta, um espirro de gotas.
+      this.scene.tweens.add({ targets: j, alpha: 0, scaleY: 0.3, duration: 260, onComplete: () => j.destroy() });
+      const splash = this.scene.add.graphics({ x: this.lastX, y: this.lastY }).setDepth(49).setRotation(j.rotation);
+      for (let i = 0; i < 9; i++) {
+        const a = (Math.random() - 0.5) * 2.2;
+        const r = 6 + Math.random() * 14;
+        splash.fillStyle(i % 3 ? 0x4fc3f7 : 0xffffff, 0.9).fillCircle(Math.cos(a) * r, Math.sin(a) * r, 2 + Math.random() * 3);
+      }
+      this.scene.tweens.add({ targets: splash, alpha: 0, scale: 2, duration: 320, ease: "Quad.easeOut", onComplete: () => splash.destroy() });
+    }
     const w = this.wave?.g;
     if (w) {
       // A onda quebra no fim: estoura em espuma e some.
@@ -149,14 +169,57 @@ export class ProjectileView {
 }
 
 const GOLD_BEAM = [0xffb703, 0xffd166, 0xfff6d5] as const;
-const WATER_BEAM = [0x1e88e5, 0x4fc3f7, 0xe1f5fe] as const;
 
-/** Feixe: brilho largo por fora e miolo claro (dourado no Chamado, azul no Jato). */
+/** Feixe de luz: brilho largo por fora e miolo claro (Chamado da coroa). */
 function drawBeam(g: Phaser.GameObjects.Graphics, x1: number, y1: number, x2: number, y2: number, colors: readonly number[]): void {
   g.clear();
   g.lineStyle(22, colors[0]!, 0.22).lineBetween(x1, y1, x2, y2);
   g.lineStyle(12, colors[1]!, 0.55).lineBetween(x1, y1, x2, y2);
   g.lineStyle(5, colors[2]!, 1).lineBetween(x1, y1, x2, y2);
+}
+
+/**
+ * Jato d'água em coordenadas locais (sai de 0 e vai para +x até `len`), redesenhado a cada quadro:
+ * jorro que ondula e engrossa um pouco para a ponta, miolo claro, gotas correndo e espirro na ponta.
+ */
+function drawJet(g: Phaser.GameObjects.Graphics, len: number, t: number): void {
+  g.clear();
+  if (len < 2) return;
+  const halfAt = (s: number, base: number): number => base * (0.6 + 0.4 * Math.min(1, s / 120)) + Math.sin(s * 0.09 - t * 0.03) * 2.5;
+  const sway = (s: number): number => Math.sin(s * 0.05 - t * 0.02) * 2;
+  const band = (base: number): Phaser.Math.Vector2[] => {
+    const top: Phaser.Math.Vector2[] = [];
+    const bottom: Phaser.Math.Vector2[] = [];
+    for (let s = 0; s <= len; s += Math.max(6, len / 40)) {
+      top.push(new Phaser.Math.Vector2(s, sway(s) - halfAt(s, base)));
+      bottom.push(new Phaser.Math.Vector2(s, sway(s) + halfAt(s, base)));
+    }
+    top.push(new Phaser.Math.Vector2(len, sway(len) - halfAt(len, base)));
+    bottom.push(new Phaser.Math.Vector2(len, sway(len) + halfAt(len, base)));
+    return top.concat(bottom.reverse());
+  };
+  g.fillStyle(0x0d47a1, 0.35).fillPoints(band(13), true);
+  g.fillStyle(0x1e88e5, 0.75).fillPoints(band(9), true);
+  g.fillStyle(0x4fc3f7, 0.9).fillPoints(band(5), true);
+  // Miolo: reflexo claro em tracinhos que correm para a ponta.
+  for (let s = (t * 0.4) % 28; s < len - 6; s += 28) {
+    g.lineStyle(2, 0xe1f5fe, 0.9).lineBetween(s, sway(s) - 1, Math.min(len, s + 14), sway(s + 14) - 1);
+  }
+  // Gotas soltas pelas beiradas.
+  for (let i = 0; i < len / 30; i++) {
+    const s = (i * 30 + t * 0.3) % len;
+    const side = i % 2 ? 1 : -1;
+    g.fillStyle(0xe1f5fe, 0.8).fillCircle(s, sway(s) + side * (halfAt(s, 13) + 2 + (i % 3) * 2), 2);
+  }
+  // Ponta: bolha de água com espuma e espirro para a frente.
+  const tipY = sway(len);
+  g.fillStyle(0x4fc3f7, 0.95).fillCircle(len, tipY, 12);
+  g.fillStyle(0xffffff, 0.95).fillCircle(len + 4, tipY - 3, 5);
+  for (let i = 0; i < 5; i++) {
+    const hop = (t * 0.2 + i * 9) % 26;
+    const a = (i - 2) * 0.45;
+    g.fillStyle(0xe1f5fe, 0.85 * (1 - hop / 26)).fillCircle(len + 8 + Math.cos(a) * hop, tipY + Math.sin(a) * hop, 2.5);
+  }
 }
 
 /** Até onde, atrás da crista, o rastro de água aparece (px). */
