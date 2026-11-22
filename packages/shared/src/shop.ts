@@ -57,12 +57,19 @@ export function buyCost(items: Iterable<string>, itemId: ItemId): number {
   return slot >= 0 && from ? ITEMS[itemId].cost - ITEMS[from].cost : ITEMS[itemId].cost;
 }
 
+/** O item cabe no que o herói já tem: espaço livre (ou o de origem), único e grupo. Não olha o ouro. */
+export function itemFitBlock(items: readonly string[], itemId: ItemId): "full" | "unique" | "group" | null {
+  if (items.length >= SHOP.slots && upgradeSlot(items, itemId) < 0) return "full";
+  if (ITEMS[itemId].unique && items.includes(itemId)) return "unique";
+  if (hasOtherOfGroup(items, itemId)) return "group";
+  return null;
+}
+
 export function buyBlockedReason(map: GameMap, hero: ShopperLike, itemId: string): BuyBlock | null {
   if (!isItemId(itemId)) return "unknown";
   if (!canUseShop(map, hero)) return "away";
-  if (hero.items.length >= SHOP.slots && upgradeSlot(hero.items, itemId) < 0) return "full";
-  if (ITEMS[itemId].unique && [...hero.items].includes(itemId)) return "unique";
-  if (hasOtherOfGroup(hero.items, itemId)) return "group";
+  const fit = itemFitBlock([...hero.items], itemId);
+  if (fit) return fit;
   if (hero.gold < buyCost(hero.items, itemId)) return "gold";
   return null;
 }

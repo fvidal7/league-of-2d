@@ -163,6 +163,11 @@ export class PlayerPanel {
     return HEIGHT * this.container.scale;
   }
 
+  /** Borda esquerda da fileira de itens, na tela. */
+  get itemsX(): number {
+    return this.container.x + BAR_X * this.container.scale;
+  }
+
   setPosition(x: number, y: number): void {
     this.container.setPosition(x, y);
   }

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BOT, GOLD, MAPS, MINION, RECALL, RUNE, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, type HeroType } from "@moba/shared";
+import { BOT, GOLD, MAPS, MINION, RECALL, RUNE, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, nextBuildItem, type HeroType } from "@moba/shared";
 import { Minion, type Monster } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
 import { gameBushes } from "../grid";
 import { campHome, campOf } from "./camps";
-import { addBot, assignBotLanes, nextBuildItem } from "./heroBot";
+import { addBot, assignBotLanes } from "./heroBot";
 import { createHero } from "./heroLifecycle";
 import { levelUp } from "./rewards";
 import { LANE } from "../testing/world";

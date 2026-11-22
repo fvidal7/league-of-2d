@@ -153,14 +153,14 @@ export class ShopPanel {
     this.panel.addEventListener("click", (e) => this.onClick(e));
     this.panel.addEventListener("dblclick", (e) => {
       const id = this.itemAt(e);
-      if (id) this.buy(id);
+      if (id) this.purchase(id);
     });
     this.panel.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       const id = this.itemAt(e);
       if (id) {
         this.select(id);
-        this.buy(id);
+        this.purchase(id);
       }
     });
   }
@@ -333,7 +333,8 @@ export class ShopPanel {
     if (me) this.update(me);
   }
 
-  private buy(id: ItemId | ConsumableId): void {
+  /** Compra o item ou consumível (também pela Compra rápida); sem poder, toca o erro e avisa por quê. */
+  purchase(id: ItemId | ConsumableId): void {
     const me = this.room.state.players?.get(this.room.sessionId);
     if (!me) return;
     if (isConsumableId(id)) {
@@ -368,7 +369,7 @@ export class ShopPanel {
     } else if (el.dataset.close !== undefined) {
       this.setOpen(false);
     } else if (el.dataset.buySelected !== undefined) {
-      if (this.selected) this.buy(this.selected);
+      if (this.selected) this.purchase(this.selected);
     } else if (el.dataset.sell) {
       sfx.play("gold");
       sendCommand(this.room, "sell", { slot: Number(el.dataset.sell) });

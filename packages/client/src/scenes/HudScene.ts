@@ -8,6 +8,7 @@ import {
   PING_LABEL,
   isPingKind,
   isRuneKind,
+  canUseShop,
   gameMap,
   skillName,
   type RuneKind,
@@ -22,13 +23,14 @@ import { Minimap } from "../hud/Minimap";
 import { MINIMAP_FRAME_OUT, minimapRect } from "../hud/minimapLayout";
 import { LANE_NAME, clock, destroyedWord, multiKillName, towerName, unitName } from "../hud/names";
 import { PlayerPanel } from "../hud/PlayerPanel";
+import { QuickBuy } from "../hud/QuickBuy";
 import { ReportPanel } from "../hud/ReportPanel";
 import { Scoreboard } from "../hud/Scoreboard";
 import { ShopPanel } from "../hud/ShopPanel";
 import { safeAreaInsets } from "../hud/safeArea";
 import { TouchControls } from "../hud/TouchControls";
 import { resizePanel, TextButton, woodPanel } from "../hud/uiKit";
-import { TOUCH_STATUS_WIDTH, TouchStatus } from "../hud/TouchStatus";
+import { TOUCH_ITEMS_HEIGHT, TOUCH_STATUS_WIDTH, TouchStatus } from "../hud/TouchStatus";
 import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
 import { PING_EVENT } from "../input/pingInput";
 import type { MatchRoom } from "../net/connection";
@@ -94,6 +96,7 @@ export class HudScene extends Phaser.Scene {
   private touch!: TouchControls;
   /** No toque, no lugar do painel grande: quadro compacto perto do minimapa e itens embaixo. */
   private touchStatus!: TouchStatus;
+  private quickBuy!: QuickBuy;
   /** Celular em pé: pede para girar (o mapa é largo e baixo). */
   private rotateShade!: Phaser.GameObjects.Rectangle;
   private rotateText!: Phaser.GameObjects.Text;
@@ -145,6 +148,8 @@ export class HudScene extends Phaser.Scene {
     }).setVisible(false);
 
     this.touchStatus = new TouchStatus(this);
+    // Compra rápida: o próximo item da lista do herói, sem abrir a loja (a loja valida e avisa).
+    this.quickBuy = new QuickBuy(this, (pick) => this.shop.purchase(pick.id));
     this.touch = new TouchControls(this);
     this.shop = new ShopPanel(this, this.room, (msg) => this.showNotice(msg));
     this.report = new ReportPanel(this, this.room, () => this.clientInfo(), (msg) => this.showNotice(msg, 1200));
@@ -239,6 +244,7 @@ export class HudScene extends Phaser.Scene {
     this.panel.update(me, state.time, map);
     this.touchStatus.update(me, state.time, map);
     this.shop.update(me);
+    this.quickBuy.update(me, state.phase === "playing" && canUseShop(map, me) && !this.shop.open);
     this.touch.setShopOpen(this.shop.open);
     this.touch.update(me, state.time, map);
 
@@ -512,6 +518,8 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
       this.touch.layout(width, height, insets);
       this.feed.setPosition(width - Math.max(12, insets.right), this.touch.topButtonsBottom + 10);
       this.notice.setPosition(width / 2, Math.round(height * 0.62) + 11);
+      // Compra rápida em cima da fileira de itens, no meio.
+      this.quickBuy.setAnchor(width / 2, height - insets.bottom - 10 - TOUCH_ITEMS_HEIGHT - 8, true);
     } else {
       this.panel.fitWidth(width - 24);
       this.panel.setPosition(12, height - this.panel.height - 12);
@@ -520,6 +528,8 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
       this.minimap.layout(mini);
       this.feed.setPosition(width - 12, mini.corner === "top" ? mini.y + mini.height + 10 : 10);
       this.notice.setPosition(width / 2, height - 139);
+      // Compra rápida em cima do painel, alinhada com os itens dele.
+      this.quickBuy.setAnchor(this.panel.itemsX, this.panel.container.y - 6);
     }
     // Ajuda no canto superior esquerdo, embaixo da linha de informações, para não brigar com o painel.
     const leftWidth = Math.max(120, width / 2 - 190);

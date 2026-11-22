@@ -10,6 +10,7 @@ export * from "./units";
 export * from "./skills";
 export * from "./heroStats";
 export * from "./shop";
+export * from "./builds";
 export * from "./epic";
 export * from "./runes";
 export * from "./pings";

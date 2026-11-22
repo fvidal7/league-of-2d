@@ -149,6 +149,8 @@ export const SHOP = {
   slots: 4,
   /** Fração do preço devolvida ao vender. */
   sellRefund: 0.5,
+  /** Compra rápida: sem ouro para o próximo item, oferece poção até ter esta quantidade. */
+  quickBuyPotions: 2,
   /** Redução de recarga máxima somando todos os itens. */
   maxCooldownReduction: 0.4,
   /** Redução máxima do dano recebido somando todos os itens. */

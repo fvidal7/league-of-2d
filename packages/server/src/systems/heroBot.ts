@@ -42,6 +42,8 @@ import {
   spawnPoint,
   hasLineOfSight,
   buyBlockedReason,
+  heroBuild,
+  nextBuildItem,
   averageCritFactor,
   heroAttacksPerSecond,
   campPower,
@@ -82,42 +84,6 @@ const SAME_DESTINATION = 24;
 const ARRIVED = 16;
 /** Quanto recua de uma vez quando está debaixo da torre inimiga. */
 const TOWER_BACKOFF = 200;
-
-/**
- * Itens finais de cada herói, na ordem de prioridade (um por espaço). O bot compra primeiro o item
- * de origem de cada um (os iniciais e as Botas, na ordem da lista) e depois faz as melhorias.
- */
-const BUILD: Record<HeroType, ItemId[]> = {
-  cavaleiro: ["ourico", "botasFirmeza", "bastiao", "colosso"],
-  maga: ["grimorio", "botasSabio", "pergaminho", "cajado"],
-  arqueiro: ["olhoFalcao", "botasCacador", "tresPenas", "sanguessuga"],
-  monge: ["flauta", "botasAladas", "relicario", "vanguarda"],
-  ninja: ["ceifadora", "botasSombrias", "crepuscular", "emboscada"],
-  samurai: ["presaSanguinario", "botasGuerreiro", "carrasco", "ourico"],
-  xama: ["pergaminho", "botasSabio", "grimorio", "cajado"],
-  princesa: ["vanguarda", "botasFirmeza", "ourico", "flauta"],
-  envenenador: ["pergaminho", "botasSabio", "cajado", "grimorio"],
-  berserker: ["carrasco", "botasGuerreiro", "presaSanguinario", "colosso"],
-  malabarista: ["tresPenas", "botasCacador", "olhoFalcao", "sanguessuga"],
-  coruja: ["crepuscular", "botasSombrias", "emboscada", "ceifadora"],
-  carcereiro: ["ourico", "botasFirmeza", "colosso", "bastiao"],
-  guardia: ["flauta", "botasSabio", "relicario", "cajado"],
-};
-
-/**
- * Próximo item que o bot quer, com a lista de itens finais `build`: primeiro o item de origem de cada
- * final que ainda não tem (nem ele nem o final), na ordem da lista; com todos, a primeira melhoria que
- * falta. Undefined = já tem tudo.
- */
-export function nextBuildItem(build: readonly ItemId[], owned: readonly string[]): ItemId | undefined {
-  const missing = build.filter((id) => !owned.includes(id));
-  const component = missing.find((id) => {
-    const from = ITEMS[id].upgradeFrom;
-    return !from || !owned.includes(from);
-  });
-  if (component) return ITEMS[component].upgradeFrom ?? component;
-  return missing[0];
-}
 
 /** Cria o herói do bot e passa a controlá-lo. `role`: papel no mapa de 2 lanes (já vai para a lane dele). */
 export function addBot(world: World, id: string, name: string, team: Team, heroType: HeroType, role?: Role): Hero {
@@ -1138,8 +1104,7 @@ function tryFireballFarm(world: World, hero: Hero, minions: Minion[]): boolean {
 /** Na base ou morto: compra o próximo item da lista do herói (`nextBuildItem`) que der para pagar. */
 function shop(world: World, hero: Hero): void {
   if (!canUseShop(world.map, hero)) return;
-  const build = BUILD[hero.heroType as HeroType] ?? BUILD.cavaleiro;
-  const next = nextBuildItem(build, [...hero.items]);
+  const next = nextBuildItem(heroBuild(hero.heroType), [...hero.items]);
   if (next && !buyBlockedReason(world.map, hero, next)) {
     buyItem(world, hero, next);
     return;
