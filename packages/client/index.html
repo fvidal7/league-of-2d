@@ -20,6 +20,15 @@
         font-weight: 400 700;
         font-display: swap;
       }
+      /* Algarismos próprios por cima dos da Pixelify (o 5 dela parece S e o 2 confunde), na mesma
+         grade e com a mesma largura; gerados por packages/client/scripts/gen-digits-font.py. */
+      @font-face {
+        font-family: "PixelifySans";
+        src: url("/assets/fonts/PixelDigits.ttf") format("truetype");
+        font-weight: 400 700;
+        font-display: swap;
+        unicode-range: U+0030-0039;
+      }
       :root {
         --bg: #0d140d;
         --panel: #2a241b;

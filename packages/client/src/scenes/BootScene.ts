@@ -24,7 +24,8 @@ export class BootScene extends Phaser.Scene {
     sfx.attach(this.sound);
 
     // Os textos do Phaser usam a fonte pixelada: ela precisa estar carregada antes de qualquer cena desenhar.
-    const fontReady = document.fonts.load(`16px ${UI_FONT}`).catch(() => undefined);
+    // O texto de teste tem letra e algarismo: os algarismos vêm de outro arquivo (unicode-range).
+    const fontReady = document.fonts.load(`16px ${UI_FONT}`, "Aa0").catch(() => undefined);
     void Promise.all([reconnectSaved(), fontReady]).then(([room]) => {
       if (room) {
         console.log("Reconectado à sala", room.roomId);

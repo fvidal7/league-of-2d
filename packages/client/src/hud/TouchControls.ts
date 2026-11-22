@@ -703,8 +703,8 @@ export class TouchControls {
     const icon = scene.add.image(0, 0, roundIconTexture(scene, texture, 32));
     const gfx = scene.add.graphics();
     const info = scene.add
-      .text(0, ACTION_RADIUS + 7, "", { fontFamily: UI_FONT, fontSize: "11px", color: "#ffd84a" })
-      .setStroke("#000000", 3)
+      .text(0, ACTION_RADIUS + 9, "", { fontFamily: UI_FONT, fontSize: "15px", color: "#ffd84a" })
+      .setStroke("#000000", 2)
       .setOrigin(0.5);
     const hit = scene.add.zone(0, 0, ACTION_RADIUS * 2 + 10, ACTION_RADIUS * 2 + 10).setInteractive();
     hit.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => onPress());
@@ -717,14 +717,15 @@ export class TouchControls {
     const rad = Phaser.Math.DegToRad(SKILL_ANGLE[slot]);
     const x = Math.round(Math.cos(rad) * SKILL_RING);
     const y = Math.round(Math.sin(rad) * SKILL_RING);
+    // Contorno fino: o grosso fecha o miolo dos números da Pixelify (ver TouchStatus).
     const text = (size: number, color = "#ffffff") =>
-      scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color, align: "center" }).setStroke("#000000", 3).setOrigin(0.5);
+      scene.add.text(0, 0, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color, align: "center" }).setStroke("#000000", 2).setOrigin(0.5);
     // Fundo escuro, o ícone da habilidade recortado em círculo e o anel (desenhado em `drawSkill`).
     const back = scene.add.circle(0, 0, SKILL_RADIUS, RING_INK, 0.9);
     const icon = scene.add.image(0, 0, UI.coin);
     const gfx = scene.add.graphics();
     const letter = text(13, "#ffd84a").setText(slot).setPosition(-SKILL_RADIUS + 6, -SKILL_RADIUS + 6);
-    const timer = text(12, "#ffd84a").setY(SKILL_RADIUS + 8);
+    const timer = text(16, "#ffd84a").setY(SKILL_RADIUS + 10);
     // Área de toque um pouco maior que o desenho.
     const hit = scene.add.zone(0, 0, SKILL_RADIUS * 2 + 12, SKILL_RADIUS * 2 + 12).setInteractive();
     hit.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (p: Phaser.Input.Pointer) => this.pressSkill(p, slot, x, y));

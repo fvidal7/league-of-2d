@@ -17,6 +17,22 @@ const FACE_Y = 8;
 const BAR_X = FACE_X + FACE_CELL + 6;
 /** Folga entre o fim das barras e a borda direita do quadro. */
 const BAR_RIGHT = 9;
+/** Caixinha do nível, no canto de baixo do retrato (passa 1 px da célula). */
+const LEVEL_BOX = 18;
+const LEVEL_X = FACE_X + FACE_CELL + 1 - LEVEL_BOX;
+const LEVEL_Y = FACE_Y + FACE_CELL + 1 - LEVEL_BOX;
+/**
+ * A Pixelify desenha os números numa grade de 7 "pixels" (1 pixel = 0,091 do tamanho da fonte).
+ * Em 11 px cada pixel dela vira 1 px de tela e o contorno escuro fecha o miolo do 0, 5, 6, 8 e 9;
+ * por isso os números do quadro são maiores e com contorno fino. 22 px = 2 px por pixel da fonte.
+ */
+const LEVEL_FONT = 22;
+/**
+ * Tamanhos de [ouro, K/D], do maior ao menor: fica o primeiro que couber na largura do quadro
+ * (estreito embaixo do minimapa em celular pequeno). O K/D encolhe antes; o ouro, no mínimo 14 px.
+ */
+const STATS_FONTS: readonly (readonly [number, number])[] = [[17, 17], [17, 14], [17, 11], [14, 11]];
+const STATS_Y = 43;
 const ITEM_CELL = 30;
 const ITEM_GAP = 4;
 export const TOUCH_ITEMS_WIDTH = SHOP.slots * ITEM_CELL + (SHOP.slots - 1) * ITEM_GAP;
@@ -36,6 +52,7 @@ export class TouchStatus {
   private readonly rune: RuneBadge;
   private readonly level: Phaser.GameObjects.Text;
   private readonly hpText: Phaser.GameObjects.Text;
+  private readonly gold: Phaser.GameObjects.Text;
   private readonly stats: Phaser.GameObjects.Text;
   private readonly itemIcons: Phaser.GameObjects.Image[] = [];
   private readonly shopHint: Phaser.GameObjects.Text;
@@ -45,21 +62,23 @@ export class TouchStatus {
   private lastKey = "";
 
   constructor(scene: Phaser.Scene) {
-    const text = (x: number, y: number, size: number, color: string = WOOD.text) =>
-      scene.add.text(x, y, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color }).setStroke("#131b1b", 3);
+    const text = (x: number, y: number, size: number, color: string = WOOD.text, stroke = 3) =>
+      scene.add.text(x, y, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color }).setStroke("#131b1b", stroke);
 
     this.frame = woodPanel(scene, TOUCH_STATUS_WIDTH, TOUCH_STATUS_HEIGHT, 2);
     const cell = cellSlot(scene, FACE_CELL).setPosition(FACE_X, FACE_Y);
     this.face = scene.add.image(FACE_X + FACE_CELL / 2, FACE_Y + FACE_CELL / 2, heroFaceTexture("cavaleiro"));
     this.gfx = scene.add.graphics();
-    this.level = text(FACE_X + FACE_CELL - 7, FACE_Y + FACE_CELL - 7, 11, WOOD.gold).setOrigin(0.5);
-    this.hpText = text(BAR_X, 9, 10).setOrigin(0.5, 0);
-    const coin = scene.add.image(BAR_X, 41, UI.coin).setOrigin(0, 0.5).setScale(2);
-    this.stats = text(BAR_X + 17, 34, 11, WOOD.gold);
+    this.level = text(LEVEL_X + LEVEL_BOX / 2, LEVEL_Y + LEVEL_BOX / 2, LEVEL_FONT, WOOD.gold, 0).setOrigin(0.5);
+    // 11 px: 1 px de tela por pixel da fonte, o menor tamanho em que os números saem nítidos.
+    this.hpText = text(BAR_X, 8, 11, WOOD.text, 2).setOrigin(0.5, 0);
+    const coin = scene.add.image(BAR_X, STATS_Y, UI.coin).setOrigin(0, 0.5).setScale(2);
+    this.gold = text(BAR_X + 17, STATS_Y, STATS_FONTS[0]![0], WOOD.gold, 2).setOrigin(0, 0.5);
+    this.stats = text(BAR_X + 17, STATS_Y, STATS_FONTS[0]![1], WOOD.text, 2).setOrigin(0, 0.5);
     // Runa do time: selo no canto de cima do retrato.
     this.rune = new RuneBadge(scene, 14);
     this.rune.container.setPosition(FACE_X + 2, FACE_Y + 2);
-    this.status = scene.add.container(0, 0, [this.frame, cell, this.face, this.gfx, this.rune.container, this.level, this.hpText, coin, this.stats]);
+    this.status = scene.add.container(0, 0, [this.frame, cell, this.face, this.gfx, this.rune.container, this.level, this.hpText, coin, this.gold, this.stats]);
 
     this.itemGfx = scene.add.graphics();
     const itemObjects: Phaser.GameObjects.GameObject[] = [];
@@ -120,8 +139,8 @@ export class TouchStatus {
     const g = this.gfx;
     g.clear();
     g.lineStyle(2, teamColor(me.team)).strokeRect(FACE_X + 3, FACE_Y + 3, FACE_CELL - 6, FACE_CELL - 6);
-    g.fillStyle(WOOD.ink).fillRect(FACE_X + FACE_CELL - 14, FACE_Y + FACE_CELL - 14, 14, 14);
-    g.lineStyle(2, 0xffd84a).strokeRect(FACE_X + FACE_CELL - 14, FACE_Y + FACE_CELL - 14, 14, 14);
+    g.fillStyle(WOOD.ink).fillRect(LEVEL_X, LEVEL_Y, LEVEL_BOX, LEVEL_BOX);
+    g.lineStyle(2, 0xffd84a).strokeRect(LEVEL_X, LEVEL_Y, LEVEL_BOX, LEVEL_BOX);
     const barW = this.barW;
     const bar = (y: number, h: number, ratio: number, color: number, from = 0) => {
       const r = Phaser.Math.Clamp(ratio, 0, 1 - from);
@@ -135,8 +154,18 @@ export class TouchStatus {
     const maxed = me.level >= XP.maxLevel;
     bar(29, 2, maxed ? 1 : me.xp / xpToNextLevel(me.level), 0xc9a2ff);
     this.hpText.setText(`${Math.ceil(me.hp)}/${me.maxHp}${shield > 0 ? ` +${Math.ceil(shield)}` : ""}`);
-    const status = stunned ? "  ATORD." : slowed ? "  lento" : "";
-    this.stats.setText(`${me.gold}  ${me.kills}/${me.deaths}${status}`);
+    // Com os números maiores não cabe tudo na linha: atordoado ou lento aparece no lugar do K/D
+    // enquanto dura (o K/D continua no placar).
+    this.gold.setText(String(me.gold));
+    const status = stunned ? "ATORD." : slowed ? "lento" : "";
+    this.stats
+      .setText(status || `${me.kills}/${me.deaths}`)
+      .setColor(stunned ? "#ff9a6a" : slowed ? "#9fd8ff" : WOOD.text);
+    for (const [goldSize, statsSize] of STATS_FONTS) {
+      this.gold.setFontSize(goldSize);
+      this.stats.setFontSize(statsSize).setX(this.gold.x + this.gold.width + Math.round(goldSize * 0.4));
+      if (this.stats.x + this.stats.width <= BAR_X + this.barW + 2) break;
+    }
 
     // Itens com ícone; contorno dourado quando dá para comprar (na base ou morto).
     for (let i = 0; i < SHOP.slots; i++) {
