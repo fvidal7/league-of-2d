@@ -5,6 +5,7 @@ import { campMonsterTexture } from "../gfx/assets";
 import { NEUTRAL_COLOR, UI_FONT } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
+import { drawUnitBar } from "./unitBar";
 
 /** Ampliação do sprite de 16 px de cada monstro (o urso é o grandão do acampamento). */
 const SCALE: Record<string, number> = { cogumelo: 1.8, fera: 2, urso: 2.6, slime: 2.6, slimeMini: 1.6 };
@@ -73,12 +74,15 @@ export class CampMonsterView implements Targetable {
     this.character.attack(this.x, this.y, toX, toY);
   }
 
-  /** HP e vida/morte. Devolve true quando acabou de nascer (para a cena zerar a interpolação). */
-  sync(monster: Monster): boolean {
+  /**
+   * HP e vida/morte. Devolve true quando acabou de nascer (para a cena zerar a interpolação).
+   * `lethal`: um auto-ataque do próprio herói já mata (contorno branco na barra).
+   */
+  sync(monster: Monster, lethal = false): boolean {
     const born = this.dead && !monster.dead;
     this.dead = monster.dead;
     const ratio = monster.maxHp > 0 ? Phaser.Math.Clamp(monster.hp / monster.maxHp, 0, 1) : 0;
-    const key = `${monster.dead}|${ratio.toFixed(3)}|${monster.level}`;
+    const key = `${monster.dead}|${ratio.toFixed(3)}|${monster.level}|${lethal}`;
     if (key === this.lastKey) return born;
     this.lastKey = key;
     if (monster.dead) {
@@ -99,8 +103,7 @@ export class CampMonsterView implements Targetable {
     const x = -this.barW / 2;
     const y = this.barY;
     this.hpBar.clear();
-    this.hpBar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, this.barW + 2, BAR_H + 2);
-    this.hpBar.fillStyle(NEUTRAL_COLOR).fillRect(x, y, this.barW * ratio, BAR_H);
+    drawUnitBar(this.hpBar, x, y, this.barW, BAR_H, ratio, NEUTRAL_COLOR, lethal);
     // Nível do acampamento: sobe a cada vez que ele volta.
     this.hpBar.fillStyle(0x000000, 0.8).fillRect(x - 2 - LEVEL_W, y - 3, LEVEL_W, BAR_H + 6);
     const level = String(Math.max(1, monster.level));

@@ -6,6 +6,7 @@ import { NEUTRAL_COLOR, teamColor } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
 import { StatusFx } from "./StatusFx";
+import { drawUnitBar } from "./unitBar";
 
 const BAR_W = 22;
 const BAR_H = 3;
@@ -28,7 +29,7 @@ export class MinionView implements Targetable {
   private readonly barW: number;
   private readonly aura: Phaser.GameObjects.Ellipse;
   readonly radius: number;
-  private lastRatio = -1;
+  private lastBar = "";
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -79,8 +80,11 @@ export class MinionView implements Targetable {
     this.character.attack(this.x, this.y, toX, toY);
   }
 
-  /** HP e efeitos. `time` é MatchState.time; `empowered` = perto de um aliado com a Bênção do Ciclope. */
-  sync(minion: Minion, time: number, empowered: boolean): void {
+  /**
+   * HP e efeitos. `time` é MatchState.time; `empowered` = perto de um aliado com a Bênção do Ciclope;
+   * `lethal` = um auto-ataque do próprio herói já mata (contorno branco na barra).
+   */
+  sync(minion: Minion, time: number, empowered: boolean, lethal = false): void {
     if (this.aura.visible !== empowered) this.aura.setVisible(empowered);
     this.status.update({
       stunned: isStunned(minion, time),
@@ -91,13 +95,11 @@ export class MinionView implements Targetable {
       rooted: isRooted(minion, time),
     });
     const ratio = minion.maxHp > 0 ? Phaser.Math.Clamp(minion.hp / minion.maxHp, 0, 1) : 0;
-    if (ratio === this.lastRatio) return;
-    this.lastRatio = ratio;
-    const x = -this.barW / 2;
-    const y = this.barY;
+    const bar = `${ratio}|${lethal}`;
+    if (bar === this.lastBar) return;
+    this.lastBar = bar;
     this.hpBar.clear();
-    this.hpBar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, this.barW + 2, BAR_H + 2);
-    this.hpBar.fillStyle(this.color).fillRect(x, y, this.barW * ratio, BAR_H);
+    drawUnitBar(this.hpBar, -this.barW / 2, this.barY, this.barW, BAR_H, ratio, this.color, lethal);
   }
 
   flash(): void {

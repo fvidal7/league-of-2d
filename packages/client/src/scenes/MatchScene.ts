@@ -13,6 +13,8 @@ import {
   towerStats,
   getTileLayer,
   isCampMonsterKind,
+  heroAttackDamage,
+  isLethalHit,
   isMinionEmpowered,
   isMobilitySkill,
   isTowerInvulnerable,
@@ -1229,6 +1231,11 @@ export class MatchScene extends Phaser.Scene {
       }
     }
 
+    // Aviso de último golpe: quanto um auto-ataque do próprio herói tira agora (0 = morto ou fora).
+    const me = state.players.get(this.room.sessionId);
+    const myHit = me && !me.dead && state.phase === "playing" ? heroAttackDamage(me, state.time) : 0;
+    const lethal = (hp: number, empowered = false) => myHit > 0 && isLethalHit(hp, myHit, empowered);
+
     state.minions.forEach((minion, id) => {
       let entry = this.minions.get(id);
       if (!entry) {
@@ -1236,7 +1243,9 @@ export class MatchScene extends Phaser.Scene {
         this.minions.set(id, entry);
       }
       entry.buffer.push(now, minion.x, minion.y);
-      entry.view.sync(minion, state.time, isMinionEmpowered(minion, state.players.values(), state.time));
+      const empowered = isMinionEmpowered(minion, state.players.values(), state.time);
+      const enemy = !!me && minion.team !== me.team && !minion.dead;
+      entry.view.sync(minion, state.time, empowered, enemy && lethal(minion.hp, empowered));
     });
     for (const [id, entry] of this.minions) {
       if (!state.minions.has(id) && entry.removedAt === undefined) entry.removedAt = now;
@@ -1262,7 +1271,7 @@ export class MatchScene extends Phaser.Scene {
         }
         // Acabou de nascer em casa: esquece onde morreu, para não deslizar até lá. Os filhos do
         // Slime nascem onde ele morreu, com um respingo.
-        if (entry.view.sync(monster)) {
+        if (entry.view.sync(monster, !monster.dead && lethal(monster.hp))) {
           entry.buffer = new SnapshotBuffer();
           if (monster.kind === "slimeMini") showSlimeSplit(this, monster.x, monster.y);
         }

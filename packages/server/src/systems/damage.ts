@@ -1,6 +1,6 @@
 // Dano e alvos válidos, para qualquer unidade (herói, minion, torre).
 
-import { MONSTER, RUNE, SKILLS, damageTakenMultiplier, isMinionEmpowered, isTowerInvulnerable } from "@moba/shared";
+import { RUNE, SKILLS, damageTakenMultiplier, isMinionEmpowered, isTowerInvulnerable, minionDamageTaken } from "@moba/shared";
 import type { Hero, MatchState, Unit } from "@moba/shared/schema";
 import { isDecoy, isHero, isMinion, isMonster, isTower, type World } from "../world";
 import { popDecoy } from "./decoys";
@@ -41,8 +41,8 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   // aliado com a Bênção do Ciclope também.
   const reduced = isHero(state, target)
     ? amount * damageTakenMultiplier(target, state.time < target.runeGuardUntil ? RUNE.damageReduction : 0)
-    : isMinion(state, target) && isMinionEmpowered(target, state.players.values(), state.time)
-      ? amount * (1 - MONSTER.buffMinionDamageTaken)
+    : isMinion(state, target)
+      ? minionDamageTaken(amount, isMinionEmpowered(target, state.players.values(), state.time))
       : amount;
   const total = Math.round(reduced);
   // O escudo absorve primeiro; o número mostrado é o golpe inteiro.

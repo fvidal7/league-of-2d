@@ -2,6 +2,7 @@
 import {
   HEROES,
   ITEMS,
+  MONSTER,
   REGEN,
   SHOP,
   SKILLS,
@@ -117,4 +118,29 @@ export function skillCooldownMs(hero: HeroLike, slot: SkillSlot): number {
 /** Dano (ou escudo) da habilidade no nível atual. */
 export function skillPower(hero: HeroLike, slot: SkillSlot): number {
   return baseStats(hero.heroType).skills[slot].damage * levelMultiplier(hero.level);
+}
+
+/**
+ * Multiplicador de dano do momento, para auto-ataque e habilidades: Bênção do Ciclope (contra torre
+ * e nexus, `vsStructure`, ela vale mais, para ajudar a empurrar) e Fúria do Berserker.
+ */
+export function heroDamageMultiplier(
+  hero: { heroType: string; hp: number; maxHp: number; epicBuffUntil: number },
+  time: number,
+  vsStructure = false,
+): number {
+  const rage = 1 + SKILLS.furiaDamage * rageLevel(hero);
+  if (time >= hero.epicBuffUntil) return rage;
+  return rage * (1 + (vsStructure ? MONSTER.buffStructureDamage : MONSTER.buffDamage));
+}
+
+/**
+ * Dano de um auto-ataque do herói agora, contra quem não é estrutura (sem o bônus da Bomba de
+ * fumaça, que só o servidor conhece). O cliente usa para avisar o último golpe.
+ */
+export function heroAttackDamage(
+  hero: HeroLike & { hp: number; maxHp: number; epicBuffUntil: number },
+  time: number,
+): number {
+  return heroDamage(hero) * heroDamageMultiplier(hero, time);
 }

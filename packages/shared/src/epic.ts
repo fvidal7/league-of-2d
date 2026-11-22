@@ -21,3 +21,16 @@ export function isMinionEmpowered(
   }
   return false;
 }
+
+/** Quanto de um golpe o minion leva: menos perto de um aliado com a Bênção do Ciclope. */
+export function minionDamageTaken(amount: number, empowered: boolean): number {
+  return empowered ? amount * (1 - MONSTER.buffMinionDamageTaken) : amount;
+}
+
+/**
+ * Um golpe de `damage` mata quem tem `hp`? (o servidor arredonda o dano antes de tirar do HP).
+ * `empowered`: minion perto de um aliado com a Bênção do Ciclope.
+ */
+export function isLethalHit(hp: number, damage: number, empowered = false): boolean {
+  return hp > 0 && Math.round(minionDamageTaken(damage, empowered)) >= hp;
+}

@@ -1,4 +1,4 @@
-import { MONSTER, SKILLS, baseStats, heroMaxHp, heroMaxMana, rageLevel } from "@moba/shared";
+import { baseStats, heroDamageMultiplier, heroMaxHp, heroMaxMana } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 
 export { heroDamage } from "@moba/shared";
@@ -13,9 +13,7 @@ export function heroStats(hero: Hero) {
  * e nexus, `vsStructure`, ela vale mais, para ajudar a empurrar) e Fúria do Berserker.
  */
 export function damageMultiplier(hero: Hero, time: number, vsStructure = false): number {
-  const rage = 1 + SKILLS.furiaDamage * rageLevel(hero);
-  if (time >= hero.epicBuffUntil) return rage;
-  return rage * (1 + (vsStructure ? MONSTER.buffStructureDamage : MONSTER.buffDamage));
+  return heroDamageMultiplier(hero, time, vsStructure);
 }
 
 /** Aplica HP/mana máximos do tipo, nível e itens, opcionalmente enchendo os dois. */
