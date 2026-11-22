@@ -61,14 +61,11 @@ export const TWO_LANE_LAYOUT = {
       ],
     },
     {
-      id: "feras",
+      // Só o grande está no mapa: os 2 pequenos saem dele quando morre (CAMP_MONSTERS.slime.splitInto).
+      id: "slime",
       clearing: { left: 15, top: 31, right: 24, bottom: 37 },
       floor: { left: 17, top: 32, right: 22, bottom: 35 },
-      monsters: [
-        { kind: "fera", col: 18, row: 33 },
-        { kind: "fera", col: 21, row: 33 },
-        { kind: "fera", col: 19, row: 35 },
-      ],
+      monsters: [{ kind: "slime", col: 19, row: 34 }],
     },
   ],
   trails: [
@@ -78,7 +75,7 @@ export const TWO_LANE_LAYOUT = {
     { left: 14, top: 9, right: 15, bottom: 13 }, // lane de cima → cogumelos
     { left: 33, top: 28, right: 34, bottom: 40 }, // lane de baixo → urso
     { left: 33, top: 31, right: 45, bottom: 32 }, // runa → trilha da lane de baixo ao urso
-    { left: 13, top: 36, right: 16, bottom: 40 }, // lane de baixo → feras
+    { left: 13, top: 36, right: 16, bottom: 40 }, // lane de baixo → slime
     { left: 13, top: 36, right: 17, bottom: 37 },
   ],
   bushes: [

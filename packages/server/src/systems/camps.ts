@@ -4,6 +4,7 @@
 //   estiver a até CAMP.leashRadius de casa; sem ninguém assim, voltam para casa recuperando o HP aos poucos.
 // - Casca da Troca de pele: enquanto existir, eles a tomam pelo Envenenador e vão nela (o golpe estoura).
 // - Último golpe: ouro para quem matou e XP dividido entre os heróis do time dele por perto.
+// - Quem se divide (o Slime, CAMP_MONSTERS[kind].splitInto) solta os filhos ao morrer, já brigando.
 // - O acampamento volta CAMP.respawnSeconds depois que o último monstro dele morre, um nível acima
 //   (mais HP, dano, ouro e XP; campPower/campReward no balance.ts).
 
@@ -18,11 +19,27 @@ const REPATH_MS = 300;
 /** Perto assim de casa (px), considera que chegou. */
 const HOME_SLOP = 6;
 
-/** Casa e acampamento de cada monstro (vêm do mapa da partida, em createMonstersFromMap). */
-const HOMES = new WeakMap<Monster, { camp: string; home: Vec2 }>();
+/** Distância (px) entre os monstros que saem de um que se divide (CAMP_MONSTERS[kind].splitInto). */
+const SPLIT_SPACING = 26;
 
-export function registerMonsterHome(monster: Monster, camp: string, home: Vec2): void {
-  HOMES.set(monster, { camp, home: { x: home.x, y: home.y } });
+/**
+ * Casa e acampamento de cada monstro (vêm do mapa da partida, em createMonstersFromMap). `child`:
+ * saiu de um monstro que se divide; não nasce sozinho.
+ */
+const HOMES = new WeakMap<Monster, { camp: string; home: Vec2; child: boolean }>();
+
+export function registerMonsterHome(monster: Monster, camp: string, home: Vec2, child = false): void {
+  HOMES.set(monster, { camp, home: { x: home.x, y: home.y }, child });
+}
+
+/** Saiu de um monstro que se divide: só aparece quando ele morre. */
+export function isSplitChild(monster: Monster): boolean {
+  return HOMES.get(monster)?.child ?? false;
+}
+
+/** Deslocamento do filho `i` de `count` em relação a quem se dividiu (lado a lado). */
+export function splitOffset(i: number, count: number): Vec2 {
+  return { x: (i - (count - 1) / 2) * SPLIT_SPACING, y: 0 };
 }
 
 export function campOf(monster: Monster): string {
@@ -168,16 +185,44 @@ function spawn(world: World, monster: Monster, rt: MonsterRuntime): void {
   rt.returning = false;
 }
 
+/**
+ * O monstro que se divide morreu: os filhos aparecem onde ele estava, no nível dele e brigando com
+ * quem brigava com ele.
+ */
+function split(world: World, monster: Monster, rt: MonsterRuntime): void {
+  const into = stats(monster).splitInto;
+  if (!into) return;
+  const { state } = world;
+  const children = campMates(state, monster).filter((m) => m !== monster && m.dead && m.kind === into.kind && isSplitChild(m));
+  children.forEach((child, i) => {
+    const offset = splitOffset(i, children.length);
+    child.x = monster.x + offset.x / 2;
+    child.y = monster.y + offset.y / 2;
+    child.dead = false;
+    child.level = monster.level;
+    child.maxHp = Math.round(stats(child).hp * campPower(child.level));
+    child.hp = child.maxHp;
+    child.targetId = monster.targetId;
+    child.respawnAt = 0;
+    const crt = monsterRuntime(world, child.id);
+    crt.hits = new Map(rt.hits);
+    crt.nextAttackAt = state.time + 1000 / stats(child).attacksPerSecond;
+    crt.repathAt = 0;
+    crt.returning = false;
+  });
+}
+
 /** Morreu: recompensa quem matou e, se era o último do acampamento, agenda a volta de todos. */
 export function killCampMonster(world: World, monster: Monster, sourceId: string): void {
   const { state } = world;
+  const rt = monsterRuntime(world, monster.id);
+  split(world, monster, rt);
   monster.dead = true;
   monster.hp = 0;
   monster.targetId = "";
   // 0 = esperando o resto do acampamento morrer para marcar a volta.
   monster.respawnAt = 0;
   world.paths.delete(monster.id);
-  const rt = monsterRuntime(world, monster.id);
   rt.hits.clear();
   rt.returning = false;
 
@@ -196,6 +241,7 @@ export function killCampMonster(world: World, monster: Monster, sourceId: string
   const mates = campMates(state, monster);
   if (mates.every((m) => m.dead)) {
     const at = state.time + CAMP.respawnSeconds * 1000;
-    for (const m of mates) m.respawnAt = at;
+    // Quem saiu de uma divisão não volta sozinho: volta de novo dentro de quem se divide.
+    for (const m of mates) if (!isSplitChild(m)) m.respawnAt = at;
   }
 }

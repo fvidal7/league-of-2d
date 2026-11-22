@@ -431,7 +431,7 @@ export const MONSTER = {
 } as const;
 
 /** Monstros dos acampamentos da jungle (o kind é o mesmo que aparece no mapa). */
-export type CampMonsterKind = "cogumelo" | "fera" | "urso";
+export type CampMonsterKind = "cogumelo" | "fera" | "urso" | "slime" | "slimeMini";
 
 export interface CampMonsterStats {
   name: string;
@@ -448,6 +448,11 @@ export interface CampMonsterStats {
   xp: number;
   /** Segundo da partida em que aparece pela primeira vez. */
   firstSpawnSeconds: number;
+  /**
+   * Ao morrer, solta `count` monstros desse tipo ali mesmo, já brigando (o Slime). Eles não nascem
+   * sozinhos: só aparecem assim, e o acampamento conta como limpo quando eles também morrem.
+   */
+  splitInto?: { kind: CampMonsterKind; count: number };
 }
 
 export const CAMP_MONSTERS: Record<CampMonsterKind, CampMonsterStats> = {
@@ -455,6 +460,21 @@ export const CAMP_MONSTERS: Record<CampMonsterKind, CampMonsterStats> = {
   cogumelo: { name: "Cogumelo", hp: 250, damage: 12, attacksPerSecond: 0.8, range: 40, radius: 13, speed: 110, gold: 25, xp: 35, firstSpawnSeconds: 30 },
   // Acampamento de baixo (urso + 2 feras): sozinho a partir do nível 2–3, perdendo uns 40–50% da vida.
   fera: { name: "Fera", hp: 200, damage: 10, attacksPerSecond: 0.9, range: 40, radius: 14, speed: 120, gold: 22, xp: 35, firstSpawnSeconds: 60 },
+  // Acampamento do Slime (mapa de 2 lanes, perto da lane de baixo): o grande se divide em 2 pequenos.
+  slime: {
+    name: "Slime",
+    hp: 360,
+    damage: 13,
+    attacksPerSecond: 0.8,
+    range: 44,
+    radius: 18,
+    speed: 90,
+    gold: 30,
+    xp: 40,
+    firstSpawnSeconds: 60,
+    splitInto: { kind: "slimeMini", count: 2 },
+  },
+  slimeMini: { name: "Slime pequeno", hp: 130, damage: 8, attacksPerSecond: 1, range: 36, radius: 11, speed: 130, gold: 15, xp: 20, firstSpawnSeconds: 60 },
   urso: { name: "Urso", hp: 450, damage: 18, attacksPerSecond: 0.8, range: 48, radius: 20, speed: 110, gold: 45, xp: 75, firstSpawnSeconds: 60 },
 };
 

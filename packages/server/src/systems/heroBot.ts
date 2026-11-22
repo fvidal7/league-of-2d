@@ -409,8 +409,16 @@ export function canClearCamp(world: World, hero: Hero, monsters: Monster[]): boo
   let incoming = 0;
   for (const m of monsters) {
     const s = CAMP_MONSTERS[m.kind as keyof typeof CAMP_MONSTERS];
+    const power = campPower(m.level);
     hp += m.hp;
-    incoming += s.damage * campPower(m.level) * s.attacksPerSecond;
+    let dps = s.damage * power * s.attacksPerSecond;
+    // Quem se divide ainda vai soltar os filhos: a vida deles conta, e o dano é o maior dos dois.
+    if (s.splitInto) {
+      const c = CAMP_MONSTERS[s.splitInto.kind];
+      hp += c.hp * power * s.splitInto.count;
+      dps = Math.max(dps, c.damage * power * c.attacksPerSecond * s.splitInto.count);
+    }
+    incoming += dps;
   }
   const expected = incoming * (hp / dps) * 0.6;
   return expected < hero.hp - hero.maxHp * BOT.resumeHp;

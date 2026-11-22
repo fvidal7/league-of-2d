@@ -439,3 +439,23 @@ export function showRecall(scene: Phaser.Scene, x: number, y: number, color: num
     onComplete: () => beam.destroy(),
   });
 }
+
+/** Slime se dividindo: respingos de gosma azul saindo do ponto. */
+export function showSlimeSplit(scene: Phaser.Scene, x: number, y: number): void {
+  const ring = scene.add.circle(x, y + 6, 10, 0x6cc6f0, 0.45).setDepth(9).setScale(1, 0.55);
+  scene.tweens.add({ targets: ring, scale: 3.2, alpha: 0, duration: 380, onComplete: () => ring.destroy() });
+  for (let i = 0; i < 7; i++) {
+    const angle = (Math.PI * 2 * i) / 7 + Math.random() * 0.4;
+    const drop = scene.add.circle(x, y, 3 + Math.random() * 2, i % 2 ? 0x9be0ff : 0x3f9fd6, 1).setDepth(45);
+    scene.tweens.add({
+      targets: drop,
+      x: x + Math.cos(angle) * (26 + Math.random() * 14),
+      y: y + Math.sin(angle) * (18 + Math.random() * 10),
+      alpha: 0,
+      scale: 0.4,
+      duration: 420,
+      ease: "Quad.easeOut",
+      onComplete: () => drop.destroy(),
+    });
+  }
+}

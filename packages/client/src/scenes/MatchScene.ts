@@ -71,6 +71,7 @@ import {
   showShockwave,
   showSkinShed,
   showSlashArc,
+  showSlimeSplit,
   showSmokeBomb,
   showStorm,
   showThunderStrike,
@@ -1225,8 +1226,12 @@ export class MatchScene extends Phaser.Scene {
           entry = { view: new CampMonsterView(this, monster), buffer: new SnapshotBuffer() };
           this.camps.set(id, entry);
         }
-        // Acabou de nascer em casa: esquece onde morreu, para não deslizar até lá.
-        if (entry.view.sync(monster)) entry.buffer = new SnapshotBuffer();
+        // Acabou de nascer em casa: esquece onde morreu, para não deslizar até lá. Os filhos do
+        // Slime nascem onde ele morreu, com um respingo.
+        if (entry.view.sync(monster)) {
+          entry.buffer = new SnapshotBuffer();
+          if (monster.kind === "slimeMini") showSlimeSplit(this, monster.x, monster.y);
+        }
         entry.buffer.push(now, monster.x, monster.y);
         return;
       }

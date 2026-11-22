@@ -7,7 +7,7 @@ import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
 
 /** Ampliação do sprite de 16 px de cada monstro (o urso é o grandão do acampamento). */
-const SCALE: Record<string, number> = { cogumelo: 1.8, fera: 2, urso: 2.6 };
+const SCALE: Record<string, number> = { cogumelo: 1.8, fera: 2, urso: 2.6, slime: 2.6, slimeMini: 1.6 };
 const BAR_H = 3;
 /** Caixinha do nível, à esquerda da barra (como nos heróis). */
 const LEVEL_W = 9;

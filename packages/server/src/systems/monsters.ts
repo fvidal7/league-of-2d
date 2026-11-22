@@ -19,7 +19,7 @@ import {
 } from "@moba/shared";
 import { Monster, type Hero, type MatchState } from "@moba/shared/schema";
 import { attackDistance, monsterRuntime as runtime, type MonsterRuntime, type World } from "../world";
-import { killCampMonster, recordCampHit, registerMonsterHome, updateCampMonster } from "./camps";
+import { killCampMonster, recordCampHit, registerMonsterHome, splitOffset, updateCampMonster } from "./camps";
 import { applyDamage, recoverMonsterHp } from "./damage";
 import { giveGold, grantXp } from "./rewards";
 
@@ -42,6 +42,23 @@ export function createMonstersFromMap(state: MatchState, map: GameMap): void {
       (isCampMonsterKind(spawn.kind) ? CAMP_MONSTERS[spawn.kind].firstSpawnSeconds : MONSTER.firstSpawnSeconds) * 1000;
     registerMonsterHome(m, spawn.camp, spawn);
     state.monsters.set(m.id, m);
+    // Quem se divide (o Slime) já tem os filhos criados, mortos até ele morrer.
+    const split = isCampMonsterKind(spawn.kind) ? CAMP_MONSTERS[spawn.kind].splitInto : undefined;
+    for (let i = 0; i < (split?.count ?? 0); i++) {
+      const child = new Monster();
+      child.id = `${spawn.id}_filho_${i + 1}`;
+      child.kind = split!.kind;
+      child.team = NEUTRAL_TEAM;
+      const offset = splitOffset(i, split!.count);
+      child.x = spawn.x + offset.x;
+      child.y = spawn.y + offset.y;
+      child.maxHp = CAMP_MONSTERS[split!.kind].hp;
+      child.hp = 0;
+      child.dead = true;
+      child.respawnAt = 0;
+      registerMonsterHome(child, spawn.camp, child, true);
+      state.monsters.set(child.id, child);
+    }
   }
 }
 

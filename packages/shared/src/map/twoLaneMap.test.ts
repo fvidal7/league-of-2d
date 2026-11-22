@@ -119,7 +119,7 @@ describe("mapa de 2 lanes", () => {
   it("acampamentos: 3 por lado, espelhados, fora do alcance das torres e alcançáveis da base", () => {
     const camps = getMonsterSpawns(map).filter((m) => m.camp);
     const ids = [...new Set(camps.map((m) => m.camp))].sort();
-    expect(ids).toEqual(["cogumelos_azul", "cogumelos_vermelho", "feras_azul", "feras_vermelho", "urso_azul", "urso_vermelho"]);
+    expect(ids).toEqual(["cogumelos_azul", "cogumelos_vermelho", "slime_azul", "slime_vermelho", "urso_azul", "urso_vermelho"]);
     const towers = getObjectLayer(map, "objects").objects.filter((o) => o.type === "tower");
     for (const m of camps) {
       expect(isCampMonsterKind(m.kind), m.id).toBe(true);

@@ -185,6 +185,49 @@ describe("acampamentos da jungle", () => {
     expect(cogumelo.maxHp).toBe(Math.round(CAMP_MONSTERS.cogumelo.hp * campPower(CAMP.maxLevel)));
   });
 
+  it("o Slime (mapa de 2 lanes) se divide em 2 pequenos que já brigam; o acampamento volta depois dos 3", () => {
+    const world = newWorld({ map: "lane2", monsters: true });
+    world.nextRegenAt = Infinity;
+    const { state } = world;
+    state.time = CAMP_MONSTERS.slime.firstSpawnSeconds * 1000;
+    tick(world);
+    const camp = [...state.monsters.values()].filter((m) => campOf(m) === "slime_azul");
+    const slime = camp.find((m) => m.kind === "slime")!;
+    const minis = camp.filter((m) => m.kind === "slimeMini");
+    expect(minis).toHaveLength(CAMP_MONSTERS.slime.splitInto!.count);
+    expect(slime.dead).toBe(false);
+    for (const m of minis) expect(m.dead).toBe(true); // só aparecem quando ele morre
+
+    const h = createHero("h", "H", "blue", "cavaleiro", slime.x, slime.y + 40);
+    state.players.set(h.id, h);
+    applyDamage(world, slime, slime.hp, h.id);
+    expect(slime.dead).toBe(true);
+    expect(slime.respawnAt).toBe(0); // os pequenos ainda estão de pé
+    for (const m of minis) {
+      expect(m.dead).toBe(false);
+      expect(m.hp).toBe(CAMP_MONSTERS.slimeMini.hp);
+      expect(distance(m, slime)).toBeLessThan(30);
+    }
+    const hp = h.hp;
+    run(world, 2000);
+    expect(h.hp).toBeLessThan(hp); // vieram brigar com quem matou o grande
+
+    const gold = h.gold;
+    for (const m of minis) applyDamage(world, m, m.hp, h.id);
+    expect(h.gold - gold).toBe(CAMP_MONSTERS.slimeMini.gold * minis.length);
+    const at = state.time + CAMP.respawnSeconds * 1000;
+    expect(slime.respawnAt).toBe(at);
+    for (const m of minis) expect(m.respawnAt).toBe(0);
+    state.time = at;
+    tick(world);
+    expect(slime.dead).toBe(false);
+    expect(slime.level).toBe(2);
+    for (const m of minis) expect(m.dead).toBe(true);
+    // No nível 2, os pequenos que saem dele também são do nível 2.
+    applyDamage(world, slime, slime.hp, h.id);
+    for (const m of minis) expect(m.maxHp).toBe(Math.round(CAMP_MONSTERS.slimeMini.hp * campPower(2)));
+  });
+
   it("matar um monstro do acampamento não conta abate nem dá ponto a ninguém", () => {
     const { world, state, camp, center } = setup("cima_vermelho");
     const h = createHero("h", "H", "blue", "cavaleiro", center.x, center.y + 40);

@@ -10,7 +10,7 @@
  "tilewidth": 32,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 35,
+ "nextobjectid": 31,
  "layers": [
   {
    "type": "tilelayer",
@@ -653,10 +653,10 @@
     },
     {
      "id": 21,
-     "name": "fera_feras_azul_1",
+     "name": "slime_slime_azul_1",
      "type": "monster",
-     "x": 592,
-     "y": 1072,
+     "x": 624,
+     "y": 1104,
      "width": 0,
      "height": 0,
      "rotation": 0,
@@ -666,65 +666,17 @@
       {
        "name": "kind",
        "type": "string",
-       "value": "fera"
+       "value": "slime"
       },
       {
        "name": "camp",
        "type": "string",
-       "value": "feras_azul"
+       "value": "slime_azul"
       }
      ]
     },
     {
      "id": 22,
-     "name": "fera_feras_azul_2",
-     "type": "monster",
-     "x": 688,
-     "y": 1072,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
-      {
-       "name": "kind",
-       "type": "string",
-       "value": "fera"
-      },
-      {
-       "name": "camp",
-       "type": "string",
-       "value": "feras_azul"
-      }
-     ]
-    },
-    {
-     "id": 23,
-     "name": "fera_feras_azul_3",
-     "type": "monster",
-     "x": 624,
-     "y": 1136,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
-      {
-       "name": "kind",
-       "type": "string",
-       "value": "fera"
-      },
-      {
-       "name": "camp",
-       "type": "string",
-       "value": "feras_azul"
-      }
-     ]
-    },
-    {
-     "id": 24,
      "name": "cogumelo_cogumelos_vermelho_1",
      "type": "monster",
      "x": 2576,
@@ -748,7 +700,7 @@
      ]
     },
     {
-     "id": 25,
+     "id": 23,
      "name": "cogumelo_cogumelos_vermelho_2",
      "type": "monster",
      "x": 2512,
@@ -772,7 +724,7 @@
      ]
     },
     {
-     "id": 26,
+     "id": 24,
      "name": "urso_urso_vermelho_1",
      "type": "monster",
      "x": 2096,
@@ -796,7 +748,7 @@
      ]
     },
     {
-     "id": 27,
+     "id": 25,
      "name": "fera_urso_vermelho_2",
      "type": "monster",
      "x": 2192,
@@ -820,7 +772,7 @@
      ]
     },
     {
-     "id": 28,
+     "id": 26,
      "name": "fera_urso_vermelho_3",
      "type": "monster",
      "x": 2192,
@@ -844,59 +796,11 @@
      ]
     },
     {
-     "id": 29,
-     "name": "fera_feras_vermelho_1",
-     "type": "monster",
-     "x": 2608,
-     "y": 1072,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
-      {
-       "name": "kind",
-       "type": "string",
-       "value": "fera"
-      },
-      {
-       "name": "camp",
-       "type": "string",
-       "value": "feras_vermelho"
-      }
-     ]
-    },
-    {
-     "id": 30,
-     "name": "fera_feras_vermelho_2",
-     "type": "monster",
-     "x": 2512,
-     "y": 1072,
-     "width": 0,
-     "height": 0,
-     "rotation": 0,
-     "visible": true,
-     "point": true,
-     "properties": [
-      {
-       "name": "kind",
-       "type": "string",
-       "value": "fera"
-      },
-      {
-       "name": "camp",
-       "type": "string",
-       "value": "feras_vermelho"
-      }
-     ]
-    },
-    {
-     "id": 31,
-     "name": "fera_feras_vermelho_3",
+     "id": 27,
+     "name": "slime_slime_vermelho_1",
      "type": "monster",
      "x": 2576,
-     "y": 1136,
+     "y": 1104,
      "width": 0,
      "height": 0,
      "rotation": 0,
@@ -906,17 +810,17 @@
       {
        "name": "kind",
        "type": "string",
-       "value": "fera"
+       "value": "slime"
       },
       {
        "name": "camp",
        "type": "string",
-       "value": "feras_vermelho"
+       "value": "slime_vermelho"
       }
      ]
     },
     {
-     "id": 32,
+     "id": 28,
      "name": "runa",
      "type": "rune",
      "x": 1600,
@@ -929,7 +833,7 @@
      "properties": []
     },
     {
-     "id": 33,
+     "id": 29,
      "name": "lane_top",
      "type": "lane",
      "properties": [
@@ -965,7 +869,7 @@
      ]
     },
     {
-     "id": 34,
+     "id": 30,
      "name": "lane_bot",
      "type": "lane",
      "properties": [

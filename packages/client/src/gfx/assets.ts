@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { HERO_TYPES, ITEMS, RUNE_KINDS, SKILL_SLOTS, type HeroType, type ItemId, type RuneKind, type SkillSlot } from "@moba/shared";
+import { HERO_TYPES, ITEMS, RUNE_KINDS, SKILL_SLOTS, isCampMonsterKind, type HeroType, type ItemId, type RuneKind, type SkillSlot } from "@moba/shared";
 import { SOUND_NAMES, soundKey } from "../audio/sfx";
 
 // Sprites do Ninja Adventure Asset Pack (CC0), em public/assets/ninja.
@@ -34,6 +34,8 @@ export const CHARACTER_KEYS = {
   cogumelo: "monster-cogumelo",
   fera: "monster-fera",
   urso: "monster-urso",
+  slime: "monster-slime",
+  slimeMini: "monster-slime-mini",
 } as const;
 
 const CHARACTER_FILES: Record<string, string> = {
@@ -56,6 +58,8 @@ const CHARACTER_FILES: Record<string, string> = {
   [CHARACTER_KEYS.cogumelo]: "monsters/cogumelo.png",
   [CHARACTER_KEYS.fera]: "monsters/fera.png",
   [CHARACTER_KEYS.urso]: "monsters/urso.png",
+  [CHARACTER_KEYS.slime]: "monsters/slime.png",
+  [CHARACTER_KEYS.slimeMini]: "monsters/slime_mini.png",
 };
 
 /** Textura do personagem de um herói (cai no cavaleiro se o tipo for desconhecido). */
@@ -76,7 +80,7 @@ export function minionTexture(kind: string, team: string): string {
 }
 
 export function campMonsterTexture(kind: string): string {
-  return kind === "urso" || kind === "fera" || kind === "cogumelo" ? CHARACTER_KEYS[kind] : CHARACTER_KEYS.cogumelo;
+  return isCampMonsterKind(kind) ? CHARACTER_KEYS[kind] : CHARACTER_KEYS.cogumelo;
 }
 
 /** Retrato (38×38) usado no HUD. */
