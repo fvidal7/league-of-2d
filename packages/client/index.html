@@ -13,9 +13,11 @@
     <title>League of 2D</title>
     <style>
       /* Tema de madeira do Ninja Adventure (peças em public/assets/ninja/ui, ampliadas 3× sem suavizar). */
+      /* Pixelify Sans (Google Fonts, OFL; licença em public/assets/fonts/OFL.txt): pixelada, mas legível no celular. */
       @font-face {
-        font-family: "NinjaAdventure";
-        src: url("/assets/ninja/ui/NormalFont.ttf") format("truetype");
+        font-family: "PixelifySans";
+        src: url("/assets/fonts/PixelifySans.ttf") format("truetype");
+        font-weight: 400 700;
         font-display: swap;
       }
       :root {
@@ -31,7 +33,7 @@
         --ok: #8dff7d;
         --orange: #ffad55;
         --ink: #131b1b;
-        --font-pixel: "NinjaAdventure", ui-monospace, "Cascadia Mono", Consolas, monospace;
+        --font-pixel: "PixelifySans", ui-monospace, "Cascadia Mono", Consolas, monospace;
       }
       html,
       body {

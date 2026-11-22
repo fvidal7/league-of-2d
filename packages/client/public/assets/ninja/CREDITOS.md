@@ -38,7 +38,6 @@ Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.
 - `ping`, `pingAlert` (sinais rápidos): não vêm do pacote, são gerados por script (tons de seno), CC0.
 - `Jingles/LevelUp1`, `Success1`, `GameOver2`, `Success4`, `GameOver4` → `levelUp`, `kill`, `death`, `victory`, `defeat`
 - `Ui/Theme/Theme Wood/nine_path_panel`, `button_normal`, `button_hover`, `button_pressed`, `button_disabled`, `inventory_cell` → `ui/panel.png`, `ui/button*.png`, `ui/cell.png`
-- `Ui/Font/NormalFont.ttf` → `ui/NormalFont.ttf` (espaço alargado de 1 para 4 pixels da fonte)
 - `ui/panel_dark.png`: `ui/panel.png` com o miolo pintado de escuro (para a moldura do HUD no Phaser)
 - `Items/Treasure/GoldCoin` → `ui/coin.png`
 - `Ui/Skill Icon/Spell/Permutation` → `ui/retorno.png` (voltar para a base)
