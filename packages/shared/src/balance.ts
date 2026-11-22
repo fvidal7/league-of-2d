@@ -1446,12 +1446,16 @@ export const SKILLS = {
 
   /** Guardiã das marés, passiva Ressaca: inimigo que ela empurra e bate em parede, água ou torre fica atordoado. */
   ressacaStunSeconds: 1,
-  /** Guardiã Q: feixe em linha que atravessa tudo; fere inimigos e cura heróis aliados no caminho (não ela). */
+  /**
+   * Guardiã Q: feixe em linha que atravessa tudo; fere inimigos e cura heróis aliados no caminho.
+   * Ela se cura ao lançar com `jatoSelfHealFraction` dessa cura.
+   */
   jatoLength: 380,
   jatoSpeed: 750,
   jatoWidth: 26,
   /** Cura no nível 1 (cresce como as habilidades). */
   jatoHeal: 60,
+  jatoSelfHealFraction: 0.6,
   /**
    * Guardiã W: escudo (HEROES.guardia.skills.W.damage) no herói aliado mais perto do ponto mirado, a
    * até `bolhaCastRange` dela (ela mesma conta). Quando o escudo quebra ou acaba, a bolha estoura e

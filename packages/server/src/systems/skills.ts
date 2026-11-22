@@ -487,6 +487,8 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     if (rt) {
       rt.heal = SKILLS.jatoHeal * skillScale(hero, "Q", power) * healShieldMultiplier(hero);
       rt.healedIds = new Set([hero.id]);
+      // Ela se cura ao lançar, com uma parte da cura dos aliados.
+      healHero(world, hero, rt.heal * SKILLS.jatoSelfHealFraction, hero.id);
     }
     return true;
   },

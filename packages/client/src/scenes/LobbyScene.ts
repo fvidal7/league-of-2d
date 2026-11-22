@@ -116,7 +116,7 @@ const HERO_INFO: Record<HeroType, { role: string; passive?: string } & Record<Sk
   guardia: {
     role: "À distância, suporte",
     passive: `<b>Ressaca</b> — inimigo que ela empurra contra parede, água ou torre fica atordoado por ${SKILLS.ressacaStunSeconds} s`,
-    Q: `jato d'água em linha que fere inimigos e cura os aliados no caminho`,
+    Q: `jato d'água em linha que fere inimigos e cura os aliados no caminho; ela também se cura (${Math.round(SKILLS.jatoSelfHealFraction * 100)}%)`,
     W: `bolha num aliado (ou nela): escudo de ${HEROES.guardia.skills.W.damage} que, ao estourar, empurra os inimigos em volta`,
     R: `onda gigante que arrasta os inimigos até o fim (${SKILLS.maremotoLength} px) e os deixa lentos`,
   },

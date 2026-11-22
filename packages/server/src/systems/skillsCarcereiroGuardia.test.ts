@@ -142,7 +142,7 @@ describe("Carcereiro", () => {
 });
 
 describe("Guardiã das marés", () => {
-  it("Jato d'água: fere o inimigo e cura o aliado no caminho (não ela)", () => {
+  it("Jato d'água: fere o inimigo, cura o aliado no caminho e cura ela com 60%", () => {
     const world = setup();
     const g = hero(world, "g", "guardia", "blue", X);
     g.hp = 100;
@@ -152,9 +152,10 @@ describe("Guardiã das marés", () => {
     expect(castSkill(world, g, "Q", { x: X + 400, y: Y })).toBe(true);
     run(world, 600);
     expect(e.hp).toBe(e.maxHp - Math.round(power("guardia", "Q")));
-    const heal = Math.round(SKILLS.jatoHeal * levelMultiplier(5) * healShieldMultiplier(g));
-    expect(ally.hp).toBe(100 + heal);
-    expect(g.hp).toBe(100);
+    const heal = SKILLS.jatoHeal * levelMultiplier(5) * healShieldMultiplier(g);
+    expect(ally.hp).toBe(100 + Math.round(heal));
+    // Só a cura do lançamento (o feixe não a cura de novo).
+    expect(g.hp).toBe(100 + Math.round(heal * SKILLS.jatoSelfHealFraction));
   });
 
   it("Bolha: escudo no aliado mirado; quando quebra, empurra os inimigos em volta", () => {
