@@ -34,6 +34,8 @@ export const TWO_LANE_LAYOUT = {
   nexus: { col: 5, row: 24.5 },
   towers: { inner: 20, outer: 34 },
   riverLeft: 48,
+  /** A ponte de cada lane passa da lane este tanto de cada lado (6 tiles), para a briga no meio não ficar num corredor. */
+  bridgeMargin: 1,
   lake: { left: 44, top: 12, bottom: 23 },
   lair: { left: 46, top: 14, bottom: 21 },
   walkway: { left: 44, right: 45, top: 17, bottom: 18 },
@@ -154,10 +156,11 @@ function buildLeftHalf(seed: number): HalfGrid {
     if (y < L.door.top || y > L.door.bottom) set(L.baseWallX, y, Tile.ROCK);
   }
 
-  // Rio no centro, com uma ponte em cada lane.
+  // Rio no centro, com uma ponte (mais larga que a lane) em cada lane.
   for (let y = 0; y < H; y++) {
-    const onLane = Object.values(L.lanes).some((lane) => y >= lane.top && y <= lane.bottom);
-    for (let x = L.riverLeft; x < HALF; x++) set(x, y, onLane ? Tile.BRIDGE : Tile.WATER);
+    const m = L.bridgeMargin;
+    const onBridge = Object.values(L.lanes).some((lane) => y >= lane.top - m && y <= lane.bottom + m);
+    for (let x = L.riverLeft; x < HALF; x++) set(x, y, onBridge ? Tile.BRIDGE : Tile.WATER);
   }
 
   // Covil do Ciclope e ilha da runa: lago, ilha e passarela.

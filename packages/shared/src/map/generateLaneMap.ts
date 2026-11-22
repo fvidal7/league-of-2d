@@ -21,6 +21,11 @@ export const LAYOUT = {
   baseOpeningTop: 11,
   baseOpeningBottom: 18,
   riverLeft: 48, // rio de 4 tiles no centro (48–51)
+  /**
+   * Ponte: 6 tiles, um a mais que a lane de cada lado, para a briga no meio não ficar num corredor.
+   * Os arbustos da zona neutra encostam nas pontas dela.
+   */
+  bridge: { top: 12, bottom: 17 },
   spawnCol: 8, // na frente do nexus (entre ele e a saída), para não nascer de cara nele
   towers: { nexus: 5, inner: 20, outer: 34 },
   /**
@@ -120,9 +125,10 @@ function buildLeftHalf(seed: number): HalfGrid {
   // Ligação entre a abertura da base e a lane.
   for (let y = LAYOUT.laneTop; y <= LAYOUT.laneBottom; y++) set(LAYOUT.baseWallX, y, Tile.STONE);
 
-  // Rio no centro, com ponte na altura da lane.
+  // Rio no centro, com a ponte (mais larga que a lane) na altura dela.
   for (let y = 0; y < H; y++) {
-    for (let x = LAYOUT.riverLeft; x < HALF; x++) set(x, y, inLaneRows(y) ? Tile.BRIDGE : Tile.WATER);
+    const onBridge = y >= LAYOUT.bridge.top && y <= LAYOUT.bridge.bottom;
+    for (let x = LAYOUT.riverLeft; x < HALF; x++) set(x, y, onBridge ? Tile.BRIDGE : Tile.WATER);
   }
 
   // Bosques nas laterais, longe da lane, para dar esconderijo e caminhos alternativos.

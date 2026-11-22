@@ -91,13 +91,13 @@ describe("Investida (Cavaleiro)", () => {
 
   it("para antes de entrar na água", () => {
     const world = setup();
-    // Ponte nas colunas 48–51; a linha 12 (logo acima da lane) é rio nessas colunas.
+    // Ponte nas colunas 48–51, linhas 12–17; a linha 11 é rio nessas colunas.
     const bridgeX = 49.5 * TILE_SIZE;
-    const k = hero(world, "k", "cavaleiro", "blue", bridgeX, 13.6 * TILE_SIZE);
+    const k = hero(world, "k", "cavaleiro", "blue", bridgeX, 12.6 * TILE_SIZE);
     castSkill(world, k, "Q", { x: bridgeX, y: 0 });
     run(world, 500);
     expect(world.grid.isBlockedAt(k.x, k.y)).toBe(false);
-    expect(k.y).toBeGreaterThan(13 * TILE_SIZE);
+    expect(k.y).toBeGreaterThan(12 * TILE_SIZE);
   });
 
   it("cancela o alvo e o caminho, e ignora a investida colado na parede", () => {

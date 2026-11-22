@@ -686,6 +686,12 @@ function juke(world: World, hero: Hero, rt: BotRuntime, known: readonly KnownEne
     rt.juke = undefined;
     return undefined;
   }
+  if (current) {
+    // Já escolheu: segue para ele enquanto ainda chega bem antes dos inimigos. Escolher de novo a cada
+    // tick faz trocar por um arbusto mais à frente (ex.: do outro lado da ponte) e não entrar em nenhum.
+    const d = distance(hero, current.spot);
+    if (!known.some((e) => distance(e, current.spot) - d < BOT.jukeLead)) return current.spot;
+  }
   const field = baseField(world, hero.team as Team);
   const fromHere = field.at(hero);
   let best: { x: number; y: number; region: number } | undefined;

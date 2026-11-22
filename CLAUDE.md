@@ -140,7 +140,8 @@ Dois mapas, gerados por `pnpm gen:map` em `shared/maps/` (o que é comum aos ger
 - Por time: 2 torres + 1 nexus. A base azul fica à esquerda e a vermelha à direita.
 - Posições aproximadas (coluna do tile): nexus 5, inner 20, outer 34; o lado vermelho é espelhado (65, 79, 94). O herói nasce na coluna 8, **na frente do nexus** (entre ele e a saída da base), para não sair de cara nele; no mapa de 2 lanes também. Isso deixa uns 550 px de zona neutra entre os alcances das torres externas (~2 s andando do meio até a torre), para dar espaço de luta e emboscada; a interna e a externa ficam a 448 px, sem os alcances se encostarem.
 - Camada de colisão (`collision`) usada pelo servidor para gerar o grid do A*.
-- Água e paredes bloqueiam a passagem; a lane de pedra é o caminho dos minions.
+- Água e paredes bloqueiam a passagem; a lane de pedra é o caminho dos minions (a grama dos lados também é andável).
+- **Ponte** sobre o rio com **6 tiles** de largura (`LAYOUT.bridge`; no mapa de 2 lanes, `bridgeMargin`), um a mais que a lane de cada lado, para a briga no meio não ficar num corredor; os arbustos da zona neutra encostam nas pontas dela.
 - **Arbustos** (tile `BUSH`, retângulos em `LAYOUT.bushes` no gerador, espelhados): 7 por lado — beira da lane na zona neutra (acima e abaixo), beira da lane na frente da torre externa (logo fora do alcance dela), bosques de cima e de baixo, na entrada da passarela do covil e na entrada da passarela da runa. Dá para andar neles.
 - **Covil do monstro épico:** o rio alarga num lago acima da ponte (`LAYOUT.lake`) com uma ilha de terra no meio (`LAYOUT.lair`, tile `LAIR`), ligada a cada margem por uma passarela de madeira (`LAYOUT.walkway`, tile `WALKWAY`). O ponto `ciclope` (tipo `monster`) fica no centro, no eixo do espelho.
 - **Ilha da runa:** o mesmo esquema, menor, no rio abaixo da ponte (`LAYOUT.runePond`, `runeIsland`, `runeWalkway`); é também uma segunda travessia do rio. O ponto `runa` (tipo `rune`) fica no centro.
@@ -150,7 +151,7 @@ Dois mapas, gerados por `pnpm gen:map` em `shared/maps/` (o que é comum aos ger
 - Gerador em `shared/src/map/generateTwoLaneMap.ts` (`TWO_LANE_LAYOUT`, espelhado em `99 - coluna`): **100×50 tiles** (3200×1600 px). Lanes paralelas de pedra em cima (linhas 5–8) e embaixo (41–44).
 - Base no meio da altura (colunas 1–10, linhas 19–30), com uma saída de pedra para cada lane (colunas 5–8) e uma porta para a jungle (linhas 23–26). Nexus em (5, 24,5).
 - Por time e por lane: torre interna (coluna 20) e externa (34). Ids `inner_top_blue`, `outer_bot_red` etc.; nexus `nexus_blue`.
-- Rio no centro com uma ponte em cada lane; entre as lanes, o lago do Ciclope (ilha nas linhas 14–21) e o laguinho da runa (ilha nas linhas 30–34), cada um com passarelas.
+- Rio no centro com uma ponte de 6 tiles em cada lane; entre as lanes, o lago do Ciclope (ilha nas linhas 14–21) e o laguinho da runa (ilha nas linhas 30–34), cada um com passarelas.
 - 3 acampamentos por lado: cogumelos perto da lane de cima (`cogumelos_azul`), urso + 2 feras no centro da jungle (`urso_azul`) e o Slime perto da lane de baixo (`slime_azul`). Trilhas: porta da base → urso, uma espinha de lane a lane, cogumelos → covil, cada lane → seus acampamentos e runa → trilha do urso.
 
 ### Arbustos (esconderijo)
