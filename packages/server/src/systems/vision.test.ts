@@ -110,8 +110,8 @@ describe("arbustos", () => {
     const { world, red, blue } = setup({ towers: true });
     blue.x = 200; // longe de tudo
     const outer = [...world.state.towers.values()].find((t) => t.team === "blue" && t.tier === "outer")!;
-    // Arbusto da zona neutra abaixo da lane, na ponta mais perto da torre externa azul.
-    const neutral = LAYOUT.bushes[1]!;
+    // Arbusto acima da lane, na frente da torre externa azul, na ponta mais perto dela.
+    const neutral = LAYOUT.bushes[2]!;
     red.x = neutral.left * TILE_SIZE + 4;
     red.y = neutral.top * TILE_SIZE + 4;
     expect(gameBushes.regionAt(red.x, red.y)).toBeGreaterThanOrEqual(0);

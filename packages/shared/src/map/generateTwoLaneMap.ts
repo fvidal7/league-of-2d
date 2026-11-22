@@ -32,7 +32,7 @@ export const TWO_LANE_LAYOUT = {
   door: { top: 23, bottom: 26 },
   spawn: { col: 8, row: 24.5 }, // na frente do nexus, para não nascer de cara nele
   nexus: { col: 5, row: 24.5 },
-  towers: { inner: 20, outer: 38 },
+  towers: { inner: 20, outer: 34 },
   riverLeft: 48,
   lake: { left: 44, top: 12, bottom: 23 },
   lair: { left: 46, top: 14, bottom: 21 },
@@ -79,16 +79,16 @@ export const TWO_LANE_LAYOUT = {
     { left: 13, top: 36, right: 17, bottom: 37 },
   ],
   bushes: [
-    { left: 44, top: 3, right: 47, bottom: 4 }, // acima da lane de cima, zona neutra
+    { left: 45, top: 3, right: 47, bottom: 4 }, // acima da lane de cima, zona neutra
     { left: 44, top: 9, right: 47, bottom: 10 }, // abaixo da lane de cima, zona neutra
-    { left: 28, top: 9, right: 31, bottom: 10 }, // lane de cima, entre as torres
-    { left: 44, top: 45, right: 47, bottom: 46 }, // abaixo da lane de baixo, zona neutra
+    { left: 39, top: 3, right: 42, bottom: 4 }, // acima da lane de cima, na frente da torre externa
+    { left: 45, top: 45, right: 47, bottom: 46 }, // abaixo da lane de baixo, zona neutra
     { left: 44, top: 39, right: 47, bottom: 40 }, // acima da lane de baixo, zona neutra
-    { left: 28, top: 39, right: 31, bottom: 40 }, // lane de baixo, entre as torres
+    { left: 39, top: 45, right: 42, bottom: 46 }, // abaixo da lane de baixo, na frente da torre externa
     { left: 40, top: 15, right: 43, bottom: 16 }, // entrada da passarela do covil
     { left: 42, top: 33, right: 45, bottom: 34 }, // entrada da passarela da runa
     { left: 20, top: 27, right: 23, bottom: 29 }, // meio da jungle
-    { left: 30, top: 12, right: 33, bottom: 13 }, // perto dos cogumelos
+    { left: 30, top: 13, right: 33, bottom: 14 }, // perto dos cogumelos (fora do alcance da torre externa)
   ],
 } as const;
 

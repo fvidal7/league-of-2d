@@ -133,6 +133,19 @@ describe("mapa de 2 lanes", () => {
     }
   });
 
+  it("nenhum arbusto tem o centro no alcance de uma torre (ela revelaria quem se esconde)", () => {
+    const towers = getObjectLayer(map, "objects").objects.filter((o) => o.type === "tower" && getProperty(o, "tier") !== "nexus");
+    for (const b of L.bushes) {
+      for (const left of [b.left, mirror(b.right)]) {
+        const center = { x: (left + (b.right - b.left + 1) / 2) * TILE_SIZE, y: ((b.top + b.bottom + 1) / 2) * TILE_SIZE };
+        for (const t of towers) {
+          const d = Math.hypot(center.x - t.x, center.y - t.y);
+          expect(d, `arbusto em ${left},${b.top} e ${t.name}`).toBeGreaterThan(TOWER.range);
+        }
+      }
+    }
+  });
+
   it("arbustos: um por retângulo do layout em cada lado; trilhas andáveis", () => {
     const bushes = BushMap.fromMap(map);
     expect(bushes.count).toBe(L.bushes.length * 2);

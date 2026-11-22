@@ -121,8 +121,8 @@ describe("combate dos minions", () => {
   it("persegue um herói só por uma distância curta e depois volta para a lane", () => {
     const world = newWorld();
     // Trecho da lane sem arbusto por perto (num arbusto o herói sumiria e o minion largaria antes).
-    const m = addMinion(world, "b1", "blue", 1150);
-    const hero = createHero("h", "H", "red", "cavaleiro", 1250, LANE_Y + 60);
+    const m = addMinion(world, "b1", "blue", 900);
+    const hero = createHero("h", "H", "red", "cavaleiro", 1000, LANE_Y + 60);
     world.state.players.set("h", hero);
     tick(world);
     expect(m.targetId).toBe("h");

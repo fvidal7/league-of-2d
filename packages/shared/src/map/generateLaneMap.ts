@@ -22,7 +22,7 @@ export const LAYOUT = {
   baseOpeningBottom: 18,
   riverLeft: 48, // rio de 4 tiles no centro (48–51)
   spawnCol: 8, // na frente do nexus (entre ele e a saída), para não nascer de cara nele
-  towers: { nexus: 5, inner: 20, outer: 38 },
+  towers: { nexus: 5, inner: 20, outer: 34 },
   /**
    * Arbustos (retângulos de tiles, inclusive) do lado azul; o vermelho é espelhado.
    * Os da beira da lane na zona neutra ficam com o centro fora do alcance da torre externa
@@ -31,7 +31,7 @@ export const LAYOUT = {
   bushes: [
     { left: 45, top: 11, right: 47, bottom: 12 }, // beira da lane, acima, zona neutra
     { left: 44, top: 17, right: 47, bottom: 18 }, // beira da lane, abaixo, zona neutra
-    { left: 28, top: 11, right: 30, bottom: 12 }, // beira da lane, acima, entre as torres
+    { left: 40, top: 11, right: 42, bottom: 12 }, // beira da lane, acima, na frente da torre externa
     { left: 31, top: 5, right: 34, bottom: 7 }, // bosque de cima
     { left: 40, top: 4, right: 43, bottom: 7 }, // entrada da passarela do covil
     { left: 25, top: 22, right: 28, bottom: 24 }, // bosque de baixo
@@ -83,7 +83,7 @@ export const LAYOUT = {
     { left: 14, top: 17, right: 15, bottom: 22 }, // da lane para baixo
     { left: 14, top: 23, right: 31, bottom: 24 }, // ... → bosque de baixo → acampamento de baixo
     { left: 36, top: 23, right: 41, bottom: 24 }, // acampamento de baixo → runa
-    { left: 37, top: 17, right: 38, bottom: 22 }, // atalho da lane para a trilha de baixo
+    { left: 33, top: 17, right: 34, bottom: 22 }, // atalho da lane para a trilha de baixo
   ],
 } as const;
 
