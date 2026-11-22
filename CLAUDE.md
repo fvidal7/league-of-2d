@@ -184,7 +184,7 @@ Dois mapas, gerados por `pnpm gen:map` em `shared/maps/` (o que é comum aos ger
 ### Movimento e colisão
 - A* no grid de tiles, com suavização do caminho por linha de visão.
 - Unidades não entram no A*. Elas se separam com um empurrão suave no servidor para não se empilharem.
-- Torres, nexus e o Ciclope bloqueiam o grid (`server/src/grid.ts`). Torre destruída deixa de bloquear: `destroyTower` troca `World.grid` pelo grid sem as caídas (`mapGrid(map, caídas)`, guardado por combinação).
+- Torres, nexus e o Ciclope bloqueiam o grid (`server/src/grid.ts`); a torre só na própria coluna de tiles (32×64 px), o resto do corpo é a colisão suave. Torre destruída deixa de bloquear: `destroyTower` troca `World.grid` pelo grid sem as caídas (`mapGrid(map, caídas)`, guardado por combinação).
 - Habilidades de deslocamento (Investida, Passo ágil, Bomba de fumaça, Marca da morte, Mil cortes, Chamado da coroa, Troca de pele, Salto brutal, Pirueta, Rasante) param ao encontrar um tile bloqueado. As exceções são o **Voo** e o **Mergulho** da Nyx: passam por cima de paredes e água e só o pouso precisa ser chão livre (em `server/src/systems/coruja.ts`: no Mergulho, `landingSpot` volta pela linha até o chão livre; no fim do Voo, `nearestGround` procura em volta e, sem nada, ela volta ao último chão por onde passou).
 
 ### Auto-ataque e kite

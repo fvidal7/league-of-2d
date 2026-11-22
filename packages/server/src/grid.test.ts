@@ -27,6 +27,25 @@ describe("estruturas no grid", () => {
     expect(world.grid.isBlockedAt(inner.x, inner.y)).toBe(true);
   });
 
+  it("torre de pé ocupa só a coluna dela no grid", () => {
+    const world = newWorld({ towers: true });
+    const tower = world.state.towers.get("inner_blue")!;
+    expect(world.grid.isBlockedAt(tower.x, tower.y)).toBe(true);
+    expect(world.grid.isBlockedAt(tower.x - 24, tower.y)).toBe(false);
+    expect(world.grid.isBlockedAt(tower.x + 24, tower.y)).toBe(false);
+  });
+
+  it("herói passa ao lado de uma torre de pé sem ficar preso", () => {
+    const world = newWorld({ towers: true });
+    world.nextWaveAt = Infinity;
+    const tower = world.state.towers.get("inner_blue")!;
+    const hero = createHero("h", "H", "blue", "maga", tower.x - 150, tower.y);
+    world.state.players.set("h", hero);
+    world.paths.set("h", findPath(world.grid, hero, { x: tower.x + 150, y: tower.y }));
+    run(world, 4000);
+    expect(hero.x).toBeGreaterThan(tower.x + 140);
+  });
+
   it("nasce na frente do nexus: a linha reta até a saída da base não passa por ele", () => {
     for (const id of ["lane1", "lane2"] as const) {
       const map = MAPS[id];

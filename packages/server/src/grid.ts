@@ -18,11 +18,21 @@ import {
   type MapId,
 } from "@moba/shared";
 
+/**
+ * Raio que a estrutura ocupa no grid. A torre fica só com a própria coluna de tiles (32×64 px);
+ * com o raio dela inteiro (22) pegava também as colunas do lado (96×64), bem maior que o desenho.
+ * O resto do corpo é a colisão suave (`separation.ts`). O nexus fica com o raio dele.
+ */
+function gridRadius(tier: string): number {
+  return tier === "nexus" ? towerRadius(tier) : TOWER_GRID_RADIUS;
+}
+const TOWER_GRID_RADIUS = 16;
+
 /** Torres, nexus e o monstro do covil (que não sai do lugar) bloqueiam o caminho. Os dos acampamentos andam. */
 function structureCircles(map: GameMap, fallen: ReadonlySet<string>): { x: number; y: number; r: number }[] {
   const towers = getObjectLayer(map.tiled, "objects")
     .objects.filter((o) => o.type === "tower" && !fallen.has(o.name))
-    .map((o) => ({ x: o.x, y: o.y, r: towerRadius(String(getProperty(o, "tier") ?? "")) }));
+    .map((o) => ({ x: o.x, y: o.y, r: gridRadius(String(getProperty(o, "tier") ?? "")) }));
   const monsters = getMonsterSpawns(map.tiled)
     .filter((m) => !m.camp)
     .map((m) => ({ x: m.x, y: m.y, r: MONSTER.radius }));
