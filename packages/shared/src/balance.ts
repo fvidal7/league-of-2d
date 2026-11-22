@@ -453,9 +453,9 @@ export interface CampMonsterStats {
 export const CAMP_MONSTERS: Record<CampMonsterKind, CampMonsterStats> = {
   // Acampamento de cima (2 cogumelos): dá para limpar sozinho no nível 1 perdendo uns 35–55% da vida.
   cogumelo: { name: "Cogumelo", hp: 250, damage: 12, attacksPerSecond: 0.8, range: 40, radius: 13, speed: 110, gold: 25, xp: 35, firstSpawnSeconds: 30 },
-  // Acampamento de baixo (urso + 2 feras): pede nível mais alto ou dois heróis.
-  fera: { name: "Fera", hp: 300, damage: 14, attacksPerSecond: 0.9, range: 40, radius: 14, speed: 120, gold: 22, xp: 30, firstSpawnSeconds: 60 },
-  urso: { name: "Urso", hp: 650, damage: 26, attacksPerSecond: 0.8, range: 48, radius: 20, speed: 110, gold: 45, xp: 60, firstSpawnSeconds: 60 },
+  // Acampamento de baixo (urso + 2 feras): sozinho a partir do nível 2–3, perdendo uns 40–50% da vida.
+  fera: { name: "Fera", hp: 200, damage: 10, attacksPerSecond: 0.9, range: 40, radius: 14, speed: 120, gold: 22, xp: 35, firstSpawnSeconds: 60 },
+  urso: { name: "Urso", hp: 450, damage: 18, attacksPerSecond: 0.8, range: 48, radius: 20, speed: 110, gold: 45, xp: 75, firstSpawnSeconds: 60 },
 };
 
 export function isCampMonsterKind(v: unknown): v is CampMonsterKind {
@@ -486,7 +486,24 @@ export const CAMP = {
   forgetSeconds: 4,
   /** Sem ninguém brigando, recuperam esta fração do HP máximo por segundo (enquanto voltam e em casa). */
   recoverHpFractionPerSecond: 0.25,
+  /**
+   * A cada vez que o acampamento volta (depois de limpo), os monstros sobem um nível: +`growthPower`
+   * de HP e dano e +`growthReward` de ouro e XP, até `maxLevel`. Quem nunca é limpo não cresce.
+   */
+  growthPower: 0.08,
+  growthReward: 0.1,
+  maxLevel: 7,
 } as const;
+
+/** Multiplicador de HP e dano de um monstro de acampamento nesse nível (1 = como nasce a primeira vez). */
+export function campPower(level: number): number {
+  return 1 + CAMP.growthPower * (Math.min(Math.max(level, 1), CAMP.maxLevel) - 1);
+}
+
+/** Multiplicador de ouro e XP de um monstro de acampamento nesse nível. */
+export function campReward(level: number): number {
+  return 1 + CAMP.growthReward * (Math.min(Math.max(level, 1), CAMP.maxLevel) - 1);
+}
 
 /** Tipos de runa (o nome é o mesmo que aparece para o jogador). */
 export type RuneKind = "velocidade" | "cura" | "escudo";

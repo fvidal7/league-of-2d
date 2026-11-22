@@ -301,20 +301,20 @@ describe("bot", () => {
       expect(netWorth(bot)).toBeGreaterThan(0);
     });
 
-    it("o acampamento de baixo: sozinho no nível 1 não; com um aliado mais forte, sim", () => {
+    it("o acampamento de baixo: com vida cheia encara sozinho; machucado, só com um aliado", () => {
       const { world, bot, ids } = campSetup("baixo_vermelho");
+      bot.hp = bot.maxHp * 0.65;
       run(world, 1000);
       expect(ids).not.toContain(bot.targetId);
 
       const ally = createHero("a", "A", "red", "arqueiro", bot.x + 60, bot.y);
       world.state.players.set(ally.id, ally);
-      for (const h of [bot, ally]) {
-        levelUp(h);
-        levelUp(h);
-        h.hp = h.maxHp;
-      }
       run(world, 500);
       expect(ids).toContain(bot.targetId);
+
+      const solo = campSetup("baixo_vermelho");
+      run(solo.world, 500);
+      expect(solo.ids).toContain(solo.bot.targetId);
     });
 
     it("não começa acampamento com herói inimigo à vista perto dele", () => {

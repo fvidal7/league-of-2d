@@ -39,6 +39,7 @@ import {
   hasLineOfSight,
   buyBlockedReason,
   heroAttacksPerSecond,
+  campPower,
   isCampMonsterKind,
   JUNGLE_PICK,
   canUseShop,
@@ -409,7 +410,7 @@ export function canClearCamp(world: World, hero: Hero, monsters: Monster[]): boo
   for (const m of monsters) {
     const s = CAMP_MONSTERS[m.kind as keyof typeof CAMP_MONSTERS];
     hp += m.hp;
-    incoming += s.damage * s.attacksPerSecond;
+    incoming += s.damage * campPower(m.level) * s.attacksPerSecond;
   }
   const expected = incoming * (hp / dps) * 0.6;
   return expected < hero.hp - hero.maxHp * BOT.resumeHp;

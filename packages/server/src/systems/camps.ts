@@ -4,9 +4,10 @@
 //   estiver a até CAMP.leashRadius de casa; sem ninguém assim, voltam para casa recuperando o HP aos poucos.
 // - Casca da Troca de pele: enquanto existir, eles a tomam pelo Envenenador e vão nela (o golpe estoura).
 // - Último golpe: ouro para quem matou e XP dividido entre os heróis do time dele por perto.
-// - O acampamento volta CAMP.respawnSeconds depois que o último monstro dele morre.
+// - O acampamento volta CAMP.respawnSeconds depois que o último monstro dele morre, um nível acima
+//   (mais HP, dano, ouro e XP; campPower/campReward no balance.ts).
 
-import { CAMP, CAMP_MONSTERS, XP, distance, findPath, type CampMonsterKind, type Vec2 } from "@moba/shared";
+import { CAMP, CAMP_MONSTERS, XP, campPower, campReward, distance, findPath, type CampMonsterKind, type Vec2 } from "@moba/shared";
 import type { Decoy, Hero, MatchState, Monster, Unit } from "@moba/shared/schema";
 import { monsterRuntime, type MonsterRuntime, type World } from "../world";
 import { applyDamage, recoverMonsterHp } from "./damage";
@@ -118,7 +119,7 @@ export function updateCampMonster(world: World, monster: Monster, dt: number): v
     world.paths.delete(monster.id);
     if (state.time < rt.nextAttackAt) return;
     rt.nextAttackAt = state.time + 1000 / s.attacksPerSecond;
-    applyDamage(world, target, s.damage, monster.id);
+    applyDamage(world, target, s.damage * campPower(monster.level), monster.id);
     return;
   }
   if (state.time >= rt.repathAt) {
@@ -150,11 +151,14 @@ function goHome(world: World, monster: Monster, rt: MonsterRuntime, home: Vec2, 
   }
 }
 
+/** (Re)aparece em casa, um nível acima da vez anterior (CAMP.growth*). */
 function spawn(world: World, monster: Monster, rt: MonsterRuntime): void {
   const home = campHome(monster);
   monster.x = home.x;
   monster.y = home.y;
   monster.dead = false;
+  monster.level = Math.min(monster.level + 1, CAMP.maxLevel);
+  monster.maxHp = Math.round(stats(monster).hp * campPower(monster.level));
   monster.hp = monster.maxHp;
   monster.targetId = "";
   monster.respawnAt = 0;
@@ -180,12 +184,13 @@ export function killCampMonster(world: World, monster: Monster, sourceId: string
   const killer = state.players.get(sourceId);
   if (killer) {
     const s = stats(monster);
-    giveGold(world, killer, s.gold, monster);
+    const reward = campReward(monster.level);
+    giveGold(world, killer, Math.round(s.gold * reward), monster);
     const receivers: Hero[] = [];
     state.players.forEach((hero) => {
       if (!hero.dead && hero.team === killer.team && distance(hero, monster) <= XP.shareRadius) receivers.push(hero);
     });
-    for (const hero of receivers) grantXp(hero, Math.round(s.xp / receivers.length), world);
+    for (const hero of receivers) grantXp(hero, Math.round((s.xp * reward) / receivers.length), world);
   }
 
   const mates = campMates(state, monster);

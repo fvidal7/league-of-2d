@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAMP, CAMP_MONSTERS, NEUTRAL_TEAM, distance, type CampMonsterKind } from "@moba/shared";
+import { CAMP, CAMP_MONSTERS, NEUTRAL_TEAM, campPower, campReward, distance, type CampMonsterKind } from "@moba/shared";
 import type { Monster } from "@moba/shared/schema";
 import { gameGrid } from "../grid";
 import { newWorld, run, tick } from "../testing/world";
@@ -147,6 +147,42 @@ describe("acampamentos da jungle", () => {
       expect(m.hp).toBe(m.maxHp);
       expect(distance(m, campHome(m))).toBeLessThanOrEqual(1);
     }
+  });
+
+  it("cada vez que volta, o acampamento vem um nível acima: mais HP, dano, ouro e XP, até o máximo", () => {
+    const { world, state, camp, center } = setup("cima_azul");
+    const a = createHero("a", "A", "blue", "cavaleiro", center.x, center.y + 40);
+    state.players.set(a.id, a);
+    const cogumelo = camp[0]!;
+    expect(cogumelo.level).toBe(1);
+    const clear = () => {
+      for (const m of camp) applyDamage(world, m, m.hp, a.id);
+      state.time = cogumelo.respawnAt;
+      tick(world);
+    };
+    clear();
+    expect(cogumelo.level).toBe(2);
+    expect(cogumelo.maxHp).toBe(Math.round(CAMP_MONSTERS.cogumelo.hp * (1 + CAMP.growthPower)));
+    expect(cogumelo.hp).toBe(cogumelo.maxHp);
+    // Mais ouro para quem mata.
+    const gold = a.gold;
+    applyDamage(world, cogumelo, cogumelo.hp, a.id);
+    expect(a.gold - gold).toBe(Math.round(CAMP_MONSTERS.cogumelo.gold * campReward(2)));
+    // Mais dano em quem ele briga.
+    const other = camp[1]!;
+    a.x = other.x + 20;
+    a.y = other.y;
+    applyDamage(world, other, 1, a.id);
+    const hp = a.hp;
+    run(world, 100);
+    expect(hp - a.hp).toBeCloseTo(CAMP_MONSTERS.cogumelo.damage * campPower(2), 0);
+    a.hp = a.maxHp;
+    applyDamage(world, other, other.hp, a.id);
+    state.time = cogumelo.respawnAt;
+    tick(world);
+    for (let i = 0; i < CAMP.maxLevel + 3; i++) clear();
+    expect(cogumelo.level).toBe(CAMP.maxLevel);
+    expect(cogumelo.maxHp).toBe(Math.round(CAMP_MONSTERS.cogumelo.hp * campPower(CAMP.maxLevel)));
   });
 
   it("matar um monstro do acampamento não conta abate nem dá ponto a ninguém", () => {

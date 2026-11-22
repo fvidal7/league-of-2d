@@ -107,6 +107,7 @@ export const Monster = Unit.extend(
     kind: t.string().default("ciclope"),
     targetId: t.string().default(""),
     respawnAt: t.number().default(0), // MatchState.time em que (re)aparece
+    level: t.uint8().default(0), // acampamentos: sobe a cada vez que voltam (CAMP.maxLevel); 0 = ainda não apareceu
   },
   "Monster",
 );
