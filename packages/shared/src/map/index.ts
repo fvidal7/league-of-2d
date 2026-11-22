@@ -9,6 +9,7 @@ export * from "./bushes";
 export * from "./gameMap";
 /** Layout do gerador (posições de torres, arbustos...), útil em testes. */
 export { LAYOUT, mirrorCol } from "./generateLaneMap";
+export { TWO_LANE_LAYOUT } from "./generateTwoLaneMap";
 
 /** Mapa da partida (gerado por `pnpm gen:map`, editável no Tiled). */
 export const laneMap: TiledMap = MAPS.lane1.tiled;

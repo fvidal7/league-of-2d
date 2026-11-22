@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isTowerInvulnerable, type Vec2 } from "@moba/shared";
+import { MAPS, WAVE, isTowerInvulnerable, type Vec2 } from "@moba/shared";
+import { newWorld, run } from "../testing/world";
+import { spawnWave } from "./minionLifecycle";
 import { nextWaypoint, waypointTarget } from "./lanes";
 
 /** Lane em L: sai da base para cima e vira para a direita (como as do mapa de 2 lanes). */
@@ -49,5 +51,35 @@ describe("ordem das torres por lane", () => {
     expect(isTowerInvulnerable(towers, nexus)).toBe(true);
     get("inner", "bot").dead = true;
     expect(isTowerInvulnerable(towers, nexus)).toBe(false);
+  });
+});
+
+describe("mapa de 2 lanes", () => {
+  it("cada time solta uma onda em cada lane, e ela vira na lane e anda até o meio", () => {
+    const world = newWorld({ map: "lane2" });
+    spawnWave(world, "blue");
+    spawnWave(world, "red");
+    const minions = [...world.state.minions.values()];
+    const perWave = WAVE.melee + WAVE.ranged;
+    for (const team of ["blue", "red"])
+      for (const lane of ["top", "bot"]) {
+        expect(minions.filter((m) => m.team === team && m.lane === lane)).toHaveLength(perWave);
+      }
+    run(world, 12_000);
+    const laneY = (id: string) => MAPS.lane2.lanes.find((l) => l.id === id)!.points[1]!.y;
+    for (const m of world.state.minions.values()) {
+      // Já saiu da base e está andando na própria lane, a caminho do meio.
+      expect(Math.abs(m.y - laneY(m.lane)), m.id).toBeLessThan(70);
+      if (m.team === "blue") expect(m.x, m.id).toBeGreaterThan(600);
+      else expect(m.x, m.id).toBeLessThan(3200 - 600);
+    }
+  });
+
+  it("o super minion vem só na lane em que caiu a torre interna inimiga", () => {
+    const world = newWorld({ map: "lane2", towers: true });
+    world.state.towers.get("inner_top_red")!.dead = true;
+    spawnWave(world, "blue");
+    const supers = [...world.state.minions.values()].filter((m) => m.kind === "super");
+    expect(supers.map((m) => m.lane)).toEqual(["top"]);
   });
 });

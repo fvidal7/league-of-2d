@@ -2,11 +2,13 @@
 // A sala escolhe o mapa ao começar a partida (`MatchState.mapId`); servidor e cliente leem tudo daqui.
 
 import laneJson from "../../maps/lane.json" with { type: "json" };
+import twoLanesJson from "../../maps/twolanes.json" with { type: "json" };
 import type { Vec2 } from "../math";
 import type { Team } from "../protocol";
 import { getObjectLayer, getProperty, type TiledMap } from "./tiled";
 
-export const MAP_IDS = ["lane1"] as const;
+/** "lane1": 1 lane (1v1 e 2v2). "lane2": 2 lanes (3v3 e 4v4). */
+export const MAP_IDS = ["lane1", "lane2"] as const;
 export type MapId = (typeof MAP_IDS)[number];
 
 /** Mapa usado quando a sala ainda não escolheu (lobby) e nos testes. */
@@ -21,7 +23,7 @@ export interface MapRect {
 
 /** Caminho dos minions de uma lane, da base azul até a vermelha (os vermelhos percorrem ao contrário). */
 export interface MapLane {
-  /** "mid" no mapa de 1 lane. */
+  /** "mid" no mapa de 1 lane; "top" e "bot" no de 2. */
   id: string;
   points: Vec2[];
 }
@@ -82,6 +84,7 @@ function buildMap(id: MapId, tiled: TiledMap): GameMap {
 
 export const MAPS: Record<MapId, GameMap> = {
   lane1: buildMap("lane1", laneJson as unknown as TiledMap),
+  lane2: buildMap("lane2", twoLanesJson as unknown as TiledMap),
 };
 
 /** O mapa de um id (o padrão se o id for desconhecido, como no lobby). */

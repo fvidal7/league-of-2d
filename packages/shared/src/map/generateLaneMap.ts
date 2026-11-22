@@ -4,16 +4,9 @@
 
 import { MAP_HEIGHT_TILES, MAP_WIDTH_TILES, TILE_SIZE } from "../balance";
 import type { Team } from "../protocol";
-import type { TiledMap, TiledObject, TiledProperty } from "./tiled";
-import {
-  BLOCKING_TILES,
-  Tile,
-  TILE_COUNT,
-  TILESET_MARGIN,
-  TILESET_NAME,
-  TILESET_SPACING,
-  type TileId,
-} from "./tiles";
+import { HalfGrid, ObjectWriter, assembleTiledMap, rng, stringProp, tileCenter, type TileRect } from "./mapBuilder";
+import type { TiledMap } from "./tiled";
+import { Tile } from "./tiles";
 
 const W = MAP_WIDTH_TILES;
 const H = MAP_HEIGHT_TILES;
@@ -97,34 +90,15 @@ export const LAYOUT = {
 /** Linha central da lane em pixels. */
 export const LANE_CENTER_Y = ((LAYOUT.laneTop + LAYOUT.laneBottom + 1) / 2) * TILE_SIZE;
 
-/** Gerador pseudoaleatório determinístico (mulberry32). */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function inLaneRows(y: number, padding = 0): boolean {
   return y >= LAYOUT.laneTop - padding && y <= LAYOUT.laneBottom + padding;
 }
 
 /** Monta a metade azul (colunas 0..HALF-1). */
-function buildLeftHalf(seed: number): TileId[][] {
+function buildLeftHalf(seed: number): HalfGrid {
   const rand = rng(seed);
-  const grid: TileId[][] = [];
-  for (let y = 0; y < H; y++) {
-    const row: TileId[] = [];
-    for (let x = 0; x < HALF; x++) row.push(rand() < 0.22 ? Tile.GRASS_DARK : Tile.GRASS);
-    grid.push(row);
-  }
-  const set = (x: number, y: number, tile: TileId) => {
-    if (x >= 0 && x < HALF && y >= 0 && y < H) grid[y]![x] = tile;
-  };
+  const grid = new HalfGrid(HALF, H, rand);
+  const set = (x: number, y: number, tile: Parameters<HalfGrid["set"]>[2]) => grid.set(x, y, tile);
 
   // Lane de pedra, da saída da base até o rio.
   for (let y = LAYOUT.laneTop; y <= LAYOUT.laneBottom; y++) {
@@ -192,11 +166,7 @@ function buildLeftHalf(seed: number): TileId[][] {
   }
 
   // Acampamentos: clareira de grama, chão de terra no meio; depois as trilhas.
-  const fill = (r: { left: number; top: number; right: number; bottom: number }, tile: (x: number, y: number) => TileId) => {
-    for (let y = r.top; y <= r.bottom; y++) {
-      for (let x = r.left; x <= r.right; x++) set(x, y, tile(x, y));
-    }
-  };
+  const fill = (r: TileRect, tile: Parameters<HalfGrid["fill"]>[1]) => grid.fill(r, tile);
   for (const camp of LAYOUT.camps) {
     fill(camp.clearing, () => (rand() < 0.22 ? Tile.GRASS_DARK : Tile.GRASS));
     fill(camp.floor, () => Tile.TRAIL);
@@ -220,81 +190,44 @@ function buildLeftHalf(seed: number): TileId[][] {
   return grid;
 }
 
-function mirrorTile(tile: TileId): TileId {
-  return tile === Tile.BASE_BLUE ? Tile.BASE_RED : tile;
-}
-
 /** Coluna espelhada para o lado vermelho. */
 export function mirrorCol(col: number): number {
   return W - 1 - col;
 }
 
-function tileCenter(col: number, row: number): { x: number; y: number } {
-  return { x: col * TILE_SIZE + TILE_SIZE / 2, y: row * TILE_SIZE + TILE_SIZE / 2 };
-}
-
 export function generateLaneMap(seed = 7): TiledMap {
   const left = buildLeftHalf(seed);
-  const ground: number[] = [];
-  const collision: number[] = [];
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const tile = x < HALF ? left[y]![x]! : mirrorTile(left[y]![mirrorCol(x)]!);
-      ground.push(tile);
-      collision.push(BLOCKING_TILES.has(tile) ? Tile.COLLISION : 0);
-    }
-  }
-
-  let nextObjectId = 1;
-  const objects: TiledObject[] = [];
-  const point = (name: string, type: string, x: number, y: number, props: TiledProperty[]): void => {
-    objects.push({
-      id: nextObjectId++,
-      name,
-      type,
-      x,
-      y,
-      width: 0,
-      height: 0,
-      rotation: 0,
-      visible: true,
-      point: true,
-      properties: props,
-    });
-  };
+  const out = new ObjectWriter();
 
   const teams: Team[] = ["blue", "red"];
   for (const team of teams) {
     const col = (c: number) => (team === "blue" ? c : mirrorCol(c));
     const spawn = tileCenter(col(LAYOUT.spawnCol), 0);
-    point(`spawn_${team}`, "spawn", spawn.x, LANE_CENTER_Y, [{ name: "team", type: "string", value: team }]);
+    out.point(`spawn_${team}`, "spawn", spawn.x, LANE_CENTER_Y, [stringProp("team", team)]);
     for (const tier of ["nexus", "inner", "outer"] as const) {
       const pos = tileCenter(col(LAYOUT.towers[tier]), 0);
-      point(`${tier}_${team}`, "tower", pos.x, LANE_CENTER_Y, [
-        { name: "team", type: "string", value: team },
-        { name: "tier", type: "string", value: tier },
-        { name: "lane", type: "string", value: tier === "nexus" ? "" : "mid" },
+      out.point(`${tier}_${team}`, "tower", pos.x, LANE_CENTER_Y, [
+        stringProp("team", team),
+        stringProp("tier", tier),
+        stringProp("lane", tier === "nexus" ? "" : "mid"),
       ]);
     }
     // Loja: o retângulo atrás do muro da base, incluindo a abertura.
     const depth = (LAYOUT.baseWallX + 1) * TILE_SIZE;
-    objects.push({
-      id: nextObjectId++,
-      name: `shop_${team}`,
-      type: "shop",
-      x: team === "blue" ? 0 : W * TILE_SIZE - depth,
-      y: LAYOUT.base.top * TILE_SIZE,
-      width: depth,
-      height: (LAYOUT.base.bottom + 1 - LAYOUT.base.top) * TILE_SIZE,
-      rotation: 0,
-      visible: true,
-      properties: [{ name: "team", type: "string", value: team }],
-    });
+    out.rect(
+      `shop_${team}`,
+      "shop",
+      team === "blue" ? 0 : W * TILE_SIZE - depth,
+      LAYOUT.base.top * TILE_SIZE,
+      depth,
+      (LAYOUT.base.bottom + 1 - LAYOUT.base.top) * TILE_SIZE,
+      [stringProp("team", team)],
+    );
   }
 
   // Monstro épico no centro do covil (no eixo do espelho, igual para os dois times).
-  point("ciclope", "monster", HALF * TILE_SIZE, ((LAYOUT.lair.top + LAYOUT.lair.bottom + 1) / 2) * TILE_SIZE, [
-    { name: "kind", type: "string", value: "ciclope" },
+  out.point("ciclope", "monster", HALF * TILE_SIZE, ((LAYOUT.lair.top + LAYOUT.lair.bottom + 1) / 2) * TILE_SIZE, [
+    stringProp("kind", "ciclope"),
   ]);
 
   // Monstros dos acampamentos (cada time tem os seus, espelhados).
@@ -305,81 +238,26 @@ export function generateLaneMap(seed = 7): TiledMap {
       const campId = `${camp.id}_${side}`;
       camp.monsters.forEach((m, i) => {
         const pos = tileCenter(col(m.col), m.row);
-        point(`${m.kind}_${campId}_${i + 1}`, "monster", pos.x, pos.y, [
-          { name: "kind", type: "string", value: m.kind },
-          { name: "camp", type: "string", value: campId },
-        ]);
+        out.point(`${m.kind}_${campId}_${i + 1}`, "monster", pos.x, pos.y, [stringProp("kind", m.kind), stringProp("camp", campId)]);
       });
     }
   }
 
   // Runa no centro da ilha de baixo.
-  point("runa", "rune", HALF * TILE_SIZE, ((LAYOUT.runeIsland.top + LAYOUT.runeIsland.bottom + 1) / 2) * TILE_SIZE, []);
+  out.point("runa", "rune", HALF * TILE_SIZE, ((LAYOUT.runeIsland.top + LAYOUT.runeIsland.bottom + 1) / 2) * TILE_SIZE, []);
 
   // Caminho dos minions azuis (os vermelhos percorrem ao contrário).
   const laneStartX = tileCenter(LAYOUT.base.right, 0).x;
   const laneEndX = tileCenter(mirrorCol(LAYOUT.base.right), 0).x;
-  objects.push({
-    id: nextObjectId++,
-    name: "lane_mid",
-    type: "lane",
-    properties: [{ name: "lane", type: "string", value: "mid" }],
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-    rotation: 0,
-    visible: true,
-    polyline: [
+  out.polyline(
+    "lane_mid",
+    "lane",
+    [
       { x: laneStartX, y: LANE_CENTER_Y },
       { x: laneEndX, y: LANE_CENTER_Y },
     ],
-  });
+    [stringProp("lane", "mid")],
+  );
 
-  const columns = TILE_COUNT;
-  return {
-    type: "map",
-    version: "1.10",
-    tiledversion: "1.11.0",
-    orientation: "orthogonal",
-    renderorder: "right-down",
-    infinite: false,
-    width: W,
-    height: H,
-    tilewidth: TILE_SIZE,
-    tileheight: TILE_SIZE,
-    nextlayerid: 4,
-    nextobjectid: nextObjectId,
-    layers: [
-      { type: "tilelayer", id: 1, name: "ground", width: W, height: H, x: 0, y: 0, opacity: 1, visible: true, data: ground },
-      {
-        type: "tilelayer",
-        id: 2,
-        name: "collision",
-        width: W,
-        height: H,
-        x: 0,
-        y: 0,
-        opacity: 0.5,
-        visible: false,
-        data: collision,
-      },
-      { type: "objectgroup", id: 3, name: "objects", x: 0, y: 0, opacity: 1, visible: true, draworder: "topdown", objects },
-    ],
-    tilesets: [
-      {
-        firstgid: 1,
-        name: TILESET_NAME,
-        image: "placeholder.png",
-        imagewidth: TILESET_MARGIN * 2 + columns * TILE_SIZE + (columns - 1) * TILESET_SPACING,
-        imageheight: TILESET_MARGIN * 2 + TILE_SIZE,
-        tilewidth: TILE_SIZE,
-        tileheight: TILE_SIZE,
-        tilecount: TILE_COUNT,
-        columns,
-        margin: TILESET_MARGIN,
-        spacing: TILESET_SPACING,
-      },
-    ],
-  };
+  return assembleTiledMap(left, out);
 }
