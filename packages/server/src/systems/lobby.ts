@@ -24,7 +24,7 @@ import type { World } from "../world";
 import { createMonstersFromMap } from "./monsters";
 import { createRunesFromMap } from "./runes";
 import { createTowersFromMap } from "./structures";
-import { pickBotNames } from "./botNames";
+import { SOLANE_BOT_NAME, pickBotNames } from "./botNames";
 import { addBot } from "./heroBot";
 import { applyHeroStats } from "./heroStats";
 
@@ -118,7 +118,7 @@ export function reassignHost(state: MatchState, rules: LobbyRules): void {
  * Completa os dois times até o formato da sala com bots. No mapa de 2 lanes cada bot pega um dos
  * papéis que os humanos deixaram (rolesLeftForBots em shared/src/roles.ts) e um herói do papel
  * (`heroForRole`); sem papel, um herói que ninguém do time dele escolheu. O nome é sorteado de
- * BOT_NAMES (botNames.ts). `forcedHero` (DEV_BOT_HERO) vale para todos. Devolve os bots criados.
+ * BOT_NAMES (botNames.ts), menos o da Solane, que é sempre SOLANE_BOT_NAME. `forcedHero` (DEV_BOT_HERO) vale para todos. Devolve os bots criados.
  */
 export function fillWithBots(world: World, rules: LobbyRules, forcedHero?: HeroType, rng = Math.random): Hero[] {
   const { state } = world;
@@ -126,6 +126,7 @@ export function fillWithBots(world: World, rules: LobbyRules, forcedHero?: HeroT
   let n = 0;
   const missingByTeam = (["blue", "red"] as const).map((team) => Math.max(0, state.teamSize - teamSize(state, team, rules)));
   const names = pickBotNames(missingByTeam[0]! + missingByTeam[1]!, [...state.players.values()].map((h) => h.name), rng);
+  let nextName = 0;
   for (const [ti, team] of (["blue", "red"] as const).entries()) {
     const missing = missingByTeam[ti]!;
     const roles = rolesLeftForBots(
@@ -139,7 +140,9 @@ export function fillWithBots(world: World, rules: LobbyRules, forcedHero?: HeroT
       let id: string;
       do id = `bot${++n}`;
       while (state.players.has(id));
-      created.push(addBot(world, id, names[created.length]!, team, heroType, role));
+      // A Solane dos bots é sempre o Balonelson.
+      const name = heroType === "princesa" ? SOLANE_BOT_NAME : names[nextName++]!;
+      created.push(addBot(world, id, name, team, heroType, role));
     }
   }
   return created;

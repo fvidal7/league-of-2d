@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GOLD, HEROES, LOBBY, WAVE, getSpawnPoint, laneMap, roleFit, type HeroType } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import { createWorld } from "../world";
+import { SOLANE_BOT_NAME } from "./botNames";
 import { createHero } from "./heroLifecycle";
 import {
   balancedTeam,
@@ -167,6 +168,25 @@ describe("lobby", () => {
     // O top e a dupla já começam na lane do papel; a selva não tem lane.
     const lanes = bots.filter((b) => b.team === "red").map((b) => [world.bots.get(b.id)!.role, world.bots.get(b.id)!.lane]);
     expect(Object.fromEntries(lanes)).toEqual({ top: "top", carry: "bot", support: "bot", jungle: undefined });
+  });
+
+  it("a Solane dos bots é sempre o Balonelson, e nenhum outro bot usa esse nome", () => {
+    const { state, join } = lobby(4);
+    join("a");
+    const world = createWorld(state);
+    const bots = fillWithBots(world, RULES, "princesa");
+    expect(bots.every((b) => b.name === SOLANE_BOT_NAME)).toBe(true);
+
+    for (let seed = 1; seed <= 30; seed++) {
+      const { state: s, join: j } = lobby(4);
+      j("a");
+      let x = seed;
+      const rng = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646;
+      const w = createWorld(s);
+      for (const b of fillWithBots(w, RULES, undefined, rng)) {
+        expect(b.name === SOLANE_BOT_NAME, `${b.heroType} ${b.name}`).toBe(b.heroType === "princesa");
+      }
+    }
   });
 
   it("no 2v2 (1 lane) os bots não têm papel", () => {

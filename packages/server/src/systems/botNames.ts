@@ -1,8 +1,10 @@
 // Nomes dos bots: cada partida sorteia da lista, sem repetir nem pegar o nome de um jogador.
 // Quando a lista acaba (mais bots que nomes), o resto vira "Bot N".
 
+/** Bot que joga de Solane sempre se chama assim (homenagem); os outros bots não usam esse nome. */
+export const SOLANE_BOT_NAME = "Balonelson";
+
 export const BOT_NAMES: readonly string[] = [
-  "Balonelson",
   "Golps",
   "Alan_Vascao4ever",
   "Patricia",
