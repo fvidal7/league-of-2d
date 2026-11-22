@@ -20,6 +20,7 @@ import { potionHealPerSecond } from "./consumables";
 import { applyHeroStats } from "./heroStats";
 import { giveGold, grantXp, heroKillXp } from "./rewards";
 import { onHeroKill } from "./itemPassives";
+import { onSentencedDeath } from "./carcereiro";
 
 export { applyHeroStats } from "./heroStats";
 
@@ -65,6 +66,7 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.potionUntil = 0;
   hero.airborneUntil = 0;
   hero.flyingUntil = 0;
+  hero.knockUntil = 0;
   world.paths.delete(hero.id);
   world.dashes.delete(hero.id);
   world.castBuffer.delete(hero.id);
@@ -72,6 +74,9 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   world.poisons.delete(hero.id);
   world.burns.delete(hero.id);
   world.fears.delete(hero.id);
+  world.displacements.delete(hero.id);
+  world.shackles.delete(hero.id);
+  onSentencedDeath(world, hero);
   const rt = world.heroes.get(hero.id);
   if (rt) {
     rt.camoUntil = 0;

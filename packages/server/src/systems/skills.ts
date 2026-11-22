@@ -11,6 +11,8 @@
 //   Berserker: Q Salto brutal · W Grito aterrorizante · R Fúria imortal (passiva Fúria, em heroStats.ts)
 //   Malabarista: Q Faca bumerangue · W Pirueta · R Leque de lâminas (passiva Ricochete; facas em malabarista.ts)
 //   Coruja:    Q Rasante · W Voo · R Mergulho da meia-noite (passiva Olhos da noite, em vision.ts; marca em coruja.ts)
+//   Carcereiro: Q Açoite · W Elo de ferro · R Sentença (passiva Grilhões; elo e sentença em carcereiro.ts)
+//   Guardiã:   Q Jato d'água · W Bolha · R Maremoto (passiva Ressaca em displacement.ts; bolha e onda em guardia.ts)
 
 import {
   HERO_RADIUS,
@@ -34,9 +36,11 @@ import {
 import { Projectile, type Hero, type Minion, type Unit } from "@moba/shared/schema";
 import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type Dash, type HitInfo, type World } from "../world";
 import { applyDamage, healHero } from "./damage";
+import { jailTarget, sentence, startTether } from "./carcereiro";
 import { landingSpot, markUnit, startFlight } from "./coruja";
 import { createDecoy } from "./decoys";
 import { fear } from "./fear";
+import { bubbleTarget, startBubble } from "./guardia";
 import { damageMultiplier, heroStats } from "./heroStats";
 import { onSkillCast } from "./itemPassives";
 import { applyPoison, clearPoison, remainingPoison } from "./poison";
@@ -50,7 +54,16 @@ const DASH_STEP = 4;
 /** Deslocamento mais curto que isso (encostado em obstáculo) não acontece e não gasta nada. */
 const MIN_DASH = 16;
 
-export type SkillshotKind = "fireball" | "arrow" | "cacador" | "shuriken" | "chamado" | "cuspeVenenoso" | "bumerangue";
+export type SkillshotKind =
+  | "fireball"
+  | "arrow"
+  | "cacador"
+  | "shuriken"
+  | "chamado"
+  | "cuspeVenenoso"
+  | "bumerangue"
+  | "jato"
+  | "maremoto";
 
 /** Tenta usar a habilidade mirando em `aim`. Devolve false se não pôde (e nada é gasto). */
 export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2): boolean {
@@ -437,6 +450,58 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     effect(world, "rasante", hero, end, 0);
     return true;
   },
+  "carcereiro:Q": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    // Cura uma parte do dano que entrou nos heróis (HP e escudo), depois da armadura.
+    let dealt = 0;
+    for (const unit of coneTargets(world, hero, dir, SKILLS.acoiteRange, SKILLS.acoiteAngle)) {
+      const before = unit.hp + (isHero(world.state, unit) ? activeShield(world, unit) : 0);
+      applyDamage(world, unit, power, hero.id, skillHit(world, hero.id));
+      if (isHero(world.state, unit)) dealt += before - (unit.dead ? 0 : unit.hp + activeShield(world, unit));
+    }
+    if (dealt > 0) healHero(world, hero, dealt * SKILLS.acoiteHeal, hero.id);
+    const tip = { x: hero.x + dir.x * SKILLS.acoiteRange, y: hero.y + dir.y * SKILLS.acoiteRange };
+    effect(world, "acoite", hero, tip, SKILLS.acoiteRange, hero);
+    return true;
+  },
+  "carcereiro:W": (world, hero, aim) => {
+    const target = jailTarget(world, hero, aim, SKILLS.eloCastRange);
+    if (!target) return false;
+    startTether(world, hero, target);
+    return true;
+  },
+  "carcereiro:R": (world, hero, aim) => {
+    const target = jailTarget(world, hero, aim, SKILLS.sentencaCastRange);
+    if (!target) return false;
+    sentence(world, hero, target);
+    return true;
+  },
+
+  "guardia:Q": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    const target = { x: hero.x + dir.x * SKILLS.jatoLength, y: hero.y + dir.y * SKILLS.jatoLength };
+    const id = spawnSkillshot(world, hero, "jato", target, SKILLS.jatoSpeed, power, true);
+    const rt = world.projectiles.get(id);
+    if (rt) {
+      rt.heal = SKILLS.jatoHeal * skillScale(hero, "Q", power) * healShieldMultiplier(hero);
+      rt.healedIds = new Set([hero.id]);
+    }
+    return true;
+  },
+  "guardia:W": (world, hero, aim, power) => {
+    startBubble(world, hero, bubbleTarget(world, hero, aim), power * healShieldMultiplier(hero));
+    return true;
+  },
+  "guardia:R": (world, hero, aim, power) => {
+    const dir = direction(hero, aim);
+    if (!dir) return false;
+    const target = { x: hero.x + dir.x * SKILLS.maremotoLength, y: hero.y + dir.y * SKILLS.maremotoLength };
+    spawnSkillshot(world, hero, "maremoto", target, SKILLS.maremotoSpeed, power, true);
+    return true;
+  },
+
   "coruja:W": (world, hero) => {
     startFlight(world, hero);
     effect(world, "voo", hero, hero, 0);
@@ -472,6 +537,11 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     return true;
   },
 };
+
+/** Escudo que ainda vale no herói. */
+function activeShield(world: World, hero: Hero): number {
+  return world.state.time < hero.shieldUntil ? hero.shieldHp : 0;
+}
 
 /** Quanto a habilidade cresceu desde o nível 1 (nível e Bênção), para números que ficam em SKILLS. */
 function skillScale(hero: Hero, slot: SkillSlot, power: number): number {

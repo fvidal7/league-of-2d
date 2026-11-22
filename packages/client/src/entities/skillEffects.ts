@@ -537,3 +537,61 @@ export function showBladeFan(scene: Phaser.Scene, x: number, y: number): void {
 export function showBoomerangCrit(scene: Phaser.Scene, x: number, y: number): void {
   ring(scene, x, y - 6, 30, 0xff8c1a, 0.35, 320);
 }
+
+/** Açoite do Carcereiro: leque cinza-ferro à frente, com elos de corrente na borda. */
+export function showChainLash(scene: Phaser.Scene, x: number, y: number, dirX: number, dirY: number, range: number, angleDeg: number): void {
+  const g = scene.add.graphics({ x, y }).setDepth(39);
+  const mid = Math.atan2(dirY, dirX);
+  const half = (angleDeg / 2) * (Math.PI / 180);
+  g.fillStyle(0x6b7380, 0.28).slice(0, 0, range, mid - half, mid + half).fillPath();
+  for (let i = 0; i <= 8; i++) {
+    const a = mid - half + (i / 8) * half * 2;
+    g.fillStyle(0x2b2f36, 1).fillCircle(Math.cos(a) * range * 0.9, Math.sin(a) * range * 0.9, 4);
+    g.fillStyle(0xc9d1da, 1).fillCircle(Math.cos(a) * range * 0.9, Math.sin(a) * range * 0.9, 2.5);
+  }
+  scene.tweens.add({ targets: g, alpha: 0, duration: 300, ease: "Quad.In", onComplete: () => g.destroy() });
+}
+
+/** Terceiro grilhão: argolas de ferro se fechando em volta dos pés. */
+export function showShackleLock(scene: Phaser.Scene, x: number, y: number): void {
+  const c = scene.add.ellipse(x, y + 10, 56, 24).setStrokeStyle(4, 0xc9d1da, 1).setDepth(39);
+  scene.tweens.add({ targets: c, scaleX: 0.55, scaleY: 0.55, duration: 220, ease: "Cubic.In" });
+  scene.tweens.add({ targets: c, alpha: 0, delay: 600, duration: 300, onComplete: () => c.destroy() });
+}
+
+/** A corrente do Elo esticou: rastro de ferro do herói até onde ele é puxado. */
+export function showChainPull(scene: Phaser.Scene, fromX: number, fromY: number, toX: number, toY: number): void {
+  const g = scene.add.graphics().setDepth(44);
+  g.lineStyle(6, 0x2b2f36, 0.9).lineBetween(fromX, fromY - 8, toX, toY - 8);
+  g.lineStyle(3, 0xffd166, 1).lineBetween(fromX, fromY - 8, toX, toY - 8);
+  scene.tweens.add({ targets: g, alpha: 0, duration: 350, onComplete: () => g.destroy() });
+}
+
+/** O sentenciado morreu: clarão vermelho e a cura do Carcereiro aparece pelo número verde. */
+export function showSentenceDone(scene: Phaser.Scene, x: number, y: number): void {
+  ring(scene, x, y, 46, 0xd23b3b, 0.3, 450);
+}
+
+/** Ressaca: respingo de água onde o empurrado bateu. */
+export function showSplash(scene: Phaser.Scene, x: number, y: number): void {
+  ring(scene, x, y, 34, 0x4fc3f7, 0.35, 380);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const drop = scene.add.circle(x, y, 4, 0xd6f3ff, 1).setDepth(45);
+    scene.tweens.add({
+      targets: drop,
+      x: x + Math.cos(a) * 30,
+      y: y + Math.sin(a) * 22 - 10,
+      alpha: 0,
+      duration: 360,
+      ease: "Quad.Out",
+      onComplete: () => drop.destroy(),
+    });
+  }
+}
+
+/** A bolha estourou: anel d'água até a área do empurrão (sem empurrão, só o estouro). */
+export function showBubblePop(scene: Phaser.Scene, x: number, y: number, radius: number): void {
+  ring(scene, x, y, Math.max(radius, 30), 0x4fc3f7, 0.25, 400);
+  ring(scene, x, y, 26, 0xd6f3ff, 0.3, 250);
+}

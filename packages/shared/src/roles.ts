@@ -21,10 +21,10 @@ export const ROLE_LABEL: Record<Role, string> = {
  * Dano: atiradores e magos. Suporte: cura, tanque ou dano.
  */
 export const ROLE_HEROES: Record<Role, { main: readonly HeroType[]; situational: readonly HeroType[] }> = {
-  top: { main: ["cavaleiro", "samurai", "berserker"], situational: ["princesa", "envenenador", "ninja"] },
-  jungle: { main: ["ninja", "samurai", "berserker", "cavaleiro", "coruja"], situational: [] },
-  carry: { main: ["arqueiro", "maga", "xama", "envenenador", "malabarista"], situational: [] },
-  support: { main: ["monge", "princesa", "cavaleiro", "xama"], situational: ["envenenador", "maga"] },
+  top: { main: ["cavaleiro", "samurai", "berserker", "carcereiro"], situational: ["princesa", "envenenador", "ninja"] },
+  jungle: { main: ["ninja", "samurai", "berserker", "cavaleiro", "coruja"], situational: ["carcereiro"] },
+  carry: { main: ["arqueiro", "maga", "xama", "envenenador", "malabarista"], situational: ["guardia"] },
+  support: { main: ["monge", "princesa", "cavaleiro", "xama", "guardia", "carcereiro"], situational: ["envenenador", "maga"] },
 };
 
 /**

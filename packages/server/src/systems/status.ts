@@ -8,6 +8,7 @@ import {
   crowdControlMultiplier,
   heroMoveSpeed,
   isFeared,
+  isKnocked,
   isRooted,
   isSlowed,
   isStunned,
@@ -60,7 +61,8 @@ export function absorbWithShield(world: World, hero: Hero, amount: number): numb
  * não segue o caminho (quem move é o sistema do medo, com `fleeSpeed`).
  */
 export function currentSpeed(time: number, unit: Affectable, isHero: boolean): number {
-  if (isFeared(unit, time)) return 0;
+  // Com medo quem move é o sistema do medo; sendo empurrado ou puxado, o do deslocamento.
+  if (isFeared(unit, time) || isKnocked(unit, time)) return 0;
   return fleeSpeed(time, unit, isHero);
 }
 

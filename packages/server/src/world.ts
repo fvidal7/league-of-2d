@@ -154,6 +154,9 @@ export interface ProjectileRuntime {
   bounce?: number;
   /** Faca bumerangue: já está voltando; heróis acertados na ida (a volta neles é crítica). */
   boomerang?: { returning: boolean; outHeroIds: Set<string> };
+  /** Jato d'água da Guardiã: cura nos heróis aliados que ele atravessa e quem já foi curado. */
+  heal?: number;
+  healedIds?: Set<string>;
 }
 
 /** Habilidade pedida um pouco antes de poder sair (ver systems/castBuffer.ts). */
@@ -191,6 +194,50 @@ export interface Poison {
   dps: number;
   until: number;
   nextTickAt: number;
+}
+
+/**
+ * Deslocamento em andamento (empurrão ou puxão; ver systems/displacement.ts). Chave = id da unidade.
+ * Ao parar (chegou ou bateu), aplica `stunSeconds`/`slowSeconds`; `slam` = Ressaca da Guardiã: bater
+ * em parede, água ou torre atordoa.
+ */
+export interface Displacement {
+  end: Vec2;
+  speed: number;
+  sourceId: string;
+  slam: boolean;
+  stunSeconds?: number;
+  slowSeconds?: number;
+}
+
+/** Grilhões do Carcereiro num herói (chave = id do herói). */
+export interface Shackles {
+  sourceId: string;
+  stacks: number;
+  /** Os grilhões somem neste MatchState.time (renova a cada novo). */
+  until: number;
+  /** Depois de prender, não ganha grilhão até aqui. */
+  immuneUntil: number;
+}
+
+/** Elo de ferro (chave = id do Carcereiro). */
+export interface Tether {
+  targetId: string;
+  until: number;
+}
+
+/** Sentença (chave = id do herói sentenciado). */
+export interface Sentence {
+  sourceId: string;
+  team: string;
+  until: number;
+}
+
+/** Bolha da Guardiã (chave = id do herói aliado que está com ela). */
+export interface Bubble {
+  sourceId: string;
+  team: string;
+  until: number;
 }
 
 /** De quem a unidade com medo foge (o ponto vale se quem gritou morreu). */
@@ -300,6 +347,14 @@ export interface World {
   fears: Map<string, FearSource>;
   /** Casca da Troca de pele (chave = id da casca): veneno da nuvem que ela solta. */
   decoys: Map<string, { cloudDps: number }>;
+  /** Empurrões e puxões em andamento (chave = id da unidade). */
+  displacements: Map<string, Displacement>;
+  /** Carcereiro: grilhões (chave = herói), elos (chave = Carcereiro) e sentenças (chave = herói). */
+  shackles: Map<string, Shackles>;
+  tethers: Map<string, Tether>;
+  sentences: Map<string, Sentence>;
+  /** Guardiã: bolhas ativas (chave = herói aliado). */
+  bubbles: Map<string, Bubble>;
   /** Eventos gerados neste tick, enviados aos clientes no fim dele. */
   events: GameEvent[];
   nextRegenAt: number;
@@ -344,6 +399,11 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     nextImolacaoAt: 0,
     fears: new Map(),
     decoys: new Map(),
+    displacements: new Map(),
+    shackles: new Map(),
+    tethers: new Map(),
+    sentences: new Map(),
+    bubbles: new Map(),
     events: [],
     nextRegenAt: 0,
     nextWaveAt: WAVE.firstWaveSeconds * 1000,

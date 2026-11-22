@@ -47,6 +47,7 @@ import { decoyLook, HeroView } from "../entities/HeroView";
 import { bodyHit, type Targetable } from "../entities/hitArea";
 import { MinionView } from "../entities/MinionView";
 import { OwlMark } from "../entities/OwlMark";
+import { BubbleMark, ChainMark, SentenceMark, ShackleMark, type UnitMark } from "../entities/UnitMarks";
 import { PingMarker } from "../entities/PingMarker";
 import { drawPingIcon, PING_COLOR } from "../gfx/pingStyle";
 import { isPingModifier, pingFromDrag, PING_EVENT, PING_WHEEL, PING_WHEEL_DEAD_ZONE, PING_WHEEL_RADIUS } from "../input/pingInput";
@@ -62,6 +63,12 @@ import {
   showDiveImpact,
   showDiveWarning,
   showMarkBurst,
+  showBubblePop,
+  showChainLash,
+  showChainPull,
+  showSentenceDone,
+  showShackleLock,
+  showSplash,
   showTakeoff,
   showBloodlust,
   showDecree,
@@ -158,6 +165,8 @@ const QUICK_CAST_ON_SELF = new Set(["monge:Q", "monge:R"]);
  * (quem foge está andando para longe dele).
  */
 const ESCAPE_SKILLS = new Set(["arqueiro:W", "envenenador:W", "malabarista:W"]);
+/** Toque: habilidades em aliado (Bolha da Guardiã) vão no aliado com menos vida ao alcance (ou nela). */
+const ALLY_SKILLS = new Set(["guardia:W"]);
 /** Toque: "Nenhum alvo" aparece no máximo uma vez neste intervalo. */
 const NO_TARGET_NOTICE_MS = 1500;
 
@@ -188,6 +197,8 @@ export class MatchScene extends Phaser.Scene {
   private pingMarkers: PingMarker[] = [];
   /** Marcas do Rasante da Coruja (uma por unidade marcada). */
   private owlMarks: OwlMark[] = [];
+  /** Grilhões, corrente do Elo, Sentença e Bolha (uma por chave). */
+  private unitMarks: UnitMark[] = [];
   /** PC: Alt/G + botão esquerdo apertado (sinal rápido ou roda), de onde começou e o inimigo embaixo. */
   private pingGesture: { pointerId: number; screen: Vec; world: Vec; enemyId: string } | null = null;
   /** Roda de sinais (desenhada no mundo, com tamanho de tela). */
@@ -252,6 +263,7 @@ export class MatchScene extends Phaser.Scene {
     this.touchLockId = "";
     this.pingMarkers = [];
     this.owlMarks = [];
+    this.unitMarks = [];
     this.pingGesture = null;
     this.lastHeroPos = undefined;
     this.heroes.clear();
@@ -379,6 +391,7 @@ export class MatchScene extends Phaser.Scene {
     this.drawOverlay();
     this.updatePings();
     this.updateOwlMarks(now);
+    this.updateUnitMarks(now);
     this.drawTargets(me?.targetId ?? "");
   }
 
@@ -754,6 +767,33 @@ export class MatchScene extends Phaser.Scene {
     });
   }
 
+  /** Marcas do Carcereiro e da Guardiã: acompanham as unidades (enquanto à vista) e somem no fim. */
+  private updateUnitMarks(now: number): void {
+    const pos = (id: string) => (this.targetable(id) || (this.heroes.has(id) && this.isDrawn(id)) ? this.drawnPosition(id) : undefined);
+    this.unitMarks = this.unitMarks.filter((m) => {
+      if (m.expired(now)) {
+        m.destroy();
+        return false;
+      }
+      m.update(pos);
+      return true;
+    });
+  }
+
+  /** Põe uma marca (troca a que tinha a mesma chave). */
+  private addUnitMark(mark: UnitMark): void {
+    this.dropUnitMark(mark.key);
+    this.unitMarks.push(mark);
+  }
+
+  private dropUnitMark(key: string): void {
+    this.unitMarks = this.unitMarks.filter((m) => {
+      if (m.key !== key) return true;
+      m.destroy();
+      return false;
+    });
+  }
+
   /** Tira a marca do Rasante de uma unidade (gasta ou trocada por outra). */
   private dropOwlMark(targetId: string): void {
     this.owlMarks = this.owlMarks.filter((m) => {
@@ -982,6 +1022,7 @@ export class MatchScene extends Phaser.Scene {
     const key = `${hero.heroType}:${slot}`;
     if (stick && isMobilitySkill(hero.heroType, slot)) return send(aimPoint(at, stick, range, "direction"));
     if (ESCAPE_SKILLS.has(key)) return send(aimPoint(at, this.facing, range, "direction"));
+    if (ALLY_SKILLS.has(key)) return send(this.weakestAlly(hero, range) ?? at);
     // Alcance contado da posição mais nova do próprio herói (o servidor lança dali).
     const prefer = this.touchLockId || hero.targetId;
     const target = pickSkillTarget({ x: hero.x, y: hero.y }, this.touchCandidates(true), range, prefer);
@@ -993,6 +1034,21 @@ export class MatchScene extends Phaser.Scene {
     }
     if (QUICK_CAST_ON_SELF.has(key)) return send(at);
     send(aimPoint(at, stick ?? this.facing, range, "direction"));
+  }
+
+  /** Herói aliado vivo (eu incluso) com menos vida proporcional a até `range` de mim, na posição mais nova. */
+  private weakestAlly(me: { x: number; y: number; team: string }, range: number): Vec | undefined {
+    let best: Vec | undefined;
+    let bestRatio = Infinity;
+    this.room.state.players?.forEach((h) => {
+      if (h.dead || h.team !== me.team || Math.hypot(h.x - me.x, h.y - me.y) > range) return;
+      const ratio = h.maxHp > 0 ? h.hp / h.maxHp : 1;
+      if (ratio < bestRatio) {
+        bestRatio = ratio;
+        best = { x: h.x, y: h.y };
+      }
+    });
+    return best;
   }
 
   /** Velocidade (px/s) de uma unidade que anda, pelas últimas posições do servidor. */
@@ -1055,6 +1111,7 @@ export class MatchScene extends Phaser.Scene {
     else if (blocked === "stunned") notice("Atordoado!");
     else if (blocked === "rooted") notice("Preso!");
     else if (blocked === "feared") notice("Com medo!");
+    else if (blocked === "knocked") notice("Sendo arrastado!");
     else if (blocked === "flying") notice("Voando!");
     else if (blocked === "cooldown") notice(`${key} em recarga`);
     else if (blocked === "mana") notice("Sem mana");
@@ -1231,6 +1288,62 @@ export class MatchScene extends Phaser.Scene {
         play("hurt", at.x, at.y);
         return;
       }
+      case "grilhao": {
+        if (!skill.targetId) return;
+        const until = performance.now() + SKILLS.grilhoesSeconds * 1000;
+        this.addUnitMark(new ShackleMark(this, skill.targetId, skill.stacks ?? 1, until));
+        return;
+      }
+      case "grilhaoPreso": {
+        if (!skill.targetId) return;
+        this.dropUnitMark(`grilhao:${skill.targetId}`);
+        const at = this.drawnPosition(skill.targetId) ?? { x, y };
+        showShackleLock(this, at.x, at.y);
+        play("hurt", at.x, at.y);
+        return;
+      }
+      case "elo": {
+        if (!skill.targetId) return;
+        const until = performance.now() + SKILLS.eloSeconds * 1000;
+        this.addUnitMark(new ChainMark(this, skill.heroId, skill.targetId, until, SKILLS.eloBreakRange));
+        play("hit", x, y);
+        return;
+      }
+      case "eloFim":
+        this.dropUnitMark(`elo:${skill.heroId}`);
+        return;
+      case "eloPuxao": {
+        this.dropUnitMark(`elo:${skill.heroId}`);
+        const from = (skill.targetId && this.drawnPosition(skill.targetId)) || { x: skill.fromX ?? x, y: skill.fromY ?? y };
+        showChainPull(this, from.x, from.y, x, y);
+        play("dash", x, y);
+        return;
+      }
+      case "sentenca": {
+        if (!skill.targetId) return;
+        this.addUnitMark(new SentenceMark(this, skill.targetId, performance.now() + SKILLS.sentencaSeconds * 1000));
+        play("magic", x, y);
+        return;
+      }
+      case "sentencaCumprida":
+        if (skill.targetId) this.dropUnitMark(`sentenca:${skill.targetId}`);
+        showSentenceDone(this, x, y);
+        play("kill", x, y);
+        return;
+      case "bolha": {
+        if (!skill.targetId) return;
+        // Um pouco mais que o escudo: quem tira a bolha é o estouro que o servidor manda.
+        this.addUnitMark(new BubbleMark(this, skill.targetId, performance.now() + SKILLS.bolhaSeconds * 1000 + 500));
+        play("heal", x, y);
+        return;
+      }
+      case "bolhaEstoura": {
+        if (skill.targetId) this.dropUnitMark(`bolha:${skill.targetId}`);
+        const at = (skill.targetId && this.isDrawn(skill.targetId) && this.drawnPosition(skill.targetId)) || { x, y };
+        showBubblePop(this, at.x, at.y, radius);
+        if (radius > 0) play("smoke", at.x, at.y);
+        return;
+      }
       case "milCortes": {
         // Ida (x, y = ponta) e volta (x, y = ponto de partida): cortes de onde ele está sendo desenhado.
         const from = this.drawnPosition(skill.heroId);
@@ -1345,6 +1458,18 @@ export class MatchScene extends Phaser.Scene {
         case "bumerangue":
           showBoomerangCrit(this, x, y);
           play("hit", x, y);
+          break;
+        case "acoite": {
+          const ox = skill.fromX ?? x;
+          const oy = skill.fromY ?? y;
+          showChainLash(this, ox, oy, x - ox, y - oy, radius, SKILLS.acoiteAngle);
+          play("arrow", ox, oy);
+          break;
+        }
+        case "ressaca":
+          showSplash(this, x, y);
+          play("hurt", x, y);
+          if (this.onScreen(x, y)) this.cameras.main.shake(100, 0.003);
           break;
         case "mergulho":
           showDiveImpact(this, x, y, radius);
@@ -1633,7 +1758,7 @@ export class MatchScene extends Phaser.Scene {
     if (kind === "fireball") this.playAt("fireball", x, y, volume);
     else if (kind === "arrow" || kind === "cacador" || kind === "shuriken" || kind === "chamado" || kind === "cuspeVenenoso") {
       this.playAt("arrow", x, y, volume);
-    }
+    } else if (kind === "jato" || kind === "maremoto") this.playAt("magic", x, y, volume);
   }
 
   /** Toca um som do mundo só se o ponto estiver na tela (com folga), mais baixo longe do centro. */

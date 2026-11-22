@@ -59,6 +59,7 @@ export const Hero = Unit.extend(
     airborneUntil: t.number().default(0), // no ar (Mergulho da Coruja): não é alvo nem leva dano até este MatchState.time
     flyingUntil: t.number().default(0), // voando (Voo da Coruja): passa por cima de paredes e água até este MatchState.time
     passiveStacks: t.uint8().default(0), // cargas da passiva (Ricochete do Malabarista: golpes desde o último que pulou)
+    knockUntil: t.number().default(0), // sendo empurrado ou puxado (deslocamento) até este MatchState.time
   },
   "Hero",
 );
@@ -74,6 +75,7 @@ export const Minion = Unit.extend(
     rootUntil: t.number().default(0),
     poisonUntil: t.number().default(0),
     fearUntil: t.number().default(0),
+    knockUntil: t.number().default(0), // sendo empurrado ou puxado até este MatchState.time
   },
   "Minion",
 );
@@ -92,7 +94,7 @@ export type Tower = SchemaType<typeof Tower>;
 export const Projectile = schema(
   {
     id: t.string().default(""),
-    kind: t.string().default("tower"), // "tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken" | "chamado" | "cuspe" | "cuspeVenenoso"
+    kind: t.string().default("tower"), // "tower" | "ranged" | "basicArrow" | "fireball" | "arrow" | "cacador" | "shuriken" | "chamado" | "cuspe" | "cuspeVenenoso" | "faca" | "bumerangue" | "jato" | "maremoto"
     x: t.number().default(0),
     y: t.number().default(0),
     targetId: t.string().default(""),

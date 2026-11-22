@@ -29,6 +29,8 @@ export const CHARACTER_KEYS = {
   berserker: "hero-berserker",
   malabarista: "hero-malabarista",
   coruja: "hero-coruja",
+  carcereiro: "hero-carcereiro",
+  guardia: "hero-guardia",
   melee_blue: "minion-melee-blue",
   melee_red: "minion-melee-red",
   ranged_blue: "minion-ranged-blue",
@@ -55,6 +57,9 @@ const CHARACTER_FILES: Record<string, string> = {
   [CHARACTER_KEYS.malabarista]: "heroes/malabarista.png",
   // Owl2 (folha de monstro 64×64).
   [CHARACTER_KEYS.coruja]: "heroes/coruja.png",
+  // SkeletonDemon e NinjaWater (personagens 64×112).
+  [CHARACTER_KEYS.carcereiro]: "heroes/carcereiro.png",
+  [CHARACTER_KEYS.guardia]: "heroes/guardia.png",
   [CHARACTER_KEYS.melee_blue]: "minions/melee_blue.png",
   [CHARACTER_KEYS.melee_red]: "minions/melee_red.png",
   [CHARACTER_KEYS.ranged_blue]: "minions/ranged_blue.png",
@@ -105,6 +110,8 @@ const FACE_FILES: Record<string, string> = {
   berserker: "heroes/berserker_face.png",
   malabarista: "heroes/malabarista_face.png",
   coruja: "heroes/coruja_face.png",
+  carcereiro: "heroes/carcereiro_face.png",
+  guardia: "heroes/guardia_face.png",
 };
 
 export function idleFrame(dir: Direction): number {

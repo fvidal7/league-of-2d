@@ -76,7 +76,18 @@ export type SkillEffect =
   | "voo" // a Coruja levantou voo (x, y = ela; voa SKILLS.vooSeconds)
   | "pouso" // o Voo da Coruja acabou e ela pousou (x, y = onde)
   | "mergulhoAviso" // a Coruja subiu: sombra onde ela vai cair (radius = área; o centro que atordoa é SKILLS.mergulhoCenterRadius)
-  | "mergulho"; // a Coruja caiu (radius = área)
+  | "mergulho" // a Coruja caiu (radius = área)
+  | "acoite" // Açoite do Carcereiro (fromX, fromY = ele; x, y = ponta da mira; radius = alcance)
+  | "grilhao" // passiva Grilhões: o herói ganhou um grilhão (targetId; stacks = quantos tem agora)
+  | "grilhaoPreso" // o 3º grilhão prendeu o herói (targetId; x, y = ele)
+  | "elo" // Elo de ferro: corrente entre o Carcereiro (heroId) e o herói (targetId); dura SKILLS.eloSeconds
+  | "eloFim" // o Elo de ferro do Carcereiro (heroId) acabou sem esticar
+  | "eloPuxao" // a corrente esticou: o herói (targetId) é puxado até o Carcereiro (x, y = onde ele para)
+  | "sentenca" // Sentença no herói (targetId); dura SKILLS.sentencaSeconds
+  | "sentencaCumprida" // o herói sentenciado morreu (targetId; x, y = ele): o Carcereiro se cura
+  | "bolha" // Bolha da Guardiã no aliado (targetId); dura até estourar (no máximo SKILLS.bolhaSeconds)
+  | "bolhaEstoura" // a bolha estourou (targetId; x, y = ele; radius = área do empurrão, 0 = sem empurrão)
+  | "ressaca"; // passiva Ressaca: um inimigo empurrado bateu em parede, água ou torre (x, y = onde)
 
 /** Eventos que o servidor manda para todos (efeitos visuais; o estado continua no schema). */
 export interface ServerEvents {
@@ -101,8 +112,10 @@ export interface ServerEvents {
     radius: number;
     fromX?: number;
     fromY?: number;
-    /** Unidade em que o efeito fica (marca do Rasante). */
+    /** Unidade em que o efeito fica (marca do Rasante, grilhão, elo, sentença, bolha). */
     targetId?: string;
+    /** Grilhões: quantos o herói tem agora. */
+    stacks?: number;
   };
   /**
    * Herói abatido (killerId pode ser torre ou minion). Vai para o feed de abates. Quando quem abateu

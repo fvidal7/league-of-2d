@@ -4,6 +4,7 @@ import { SKILLS, type Vec2 } from "@moba/shared";
 import { Projectile, type Unit } from "@moba/shared/schema";
 import { findUnit, isHero, nextId, type HitInfo, type ProjectileRuntime, type World } from "../world";
 import { applyDamage } from "./damage";
+import { healAlongJet, sweepTidalWave } from "./guardia";
 import { ricochet, updateBoomerang } from "./malabarista";
 import { renewPoison } from "./poison";
 import { explodeFireball, hitAlongSegment, hitFirstEnemy, hitFirstHero, pierceMinions, pullToHero, spitPoison } from "./skills";
@@ -26,7 +27,9 @@ export type ProjectileKind =
   | "cuspe"
   | "cuspeVenenoso"
   | "faca"
-  | "bumerangue";
+  | "bumerangue"
+  | "jato"
+  | "maremoto";
 
 export function spawnProjectile(
   world: World,
@@ -125,6 +128,12 @@ function updateSkillshot(world: World, p: Projectile, rt: ProjectileRuntime, dt:
     );
     if (stopped) return true;
   }
+  if (p.kind === "jato" && rt.hitIds) {
+    // Atravessa tudo: fere os inimigos e cura os heróis aliados do caminho.
+    hitAlongSegment(world, rt.sourceId, p.ownerTeam, from, to, SKILLS.jatoWidth, rt.damage, rt.hitIds);
+    healAlongJet(world, rt, p.ownerTeam, from, to);
+  }
+  if (p.kind === "maremoto") sweepTidalWave(world, rt, p.ownerTeam, from, to, end);
   if (arrived && p.kind === "fireball") explodeFireball(world, rt.sourceId, p.ownerTeam, end, rt.damage);
   return arrived;
 }

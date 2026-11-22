@@ -12,6 +12,7 @@ import {
 } from "@moba/shared";
 import type { Hero, MatchState, Unit } from "@moba/shared/schema";
 import { isDecoy, isHero, isMinion, isMonster, isTower, type HitInfo, type World } from "../world";
+import { jailerDamageMultiplier, onCarcereiroHit } from "./carcereiro";
 import { onCorujaHit } from "./coruja";
 import { popDecoy } from "./decoys";
 import { killHero } from "./heroLifecycle";
@@ -56,7 +57,8 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   const reduced = isHero(state, target)
     ? amount *
       resistDamageMultiplier(target, hit.type, attacker, auraResist(world, target)) *
-      damageTakenMultiplier(target, state.time < target.runeGuardUntil ? RUNE.damageReduction : 0)
+      damageTakenMultiplier(target, state.time < target.runeGuardUntil ? RUNE.damageReduction : 0) *
+      jailerDamageMultiplier(world, target, sourceId)
     : isMinion(state, target)
       ? minionDamageTaken(amount, isMinionEmpowered(target, state.players.values(), state.time))
       : amount;
@@ -96,6 +98,8 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   if (target.hp > 0) {
     // Marca do Rasante: o golpe da Coruja na unidade marcada causa o dano a mais (resolve a própria morte).
     onCorujaHit(world, target, sourceId, hit);
+    // Grilhões do Carcereiro (o terceiro prende).
+    if (!target.dead) onCarcereiroHit(world, target, sourceId, hit);
     return;
   }
   if (isHero(state, target)) killHero(world, target, sourceId);

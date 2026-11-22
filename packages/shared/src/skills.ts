@@ -14,9 +14,10 @@ export interface CasterLike {
   rootUntil: number;
   fearUntil: number;
   flyingUntil: number;
+  knockUntil: number;
 }
 
-export type CastBlock = "dead" | "locked" | "stunned" | "feared" | "rooted" | "flying" | "cooldown" | "mana";
+export type CastBlock = "dead" | "locked" | "stunned" | "feared" | "knocked" | "rooted" | "flying" | "cooldown" | "mana";
 
 export function isSkillSlot(v: unknown): v is SkillSlot {
   return v === "Q" || v === "W" || v === "R";
@@ -40,9 +41,14 @@ export function isFeared(unit: { fearUntil: number }, time: number): boolean {
   return time < unit.fearUntil;
 }
 
-/** Atordoado ou com medo: não decide nada (não ataca, não usa habilidade, ordens esperam). */
-export function isIncapacitated(unit: { stunUntil: number; fearUntil: number }, time: number): boolean {
-  return isStunned(unit, time) || isFeared(unit, time);
+/** Sendo empurrado ou puxado (Elo de ferro, Bolha, Maremoto): não anda nem age até chegar. */
+export function isKnocked(unit: { knockUntil?: number }, time: number): boolean {
+  return time < (unit.knockUntil ?? 0);
+}
+
+/** Atordoado, com medo ou sendo deslocado: não decide nada (não ataca, não usa habilidade, ordens esperam). */
+export function isIncapacitated(unit: { stunUntil: number; fearUntil: number; knockUntil?: number }, time: number): boolean {
+  return isStunned(unit, time) || isFeared(unit, time) || isKnocked(unit, time);
 }
 
 /** Envenenado (Envenenador): perde HP aos poucos e recebe menos cura. */
@@ -91,6 +97,7 @@ export function skillBlockedReason(hero: CasterLike, slot: SkillSlot, time: numb
   if (hero.level < SKILL_UNLOCK_LEVEL[slot]) return "locked";
   if (isStunned(hero, time)) return "stunned";
   if (isFeared(hero, time)) return "feared";
+  if (isKnocked(hero, time)) return "knocked";
   if (isRooted(hero, time) && isMobilitySkill(hero.heroType, slot)) return "rooted";
   if (isFlying(hero, time)) return "flying";
   if (time < skillReadyAt(hero, slot)) return "cooldown";
@@ -109,6 +116,7 @@ export function skillBlockedUntil(hero: CasterLike, slot: SkillSlot, time: numbe
   let until = skillReadyAt(hero, slot);
   if (isStunned(hero, time)) until = Math.max(until, hero.stunUntil);
   if (isFeared(hero, time)) until = Math.max(until, hero.fearUntil);
+  if (isKnocked(hero, time)) until = Math.max(until, hero.knockUntil);
   if (isRooted(hero, time) && isMobilitySkill(hero.heroType, slot)) until = Math.max(until, hero.rootUntil);
   if (isFlying(hero, time)) until = Math.max(until, hero.flyingUntil);
   return until;
@@ -137,6 +145,8 @@ export const SKILL_NAME: Record<HeroType, Record<SkillSlot, string>> = {
   berserker: { Q: "Salto brutal", W: "Grito aterrorizante", R: "Fúria imortal" },
   malabarista: { Q: "Faca bumerangue", W: "Pirueta", R: "Leque de lâminas" },
   coruja: { Q: "Rasante", W: "Voo", R: "Mergulho da meia-noite" },
+  carcereiro: { Q: "Açoite", W: "Elo de ferro", R: "Sentença" },
+  guardia: { Q: "Jato d'água", W: "Bolha", R: "Maremoto" },
 };
 
 /** "self": usa na hora, sem mira; "point"/"direction": mira no cursor (ou no próximo toque). */
@@ -155,6 +165,8 @@ export const SKILL_TARGETING: Record<HeroType, Record<SkillSlot, SkillTargeting>
   berserker: { Q: "point", W: "self", R: "self" },
   malabarista: { Q: "direction", W: "direction", R: "self" },
   coruja: { Q: "direction", W: "self", R: "point" },
+  carcereiro: { Q: "direction", W: "point", R: "point" },
+  guardia: { Q: "direction", W: "point", R: "direction" },
 };
 
 /** Até onde a habilidade chega (círculo da mira por toque). Habilidades em volta de si: o raio. */
@@ -171,6 +183,8 @@ export const SKILL_RANGE: Record<HeroType, Record<SkillSlot, number>> = {
   berserker: { Q: SKILLS.saltoDistance, W: SKILLS.gritoRadius, R: 0 },
   malabarista: { Q: SKILLS.bumerangueLength, W: SKILLS.piruetaDistance, R: 0 },
   coruja: { Q: SKILLS.rasanteDistance, W: 0, R: SKILLS.mergulhoCastRange },
+  carcereiro: { Q: SKILLS.acoiteRange, W: SKILLS.eloCastRange, R: SKILLS.sentencaCastRange },
+  guardia: { Q: SKILLS.jatoLength, W: SKILLS.bolhaCastRange, R: SKILLS.maremotoLength },
 };
 
 export function skillTargeting(heroType: string, slot: SkillSlot): SkillTargeting {
@@ -204,6 +218,8 @@ const SKILL_HIT_TIMING: Partial<Record<string, SkillHitTiming>> = {
   "malabarista:Q": { speed: SKILLS.bumerangueSpeed, delayMs: 0 },
   "coruja:Q": { speed: SKILLS.rasanteSpeed, delayMs: 0 },
   "coruja:R": { speed: 0, delayMs: SKILLS.mergulhoSeconds * 1000 },
+  "guardia:Q": { speed: SKILLS.jatoSpeed, delayMs: 0 },
+  "guardia:R": { speed: SKILLS.maremotoSpeed, delayMs: 0 },
 };
 
 export function skillHitTiming(heroType: string, slot: SkillSlot): SkillHitTiming | undefined {

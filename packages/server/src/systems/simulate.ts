@@ -2,10 +2,13 @@
 
 import type { World } from "../world";
 import { updateAttackMove } from "./attackMove";
+import { updateCarcereiro } from "./carcereiro";
 import { updateFlights } from "./coruja";
 import { updateCastBuffer } from "./castBuffer";
 import { updateDecoys } from "./decoys";
+import { updateDisplacements } from "./displacement";
 import { updateFear } from "./fear";
+import { updateBubbles } from "./guardia";
 import { updateBots } from "./heroBot";
 import { isAttackLocked, updateHeroCombat } from "./combat";
 import { updateRegen, updateRespawn } from "./heroLifecycle";
@@ -54,10 +57,15 @@ export function simulate(world: World, dtMs: number): void {
   // Voo da Coruja acabou: pousa no chão livre (depois de andar, antes da separação).
   updateFlights(world);
   updateDashes(world, dt);
+  // Elo de ferro que esticou puxa (antes de andar os deslocamentos).
+  updateCarcereiro(world);
+  updateDisplacements(world, dt);
   updateSeparation(world);
   updateProjectiles(world, dt);
   updateDelayed(world);
   updateZones(world);
+  // Depois de todo o dano do tick: a bolha cujo escudo quebrou estoura.
+  updateBubbles(world);
   updatePoison(world);
   updateItemPassives(world);
   updateDecoys(world);

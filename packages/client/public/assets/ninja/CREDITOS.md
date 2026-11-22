@@ -18,6 +18,8 @@ Origem de cada arquivo (pasta do pacote → arquivo aqui):
 - `Actor/Monster/Beast` → `heroes/berserker*.png` (idem)
 - `Actor/Character/MaskRacoon` → `heroes/malabarista*.png`
 - `Actor/Monster/Owl2` → `heroes/coruja*.png` (herói feito de monstro, como o Envenenador)
+- `Actor/Character/SkeletonDemon` → `heroes/carcereiro*.png`
+- `Actor/Character/NinjaWater` → `heroes/guardia*.png`
 - `Actor/Character/GladiatorBlue`, `RedGladiator` → `minions/melee_*.png`
 - `Actor/Character/NinjaBlue`, `NinjaRed` → `minions/ranged_*.png`
 - `Actor/Boss/DemonCyclop/Idle.png` → `monsters/ciclope_idle.png`
@@ -50,4 +52,5 @@ Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.
   Ninja `Items & Weapon/Shuriken`, `Spell/Mist`, `Spell/Death`; Samurai `Spell/Cut`, `Spell/OrbFire`, `Items & Weapon/Kunai`;
   Xamã `Spell/BookThunder`, `Job & Action/Harvest`, `Meteo/Rain`; Princesa `Job & Action/Sing`, `Spell/BookLight`, `Items & Weapon/Scroll`;
   Envenenador `Job & Action/Potion`, `Spell/Camouflage`, `Spell/OrbPlant`; Berserker `Spell/Downgrade`, `Job & Action/Talk`, `Spell/Necromancy`;
-  Malabarista `Meteo/Moon`, `Spell/BookWind`, `Items & Weapon/Guard`; Coruja `Spell/OrbDarkness`, `Spell/Upgrade`, `Spell/BookDarkness`
+  Malabarista `Meteo/Moon`, `Spell/BookWind`, `Items & Weapon/Guard`; Coruja `Spell/OrbDarkness`, `Spell/Upgrade`, `Spell/BookDarkness`;
+  Carcereiro `Items & Weapon/Hook`, `Job & Action/Interact`, `Spell/BookDeath`; Guardiã `Spell/WaterCanon`, `Spell/OrbWater`, `Job & Action/Water`

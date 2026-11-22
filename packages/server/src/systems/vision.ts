@@ -6,6 +6,7 @@
 import { BUSH, SKILLS, distance, towerStats } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import type { World } from "../world";
+import { isTethered } from "./carcereiro";
 
 /**
  * Atacou ou usou habilidade: aparece por BUSH.revealMs, mesmo no arbusto. Também desfaz a
@@ -29,6 +30,8 @@ export function isConcealed(world: World, hero: Hero): boolean {
   if (isCamouflaged(world, hero.id)) return true;
   // No ar (Mergulho da Coruja): ninguém mira nela; o time inimigo só vê a sombra onde ela vai cair.
   if (state.time < hero.airborneUntil) return true;
+  // Preso no Elo de ferro: a corrente entrega onde ele está.
+  if (isTethered(world, hero.id)) return false;
   const bush = world.bushes.regionAt(hero.x, hero.y);
   if (bush < 0) return false;
   if ((world.revealedUntil.get(hero.id) ?? 0) > state.time) return false;

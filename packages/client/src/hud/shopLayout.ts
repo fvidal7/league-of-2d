@@ -75,6 +75,8 @@ export const HERO_CATEGORY: Record<HeroType, Category> = {
   berserker: "lutador",
   malabarista: "atirador",
   coruja: "assassino",
+  carcereiro: "tanque",
+  guardia: "suporte",
 };
 
 /** Uma linha da vitrine: o item de origem e as melhorias dele (as Botas têm várias). */

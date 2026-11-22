@@ -100,6 +100,8 @@ const BUILD: Record<HeroType, ItemId[]> = {
   berserker: ["carrasco", "botasGuerreiro", "presaSanguinario", "colosso"],
   malabarista: ["tresPenas", "botasCacador", "olhoFalcao", "sanguessuga"],
   coruja: ["crepuscular", "botasSombrias", "emboscada", "ceifadora"],
+  carcereiro: ["ourico", "botasFirmeza", "colosso", "bastiao"],
+  guardia: ["flauta", "botasSabio", "relicario", "cajado"],
 };
 
 /**
@@ -179,6 +181,7 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   }
 
   healAllies(world, hero);
+  supportAllies(world, hero);
 
   // 2. Lutar.
   if (enemy && (hp >= BOT.fightMinHp || finishing) && !isUnsafe(world, hero, enemy)) {
@@ -885,6 +888,10 @@ function qReach(hero: Hero): number {
       return SKILLS.bumerangueLength * 0.7;
     case "coruja":
       return SKILLS.rasanteDistance;
+    case "carcereiro":
+      return SKILLS.acoiteRange;
+    case "guardia":
+      return SKILLS.jatoLength;
     default:
       return 0;
   }
@@ -977,8 +984,53 @@ function trySkillsOnHero(world: World, hero: Hero, enemy: Hero): boolean {
       // Longe demais para o Rasante: levanta voo e vai reto até ele (o combate a guia voando).
       if (d > SKILLS.rasanteDistance && d <= flightReach(hero) && cast("W", hero)) return true;
       break;
+    case "carcereiro": {
+      // Sentença em quem está fraco ou quando há aliado junto; o Elo em quem está perto (fora da torre dele).
+      const backup = [...world.state.players.values()].some(
+        (h) => h !== hero && !h.dead && h.team === hero.team && distance(h, hero) <= BOT.engageAllyRadius,
+      );
+      if (d <= SKILLS.sentencaCastRange && (backup || hpRatio(enemy) < BOT.markBelowHp) && cast("R")) return true;
+      if (d <= SKILLS.eloCastRange && !isUnsafe(world, hero, enemy) && cast("W")) return true;
+      break;
+    }
+    case "guardia":
+      // Maremoto pegando dois heróis na linha, ou no herói fraco.
+      if (d <= SKILLS.maremotoLength * 0.8 && (heroesInLine(world, hero, enemy) >= 2 || hpRatio(enemy) < BOT.markBelowHp) && cast("R")) {
+        return true;
+      }
+      break;
   }
   return d <= qReach(hero) && cast("Q");
+}
+
+/** Guardiã: heróis inimigos na faixa do Maremoto mirado em `enemy`. */
+function heroesInLine(world: World, hero: Hero, enemy: Hero): number {
+  const d = distance(hero, enemy);
+  if (d <= 0) return 1;
+  const dir = { x: (enemy.x - hero.x) / d, y: (enemy.y - hero.y) / d };
+  let count = 0;
+  for (const h of world.state.players.values()) {
+    if (!isValidTarget(world.state, hero, h)) continue;
+    const along = (h.x - hero.x) * dir.x + (h.y - hero.y) * dir.y;
+    const side = Math.abs((h.x - hero.x) * dir.y - (h.y - hero.y) * dir.x);
+    if (along >= 0 && along <= SKILLS.maremotoLength && side <= SKILLS.maremotoWidth) count++;
+  }
+  return count;
+}
+
+/**
+ * Guardiã: Bolha no aliado (ela inclusa) machucado e brigando; Jato d'água no aliado machucado ao
+ * alcance (o feixe cura quem atravessa). Não muda a ordem atual.
+ */
+function supportAllies(world: World, hero: Hero): void {
+  if (hero.heroType !== "guardia") return;
+  const { state } = world;
+  const allies = [...state.players.values()].filter((h) => !h.dead && h.team === hero.team);
+  const inFight = (a: Hero) => [...state.players.values()].some((e) => isValidTarget(state, hero, e) && distance(a, e) <= BOT.fightRadius);
+  const bubble = allies.find((a) => hpRatio(a) < BOT.shieldBelowHp && distance(hero, a) <= SKILLS.bolhaCastRange && inFight(a));
+  if (bubble && ready(world, hero, "W") && castSkill(world, hero, "W", { x: bubble.x, y: bubble.y })) return;
+  const hurt = allies.find((a) => a !== hero && hpRatio(a) < BOT.healAllyBelowHp && distance(hero, a) <= SKILLS.jatoLength);
+  if (hurt && ready(world, hero, "Q")) castSkill(world, hero, "Q", { x: hurt.x, y: hurt.y });
 }
 
 /** Envenenador: a Erupção agora pega `BOT.erupcaoMinHeroes` heróis envenenados ou mata algum? */
@@ -1041,6 +1093,14 @@ function escape(world: World, hero: Hero): void {
       // Voa pela rota de fuga (por cima de parede e rio, se for o caso).
       // Levanta voo e foge mais rápida pela rota de sempre.
       if (ready(world, hero, "W")) castSkill(world, hero, "W", hero);
+      break;
+    case "guardia":
+      // Bolha nela mesma: ao estourar, empurra quem vem atrás.
+      if (ready(world, hero, "W")) castSkill(world, hero, "W", hero);
+      break;
+    case "carcereiro":
+      // Açoite em quem vem atrás (cura um pouco).
+      if (distance(hero, threat) <= SKILLS.acoiteRange && ready(world, hero, "Q")) castSkill(world, hero, "Q", { x: threat.x, y: threat.y });
       break;
   }
 }

@@ -873,7 +873,9 @@ export type HeroType =
   | "envenenador"
   | "berserker"
   | "malabarista"
-  | "coruja";
+  | "coruja"
+  | "carcereiro"
+  | "guardia";
 
 export const HERO_TYPES: readonly HeroType[] = [
   "cavaleiro",
@@ -888,6 +890,8 @@ export const HERO_TYPES: readonly HeroType[] = [
   "berserker",
   "malabarista",
   "coruja",
+  "carcereiro",
+  "guardia",
 ];
 
 export function isHeroType(v: unknown): v is HeroType {
@@ -1105,6 +1109,36 @@ export const HEROES: Record<HeroType, HeroStats> = {
       Q: { cooldownSeconds: 7, manaCost: 45, damage: 75 }, // Rasante: avança e para no primeiro inimigo, que fica marcado
       W: { cooldownSeconds: 14, manaCost: 60, damage: 0 }, // Voo: voa guiada por cima de paredes e água por alguns segundos
       R: { cooldownSeconds: 55, manaCost: 110, damage: 180 }, // Mergulho da meia-noite: sobe, some e cai no ponto
+    },
+  },
+  carcereiro: {
+    displayName: "Kraus",
+    skillType: "fisico",
+    hp: 870,
+    mana: 230,
+    damage: 44,
+    attacksPerSecond: 0.85,
+    range: 60,
+    speed: 140,
+    skills: {
+      Q: { cooldownSeconds: 7, manaCost: 45, damage: 80 }, // Açoite: leque à frente; cura parte do dano em heróis
+      W: { cooldownSeconds: 14, manaCost: 70, damage: 0 }, // Elo de ferro: corrente presa num herói; esticou demais, puxa e atordoa
+      R: { cooldownSeconds: 55, manaCost: 100, damage: 0 }, // Sentença: o herói leva mais dano do time; morrendo, cura ele e zera a W
+    },
+  },
+  guardia: {
+    displayName: "Naia",
+    skillType: "magico",
+    hp: 640,
+    mana: 360,
+    damage: 32,
+    attacksPerSecond: 0.85,
+    range: 175,
+    speed: 135,
+    skills: {
+      Q: { cooldownSeconds: 8, manaCost: 60, damage: 70 }, // Jato d'água: feixe que fere inimigos e cura aliados no caminho
+      W: { cooldownSeconds: 13, manaCost: 70, damage: 90 }, // Bolha: escudo num aliado que estoura empurrando os inimigos
+      R: { cooldownSeconds: 55, manaCost: 120, damage: 150 }, // Maremoto: onda que arrasta os inimigos até o fim
     },
   },
 };
@@ -1365,4 +1399,75 @@ export const SKILLS = {
   mergulhoCenterRadius: 60,
   mergulhoStunSeconds: 0.8,
   mergulhoSlowSeconds: 1.5,
+
+  /**
+   * Deslocamento (empurrão e puxão): a unidade é levada até um ponto e, enquanto isso, não anda, não
+   * ataca e não usa habilidade. Para no primeiro obstáculo. Monstros neutros, estruturas e herói no ar
+   * não são deslocados. Passos da checagem de parede (px).
+   */
+  knockStep: 8,
+
+  /**
+   * Carcereiro, passiva Grilhões: cada auto-ataque ou habilidade dele num herói inimigo põe um grilhão
+   * (dura `grilhoesSeconds` desde o último); no `grilhoesStacks`º o herói fica preso por
+   * `grilhoesRootSeconds` e não ganha grilhão de novo por `grilhoesCooldownSeconds`.
+   */
+  grilhoesSeconds: 4,
+  grilhoesStacks: 3,
+  grilhoesRootSeconds: 1,
+  grilhoesCooldownSeconds: 6,
+  /** Carcereiro Q: chicotada da corrente num leque à frente; cura esta fração do dano causado em heróis. */
+  acoiteRange: 220,
+  acoiteAngle: 70,
+  acoiteHeal: 0.3,
+  /**
+   * Carcereiro W: prende a corrente no herói inimigo mais perto do ponto mirado (até `eloSearchRadius`
+   * dele, a até `eloCastRange` do Carcereiro) por `eloSeconds`. Se os dois ficarem a mais de
+   * `eloBreakRange`, a corrente estica: o herói é puxado até `eloPullStop` px do Carcereiro e fica
+   * atordoado. Enquanto o elo dura, o Carcereiro leva menos dano desse herói.
+   */
+  eloCastRange: 350,
+  eloSearchRadius: 150,
+  eloSeconds: 3,
+  eloBreakRange: 450,
+  eloPullSpeed: 900,
+  eloPullStop: 70,
+  eloStunSeconds: 1,
+  eloDamageReduction: 0.2,
+  /**
+   * Carcereiro R: herói inimigo mais perto do ponto mirado (mesma busca do Elo, até `sentencaCastRange`)
+   * leva `sentencaDamageBonus` a mais de dano do time do Carcereiro por `sentencaSeconds`. Se morrer
+   * nesse tempo, o Carcereiro recupera `sentencaHealFraction` do HP máximo e a recarga da W zera.
+   */
+  sentencaCastRange: 350,
+  sentencaSeconds: 5,
+  sentencaDamageBonus: 0.2,
+  sentencaHealFraction: 0.25,
+
+  /** Guardiã das marés, passiva Ressaca: inimigo que ela empurra e bate em parede, água ou torre fica atordoado. */
+  ressacaStunSeconds: 1,
+  /** Guardiã Q: feixe em linha que atravessa tudo; fere inimigos e cura heróis aliados no caminho (não ela). */
+  jatoLength: 500,
+  jatoSpeed: 1200,
+  jatoWidth: 18,
+  /** Cura no nível 1 (cresce como as habilidades). */
+  jatoHeal: 60,
+  /**
+   * Guardiã W: escudo (HEROES.guardia.skills.W.damage) no herói aliado mais perto do ponto mirado, a
+   * até `bolhaCastRange` dela (ela mesma conta). Quando o escudo quebra ou acaba, a bolha estoura e
+   * empurra os inimigos a até `bolhaPushRadius` dele `bolhaPushDistance` px para longe.
+   */
+  bolhaCastRange: 550,
+  bolhaSeconds: 3,
+  bolhaPushRadius: 120,
+  bolhaPushDistance: 130,
+  bolhaPushSpeed: 700,
+  /**
+   * Guardiã R: onda que sai dela em linha (`maremotoLength`, meia largura `maremotoWidth`): fere cada
+   * inimigo e o leva junto até o fim; no fim, quem foi levado fica lento.
+   */
+  maremotoLength: 700,
+  maremotoWidth: 100,
+  maremotoSpeed: 600,
+  maremotoSlowSeconds: 1.5,
 } as const;
