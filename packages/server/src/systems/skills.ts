@@ -805,11 +805,12 @@ export function hitFirstEnemy(
 }
 
 /**
- * Cuspe venenoso: fere (e passa a `onHit`) os inimigos do trecho em ordem; atravessa minions e
- * monstros, mas para no primeiro herói ou quando já acertou `maxMinions` no total (contando os
- * trechos anteriores, em `hitIds`). Devolve a unidade em que parou, ou undefined se segue voando.
+ * Cuspe venenoso: fere (e passa a `onHit`) os inimigos do trecho em ordem; atravessa heróis,
+ * minions e monstros, mas para quando já acertou `maxHeroes` heróis ou `maxMinions` outras unidades
+ * (contando os trechos anteriores, em `hitIds`). Devolve a unidade em que parou, ou undefined se
+ * segue voando.
  */
-export function pierceMinions(
+export function pierceUnits(
   world: World,
   sourceId: string,
   team: string,
@@ -818,9 +819,12 @@ export function pierceMinions(
   padding: number,
   damage: number,
   hitIds: Set<string>,
-  maxMinions: number,
+  limits: { maxHeroes: number; maxMinions: number },
   onHit: (unit: Unit) => void,
 ): Unit | undefined {
+  let heroes = 0;
+  for (const id of hitIds) if (world.state.players.has(id)) heroes++;
+  let others = hitIds.size - heroes;
   const inLine: Unit[] = [];
   for (const { unit, radius } of skillTargets(world.state, team)) {
     if (!hitIds.has(unit.id) && distanceToSegment(unit, from, to) <= radius + padding) inLine.push(unit);
@@ -830,7 +834,9 @@ export function pierceMinions(
     hitIds.add(unit.id);
     applyDamage(world, unit, damage, sourceId, skillHit(world, sourceId));
     onHit(unit);
-    if (isHero(world.state, unit) || hitIds.size >= maxMinions) return unit;
+    if (isHero(world.state, unit)) heroes++;
+    else others++;
+    if (heroes >= limits.maxHeroes || others >= limits.maxMinions) return unit;
   }
   return undefined;
 }

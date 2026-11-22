@@ -82,7 +82,7 @@ const HERO_INFO: Record<HeroType, { role: string; passive?: string } & Record<Sk
   envenenador: {
     role: "À distância, desgaste e anti-cura",
     passive: `<b>Toxina</b> — o cuspe mantém o veneno no alvo; envenenado recebe ${SKILLS.woundHealReduction * 100}% menos cura`,
-    Q: `cuspe que atravessa até ${SKILLS.cuspeMaxMinions} minions, para no primeiro herói e envenena por ${SKILLS.cuspePoisonSeconds} s`,
+    Q: `cuspe que atravessa até ${SKILLS.cuspeMaxHeroes} heróis e ${SKILLS.cuspeMaxMinions} minions e envenena por ${SKILLS.cuspePoisonSeconds} s`,
     W: `avança, some por ${SKILLS.trocaCamoSeconds} s e deixa a casca, que estoura em veneno`,
     R: `detona o veneno de todos os inimigos envenenados por perto`,
   },

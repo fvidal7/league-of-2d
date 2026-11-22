@@ -55,20 +55,24 @@ function setup() {
 const power = (type: HeroType, slot: SkillSlot, level = 5) => HEROES[type].skills[slot].damage * levelMultiplier(level);
 
 describe("Envenenador", () => {
-  it("Cuspe venenoso atravessa o minion e para no primeiro herói; fere na hora e envenena", () => {
+  it(`Cuspe venenoso atravessa o minion e o 1º herói e para no ${SKILLS.cuspeMaxHeroes}º; fere na hora e envenena`, () => {
     const world = setup();
     const p = hero(world, "p", "envenenador", "blue", X);
     const m = minion(world, "m", "red", X + 100);
-    const e = hero(world, "e", "cavaleiro", "red", X + 200);
-    const behind = minion(world, "atras", "red", X + 260);
+    const e = hero(world, "e", "cavaleiro", "red", X + 160);
+    const e2 = hero(world, "e2", "maga", "red", X + 230);
+    const behind = minion(world, "atras", "red", X + 290);
     expect(castSkill(world, p, "Q", { x: X + 600, y: Y })).toBe(true);
     run(world, 300);
     const hit = Math.round(power("envenenador", "Q"));
     expect(m.hp).toBe(MINION.melee.hp - hit);
     expect(e.hp).toBe(e.maxHp - hit);
-    expect(behind.hp).toBe(MINION.melee.hp); // parou no herói
+    expect(e2.hp).toBe(e2.maxHp - hit);
+    expect(behind.hp).toBe(MINION.melee.hp); // parou no 2º herói
+    expect(world.state.projectiles.size).toBe(0);
     expect(m.poisonUntil).toBeGreaterThan(world.state.time);
     expect(e.poisonUntil).toBeGreaterThan(world.state.time);
+    expect(e2.poisonUntil).toBeGreaterThan(world.state.time);
 
     run(world, SKILLS.cuspePoisonSeconds * 1000 + 200);
     const perTick = Math.round((SKILLS.cuspePoisonDps * levelMultiplier(5) * SKILLS.poisonTickMs) / 1000);

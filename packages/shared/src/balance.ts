@@ -1061,7 +1061,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
     range: 170,
     speed: 135,
     skills: {
-      Q: { cooldownSeconds: 7, manaCost: 60, damage: 50 }, // Cuspe venenoso: para no primeiro inimigo e envenena
+      Q: { cooldownSeconds: 7, manaCost: 60, damage: 50 }, // Cuspe venenoso: para no 2º herói ou no 3º minion e envenena
       W: { cooldownSeconds: 14, manaCost: 60, damage: 20 }, // Troca de pele: avança, some e deixa a casca (veneno/s da nuvem)
       R: { cooldownSeconds: 45, manaCost: 110, damage: 120 }, // Erupção: detona o veneno de todos os inimigos envenenados
     },
@@ -1277,10 +1277,12 @@ export const SKILLS = {
   /** Passiva Toxina: o cuspe (ataque básico) em alvo envenenado garante pelo menos isto de veneno. */
   toxinaRenewSeconds: 1.5,
   /**
-   * Envenenador Q: cuspe em linha que atravessa minions (e monstros), ferindo e envenenando cada um,
-   * e para no primeiro herói inimigo ou no `cuspeMaxMinions`-ésimo minion.
+   * Envenenador Q: cuspe em linha que atravessa heróis, minions e monstros, ferindo e envenenando
+   * cada um, e para no `cuspeMaxHeroes`-ésimo herói inimigo ou no `cuspeMaxMinions`-ésimo minion
+   * (contados à parte).
    */
   cuspeLength: 400,
+  cuspeMaxHeroes: 2,
   cuspeMaxMinions: 3,
   cuspeSpeed: 650,
   cuspeWidth: 24,
