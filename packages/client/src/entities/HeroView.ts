@@ -26,6 +26,9 @@ const FLY_LIFT = 16;
 /** Facas do Ricochete (Malabarista): raio da volta em torno dele e quanto tempo leva uma volta. */
 const KNIFE_ORBIT = 22;
 const KNIFE_TURN_MS = 1400;
+/** Nome acima da cabeça: tamanho com o zoom 1 e o mínimo na tela (px), para dar para ler com a câmera afastada (toque). */
+const NAME_PX = 12;
+const NAME_MIN_SCREEN_PX = 12;
 
 /** O que a view precisa de um herói: o próprio Hero ou a casca da Troca de pele, que imita o dono. */
 export type HeroLook = Pick<
@@ -119,6 +122,8 @@ export class HeroView implements Targetable {
   private readonly baseColor: number;
   private readonly barY: number;
   private lastBars = "";
+  /** Tamanho da fonte do nome agora (px na tela); muda com o zoom da câmera. */
+  private nameScreenPx = NAME_PX;
   private lift = 0;
   private flying = false;
 
@@ -139,7 +144,7 @@ export class HeroView implements Targetable {
     });
     this.barY = this.character.top - 8;
     this.label = scene.add
-      .text(0, this.barY - 3, hero.name, { fontFamily: UI_FONT, fontSize: "12px", color: "#ffffff" })
+      .text(0, this.barY - 3, hero.name, { fontFamily: UI_FONT, fontSize: `${NAME_PX}px`, color: "#ffffff" })
       .setOrigin(0.5, 1)
       .setStroke("#000000", 3);
     this.hpBar = scene.add.graphics();
@@ -195,6 +200,20 @@ export class HeroView implements Targetable {
     this.container.setDepth(10 + y / 10000);
     this.character.track(x, y);
     this.spinKnives(now);
+    this.fitName(this.container.scene.cameras.main.zoom);
+  }
+
+  /**
+   * O nome cresce com o zoom, mas não fica menor que NAME_MIN_SCREEN_PX na tela. A fonte é desenhada
+   * no tamanho da tela e encolhida por 1/zoom no mundo, para cada pixel da fonte cair num pixel da tela.
+   */
+  private fitName(zoom: number): void {
+    const screenPx = Math.round(Math.max(NAME_PX * zoom, NAME_MIN_SCREEN_PX));
+    if (screenPx !== this.nameScreenPx) {
+      this.nameScreenPx = screenPx;
+      this.label.setFontSize(screenPx).setStroke("#000000", Math.max(2, Math.round((screenPx * 3) / NAME_PX)));
+    }
+    if (this.label.scaleX !== 1 / zoom) this.label.setScale(1 / zoom);
   }
 
   /** Facas do Ricochete dando a volta nele, espaçadas por igual. */
