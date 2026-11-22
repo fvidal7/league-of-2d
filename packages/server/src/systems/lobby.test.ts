@@ -10,6 +10,7 @@ import {
   hasRoom,
   reassignHost,
   setHeroType,
+  setLanePick,
   setTeam,
   setTeamSizeFormat,
   startMatch,
@@ -82,10 +83,29 @@ describe("lobby", () => {
     b.ready = true;
     expect(setTeamSizeFormat(state, b, 4, RULES)).toBe(false); // b não é o dono
     expect(setTeamSizeFormat(state, a, 1, RULES)).toBe(false); // cada time já tem 2
-    expect(setTeamSizeFormat(state, a, 6, RULES)).toBe(false); // acima de 5v5
+    expect(setTeamSizeFormat(state, a, 6, RULES)).toBe(false); // acima de 4v4
     expect(setTeamSizeFormat(state, a, 2, RULES)).toBe(true);
     expect(state.teamSize).toBe(2);
     expect(b.ready).toBe(false);
+  });
+
+  it("a lane escolhida vale para o mapa do formato, não mexe no pronto e some se o formato mudar de mapa", () => {
+    const { state, join } = lobby(2);
+    const a = join("a");
+    a.ready = true;
+    expect(setLanePick(state, a, "top")).toBe(false); // o 2v2 é de 1 lane
+    expect(setLanePick(state, a, "jungle")).toBe(true);
+    expect(setLanePick(state, a, "mid")).toBe(true);
+    expect(a.ready).toBe(true);
+    expect(setTeamSizeFormat(state, a, 4, RULES)).toBe(true);
+    expect(a.lanePick).toBe(""); // "mid" não existe no mapa de 2 lanes
+    expect(setLanePick(state, a, "top")).toBe(true);
+    const b = join("b");
+    expect(setLanePick(state, b, "jungle")).toBe(true);
+    expect(setTeamSizeFormat(state, a, 3, RULES)).toBe(true); // mesmo mapa: fica
+    expect(a.lanePick).toBe("top");
+    expect(setTeamSizeFormat(state, a, 2, RULES)).toBe(true);
+    expect([a.lanePick, b.lanePick]).toEqual(["", "jungle"]);
   });
 
   it("se o dono sai, outro jogador vira dono", () => {

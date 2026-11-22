@@ -121,7 +121,9 @@ export interface Commands {
   "lobby:team": { team: Team };
   "lobby:hero": { heroType: string };
   "lobby:ready": { ready: boolean };
-  /** Só o dono da sala: muda o formato (1 = 1v1 ... 5 = 5v5). */
+  /** Onde o jogador pretende jogar: "" = tanto faz, "jungle" = selva ou o id de uma lane do mapa do formato. */
+  "lobby:lane": { lane: string };
+  /** Só o dono da sala: muda o formato (1 = 1v1 ... 4 = 4v4). */
   "lobby:format": { teamSize: number };
   /** O jogador abriu o painel de relato: o servidor guarda como a partida está agora. */
   "report:mark": Record<string, never>;

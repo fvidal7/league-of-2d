@@ -40,6 +40,7 @@ import {
   buyBlockedReason,
   heroAttacksPerSecond,
   isCampMonsterKind,
+  JUNGLE_PICK,
   canUseShop,
   inShopZone,
   isIncapacitated,
@@ -363,8 +364,11 @@ function campToClear(world: World, hero: Hero, enemies: readonly KnownEnemy[]): 
   }
   let best: Monster | undefined;
   let bestDist: number = BOT.campRadius;
+  const jungler = hasHumanJungler(world, hero.team);
   for (const monsters of camps.values()) {
     const home = campHome(monsters[0]!);
+    // Com um aliado humano na selva, os acampamentos do nosso lado são dele.
+    if (jungler && isOwnSide(world, hero.team, home)) continue;
     const d = walkDistance(world, hero, home);
     if (d > bestDist || isUnsafe(world, hero, home)) continue;
     if (enemies.some((e) => distance(e, home) <= BOT.campEnemyRadius)) continue;
@@ -373,6 +377,20 @@ function campToClear(world: World, hero: Hero, enemies: readonly KnownEnemy[]): 
     best = [...monsters].sort((a, b) => a.hp - b.hp)[0];
   }
   return best;
+}
+
+/** Algum humano do time escolheu jogar na selva no lobby. */
+function hasHumanJungler(world: World, team: string): boolean {
+  for (const h of world.state.players.values()) {
+    if (h.team === team && h.lanePick === JUNGLE_PICK && !world.bots.has(h.id)) return true;
+  }
+  return false;
+}
+
+/** O ponto fica na metade do mapa do time (o mapa é espelhado esquerda/direita). */
+function isOwnSide(world: World, team: string, p: Vec2): boolean {
+  const middle = world.map.widthPx / 2;
+  return team === "blue" ? p.x < middle : p.x > middle;
 }
 
 /**
@@ -583,8 +601,15 @@ export function assignBotLanes(world: World): void {
         if (rt.lane && count.has(rt.lane)) count.set(rt.lane, count.get(rt.lane)! + 1);
         return;
       }
-      if (h.dead || inShopZone(world.map, team, h.x, h.y)) return;
-      let best = "";
+      // Humanos: pela lane em que estão; fora de uma lane (na base, na selva), pela que escolheram no
+      // lobby. Quem escolheu a selva não conta.
+      if (h.lanePick === JUNGLE_PICK) return;
+      const picked = count.has(h.lanePick) ? h.lanePick : "";
+      if (h.dead || inShopZone(world.map, team, h.x, h.y)) {
+        if (picked) count.set(picked, count.get(picked)! + 1);
+        return;
+      }
+      let best = picked;
       let bestDist: number = BOT.laneHumanRadius;
       for (const l of lanes) {
         const d = distanceToRoute(laneRoute(world.map, l, team), h);

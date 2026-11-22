@@ -324,6 +324,16 @@ describe("bot", () => {
       expect(ids).not.toContain(bot.targetId);
     });
 
+    it("com um aliado humano na selva, deixa para ele os acampamentos do nosso lado", () => {
+      const { world, ids } = campSetup("cima_vermelho");
+      const spawn = getSpawnPoint(laneMap, "red");
+      const jungler = createHero("j", "J", "red", "ninja", spawn.x, spawn.y);
+      jungler.lanePick = "jungle";
+      world.state.players.set(jungler.id, jungler);
+      run(world, 1000);
+      expect(ids).not.toContain(world.state.players.get("bot")!.targetId);
+    });
+
     it("esperando a onda, fica escondido no arbusto ao lado do ponto de espera", () => {
       const { world, bot } = mapSetup();
       // Minion aliado parado: o ponto de espera fica logo atrás dele, colado num arbusto da lane.
@@ -421,6 +431,26 @@ describe("bot", () => {
       world.state.players.set("q", createHero("q", "Q", "blue", "ninja", 1300, laneY("top")));
       assignBotLanes(world);
       expect([world.bots.get("b1")!.lane, world.bots.get("b2")!.lane]).toEqual(["bot", "bot"]);
+    });
+
+    it("na base, o humano conta pela lane que escolheu no lobby; quem vai para a selva não conta", () => {
+      const world = newWorld({ map: "lane2" });
+      const spawn = MAPS.lane2.spawns.blue;
+      const p = createHero("p", "P", "blue", "maga", spawn.x, spawn.y);
+      p.lanePick = "bot";
+      world.state.players.set(p.id, p);
+      addBot(world, "b1", "B1", "blue", "arqueiro");
+      assignBotLanes(world);
+      expect(world.bots.get("b1")!.lane).toBe("top");
+
+      const world2 = newWorld({ map: "lane2" });
+      const j = createHero("j", "J", "blue", "ninja", spawn.x, spawn.y);
+      j.lanePick = "jungle";
+      world2.state.players.set(j.id, j);
+      addBot(world2, "b1", "B1", "blue", "arqueiro");
+      addBot(world2, "b2", "B2", "blue", "monge");
+      assignBotLanes(world2);
+      expect([world2.bots.get("b1")!.lane, world2.bots.get("b2")!.lane].sort()).toEqual(["bot", "top"]);
     });
 
     it("o bot acompanha a onda da lane dele", () => {

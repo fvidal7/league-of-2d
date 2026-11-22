@@ -64,6 +64,11 @@ export function parseLobbyReady(msg: unknown): Commands["lobby:ready"] | null {
   return { ready: msg.ready };
 }
 
+export function parseLobbyLane(msg: unknown): Commands["lobby:lane"] | null {
+  if (!isObject(msg) || typeof msg.lane !== "string" || msg.lane.length > 16) return null;
+  return { lane: msg.lane };
+}
+
 export function parseLobbyFormat(msg: unknown): Commands["lobby:format"] | null {
   if (!isObject(msg) || !Number.isInteger(msg.teamSize)) return null;
   const teamSize = msg.teamSize as number;

@@ -21,6 +21,7 @@ export const Hero = Unit.extend(
     name: t.string().default(""),
     heroType: t.string().default(""), // HeroType
     ready: t.boolean().default(false),
+    lanePick: t.string().default(""), // escolha do lobby: "" = tanto faz, "jungle" = selva ou o id da lane
     connected: t.boolean().default(true),
     mana: t.number().default(0),
     maxMana: t.number().default(0),

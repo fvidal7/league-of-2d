@@ -95,6 +95,18 @@ export function mapForTeamSize(teamSize: number): MapId {
 /** Nome curto do mapa para o lobby. */
 export const MAP_LABEL: Record<MapId, string> = { lane1: "1 lane", lane2: "2 lanes" };
 
+/** Escolha de lane no lobby para jogar na selva (os bots não contam com ele nas lanes). */
+export const JUNGLE_PICK = "jungle";
+
+/** Escolhas de lane do lobby nesse mapa: cada lane, a selva e "" (tanto faz). */
+export function lanePicks(map: GameMap): string[] {
+  return [...map.lanes.map((l) => l.id), JUNGLE_PICK, ""];
+}
+
+export function isLanePick(map: GameMap, v: unknown): v is string {
+  return typeof v === "string" && lanePicks(map).includes(v);
+}
+
 /** O mapa de um id (o padrão se o id for desconhecido, como no lobby). */
 export function gameMap(id: string): GameMap {
   return MAPS[isMapId(id) ? id : DEFAULT_MAP_ID];

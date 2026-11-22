@@ -11,6 +11,9 @@ const TEAM_NAME: Record<string, { f: string; m: string }> = {
 /** Nome da lane no mapa de 2 lanes ("" na lane única). */
 export const LANE_NAME: Record<string, string> = { top: "de cima", bot: "de baixo" };
 
+/** Escolha de lane no lobby ("" = tanto faz; "mid" é a lane única do mapa de 1 lane). */
+export const LANE_PICK_LABEL: Record<string, string> = { "": "Tanto faz", mid: "Lane", top: "Cima", bot: "Baixo", jungle: "Selva" };
+
 /** "Torre externa azul", ou "Torre externa azul de cima" no mapa de 2 lanes. */
 export function towerName(tier: string, team: string, lane = ""): string {
   const color = TEAM_NAME[team]?.[tier === "nexus" ? "m" : "f"] ?? "";

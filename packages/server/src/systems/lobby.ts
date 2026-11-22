@@ -1,7 +1,7 @@
 // Lobby: formato da sala (1v1 a 4v4), times, escolha de herói, pronto e início da partida.
 // Ao começar, a sala passa a usar o mapa do formato (mapForTeamSize) e cria as estruturas dele.
 
-import { HERO_TYPES, LOBBY, WAVE, gameMap, mapForTeamSize, spawnPoint, type HeroType, type Team } from "@moba/shared";
+import { HERO_TYPES, LOBBY, WAVE, gameMap, isLanePick, mapForTeamSize, spawnPoint, type HeroType, type Team } from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
 import { mapBushes, mapGrid } from "../grid";
 import type { World } from "../world";
@@ -64,6 +64,16 @@ export function setHeroType(hero: Hero, heroType: HeroType): void {
 }
 
 /**
+ * Onde o jogador pretende jogar (uma lane do mapa do formato, a selva ou "" = tanto faz). Os bots
+ * usam para se dividir. Não desmarca o "pronto".
+ */
+export function setLanePick(state: MatchState, hero: Hero, pick: string): boolean {
+  if (state.phase !== "lobby" || !isLanePick(gameMap(mapForTeamSize(state.teamSize)), pick)) return false;
+  hero.lanePick = pick;
+  return true;
+}
+
+/**
  * Muda o formato da sala (jogadores por time). Só o dono, e só se nenhum time já tiver mais
  * gente que o novo formato. Mudar desmarca o "pronto" de todos.
  */
@@ -73,7 +83,12 @@ export function setTeamSizeFormat(state: MatchState, hero: Hero, size: number, r
   if (size === state.teamSize) return true;
   if (teamSize(state, "blue", rules) > size || teamSize(state, "red", rules) > size) return false;
   state.teamSize = size;
-  players(state, rules).forEach((h) => (h.ready = false));
+  const map = gameMap(mapForTeamSize(size));
+  players(state, rules).forEach((h) => {
+    h.ready = false;
+    // A lane escolhida pode não existir no mapa do formato novo.
+    if (!isLanePick(map, h.lanePick)) h.lanePick = "";
+  });
   return true;
 }
 

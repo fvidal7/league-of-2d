@@ -21,6 +21,7 @@ import {
   parseSell,
   parseLobbyFormat,
   parseLobbyHero,
+  parseLobbyLane,
   parseLobbyReady,
   parseLobbyTeam,
   parseMove,
@@ -35,6 +36,7 @@ import {
   hasRoom,
   reassignHost,
   setHeroType,
+  setLanePick,
   setTeam,
   setTeamSizeFormat,
   startMatch,
@@ -171,6 +173,11 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       const cmd = parseLobbyHero(msg);
       const hero = this.lobbyHero(client);
       if (cmd && hero) setHeroType(hero, cmd.heroType);
+    });
+    this.onMessage("lobby:lane", (client, msg: unknown) => {
+      const cmd = parseLobbyLane(msg);
+      const hero = this.lobbyHero(client);
+      if (cmd && hero) setLanePick(this.state, hero, cmd.lane);
     });
     this.onMessage("lobby:format", (client, msg: unknown) => {
       const cmd = parseLobbyFormat(msg);

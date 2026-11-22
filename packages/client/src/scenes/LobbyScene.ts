@@ -8,7 +8,9 @@ import {
   SKILL_NAME,
   SKILL_SLOTS,
   SKILL_UNLOCK_LEVEL,
+  gameMap,
   isHeroType,
+  lanePicks,
   mapForTeamSize,
   type HeroType,
   type SkillSlot,
@@ -19,6 +21,7 @@ import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { sfx } from "../audio/sfx";
 import { $, copyText, escapeHtml, mountHtml } from "../ui/dom";
 import { heroFace, heroSheet, skillIcon } from "../ui/icons";
+import { LANE_PICK_LABEL } from "../hud/names";
 
 const TEAM_LABEL: Record<Team, string> = { blue: "Time azul", red: "Time vermelho" };
 /** Formatos que dá para escolher: 1v1 até 4v4 (3v3 e 4v4 no mapa de 2 lanes). */
@@ -163,6 +166,10 @@ export class LobbyScene extends Phaser.Scene {
             <div class="format-options">${FORMATS.map((n) => `<button data-format="${n}" title="Mapa de ${MAP_LABEL[mapForTeamSize(n)]}">${n}v${n}</button>`).join("")}</div>
             <span class="format-map" data-map-label></span>
           </div>
+          <div class="format lane-pick" title="Onde você pretende jogar: os bots do seu time se dividem contando com isso">
+            <span>Você vai</span>
+            <div class="format-options" data-lanes></div>
+          </div>
         </div>
         <div class="lobby-body">
           ${team("blue")}
@@ -199,6 +206,13 @@ export class LobbyScene extends Phaser.Scene {
         sendCommand(room, "lobby:format", { teamSize: Number(btn.dataset.format) });
       }),
     );
+    // Os botões de lane mudam com o mapa do formato: um ouvinte só, no contêiner.
+    $(root, "[data-lanes]").addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-lane]");
+      if (!btn || btn.disabled) return;
+      sfx.play("click");
+      sendCommand(room, "lobby:lane", { lane: btn.dataset.lane ?? "" });
+    });
     root.querySelectorAll<HTMLButtonElement>("[data-hero]").forEach((btn) => {
       btn.addEventListener("click", () => {
         sfx.play("click");
@@ -246,6 +260,20 @@ export class LobbyScene extends Phaser.Scene {
     this.render(root, room.state);
   }
 
+  /** Escolha de lane: refeita só quando o mapa do formato muda; o resto é marcar a escolhida. */
+  private renderLanes(root: HTMLElement, mapId: string, mine: string): void {
+    const box = $(root, "[data-lanes]");
+    if (box.dataset.map !== mapId) {
+      box.dataset.map = mapId;
+      box.innerHTML = lanePicks(gameMap(mapId))
+        .map((pick) => `<button data-lane="${pick}">${LANE_PICK_LABEL[pick] ?? pick}</button>`)
+        .join("");
+    }
+    box.querySelectorAll<HTMLButtonElement>("[data-lane]").forEach((btn) => {
+      btn.classList.toggle("selected", btn.dataset.lane === mine);
+    });
+  }
+
   /** Mostra no detalhe o herói sob o mouse ou, sem ele, o escolhido. */
   private renderDetail(root: HTMLElement): void {
     const mine = this.room.state.players?.get(this.room.sessionId)?.heroType;
@@ -277,11 +305,12 @@ export class LobbyScene extends Phaser.Scene {
           : hero.ready
             ? `<span class="ok">✔ pronto</span>`
             : `<span class="off">escolhendo</span>`;
+        const lane = hero.lanePick ? ` · ${LANE_PICK_LABEL[hero.lanePick] ?? hero.lanePick}` : "";
         const host = hero.id === state.hostId ? ` <span class="host" title="Dono da sala">★</span>` : "";
         items.push(
           `<li class="${hero.ready ? "is-ready" : ""}"><img class="face" src="${heroFace(hero.heroType)}" alt="" />
             <div><span><span class="${hero.id === myId ? "me" : ""}">${name}${hero.id === myId ? " (você)" : ""}</span>${host}</span>
-            <small>${heroName} · ${status}</small></div></li>`,
+            <small>${heroName}${lane} · ${status}</small></div></li>`,
         );
       });
       // Vagas que ninguém ocupou viram bots quando a partida começar.
@@ -293,6 +322,7 @@ export class LobbyScene extends Phaser.Scene {
     }
 
     $(root, "[data-map-label]").textContent = `Mapa de ${MAP_LABEL[mapForTeamSize(size)]}`;
+    this.renderLanes(root, mapForTeamSize(size), me?.lanePick ?? "");
     root.querySelectorAll<HTMLButtonElement>("[data-format]").forEach((btn) => {
       const n = Number(btn.dataset.format);
       btn.classList.toggle("selected", n === size);
