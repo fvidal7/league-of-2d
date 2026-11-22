@@ -240,7 +240,8 @@ export class MatchRoom extends Room<{ state: MatchState }> {
 
     this.onMessage("cast", (client, msg: unknown) => {
       const cmd = parseCast(msg);
-      const hero = this.activeHero(client);
+      // No meio de um avanço o pedido ainda vale: fica guardado até ele acabar (castBuffer).
+      const hero = this.playingHero(client);
       if (!cmd || !hero) return;
       requestCast(this.world, hero, cmd.slot, { x: cmd.x, y: cmd.y });
     });
@@ -384,8 +385,14 @@ export class MatchRoom extends Room<{ state: MatchState }> {
 
   /** Herói do cliente, se ele puder agir agora (vivo, partida rolando e não no meio de uma investida). */
   private activeHero(client: Client) {
+    const hero = this.playingHero(client);
+    return hero && !this.world.dashes.has(hero.id) ? hero : undefined;
+  }
+
+  /** Herói vivo do cliente com a partida rolando (pode estar no meio de um avanço). */
+  private playingHero(client: Client) {
     const hero = this.state.players.get(client.sessionId);
-    if (!hero || hero.dead || this.state.phase !== "playing" || this.world.dashes.has(hero.id)) return undefined;
+    if (!hero || hero.dead || this.state.phase !== "playing") return undefined;
     return hero;
   }
 
