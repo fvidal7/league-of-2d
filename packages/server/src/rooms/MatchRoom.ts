@@ -31,6 +31,7 @@ import {
   parsePing,
 } from "../commands";
 import { applyDamage, isValidTarget } from "../systems/damage";
+import { heroPath } from "../systems/coruja";
 import { createHero } from "../systems/heroLifecycle";
 import { grantXp } from "../systems/rewards";
 import {
@@ -211,7 +212,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       hero.targetId = "";
       this.world.steer.delete(hero.id);
       this.world.attackMoves.delete(hero.id);
-      const path = findPath(this.world.grid, hero, target);
+      const path = heroPath(this.world, hero, target);
       if (path.length > 0) this.world.paths.set(hero.id, path);
       else this.world.paths.delete(hero.id);
     });

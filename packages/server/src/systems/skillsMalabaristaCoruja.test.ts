@@ -8,6 +8,7 @@ import {
   critMultiplier,
   hasLineOfSight,
   healShieldMultiplier,
+  isFlying,
   heroDamage,
   levelMultiplier,
   skillMultiplier,
@@ -17,7 +18,8 @@ import {
 import { Minion } from "@moba/shared/schema";
 import { LANE, newWorld, run, tick } from "../testing/world";
 import { heroRuntime, skillTargets, type World } from "../world";
-import { landingSpot } from "./coruja";
+import { heroPath, landingSpot } from "./coruja";
+import { orderMoveDir } from "./combat";
 import { applyDamage, isValidTarget } from "./damage";
 import { createHero } from "./heroLifecycle";
 import { damageMultiplier } from "./heroStats";
@@ -78,10 +80,14 @@ describe("Malabarista", () => {
     const hit = heroDamage(p) * damageMultiplier(p, 0);
     const rt = heroRuntime(world, p.id);
     p.targetId = alvo.id;
+    runUntil(world, () => rt.ricocheteCount === 1);
+    expect(p.passiveStacks).toBe(1); // uma faca girando em volta dele
     runUntil(world, () => rt.ricocheteCount === 2);
+    expect(p.passiveStacks).toBe(2);
     run(world, 400); // as facas chegam
     expect(perto.hp).toBe(perto.maxHp);
     runUntil(world, () => rt.ricocheteCount === 3);
+    expect(p.passiveStacks).toBe(0); // pulou: as facas voltam a contar do zero
     run(world, 800); // a faca chega e a que pulou também
     expect(alvo.hp).toBe(alvo.maxHp - 3 * Math.round(hit));
     expect(perto.hp).toBe(perto.maxHp - Math.round(hit * SKILLS.ricocheteFraction));
@@ -194,26 +200,72 @@ describe("Coruja", () => {
     expect(escondido.hidden).toBe(false);
   });
 
-  it("Voo passa por cima da água e pousa no chão do outro lado", () => {
-    const world = setup();
-    // Um ponto livre com água no caminho reto até outro ponto livre a ~360 px.
-    let from: { x: number; y: number } | undefined;
-    const reach = SKILLS.vooDistance - 20;
-    for (let y = 64; y < world.map.heightPx - 64 && !from; y += 16) {
-      for (let x = 900; x < 2300 && !from; x += 16) {
+  /** Um ponto livre com parede ou água no caminho reto até outro ponto livre a `reach` px. */
+  function crossing(world: World, reach: number) {
+    for (let y = 64; y < world.map.heightPx - 64; y += 16) {
+      for (let x = 900; x < 2300; x += 16) {
         const to = { x: x + reach, y };
-        if (fits(world.grid, x, y, HERO_RADIUS) && fits(world.grid, to.x, to.y, HERO_RADIUS) && !hasLineOfSight(world.grid, { x, y }, to)) from = { x, y };
+        if (fits(world.grid, x, y, HERO_RADIUS) && fits(world.grid, to.x, to.y, HERO_RADIUS) && !hasLineOfSight(world.grid, { x, y }, to)) {
+          return { from: { x, y }, to };
+        }
       }
     }
-    expect(from).toBeDefined();
-    const p = hero(world, "p", "coruja", "blue", from!.x, from!.y);
-    expect(castSkill(world, p, "W", { x: from!.x + reach, y: from!.y })).toBe(true);
-    run(world, 700);
-    expect(p.x).toBeCloseTo(from!.x + reach, 0);
-    expect(p.y).toBeCloseTo(from!.y, 0);
+    throw new Error("sem travessia no mapa");
+  }
+
+  it("Voo: guiada como andando, passa reto por cima da água, mais rápida, e pousa do outro lado", () => {
+    const world = setup();
+    const { from, to } = crossing(world, 300);
+    const p = hero(world, "p", "coruja", "blue", from.x, from.y);
+    expect(castSkill(world, p, "W", p)).toBe(true);
+    expect(isFlying(p, world.state.time + 1)).toBe(true);
+    // O comando de andar (clique) voando vira linha reta.
+    const path = heroPath(world, p, to);
+    expect(path).toEqual([to]);
+    world.paths.set(p.id, path);
+    expect(castSkill(world, p, "Q", to)).toBe(false); // voando não usa habilidade
+    run(world, 300);
+    const speed = HEROES.coruja.speed * (1 + SKILLS.vooSpeedBonus);
+    expect(p.x - from.x).toBeCloseTo((speed * 300) / 1000, -1);
+    run(world, SKILLS.vooSeconds * 1000);
+    expect(isFlying(p, world.state.time)).toBe(false);
+    expect(p.x).toBeCloseTo(to.x, 0);
+    expect(p.y).toBeCloseTo(to.y, 0);
+    expect(fits(world.grid, p.x, p.y, HERO_RADIUS - 6)).toBe(true);
   });
 
-  it("pouso em água ou parede: o chão livre mais perto, voltando pela linha do voo", () => {
+  it("Voo pelo WASD/joystick também atravessa a água", () => {
+    const world = setup();
+    const { from, to } = crossing(world, 300);
+    const p = hero(world, "p", "coruja", "blue", from.x, from.y);
+    expect(castSkill(world, p, "W", p)).toBe(true);
+    orderMoveDir(world, p, { x: 1, y: 0 });
+    run(world, 1500);
+    orderMoveDir(world, p, { x: 0, y: 0 });
+    run(world, SKILLS.vooSeconds * 1000);
+    expect(p.x).toBeGreaterThan(to.x - 40);
+    expect(fits(world.grid, p.x, p.y, HERO_RADIUS - 6)).toBe(true);
+  });
+
+  it("Voo acabando em cima da água: pousa no chão livre mais perto", () => {
+    const world = setup();
+    const water = (() => {
+      for (let y = 64; y < world.map.heightPx - 64; y += 16) {
+        for (let x = 1400; x < 1800; x += 8) {
+          if (world.grid.isBlockedAt(x, y) && world.grid.isBlockedAt(x, y - 40) && world.grid.isBlockedAt(x, y + 40)) return { x, y };
+        }
+      }
+      return undefined;
+    })();
+    expect(water).toBeDefined();
+    const p = hero(world, "p", "coruja", "blue", water!.x, water!.y);
+    expect(castSkill(world, p, "W", p)).toBe(true);
+    run(world, SKILLS.vooSeconds * 1000 + 100);
+    expect(fits(world.grid, p.x, p.y, HERO_RADIUS - 6)).toBe(true);
+    expect(Math.hypot(p.x - water!.x, p.y - water!.y)).toBeLessThanOrEqual(SKILLS.vooLandingSearch);
+  });
+
+  it("Mergulho: pouso em água ou parede: o chão livre mais perto, voltando pela linha", () => {
     const world = setup();
     const water = (() => {
       for (let x = 1400; x < 1800; x += 8) if (world.grid.isBlockedAt(x, 150)) return { x, y: 150 };

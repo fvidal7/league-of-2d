@@ -2,6 +2,7 @@
 
 import type { World } from "../world";
 import { updateAttackMove } from "./attackMove";
+import { updateFlights } from "./coruja";
 import { updateCastBuffer } from "./castBuffer";
 import { updateDecoys } from "./decoys";
 import { updateFear } from "./fear";
@@ -50,6 +51,8 @@ export function simulate(world: World, dtMs: number): void {
   );
   updateSteering(world, dt);
   updateFear(world, dt);
+  // Voo da Coruja acabou: pousa no chão livre (depois de andar, antes da separação).
+  updateFlights(world);
   updateDashes(world, dt);
   updateSeparation(world);
   updateProjectiles(world, dt);

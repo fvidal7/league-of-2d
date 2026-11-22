@@ -73,7 +73,8 @@ export type SkillEffect =
   | "rasante" // Rasante da Coruja começou (x, y = ponto mais longe)
   | "marcaCoruja" // o Rasante marcou um inimigo (targetId; dura SKILLS.rasanteMarkSeconds)
   | "marcaGasta" // a marca do Rasante foi gasta (targetId; x, y = ele)
-  | "voo" // Voo da Coruja (fromX, fromY → x, y = onde pousa)
+  | "voo" // a Coruja levantou voo (x, y = ela; voa SKILLS.vooSeconds)
+  | "pouso" // o Voo da Coruja acabou e ela pousou (x, y = onde)
   | "mergulhoAviso" // a Coruja subiu: sombra onde ela vai cair (radius = área; o centro que atordoa é SKILLS.mergulhoCenterRadius)
   | "mergulho"; // a Coruja caiu (radius = área)
 

@@ -1103,7 +1103,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
     speed: 150,
     skills: {
       Q: { cooldownSeconds: 7, manaCost: 45, damage: 75 }, // Rasante: avança e para no primeiro inimigo, que fica marcado
-      W: { cooldownSeconds: 14, manaCost: 60, damage: 0 }, // Voo: voa até o ponto por cima de paredes e água
+      W: { cooldownSeconds: 14, manaCost: 60, damage: 0 }, // Voo: voa guiada por cima de paredes e água por alguns segundos
       R: { cooldownSeconds: 55, manaCost: 110, damage: 180 }, // Mergulho da meia-noite: sobe, some e cai no ponto
     },
   },
@@ -1346,12 +1346,14 @@ export const SKILLS = {
   rasanteMarkDamage: 50,
   rasanteMarkHeal: 30,
   /**
-   * Coruja W: voa até o ponto (no máximo `vooDistance`) por cima de paredes, água e unidades. Se o
-   * ponto for bloqueado, pousa no chão livre mais perto dele, voltando pela linha do voo. Pode levar
-   * dano no caminho.
+   * Coruja W: levanta voo por `vooSeconds`, mais rápida (`vooSpeedBonus`), e o jogador guia como
+   * andando (clique, WASD, joystick), por cima de paredes, água e unidades. Voando não ataca nem usa
+   * habilidade (com alvo, voa reto atrás dele) e pode levar dano. No fim pousa; em cima de parede ou
+   * água, no chão livre mais perto (até `vooLandingSearch` px; senão, no último chão por onde passou).
    */
-  vooDistance: 380,
-  vooSpeed: 850,
+  vooSeconds: 1.8,
+  vooSpeedBonus: 0.5,
+  vooLandingSearch: 240,
   /**
    * Coruja R: escolhe um ponto (até `mergulhoCastRange`), sobe e fica no ar por `mergulhoSeconds`
    * (não é alvo, não leva dano e não age; os inimigos veem só a sombra onde ela vai cair) e cai lá:

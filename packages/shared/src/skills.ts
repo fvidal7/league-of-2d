@@ -13,9 +13,10 @@ export interface CasterLike {
   stunUntil: number;
   rootUntil: number;
   fearUntil: number;
+  flyingUntil: number;
 }
 
-export type CastBlock = "dead" | "locked" | "stunned" | "feared" | "rooted" | "cooldown" | "mana";
+export type CastBlock = "dead" | "locked" | "stunned" | "feared" | "rooted" | "flying" | "cooldown" | "mana";
 
 export function isSkillSlot(v: unknown): v is SkillSlot {
   return v === "Q" || v === "W" || v === "R";
@@ -54,6 +55,11 @@ export function isAirborne(unit: { airborneUntil: number }, time: number): boole
   return time < unit.airborneUntil;
 }
 
+/** Voando (Voo da Coruja): passa por cima de paredes e água, mas não ataca nem usa habilidade. */
+export function isFlying(unit: { flyingUntil: number }, time: number): boolean {
+  return time < unit.flyingUntil;
+}
+
 /** Preso (Raízes do Xamã): não anda nem usa deslocamento, mas ataca e usa as outras habilidades. */
 export function isRooted(unit: { rootUntil: number }, time: number): boolean {
   return time < unit.rootUntil;
@@ -86,6 +92,7 @@ export function skillBlockedReason(hero: CasterLike, slot: SkillSlot, time: numb
   if (isStunned(hero, time)) return "stunned";
   if (isFeared(hero, time)) return "feared";
   if (isRooted(hero, time) && isMobilitySkill(hero.heroType, slot)) return "rooted";
+  if (isFlying(hero, time)) return "flying";
   if (time < skillReadyAt(hero, slot)) return "cooldown";
   if (hero.mana < baseStats(hero.heroType).skills[slot].manaCost) return "mana";
   return null;
@@ -93,7 +100,7 @@ export function skillBlockedReason(hero: CasterLike, slot: SkillSlot, time: numb
 
 /**
  * Até quando (MatchState.time) a habilidade fica bloqueada por coisas que passam sozinhas: recarga,
- * atordoar, medo e, se for de deslocamento, prisão. `time` ou menos = não está bloqueada por elas.
+ * atordoar, medo, voo e, se for de deslocamento, prisão. `time` ou menos = não está bloqueada por elas.
  * null = bloqueada por algo que não passa logo (morto, nível, sem mana).
  */
 export function skillBlockedUntil(hero: CasterLike, slot: SkillSlot, time: number): number | null {
@@ -103,6 +110,7 @@ export function skillBlockedUntil(hero: CasterLike, slot: SkillSlot, time: numbe
   if (isStunned(hero, time)) until = Math.max(until, hero.stunUntil);
   if (isFeared(hero, time)) until = Math.max(until, hero.fearUntil);
   if (isRooted(hero, time) && isMobilitySkill(hero.heroType, slot)) until = Math.max(until, hero.rootUntil);
+  if (isFlying(hero, time)) until = Math.max(until, hero.flyingUntil);
   return until;
 }
 
@@ -146,7 +154,7 @@ export const SKILL_TARGETING: Record<HeroType, Record<SkillSlot, SkillTargeting>
   envenenador: { Q: "direction", W: "direction", R: "self" },
   berserker: { Q: "point", W: "self", R: "self" },
   malabarista: { Q: "direction", W: "direction", R: "self" },
-  coruja: { Q: "direction", W: "point", R: "point" },
+  coruja: { Q: "direction", W: "self", R: "point" },
 };
 
 /** Até onde a habilidade chega (círculo da mira por toque). Habilidades em volta de si: o raio. */
@@ -162,7 +170,7 @@ export const SKILL_RANGE: Record<HeroType, Record<SkillSlot, number>> = {
   envenenador: { Q: SKILLS.cuspeLength, W: SKILLS.trocaDistance, R: SKILLS.erupcaoRange },
   berserker: { Q: SKILLS.saltoDistance, W: SKILLS.gritoRadius, R: 0 },
   malabarista: { Q: SKILLS.bumerangueLength, W: SKILLS.piruetaDistance, R: 0 },
-  coruja: { Q: SKILLS.rasanteDistance, W: SKILLS.vooDistance, R: SKILLS.mergulhoCastRange },
+  coruja: { Q: SKILLS.rasanteDistance, W: 0, R: SKILLS.mergulhoCastRange },
 };
 
 export function skillTargeting(heroType: string, slot: SkillSlot): SkillTargeting {

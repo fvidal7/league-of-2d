@@ -61,7 +61,6 @@ import {
   showBoomerangCrit,
   showDiveImpact,
   showDiveWarning,
-  showFlightTrail,
   showMarkBurst,
   showTakeoff,
   showBloodlust,
@@ -1056,6 +1055,7 @@ export class MatchScene extends Phaser.Scene {
     else if (blocked === "stunned") notice("Atordoado!");
     else if (blocked === "rooted") notice("Preso!");
     else if (blocked === "feared") notice("Com medo!");
+    else if (blocked === "flying") notice("Voando!");
     else if (blocked === "cooldown") notice(`${key} em recarga`);
     else if (blocked === "mana") notice("Sem mana");
     if (blocked && blocked !== "dead") sfx.play("error");
@@ -1199,11 +1199,13 @@ export class MatchScene extends Phaser.Scene {
         play("dash", from.x, from.y);
         return;
       }
-      case "voo": {
-        // Penas pelo caminho, de onde ela está sendo desenhada até o pouso.
-        const from = this.drawnPosition(skill.heroId) ?? { x: skill.fromX ?? x, y: skill.fromY ?? y };
-        showFlightTrail(this, from.x, from.y, x, y);
-        play("smoke", from.x, from.y);
+      case "voo":
+      case "pouso": {
+        // Penas onde ela levanta voo e onde pousa (só se eu a via: no arbusto não entrega).
+        if (!this.isDrawn(skill.heroId)) return;
+        const at = this.drawnPosition(skill.heroId) ?? { x, y };
+        showTakeoff(this, at.x, at.y);
+        play(skill.kind === "voo" ? "smoke" : "dash", at.x, at.y);
         return;
       }
       case "mergulhoAviso": {

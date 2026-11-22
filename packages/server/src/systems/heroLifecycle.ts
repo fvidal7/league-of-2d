@@ -64,6 +64,7 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.recallUntil = 0;
   hero.potionUntil = 0;
   hero.airborneUntil = 0;
+  hero.flyingUntil = 0;
   world.paths.delete(hero.id);
   world.dashes.delete(hero.id);
   world.castBuffer.delete(hero.id);
@@ -77,6 +78,7 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
     rt.piruetaUntil = 0;
     rt.lequeUntil = 0;
     rt.markUntil = 0;
+    rt.flying = false;
   }
 
   // Morrer para o monstro neutro não dá ponto ao outro time.

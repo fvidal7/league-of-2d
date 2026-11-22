@@ -1,7 +1,7 @@
 import Phaser from "phaser";
-import { HERO_RADIUS, isFeared, isPoisoned, isRooted, isSlowed, isStunned, rageLevel } from "@moba/shared";
+import { HERO_RADIUS, SKILLS, isFeared, isFlying, isPoisoned, isRooted, isSlowed, isStunned, rageLevel } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
-import { heroIsMonster, heroTexture, type Direction } from "../gfx/assets";
+import { FX, heroIsMonster, heroTexture, type Direction } from "../gfx/assets";
 import { PIXEL_SCALE } from "../gfx/terrain";
 import { NEUTRAL_COLOR, RUNE_COLOR, teamColor, UI_FONT } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
@@ -21,6 +21,11 @@ const LIFESTEAL_COLOR = 0xe0403a;
 const UNDYING_COLOR = 0xff5a1f;
 /** Aura da Fúria (passiva do Berserker), mais forte quanto menos vida. */
 const RAGE_COLOR = 0xc0392b;
+/** Voo da Coruja: quanto o boneco sobe (a sombra fica no chão). */
+const FLY_LIFT = 16;
+/** Facas do Ricochete (Malabarista): raio da volta em torno dele e quanto tempo leva uma volta. */
+const KNIFE_ORBIT = 22;
+const KNIFE_TURN_MS = 1400;
 
 /** O que a view precisa de um herói: o próprio Hero ou a casca da Troca de pele, que imita o dono. */
 export type HeroLook = Pick<
@@ -53,6 +58,8 @@ export type HeroLook = Pick<
   | "runeRegenUntil"
   | "runeGuardUntil"
   | "airborneUntil"
+  | "flyingUntil"
+  | "passiveStacks"
 >;
 
 /** A casca vista pelos inimigos: o dono parado, vivo, sem efeito (só as runas do time; HP do dono agora). */
@@ -87,6 +94,9 @@ export function decoyLook(owner: Hero, at: { x: number; y: number }): HeroLook {
     runeRegenUntil: owner.runeRegenUntil,
     runeGuardUntil: owner.runeGuardUntil,
     airborneUntil: 0,
+    flyingUntil: 0,
+    // As facas do Ricochete também: sem elas, a casca se entregaria.
+    passiveStacks: owner.passiveStacks,
   };
 }
 
@@ -102,9 +112,15 @@ export class HeroView implements Targetable {
   private readonly buffAura: Phaser.GameObjects.Ellipse;
   /** Fúria do Berserker: cresce e fica mais forte conforme ele perde vida. */
   private readonly rageAura: Phaser.GameObjects.Ellipse;
+  /** Sombra no chão enquanto voa (o resto do boneco sobe `lift` px). */
+  private readonly flyShadow: Phaser.GameObjects.Ellipse;
+  /** Facas do Ricochete girando em volta dele: uma por golpe contado. */
+  private readonly knives: Phaser.GameObjects.Image[] = [];
   private readonly baseColor: number;
   private readonly barY: number;
   private lastBars = "";
+  private lift = 0;
+  private flying = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -146,7 +162,11 @@ export class HeroView implements Targetable {
       .ellipse(0, FEET_Y - 2, HERO_RADIUS * 2 + 10, HERO_RADIUS + 6, RAGE_COLOR, 0.3)
       .setStrokeStyle(2, RAGE_COLOR, 0.8)
       .setVisible(false);
-    this.container = scene.add.container(hero.x, hero.y, [this.rageAura, this.buffAura, ...this.status.ground, ...this.character.objects, ...this.status.overlay, this.hpBar, this.levelText, this.label]);
+    this.flyShadow = scene.add.ellipse(0, FEET_Y + FLY_LIFT, HERO_RADIUS * 2, HERO_RADIUS, 0x000000, 0.35).setVisible(false);
+    if (hero.heroType === "malabarista") {
+      for (let i = 0; i < SKILLS.ricocheteEvery - 1; i++) this.knives.push(scene.add.image(0, 0, FX.kunai).setScale(2).setVisible(false));
+    }
+    this.container = scene.add.container(hero.x, hero.y, [this.flyShadow, this.rageAura, this.buffAura, ...this.status.ground, ...this.character.objects, ...this.knives, ...this.status.overlay, this.hpBar, this.levelText, this.label]);
     this.container.setDepth(10);
     this.syncStats(hero, 0, hero.team);
   }
@@ -156,7 +176,7 @@ export class HeroView implements Targetable {
   }
 
   get y(): number {
-    return this.container.y;
+    return this.container.y + this.lift;
   }
 
   get body(): BodyRect {
@@ -164,10 +184,29 @@ export class HeroView implements Targetable {
   }
 
   setPosition(x: number, y: number): void {
-    this.container.setPosition(x, y);
+    const now = performance.now();
+    // Voando: o boneco sobe e balança um pouco; a sombra fica no chão, onde ele está de verdade.
+    const target = this.flying ? FLY_LIFT + Math.sin(now / 160) * 2 : 0;
+    this.lift += (target - this.lift) * 0.25;
+    if (Math.abs(this.lift - target) < 0.2) this.lift = target;
+    this.flyShadow.setVisible(this.lift > 1).setY(FEET_Y + this.lift);
+    this.container.setPosition(x, y - this.lift);
     // Quem está mais abaixo na tela fica na frente.
     this.container.setDepth(10 + y / 10000);
     this.character.track(x, y);
+    this.spinKnives(now);
+  }
+
+  /** Facas do Ricochete dando a volta nele, espaçadas por igual. */
+  private spinKnives(now: number): void {
+    const shown = this.knives.filter((k) => k.visible);
+    const base = ((now % KNIFE_TURN_MS) / KNIFE_TURN_MS) * Math.PI * 2;
+    shown.forEach((k, i) => {
+      const a = base + (i / shown.length) * Math.PI * 2;
+      k.setPosition(Math.cos(a) * KNIFE_ORBIT, FEET_Y - 10 + Math.sin(a) * KNIFE_ORBIT * 0.45);
+      // A ponta da faca segue a volta (tangente).
+      k.setRotation(a + Math.PI / 2);
+    });
   }
 
   /** Para onde o boneco está virado. */
@@ -194,6 +233,11 @@ export class HeroView implements Targetable {
     // No ar (Mergulho da Coruja): some para todos; no chão fica só a sombra do aviso.
     const airborne = time < hero.airborneUntil;
     this.container.setVisible(!hero.dead && !enemyHidden && !airborne);
+    this.flying = isFlying(hero, time);
+    // Ricochete: uma faca por golpe contado; com todas, o próximo pula (ficam laranja).
+    const stacks = hero.dead ? 0 : hero.passiveStacks;
+    const ready = stacks >= this.knives.length;
+    this.knives.forEach((k, i) => k.setVisible(i < stacks).setTint(ready ? 0xffa040 : 0xffffff));
     // Conexão caída: herói apagado até ele voltar. Escondido no arbusto: os aliados o veem translúcido.
     this.container.setAlpha(!hero.connected ? 0.45 : hero.hidden ? 0.55 : 1);
     const label = hero.connected ? hero.name : `${hero.name} (caiu)`;

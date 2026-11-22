@@ -69,6 +69,10 @@ export interface HeroRuntime {
   /** Coruja: unidade marcada pelo Rasante e até quando. */
   markId: string;
   markUntil: number;
+  /** Coruja: voando (Voo) e o último chão livre por onde passou (pouso de reserva). */
+  flying: boolean;
+  groundX: number;
+  groundY: number;
 }
 
 export interface MinionRuntime {
@@ -392,6 +396,9 @@ export function heroRuntime(world: World, id: string): HeroRuntime {
       lequeUntil: 0,
       markId: "",
       markUntil: 0,
+      flying: false,
+      groundX: 0,
+      groundY: 0,
     };
     world.heroes.set(id, rt);
   }

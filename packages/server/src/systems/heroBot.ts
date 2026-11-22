@@ -890,6 +890,11 @@ function qReach(hero: Hero): number {
   }
 }
 
+/** Coruja: até onde o Voo leva, na velocidade base dela. */
+function flightReach(hero: Hero): number {
+  return heroStats(hero).speed * (1 + SKILLS.vooSpeedBonus) * SKILLS.vooSeconds;
+}
+
 function ready(world: World, hero: Hero, slot: SkillSlot): boolean {
   return !skillBlockedReason(hero, slot, world.state.time);
 }
@@ -969,8 +974,8 @@ function trySkillsOnHero(world: World, hero: Hero, enemy: Hero): boolean {
       // Nunca mergulha nem avança para debaixo da torre inimiga.
       if (isUnsafe(world, hero, enemy)) return false;
       if (d <= SKILLS.mergulhoCastRange && hpRatio(enemy) < BOT.markBelowHp && cast("R")) return true;
-      // Longe demais para o Rasante: voa para perto dele.
-      if (d > SKILLS.rasanteDistance && d <= SKILLS.vooDistance + heroStats(hero).range && cast("W")) return true;
+      // Longe demais para o Rasante: levanta voo e vai reto até ele (o combate a guia voando).
+      if (d > SKILLS.rasanteDistance && d <= flightReach(hero) && cast("W", hero)) return true;
       break;
   }
   return d <= qReach(hero) && cast("Q");
@@ -1034,7 +1039,8 @@ function escape(world: World, hero: Hero): void {
       break;
     case "coruja":
       // Voa pela rota de fuga (por cima de parede e rio, se for o caso).
-      if (ready(world, hero, "W")) castSkill(world, hero, "W", escapeAim(world, hero, SKILLS.vooDistance));
+      // Levanta voo e foge mais rápida pela rota de sempre.
+      if (ready(world, hero, "W")) castSkill(world, hero, "W", hero);
       break;
   }
 }

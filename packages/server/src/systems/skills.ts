@@ -34,7 +34,7 @@ import {
 import { Projectile, type Hero, type Minion, type Unit } from "@moba/shared/schema";
 import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type Dash, type HitInfo, type World } from "../world";
 import { applyDamage, healHero } from "./damage";
-import { landingSpot, markUnit } from "./coruja";
+import { landingSpot, markUnit, startFlight } from "./coruja";
 import { createDecoy } from "./decoys";
 import { fear } from "./fear";
 import { damageMultiplier, heroStats } from "./heroStats";
@@ -437,16 +437,9 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
     effect(world, "rasante", hero, end, 0);
     return true;
   },
-  "coruja:W": (world, hero, aim) => {
-    const start = { x: hero.x, y: hero.y };
-    const end = landingSpot(world, start, clampToRange(hero, aim, SKILLS.vooDistance));
-    if (Math.hypot(end.x - hero.x, end.y - hero.y) < MIN_DASH) return false;
-    hero.targetId = "";
-    world.paths.delete(hero.id);
-    world.attackMoves.delete(hero.id);
-    // Voa reto: o deslocamento não olha o chão no caminho (só o pouso precisa ser livre).
-    world.dashes.set(hero.id, { end, speed: SKILLS.vooSpeed, damage: 0, hitIds: new Set() });
-    effect(world, "voo", hero, end, 0, start);
+  "coruja:W": (world, hero) => {
+    startFlight(world, hero);
+    effect(world, "voo", hero, hero, 0);
     return true;
   },
   "coruja:R": (world, hero, aim, power) => {

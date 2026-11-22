@@ -463,23 +463,6 @@ export function showSlimeSplit(scene: Phaser.Scene, x: number, y: number): void 
 /** Cor das habilidades da Coruja (noite). */
 export const OWL_COLOR = 0x7b4fd6;
 
-/** Voo da Coruja: penas escuras ao longo do caminho, do ponto de partida até o pouso. */
-export function showFlightTrail(scene: Phaser.Scene, fromX: number, fromY: number, toX: number, toY: number): void {
-  const feathers = 6;
-  for (let i = 0; i < feathers; i++) {
-    const t = i / (feathers - 1);
-    const f = scene.add
-      .ellipse(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t - 6, 8, 3, i % 2 ? 0x3b2a5c : OWL_COLOR, 0.9)
-      .setRotation((i * 0.9) % Math.PI)
-      .setDepth(44)
-      .setVisible(false);
-    scene.time.delayedCall(i * 45, () => {
-      f.setVisible(true);
-      scene.tweens.add({ targets: f, y: f.y + 18, alpha: 0, rotation: f.rotation + 1.5, duration: 600, ease: "Quad.In", onComplete: () => f.destroy() });
-    });
-  }
-}
-
 /**
  * Mergulho da Coruja: a sombra cresce no chão onde ela vai cair (o centro, que atordoa, mais escuro)
  * pelo tempo que ela fica no ar.

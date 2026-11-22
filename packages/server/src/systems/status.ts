@@ -74,5 +74,6 @@ export function fleeSpeed(time: number, unit: Affectable, isHero: boolean): numb
   let speed = base;
   if (isHero && time < (unit as Hero).speedUntil) speed *= 1 + RUNE.speedBonus;
   if (isHero && time < (unit as Hero).rushUntil) speed *= 1 + SKILLS.gritoHaste;
+  if (isHero && time < (unit as Hero).flyingUntil) speed *= 1 + SKILLS.vooSpeedBonus;
   return isSlowed(unit, time) ? speed * (1 - STATUS.slowFraction) : speed;
 }

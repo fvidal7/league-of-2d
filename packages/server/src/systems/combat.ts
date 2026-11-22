@@ -10,6 +10,7 @@ import {
   critMultiplier,
   findPath,
   heroAttacksPerSecond,
+  isFlying,
   isIncapacitated,
   rageLevel,
   type Vec2,
@@ -123,6 +124,11 @@ export function updateHeroCombat(world: World): void {
     const stats = heroStats(hero);
     const rt = heroRuntime(world, hero.id);
     const steering = world.steer.has(hero.id);
+    // Voando (Coruja): não ataca; sem direção apertada, voa reto até o alvo e bate depois de pousar.
+    if (isFlying(hero, state.time)) {
+      if (!steering) world.paths.set(hero.id, [{ x: target.x, y: target.y }]);
+      return;
+    }
     if (steering && state.time > rt.steerAttackUntil) {
       hero.targetId = "";
       return;

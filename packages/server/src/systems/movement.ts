@@ -1,4 +1,4 @@
-import { CAMP_MONSTERS, PATH_CLEARANCE, isCampMonsterKind, type CollisionGrid, type Vec2 } from "@moba/shared";
+import { CAMP_MONSTERS, PATH_CLEARANCE, isCampMonsterKind, isFlying, type CollisionGrid, type Vec2 } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import type { World } from "../world";
 import { isAttackLocked } from "./combat";
@@ -117,7 +117,11 @@ export function updateSteering(world: World, dt: number): void {
     const speed = currentSpeed(state.time, hero, true) * moveSpeedScale(world, id);
     if (speed <= 0) continue;
     const pos = { x: hero.x, y: hero.y };
-    stepWithCollision(grid, pos, dir, speed * dt);
+    if (isFlying(hero, state.time)) {
+      // Voando (Coruja): reto por cima de paredes e água, só sem sair do mapa.
+      pos.x = Math.min(grid.widthPx - 1, Math.max(0, pos.x + dir.x * speed * dt));
+      pos.y = Math.min(grid.heightPx - 1, Math.max(0, pos.y + dir.y * speed * dt));
+    } else stepWithCollision(grid, pos, dir, speed * dt);
     if (pos.x !== hero.x) hero.x = pos.x;
     if (pos.y !== hero.y) hero.y = pos.y;
   }

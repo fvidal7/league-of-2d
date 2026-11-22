@@ -1,7 +1,7 @@
-// Coruja: a marca do Rasante e onde ela pousa quando voa (Voo e Mergulho, por cima de paredes e água).
+// Coruja: a marca do Rasante, o Voo guiado (por cima de paredes e água) e onde ela pousa (Voo e Mergulho).
 // O lançamento das habilidades fica em skills.ts; a passiva Olhos da noite, em vision.ts.
 
-import { HERO_RADIUS, SKILLS, healShieldMultiplier, skillMultiplier, type Vec2 } from "@moba/shared";
+import { HERO_RADIUS, SKILLS, findPath, healShieldMultiplier, isFlying, skillMultiplier, type Vec2 } from "@moba/shared";
 import type { Hero, Unit } from "@moba/shared/schema";
 import { heroRuntime, type HitInfo, type World } from "../world";
 import { applyDamage, healHero } from "./damage";
@@ -24,6 +24,84 @@ export function landingSpot(world: World, from: Vec2, to: Vec2): Vec2 {
     if (fits(world.grid, p.x, p.y, LANDING_CLEARANCE)) return p;
   }
   return { x: from.x, y: from.y };
+}
+
+/**
+ * Caminho do herói até `to`: voando (Coruja), reto por cima de tudo; senão, o A* de sempre.
+ * Fora do mapa fica no limite dele.
+ */
+export function heroPath(world: World, hero: Hero, to: Vec2): Vec2[] {
+  if (!isFlying(hero, world.state.time)) return findPath(world.grid, hero, to);
+  return [{ x: Math.min(world.grid.widthPx - 1, Math.max(0, to.x)), y: Math.min(world.grid.heightPx - 1, Math.max(0, to.y)) }];
+}
+
+/** Voo (W): levanta voo; o jogador continua guiando como andando (caminho e direção seguem valendo). */
+export function startFlight(world: World, hero: Hero): void {
+  const rt = heroRuntime(world, hero.id);
+  hero.flyingUntil = world.state.time + SKILLS.vooSeconds * 1000;
+  hero.targetId = "";
+  world.attackMoves.delete(hero.id);
+  rt.flying = true;
+  rt.groundX = hero.x;
+  rt.groundY = hero.y;
+  // O caminho que já fazia (A*) continua; um destino novo, a partir de agora, vai reto.
+}
+
+/** Chão livre mais perto de `at` (anéis de 8 px até `SKILLS.vooLandingSearch`), ou undefined. */
+export function nearestGround(world: World, at: Vec2): Vec2 | undefined {
+  if (fits(world.grid, at.x, at.y, LANDING_CLEARANCE)) return { x: at.x, y: at.y };
+  for (let r = LANDING_STEP * 2; r <= SKILLS.vooLandingSearch; r += LANDING_STEP * 2) {
+    const steps = Math.max(8, Math.round((2 * Math.PI * r) / 12));
+    let best: Vec2 | undefined;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const p = { x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r };
+      if (fits(world.grid, p.x, p.y, LANDING_CLEARANCE)) {
+        best = p;
+        break;
+      }
+    }
+    if (best) return best;
+  }
+  return undefined;
+}
+
+/**
+ * A cada tick: guarda o último chão livre de quem está voando e faz pousar quem o voo acabou (em
+ * cima de parede ou água, no chão livre mais perto). O caminho que sobrou é refeito pelo chão.
+ */
+export function updateFlights(world: World): void {
+  const { state } = world;
+  for (const [id, rt] of world.heroes) {
+    if (!rt.flying) continue;
+    const hero = state.players.get(id);
+    if (!hero || hero.dead) {
+      rt.flying = false;
+      continue;
+    }
+    if (isFlying(hero, state.time)) {
+      if (fits(world.grid, hero.x, hero.y, LANDING_CLEARANCE)) {
+        rt.groundX = hero.x;
+        rt.groundY = hero.y;
+      }
+      continue;
+    }
+    rt.flying = false;
+    hero.flyingUntil = 0;
+    const spot = nearestGround(world, hero) ?? { x: rt.groundX, y: rt.groundY };
+    if (spot.x !== hero.x || spot.y !== hero.y) {
+      hero.x = spot.x;
+      hero.y = spot.y;
+    }
+    const path = world.paths.get(id);
+    const goal = path?.[path.length - 1];
+    if (goal) {
+      const ground = findPath(world.grid, hero, goal);
+      if (ground.length > 0) world.paths.set(id, ground);
+      else world.paths.delete(id);
+    }
+    world.events.push({ type: "skill", payload: { kind: "pouso", heroId: id, x: hero.x, y: hero.y, radius: 0 } });
+  }
 }
 
 /** Rasante acertou: `unit` fica marcada (uma marca por Coruja; a nova troca a anterior). */

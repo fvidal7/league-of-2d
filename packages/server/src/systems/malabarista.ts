@@ -51,6 +51,8 @@ export function onMalabaristaAttack(world: World, hero: Hero, target: Unit, dama
   if (!isTower(state, target)) {
     rt.ricocheteCount += 1;
     const bounce = !!hit.crit || rt.ricocheteCount % SKILLS.ricocheteEvery === 0;
+    // Facas girando em volta dele no cliente: quantos golpes faltam para o próximo pulo.
+    hero.passiveStacks = rt.ricocheteCount % SKILLS.ricocheteEvery;
     const proj = projectileId ? world.projectiles.get(projectileId) : undefined;
     if (bounce && proj) proj.bounce = damage * SKILLS.ricocheteFraction;
   }
