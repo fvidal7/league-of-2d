@@ -41,7 +41,7 @@ export class ProjectileView {
         break;
       case "arrow":
         // Flecha perfurante (Q): maior que a do ataque básico.
-        this.sprite = scene.add.sprite(x, y, FX.arrow).setScale(2.5);
+        this.sprite = scene.add.sprite(x, y, FX.arrow).setScale(3);
         this.angleOffset = 0;
         break;
       case "cacador":
@@ -51,13 +51,13 @@ export class ProjectileView {
         break;
       case "chamado":
         // Chamado da coroa (W da Princesa): feixe de luz dourada saindo dela, com a ponta brilhando.
-        this.sprite = scene.add.sprite(x, y, FX.energyball).setScale(2.2).setTint(0xfff1c1).play(FX.energyball);
+        this.sprite = scene.add.sprite(x, y, FX.energyball).setScale(2.6).setTint(0xfff1c1).play(FX.energyball);
         this.angleOffset = POINTS_UP;
         this.beam = { g: scene.add.graphics().setDepth(49), x, y, colors: GOLD_BEAM };
         break;
       case "cuspeVenenoso":
         // Cuspe venenoso (Q do Envenenador): bola verde grande.
-        this.sprite = scene.add.sprite(x, y, FX.energyball).setScale(2).setTint(0x7bd64a).play(FX.energyball);
+        this.sprite = scene.add.sprite(x, y, FX.energyball).setScale(2.8).setTint(0x7bd64a).play(FX.energyball);
         this.angleOffset = POINTS_UP;
         break;
       case "cuspe":
@@ -67,7 +67,7 @@ export class ProjectileView {
         break;
       case "shuriken":
         // Shuriken do Ninja (Q): gira no ar.
-        this.sprite = scene.add.sprite(x, y, FX.shuriken).setScale(2).play(FX.shuriken);
+        this.sprite = scene.add.sprite(x, y, FX.shuriken).setScale(2.6).play(FX.shuriken);
         this.angleOffset = 0;
         this.spins = true;
         break;
@@ -173,9 +173,9 @@ const GOLD_BEAM = [0xffb703, 0xffd166, 0xfff6d5] as const;
 /** Feixe de luz: brilho largo por fora e miolo claro (Chamado da coroa). */
 function drawBeam(g: Phaser.GameObjects.Graphics, x1: number, y1: number, x2: number, y2: number, colors: readonly number[]): void {
   g.clear();
-  g.lineStyle(22, colors[0]!, 0.22).lineBetween(x1, y1, x2, y2);
-  g.lineStyle(12, colors[1]!, 0.55).lineBetween(x1, y1, x2, y2);
-  g.lineStyle(5, colors[2]!, 1).lineBetween(x1, y1, x2, y2);
+  g.lineStyle(36, colors[0]!, 0.22).lineBetween(x1, y1, x2, y2);
+  g.lineStyle(20, colors[1]!, 0.55).lineBetween(x1, y1, x2, y2);
+  g.lineStyle(8, colors[2]!, 1).lineBetween(x1, y1, x2, y2);
 }
 
 /**
@@ -198,9 +198,9 @@ function drawJet(g: Phaser.GameObjects.Graphics, len: number, t: number): void {
     bottom.push(new Phaser.Math.Vector2(len, sway(len) + halfAt(len, base)));
     return top.concat(bottom.reverse());
   };
-  g.fillStyle(0x0d47a1, 0.35).fillPoints(band(13), true);
-  g.fillStyle(0x1e88e5, 0.75).fillPoints(band(9), true);
-  g.fillStyle(0x4fc3f7, 0.9).fillPoints(band(5), true);
+  g.fillStyle(0x0d47a1, 0.35).fillPoints(band(20), true);
+  g.fillStyle(0x1e88e5, 0.75).fillPoints(band(14), true);
+  g.fillStyle(0x4fc3f7, 0.9).fillPoints(band(8), true);
   // Miolo: reflexo claro em tracinhos que correm para a ponta.
   for (let s = (t * 0.4) % 28; s < len - 6; s += 28) {
     g.lineStyle(2, 0xe1f5fe, 0.9).lineBetween(s, sway(s) - 1, Math.min(len, s + 14), sway(s + 14) - 1);
@@ -209,11 +209,11 @@ function drawJet(g: Phaser.GameObjects.Graphics, len: number, t: number): void {
   for (let i = 0; i < len / 30; i++) {
     const s = (i * 30 + t * 0.3) % len;
     const side = i % 2 ? 1 : -1;
-    g.fillStyle(0xe1f5fe, 0.8).fillCircle(s, sway(s) + side * (halfAt(s, 13) + 2 + (i % 3) * 2), 2);
+    g.fillStyle(0xe1f5fe, 0.8).fillCircle(s, sway(s) + side * (halfAt(s, 20) + 2 + (i % 3) * 2), 2);
   }
   // Ponta: bolha de água com espuma e espirro para a frente.
   const tipY = sway(len);
-  g.fillStyle(0x4fc3f7, 0.95).fillCircle(len, tipY, 12);
+  g.fillStyle(0x4fc3f7, 0.95).fillCircle(len, tipY, 17);
   g.fillStyle(0xffffff, 0.95).fillCircle(len + 4, tipY - 3, 5);
   for (let i = 0; i < 5; i++) {
     const hop = (t * 0.2 + i * 9) % 26;

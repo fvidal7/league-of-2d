@@ -187,6 +187,25 @@ export const SKILL_RANGE: Record<HeroType, Record<SkillSlot, number>> = {
   guardia: { Q: SKILLS.jatoLength, W: SKILLS.bolhaCastRange, R: SKILLS.maremotoLength },
 };
 
+/**
+ * Skillshots em linha: a folga (px) que o servidor soma ao raio do alvo para contar o acerto. O
+ * cliente desenha a mira com essa largura (+ o raio de um herói) para mostrar o que pega.
+ */
+const SKILL_LINE_PADDING: Partial<Record<string, number>> = {
+  "arqueiro:Q": SKILLS.arrowWidth,
+  "arqueiro:R": SKILLS.cacadorWidth,
+  "ninja:Q": SKILLS.shurikenWidth,
+  "princesa:W": SKILLS.chamadoWidth,
+  "envenenador:Q": SKILLS.cuspeWidth,
+  "malabarista:Q": SKILLS.bumerangueWidth,
+  "guardia:Q": SKILLS.jatoWidth,
+  "guardia:R": SKILLS.maremotoWidth,
+};
+
+export function skillLinePadding(heroType: string, slot: SkillSlot): number | undefined {
+  return SKILL_LINE_PADDING[`${heroType}:${slot}`];
+}
+
 export function skillTargeting(heroType: string, slot: SkillSlot): SkillTargeting {
   return SKILL_TARGETING[heroType as HeroType]?.[slot] ?? "point";
 }

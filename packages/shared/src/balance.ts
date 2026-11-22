@@ -1152,11 +1152,11 @@ export const SKILLS = {
   /** Maga: projétil até o ponto (no máximo castRange) e explode em área. */
   fireballRadius: 60,
   fireballCastRange: 600,
-  fireballSpeed: 650,
+  fireballSpeed: 550,
   /** Arqueiro: linha reta que atravessa todos no caminho. */
   arrowLength: 300,
-  arrowSpeed: 1000,
-  arrowWidth: 16,
+  arrowSpeed: 750,
+  arrowWidth: 22,
 
   /** Cavaleiro W: escudo que absorve dano (quantidade em HEROES.cavaleiro.skills.W.damage). */
   escudoSeconds: 3,
@@ -1179,8 +1179,8 @@ export const SKILLS = {
   passoAttackSpeed: 0.4,
   /** Arqueiro R: flecha longa que só para no primeiro herói inimigo, que fica atordoado. */
   cacadorLength: 1600,
-  cacadorSpeed: 1400,
-  cacadorWidth: 20,
+  cacadorSpeed: 1100,
+  cacadorWidth: 26,
   cacadorStunSeconds: 1,
 
   /** Monge Q: área no ponto que cura heróis aliados (ele incluso) e fere inimigos. */
@@ -1201,8 +1201,8 @@ export const SKILLS = {
 
   /** Ninja Q: shuriken em linha reta que para no primeiro inimigo (herói ou minion). */
   shurikenLength: 550,
-  shurikenSpeed: 1100,
-  shurikenWidth: 14,
+  shurikenSpeed: 800,
+  shurikenWidth: 20,
   /** Ninja W: teleporte até o ponto (no máximo esta distância; para em obstáculo). */
   fumacaDistance: 220,
   /** Por quanto tempo o próximo ataque básico fica mais forte depois da fumaça. */
@@ -1255,8 +1255,8 @@ export const SKILLS = {
    * último atingido e ele fica preso pelo avanço inteiro mais `chamadoRootSeconds`.
    */
   chamadoLength: 400,
-  chamadoSpeed: 1200,
-  chamadoWidth: 18,
+  chamadoSpeed: 850,
+  chamadoWidth: 24,
   chamadoDashSpeed: 1100,
   chamadoRootSeconds: 0.5,
   /** Princesa R: área no ponto que cai depois do aviso; o centro atordoa e o resto da área deixa lento. */
@@ -1282,8 +1282,8 @@ export const SKILLS = {
    */
   cuspeLength: 480,
   cuspeMaxMinions: 3,
-  cuspeSpeed: 900,
-  cuspeWidth: 14,
+  cuspeSpeed: 650,
+  cuspeWidth: 24,
   /** Veneno por segundo no nível 1 (cresce +8% por nível, como as habilidades). */
   cuspePoisonDps: 20,
   cuspePoisonSeconds: 4,
@@ -1349,8 +1349,8 @@ export const SKILLS = {
    * crítico dele), e ela ricocheteia.
    */
   bumerangueLength: 520,
-  bumerangueSpeed: 900,
-  bumerangueWidth: 16,
+  bumerangueSpeed: 700,
+  bumerangueWidth: 22,
   /** Malabarista W: avança, zera o tempo do auto-ataque e o próximo (até `piruetaSeconds`) tem mais alcance. */
   piruetaDistance: 150,
   piruetaSpeed: 1000,
@@ -1448,8 +1448,8 @@ export const SKILLS = {
   ressacaStunSeconds: 1,
   /** Guardiã Q: feixe em linha que atravessa tudo; fere inimigos e cura heróis aliados no caminho (não ela). */
   jatoLength: 380,
-  jatoSpeed: 1200,
-  jatoWidth: 18,
+  jatoSpeed: 750,
+  jatoWidth: 26,
   /** Cura no nível 1 (cresce como as habilidades). */
   jatoHeal: 60,
   /**

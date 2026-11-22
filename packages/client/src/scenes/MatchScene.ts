@@ -31,6 +31,8 @@ import {
   skillBlockedReason,
   skillName,
   skillTargeting,
+  skillLinePadding,
+  HERO_RADIUS,
   type ConsumableId,
   type HeroType,
   type ServerEvents,
@@ -501,7 +503,10 @@ export class MatchScene extends Phaser.Scene {
       if (drag && kind !== "self" && Math.hypot(drag.x, drag.y) > 0.05) {
         const at = aimPoint({ x: me.view.x, y: me.view.y }, drag, range, kind);
         if (kind === "direction") {
-          g.lineStyle(14, 0xffe066, 0.3).lineBetween(me.view.x, me.view.y, at.x, at.y);
+          // Skillshot: a faixa tem a largura do que acerta um herói; avanços, uma faixa fina.
+          const padding = skillLinePadding(myHero.heroType, slot);
+          const band = padding === undefined ? 14 : 2 * (padding + HERO_RADIUS);
+          g.lineStyle(band, 0xffe066, 0.2).lineBetween(me.view.x, me.view.y, at.x, at.y);
           g.lineStyle(2, 0xffe066, 0.9).lineBetween(me.view.x, me.view.y, at.x, at.y);
         } else {
           g.lineStyle(1, 0xffe066, 0.5).lineBetween(me.view.x, me.view.y, at.x, at.y);
