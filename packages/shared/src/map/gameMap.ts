@@ -1,0 +1,101 @@
+// Os mapas do jogo e o que cada partida precisa saber deles (pontos de nascimento, lanes, loja).
+// A sala escolhe o mapa ao começar a partida (`MatchState.mapId`); servidor e cliente leem tudo daqui.
+
+import laneJson from "../../maps/lane.json" with { type: "json" };
+import type { Vec2 } from "../math";
+import type { Team } from "../protocol";
+import { getObjectLayer, getProperty, type TiledMap } from "./tiled";
+
+export const MAP_IDS = ["lane1"] as const;
+export type MapId = (typeof MAP_IDS)[number];
+
+/** Mapa usado quando a sala ainda não escolheu (lobby) e nos testes. */
+export const DEFAULT_MAP_ID: MapId = "lane1";
+
+export interface MapRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Caminho dos minions de uma lane, da base azul até a vermelha (os vermelhos percorrem ao contrário). */
+export interface MapLane {
+  /** "mid" no mapa de 1 lane. */
+  id: string;
+  points: Vec2[];
+}
+
+export interface GameMap {
+  id: MapId;
+  tiled: TiledMap;
+  widthPx: number;
+  heightPx: number;
+  lanes: MapLane[];
+  spawns: Record<Team, Vec2>;
+  /** Retângulo da base de cada time (onde fica a loja). */
+  shops: Record<Team, MapRect>;
+}
+
+export function isMapId(v: unknown): v is MapId {
+  return typeof v === "string" && (MAP_IDS as readonly string[]).includes(v);
+}
+
+const TEAMS: readonly Team[] = ["blue", "red"];
+
+function teamObject(map: TiledMap, type: string, team: Team) {
+  const obj = getObjectLayer(map, "objects").objects.find((o) => o.type === type && getProperty(o, "team") === team);
+  if (!obj) throw new Error(`Mapa sem objeto "${type}" do time ${team}`);
+  return obj;
+}
+
+function lanesOf(map: TiledMap): MapLane[] {
+  const lanes = getObjectLayer(map, "objects")
+    .objects.filter((o) => o.type === "lane" && o.polyline && o.polyline.length >= 2)
+    .map((o) => ({
+      id: String(getProperty(o, "lane") ?? o.name.replace(/^lane_/, "")),
+      points: o.polyline!.map((p) => ({ x: o.x + p.x, y: o.y + p.y })),
+    }));
+  if (lanes.length === 0) throw new Error("Mapa sem a polyline de nenhuma lane");
+  return lanes;
+}
+
+function buildMap(id: MapId, tiled: TiledMap): GameMap {
+  const spawns = {} as Record<Team, Vec2>;
+  const shops = {} as Record<Team, MapRect>;
+  for (const team of TEAMS) {
+    const spawn = teamObject(tiled, "spawn", team);
+    spawns[team] = { x: spawn.x, y: spawn.y };
+    const shop = teamObject(tiled, "shop", team);
+    shops[team] = { x: shop.x, y: shop.y, width: shop.width, height: shop.height };
+  }
+  return {
+    id,
+    tiled,
+    widthPx: tiled.width * tiled.tilewidth,
+    heightPx: tiled.height * tiled.tileheight,
+    lanes: lanesOf(tiled),
+    spawns,
+    shops,
+  };
+}
+
+export const MAPS: Record<MapId, GameMap> = {
+  lane1: buildMap("lane1", laneJson as unknown as TiledMap),
+};
+
+/** O mapa de um id (o padrão se o id for desconhecido, como no lobby). */
+export function gameMap(id: string): GameMap {
+  return MAPS[isMapId(id) ? id : DEFAULT_MAP_ID];
+}
+
+/** Ponto de nascimento do time (cópia: quem recebe pode mexer). */
+export function spawnPoint(map: GameMap, team: Team): Vec2 {
+  const s = map.spawns[team];
+  return { x: s.x, y: s.y };
+}
+
+/** A lane de um id (a primeira, se não existir). */
+export function mapLane(map: GameMap, id: string): MapLane {
+  return map.lanes.find((l) => l.id === id) ?? map.lanes[0]!;
+}

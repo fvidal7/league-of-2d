@@ -5,10 +5,9 @@ import {
   REGEN,
   RESPAWN,
   RUNE,
-  getSpawnPoint,
+  spawnPoint,
   heroRegen,
   inShopZone,
-  laneMap,
   type HeroType,
   type Team,
 } from "@moba/shared";
@@ -89,7 +88,7 @@ export function updateRespawn(world: World): void {
   const { state } = world;
   state.players.forEach((hero) => {
     if (!hero.dead || state.time < hero.respawnAt) return;
-    const spawn = getSpawnPoint(laneMap, hero.team as Team);
+    const spawn = spawnPoint(world.map, hero.team as Team);
     hero.x = spawn.x;
     hero.y = spawn.y;
     hero.dead = false;
@@ -117,7 +116,7 @@ export function updateRegen(world: World): void {
     if (hero.dead) return;
     const regen = heroRegen(hero);
     // Na própria base HP e mana voltam bem mais rápido, aos poucos (um pulso por segundo).
-    const inBase = inShopZone(hero.team, hero.x, hero.y);
+    const inBase = inShopZone(world.map, hero.team, hero.x, hero.y);
     const baseHp = inBase ? hero.maxHp * REGEN.baseHpFractionPerSecond : 0;
     const baseMana = inBase ? hero.maxMana * REGEN.baseManaFractionPerSecond : 0;
     const potion = potionHealPerSecond(hero, state.time);

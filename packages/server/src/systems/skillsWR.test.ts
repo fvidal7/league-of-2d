@@ -14,7 +14,7 @@ import { newWorld, run, tick } from "../testing/world";
 import { heroRuntime, type World } from "../world";
 import { applyDamage } from "./damage";
 import { createHero } from "./heroLifecycle";
-import { LANE } from "./minionLifecycle";
+import { LANE } from "../testing/world";
 import { castSkill } from "./skills";
 
 const Y = LANE.blue.y;

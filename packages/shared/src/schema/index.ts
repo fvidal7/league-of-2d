@@ -78,6 +78,7 @@ export const Tower = Unit.extend(
   {
     tier: t.string().default("outer"), // "outer" | "inner" | "nexus"
     targetId: t.string().default(""), // em quem a torre está atirando
+    lane: t.string().default(""), // lane da torre ("mid", "top", "bot"); "" no nexus
   },
   "Tower",
 );
@@ -161,6 +162,7 @@ export const MatchState = schema(
     monsters: t.map(Monster),
     runes: t.map(Rune),
     decoys: t.map(Decoy),
+    mapId: t.string().default("lane1"), // MapId: mapa da partida (escolhido pelo formato ao começar)
   },
   "MatchState",
 );

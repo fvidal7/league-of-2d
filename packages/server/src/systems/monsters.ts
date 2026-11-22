@@ -14,12 +14,12 @@ import {
   distance,
   getMonsterSpawns,
   isCampMonsterKind,
-  laneMap,
+  type GameMap,
   type Team,
 } from "@moba/shared";
 import { Monster, type Hero, type MatchState } from "@moba/shared/schema";
 import { attackDistance, monsterRuntime as runtime, type MonsterRuntime, type World } from "../world";
-import { killCampMonster, recordCampHit, updateCampMonster } from "./camps";
+import { killCampMonster, recordCampHit, registerMonsterHome, updateCampMonster } from "./camps";
 import { applyDamage, recoverMonsterHp } from "./damage";
 import { giveGold, grantXp } from "./rewards";
 
@@ -27,8 +27,8 @@ import { giveGold, grantXp } from "./rewards";
  * Cria os monstros do mapa, ainda sem aparecer: o Ciclope nasce em MONSTER.firstSpawnSeconds e os
  * dos acampamentos em CAMP_MONSTERS[kind].firstSpawnSeconds.
  */
-export function createMonstersFromMap(state: MatchState): void {
-  for (const spawn of getMonsterSpawns(laneMap)) {
+export function createMonstersFromMap(state: MatchState, map: GameMap): void {
+  for (const spawn of getMonsterSpawns(map.tiled)) {
     const m = new Monster();
     m.id = spawn.id;
     m.kind = spawn.kind;
@@ -40,6 +40,7 @@ export function createMonstersFromMap(state: MatchState): void {
     m.dead = true;
     m.respawnAt =
       (isCampMonsterKind(spawn.kind) ? CAMP_MONSTERS[spawn.kind].firstSpawnSeconds : MONSTER.firstSpawnSeconds) * 1000;
+    registerMonsterHome(m, spawn.camp, spawn);
     state.monsters.set(m.id, m);
   }
 }

@@ -1,16 +1,17 @@
-import laneJson from "../../maps/lane.json" with { type: "json" };
 import type { Team } from "../protocol";
+import { MAPS } from "./gameMap";
 import { getObjectLayer, getProperty, type TiledMap } from "./tiled";
 
 export * from "./tiled";
 export * from "./tiles";
 export * from "./collision";
 export * from "./bushes";
+export * from "./gameMap";
 /** Layout do gerador (posições de torres, arbustos...), útil em testes. */
 export { LAYOUT, mirrorCol } from "./generateLaneMap";
 
 /** Mapa da partida (gerado por `pnpm gen:map`, editável no Tiled). */
-export const laneMap = laneJson as unknown as TiledMap;
+export const laneMap: TiledMap = MAPS.lane1.tiled;
 
 /** Ponta azul (início) e ponta vermelha (fim) do caminho dos minions. */
 export function getLane(map: TiledMap): { blue: { x: number; y: number }; red: { x: number; y: number } } {

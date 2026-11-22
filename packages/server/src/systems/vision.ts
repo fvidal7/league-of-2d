@@ -5,7 +5,6 @@
 
 import { BUSH, distance, towerStats } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
-import { gameBushes } from "../grid";
 import type { World } from "../world";
 
 /**
@@ -28,13 +27,13 @@ export function isConcealed(world: World, hero: Hero): boolean {
   const { state } = world;
   if (hero.dead) return false;
   if (isCamouflaged(world, hero.id)) return true;
-  const bush = gameBushes.regionAt(hero.x, hero.y);
+  const bush = world.bushes.regionAt(hero.x, hero.y);
   if (bush < 0) return false;
   if ((world.revealedUntil.get(hero.id) ?? 0) > state.time) return false;
 
   for (const enemy of state.players.values()) {
     if (enemy.dead || enemy.team === hero.team) continue;
-    if (gameBushes.regionAt(enemy.x, enemy.y) === bush || distance(enemy, hero) <= BUSH.revealRadius) return false;
+    if (world.bushes.regionAt(enemy.x, enemy.y) === bush || distance(enemy, hero) <= BUSH.revealRadius) return false;
   }
   for (const minion of state.minions.values()) {
     if (!minion.dead && minion.team !== hero.team && distance(minion, hero) <= BUSH.revealRadius) return false;

@@ -1,13 +1,13 @@
 // Torres e nexus: criação a partir do mapa, destruição e fim de partida.
 
-import { GOLD, getObjectLayer, getProperty, isTeam, isTowerTier, laneMap, towerStats, type Team } from "@moba/shared";
+import { GOLD, getObjectLayer, getProperty, isTeam, isTowerTier, towerStats, type GameMap, type Team } from "@moba/shared";
 import { Tower, type MatchState } from "@moba/shared/schema";
 import type { World } from "../world";
 import { giveGold } from "./rewards";
 
 /** Cria as estruturas dos dois times a partir da camada de objetos do mapa. */
-export function createTowersFromMap(state: MatchState): void {
-  for (const obj of getObjectLayer(laneMap, "objects").objects) {
+export function createTowersFromMap(state: MatchState, map: GameMap): void {
+  for (const obj of getObjectLayer(map.tiled, "objects").objects) {
     if (obj.type !== "tower") continue;
     const team = getProperty(obj, "team");
     const tier = getProperty(obj, "tier");
@@ -16,6 +16,7 @@ export function createTowersFromMap(state: MatchState): void {
     tower.id = obj.name;
     tower.team = team;
     tower.tier = tier;
+    tower.lane = String(getProperty(obj, "lane") ?? "");
     tower.x = obj.x;
     tower.y = obj.y;
     tower.hp = tower.maxHp = towerStats(tier).hp;

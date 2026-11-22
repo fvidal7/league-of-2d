@@ -17,7 +17,7 @@ import {
   isMobilitySkill,
   isTowerInvulnerable,
   monsterRadius,
-  laneMap,
+  gameMap,
   consumableUseBlockedReason,
   inShopZone,
   isIncapacitated,
@@ -29,6 +29,7 @@ import {
   type HeroType,
   type ServerEvents,
   type SkillSlot,
+  type GameMap,
 } from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
 import { sfx, type SoundName } from "../audio/sfx";
@@ -151,6 +152,11 @@ interface PointerTarget {
 
 /** Cena da partida: desenha o mapa e as entidades e envia comandos. Nenhuma regra de jogo aqui. */
 export class MatchScene extends Phaser.Scene {
+  /** Mapa da partida (o da sala). */
+  private get map(): GameMap {
+    return gameMap(this.room.state.mapId ?? "");
+  }
+
   private room!: MatchRoom;
   private camera!: CameraController;
   private overlay!: Phaser.GameObjects.Graphics;
@@ -219,7 +225,7 @@ export class MatchScene extends Phaser.Scene {
 
   create(): void {
     // O mapa vem embutido no bundle (pacote shared); o visual é escolhido a partir dos tiles lógicos.
-    const ground = getTileLayer(laneMap, "ground");
+    const ground = getTileLayer(this.map.tiled, "ground");
     const map = drawTerrain(this, { width: ground.width, height: ground.height, data: ground.data });
     // Linhas de mira e círculos de alcance, redesenhados a cada quadro.
     this.overlay = this.add.graphics().setDepth(9);
@@ -469,7 +475,7 @@ export class MatchScene extends Phaser.Scene {
 
     // Base do próprio time: é onde a loja funciona.
     if (myTeam) {
-      const z = shopZone(myTeam);
+      const z = shopZone(this.map, myTeam);
       g.lineStyle(2, 0xffd84a, 0.35).strokeRect(z.x + 2, z.y + 2, z.width - 4, z.height - 4);
     }
 
@@ -878,7 +884,7 @@ export class MatchScene extends Phaser.Scene {
       sendCommand(this.room, "stop", {});
       return;
     }
-    if (inShopZone(me.team, me.x, me.y)) return refuse("Você já está na base");
+    if (inShopZone(this.map, me.team, me.x, me.y)) return refuse("Você já está na base");
     if (isIncapacitated(me, state.time)) return refuse("Não dá para voltar agora");
     this.setAttackMoveArmed(false);
     sendCommand(this.room, "recall", {});

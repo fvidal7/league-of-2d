@@ -6,7 +6,8 @@ import type { World } from "../world";
 import { applyDamage } from "./damage";
 import { createHero } from "./heroLifecycle";
 import { chooseMinionTarget } from "./minionAI";
-import { LANE, spawnWave } from "./minionLifecycle";
+import { spawnWave } from "./minionLifecycle";
+import { LANE } from "../testing/world";
 import { grantXp } from "./rewards";
 import { updateSeparation } from "./separation";
 

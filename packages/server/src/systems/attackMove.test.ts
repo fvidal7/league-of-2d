@@ -5,7 +5,7 @@ import { newWorld, run } from "../testing/world";
 import type { World } from "../world";
 import { startAttackMove } from "./attackMove";
 import { createHero } from "./heroLifecycle";
-import { LANE } from "./minionLifecycle";
+import { LANE } from "../testing/world";
 
 const Y = LANE.blue.y;
 

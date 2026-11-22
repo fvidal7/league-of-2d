@@ -8,7 +8,7 @@ import { campHome, campOf } from "./camps";
 import { addBot } from "./heroBot";
 import { createHero } from "./heroLifecycle";
 import { levelUp } from "./rewards";
-import { LANE } from "./minionLifecycle";
+import { LANE } from "../testing/world";
 
 const LANE_Y = LANE.blue.y;
 const MID_X = 1600;

@@ -3,7 +3,7 @@
 // Qualquer outra ordem cancela: andar, atacar, ataque-movimento, habilidade (castSkill), e também
 // levar dano (applyDamage), ficar atordoado ou com medo e morrer.
 
-import { RECALL, getSpawnPoint, inShopZone, isIncapacitated, laneMap, type Team } from "@moba/shared";
+import { RECALL, spawnPoint, inShopZone, isIncapacitated, type Team } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import type { World } from "../world";
 
@@ -11,7 +11,7 @@ import type { World } from "../world";
 export function startRecall(world: World, hero: Hero): boolean {
   const { state } = world;
   if (state.phase !== "playing" || hero.dead || world.dashes.has(hero.id)) return false;
-  if (isIncapacitated(hero, state.time) || inShopZone(hero.team, hero.x, hero.y)) return false;
+  if (isIncapacitated(hero, state.time) || inShopZone(world.map, hero.team, hero.x, hero.y)) return false;
   if (isRecalling(hero)) return true;
   // Para tudo o que estava fazendo; uma ordem nova depois disso cancela o retorno.
   hero.targetId = "";
@@ -54,7 +54,7 @@ export function updateRecall(world: World): void {
     if (state.time < hero.recallUntil) return;
     cancelRecall(hero);
     const from = { x: hero.x, y: hero.y };
-    const spawn = getSpawnPoint(laneMap, hero.team as Team);
+    const spawn = spawnPoint(world.map, hero.team as Team);
     hero.x = spawn.x;
     hero.y = spawn.y;
     world.events.push({

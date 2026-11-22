@@ -20,7 +20,6 @@ import type { Hero, Minion, Unit } from "@moba/shared/schema";
 import { attackDistance, findUnit, type MinionRuntime, type World } from "../world";
 import { isValidTarget } from "./damage";
 import { performAttack } from "./combat";
-import { LANE } from "./minionLifecycle";
 
 function nearest<T extends Unit>(from: Unit, units: Iterable<T>, accept: (u: T) => boolean): T | undefined {
   let best: T | undefined;
@@ -140,7 +139,8 @@ export function updateMinions(world: World): void {
     setMode(rt, "lane");
     if (state.time >= rt.repathAt || !world.paths.has(minion.id)) {
       rt.repathAt = state.time + MINION.laneRepathMs;
-      const end = minion.team === "blue" ? LANE.red : LANE.blue;
+      const points = world.map.lanes[0]!.points;
+      const end = minion.team === "blue" ? points[points.length - 1]! : points[0]!;
       world.paths.set(minion.id, findPath(world.grid, minion, { x: end.x, y: end.y + rt.laneOffset }));
     }
   });

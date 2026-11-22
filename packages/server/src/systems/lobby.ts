@@ -1,6 +1,6 @@
 // Lobby: formato da sala (1v1 a 5v5), times, escolha de herói, pronto e início da partida.
 
-import { HERO_TYPES, LOBBY, WAVE, getSpawnPoint, laneMap, type HeroType, type Team } from "@moba/shared";
+import { HERO_TYPES, LOBBY, WAVE, spawnPoint, type HeroType, type Team } from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
 import type { World } from "../world";
 import { pickBotNames } from "./botNames";
@@ -124,7 +124,7 @@ export function startMatch(world: World): void {
   const count: Record<Team, number> = { blue: 0, red: 0 };
   state.players.forEach((hero) => {
     const team = hero.team as Team;
-    const spawn = getSpawnPoint(laneMap, team);
+    const spawn = spawnPoint(world.map, team);
     const offset = SPAWN_OFFSETS[count[team]++ % SPAWN_OFFSETS.length]!;
     hero.x = spawn.x + offset[0];
     hero.y = spawn.y + offset[1];

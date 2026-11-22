@@ -6,10 +6,11 @@ import {
   SKILL_UNLOCK_LEVEL,
   WAVE,
   isRuneKind,
-  laneMap,
+  gameMap,
   skillName,
   type RuneKind,
   type ServerEvents,
+  type GameMap,
 } from "@moba/shared";
 import { sfx } from "../audio/sfx";
 import type { CameraController } from "../camera/CameraController";
@@ -58,6 +59,11 @@ const TOP_BAR_TOUCH = { width: 160, height: 50 };
 
 /** HUD numa cena própria, com câmera sem zoom, por cima da partida. */
 export class HudScene extends Phaser.Scene {
+  /** Mapa da partida (o da sala). */
+  private get map(): GameMap {
+    return gameMap(this.room.state.mapId ?? "");
+  }
+
   private room!: MatchRoom;
   private camera!: CameraController;
   private topBar!: Phaser.GameObjects.NineSlice;
@@ -212,11 +218,12 @@ export class HudScene extends Phaser.Scene {
 
     const me = state.players.get(this.room.sessionId);
     if (!me) return;
-    this.panel.update(me, state.time);
-    this.touchStatus.update(me, state.time);
+    const map = this.map;
+    this.panel.update(me, state.time, map);
+    this.touchStatus.update(me, state.time, map);
     this.shop.update(me);
     this.touch.setShopOpen(this.shop.open);
-    this.touch.update(me, state.time);
+    this.touch.update(me, state.time, map);
 
     if (state.phase === "ended") {
       const won = state.winner === me.team;
@@ -409,7 +416,8 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
     this.clockText.setPosition(width / 2, barTop + (touch ? 28 : 36)).setFontSize(touch ? 12 : 14);
     this.reportButton.setPosition(width / 2, barTop + bar.height + 16);
     this.info.setPosition(12, 10);
-    const world = { width: laneMap.width * laneMap.tilewidth, height: laneMap.height * laneMap.tileheight };
+    const map = this.map;
+    const world = { width: map.widthPx, height: map.heightPx };
 
     if (touch) {
       // Minimapa no canto de cima à esquerda; o quadro do herói ao lado dele (ou embaixo, se não

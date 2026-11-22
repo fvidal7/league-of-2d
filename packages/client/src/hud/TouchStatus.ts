@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { SHOP, XP, canUseShop, isItemId, isSlowed, isStunned, xpToNextLevel } from "@moba/shared";
+import { SHOP, XP, canUseShop, isItemId, isSlowed, isStunned, xpToNextLevel, type GameMap } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { heroFaceTexture, itemTexture, UI } from "../gfx/assets";
 import { TOUCH_EVENTS } from "../input/touch";
@@ -87,14 +87,14 @@ export class TouchStatus {
     this.items.setPosition(Math.round(itemsCenterX - TOUCH_ITEMS_WIDTH / 2), itemsBottom - ITEM_CELL);
   }
 
-  update(me: Hero, time: number): void {
+  update(me: Hero, time: number, map: GameMap): void {
     if (!this.status.visible) return;
     this.rune.update(me, time);
     const stunned = isStunned(me, time);
     const slowed = isSlowed(me, time);
     const shield = me.shieldHp > 0 && time < me.shieldUntil ? me.shieldHp : 0;
     const items = [...me.items];
-    const shop = canUseShop(me);
+    const shop = canUseShop(map, me);
     const key = [
       me.hp, me.maxHp, shield, Math.floor(me.mana), me.maxMana, me.xp, me.level, me.gold, me.kills, me.deaths, me.dead,
       stunned, slowed, shop, items.join(","), me.team, me.heroType,

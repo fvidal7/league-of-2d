@@ -10,7 +10,7 @@ import { refreshHeroStats } from "./heroStats";
  * diferença. Devolve false (e nada muda) se não puder.
  */
 export function buyItem(world: World, hero: Hero, itemId: string): boolean {
-  if (world.state.phase !== "playing" || buyBlockedReason(hero, itemId) || !isItemId(itemId)) return false;
+  if (world.state.phase !== "playing" || buyBlockedReason(world.map, hero, itemId) || !isItemId(itemId)) return false;
   hero.gold -= buyCost(hero.items, itemId);
   const slot = upgradeSlot(hero.items, itemId);
   if (slot >= 0) hero.items[slot] = itemId;
@@ -21,7 +21,7 @@ export function buyItem(world: World, hero: Hero, itemId: string): boolean {
 
 /** Vende o item do espaço `slot` pela metade do preço. */
 export function sellItem(world: World, hero: Hero, slot: number): boolean {
-  if (world.state.phase !== "playing" || !canUseShop(hero)) return false;
+  if (world.state.phase !== "playing" || !canUseShop(world.map, hero)) return false;
   const itemId = hero.items[slot];
   if (!isItemId(itemId)) return false;
   hero.items.splice(slot, 1);

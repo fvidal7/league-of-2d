@@ -16,7 +16,7 @@ import { heroRuntime, type World } from "../world";
 import { applyDamage, healHero } from "./damage";
 import { createHero } from "./heroLifecycle";
 import { damageMultiplier } from "./heroStats";
-import { LANE } from "./minionLifecycle";
+import { LANE } from "../testing/world";
 import { applyPoison, remainingPoison } from "./poison";
 import { castSkill } from "./skills";
 

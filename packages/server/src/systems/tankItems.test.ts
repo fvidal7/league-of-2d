@@ -6,7 +6,7 @@ import type { World } from "../world";
 import { applyDamage } from "./damage";
 import { fear } from "./fear";
 import { createHero } from "./heroLifecycle";
-import { LANE } from "./minionLifecycle";
+import { LANE } from "../testing/world";
 import { root, slow, stun } from "./status";
 
 const Y = LANE.blue.y;

@@ -9,7 +9,8 @@ import type { World } from "../world";
 import { applyDamage } from "./damage";
 import { createHero, respawnSeconds, updateRegen } from "./heroLifecycle";
 import { damageMultiplier } from "./heroStats";
-import { LANE, spawnWave, updateWaves } from "./minionLifecycle";
+import { spawnWave, updateWaves } from "./minionLifecycle";
+import { LANE } from "../testing/world";
 import { paceSummary } from "./pace";
 import { buyItem } from "./shop";
 
@@ -165,6 +166,6 @@ describe("melhorias de item", () => {
     expect(hero.gold).toBe(5000 - ITEMS.montante.cost);
 
     const full = setup(["botas", "cota", "luvas", "amuleto"]);
-    expect(buyBlockedReason(full.hero, "montante")).toBe("full");
+    expect(buyBlockedReason(full.world.map, full.hero, "montante")).toBe("full");
   });
 });

@@ -19,6 +19,7 @@ import {
   xpToNextLevel,
   type HeroType,
   type SkillSlot,
+  type GameMap,
 } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { heroFaceTexture, itemTexture, skillTexture, UI } from "../gfx/assets";
@@ -171,7 +172,7 @@ export class PlayerPanel {
     this.container.setScale(Phaser.Math.Clamp(available / WIDTH, min, 1));
   }
 
-  update(me: Hero, time: number): void {
+  update(me: Hero, time: number, map: GameMap): void {
     this.rune.update(me, time);
     const stats = HEROES[me.heroType as HeroType];
     const skillState = SKILL_SLOTS.map((slot) => {
@@ -182,10 +183,10 @@ export class PlayerPanel {
     const slowed = isSlowed(me, time);
     const shield = me.shieldHp > 0 && time < me.shieldUntil ? me.shieldHp : 0;
     const items = [...me.items];
-    const shop = canUseShop(me);
+    const shop = canUseShop(map, me);
     const recallLeft = me.recallUntil > time ? me.recallUntil - time : 0;
     const potionLeft = me.potionUntil > time ? me.potionUntil - time : 0;
-    const canRecall = !me.dead && !inShopZone(me.team, me.x, me.y) && !isIncapacitated(me, time);
+    const canRecall = !me.dead && !inShopZone(map, me.team, me.x, me.y) && !isIncapacitated(me, time);
     // Redesenha só quando algo visível mudou (o tempo das habilidades muda em passos de 0,1 s).
     const key = [
       me.heroType, me.team, me.hp, me.maxHp, shield, Math.floor(me.mana), me.maxMana, me.xp, me.level, me.gold, me.kills,

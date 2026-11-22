@@ -4,13 +4,13 @@
 // cai; com só o outro time dentro, cai até zero e passa a ser dele. Quem captura ganha o efeito para
 // o time inteiro por RUNE.buffSeconds; outra aparece RUNE.respawnSeconds depois.
 
-import { RUNE, RUNE_KINDS, captureProgress, distance, getRuneSpawns, laneMap, type RuneKind, type Team } from "@moba/shared";
+import { RUNE, RUNE_KINDS, captureProgress, distance, getRuneSpawns, type GameMap, type RuneKind, type Team } from "@moba/shared";
 import { Rune, type MatchState } from "@moba/shared/schema";
 import type { World } from "../world";
 
 /** Cria os pontos de runa do mapa, ainda vazios (a primeira aparece em RUNE.firstSpawnSeconds). */
-export function createRunesFromMap(state: MatchState): void {
-  for (const spawn of getRuneSpawns(laneMap)) {
+export function createRunesFromMap(state: MatchState, map: GameMap): void {
+  for (const spawn of getRuneSpawns(map.tiled)) {
     const r = new Rune();
     r.id = spawn.id;
     r.x = spawn.x;

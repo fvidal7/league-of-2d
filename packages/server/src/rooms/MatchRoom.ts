@@ -2,16 +2,13 @@ import { Room, type Client } from "colyseus";
 import {
   CollisionGrid,
   LOBBY,
-  MAP_WIDTH_TILES,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
-  TILE_SIZE,
   TICK_MS,
   clamp,
   findPath,
-  getSpawnPoint,
+  spawnPoint,
   isHeroType,
-  laneMap,
   type JoinOptions,
   type Team,
 } from "@moba/shared";
@@ -54,14 +51,10 @@ import { createMonstersFromMap } from "../systems/monsters";
 import { createRunesFromMap } from "../systems/runes";
 import { createTowersFromMap } from "../systems/structures";
 import { paceSummary, type TowerFall } from "../systems/pace";
-import { gameGrid } from "../grid";
 import { createWorld, findUnit, type World } from "../world";
 import { formatClock, type ReportContext } from "../reports";
 
 const usedCodes = new Set<string>();
-
-/** O grid (mapa + estruturas) é o mesmo para todas as salas: calculado uma vez. */
-const grid = gameGrid;
 
 /**
  * Vagas que sobram no formato da sala (ex.: 3 pessoas num 2v2) viram bots quando a partida começa.
@@ -99,7 +92,7 @@ function generateRoomCode(): string {
 export class MatchRoom extends Room<{ state: MatchState }> {
   override maxClients = LOBBY.maxPerTeam * 2;
   override state = new MatchState();
-  private readonly world: World = createWorld(this.state, grid);
+  private readonly world: World = createWorld(this.state);
   private endHandled = false;
   /** Quando cada estrutura caiu, para o resumo de ritmo no fim da partida. */
   private towerFalls: TowerFall[] = [];
@@ -112,9 +105,9 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     // O id da room é o próprio código que os jogadores digitam para entrar.
     this.roomId = generateRoomCode();
     this.state.phase = "lobby";
-    createTowersFromMap(this.state);
-    createMonstersFromMap(this.state);
-    createRunesFromMap(this.state);
+    createTowersFromMap(this.state, this.world.map);
+    createMonstersFromMap(this.state, this.world.map);
+    createRunesFromMap(this.state, this.world.map);
     if (Number.isFinite(DEV_MONSTER_SECONDS)) {
       this.state.monsters.forEach((m) => {
         if (m.kind === "ciclope") m.respawnAt = DEV_MONSTER_SECONDS * 1000;
@@ -210,13 +203,13 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       const hero = this.activeHero(client);
       if (!cmd || !hero) return;
       const target = {
-        x: clamp(cmd.x, 0, grid.widthPx - 1),
-        y: clamp(cmd.y, 0, grid.heightPx - 1),
+        x: clamp(cmd.x, 0, this.world.grid.widthPx - 1),
+        y: clamp(cmd.y, 0, this.world.grid.heightPx - 1),
       };
       hero.targetId = "";
       this.world.steer.delete(hero.id);
       this.world.attackMoves.delete(hero.id);
-      const path = findPath(grid, hero, target);
+      const path = findPath(this.world.grid, hero, target);
       if (path.length > 0) this.world.paths.set(hero.id, path);
       else this.world.paths.delete(hero.id);
     });
@@ -243,8 +236,8 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       const hero = this.activeHero(client);
       if (!cmd || !hero) return;
       startAttackMove(this.world, hero, {
-        x: clamp(cmd.x, 0, grid.widthPx - 1),
-        y: clamp(cmd.y, 0, grid.heightPx - 1),
+        x: clamp(cmd.x, 0, this.world.grid.widthPx - 1),
+        y: clamp(cmd.y, 0, this.world.grid.heightPx - 1),
       });
     });
 
@@ -396,8 +389,8 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   /** DEV_SOLO com DEV_BOT=0: um boneco parado na ponte, no meio do mapa, fora do alcance das torres. */
   private addDummy(): void {
     const team: Team = balancedTeam(this.state, RULES);
-    const spawn = getSpawnPoint(laneMap, team);
-    const dummy = createHero(DUMMY_ID, "Boneco", team, "cavaleiro", (MAP_WIDTH_TILES / 2) * TILE_SIZE, spawn.y);
+    const spawn = spawnPoint(this.world.map, team);
+    const dummy = createHero(DUMMY_ID, "Boneco", team, "cavaleiro", this.world.map.widthPx / 2, spawn.y);
     this.state.players.set(DUMMY_ID, dummy);
   }
 

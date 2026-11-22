@@ -6,7 +6,7 @@
 // - Último golpe: ouro para quem matou e XP dividido entre os heróis do time dele por perto.
 // - O acampamento volta CAMP.respawnSeconds depois que o último monstro dele morre.
 
-import { CAMP, CAMP_MONSTERS, XP, distance, findPath, getMonsterSpawns, laneMap, type CampMonsterKind, type Vec2 } from "@moba/shared";
+import { CAMP, CAMP_MONSTERS, XP, distance, findPath, type CampMonsterKind, type Vec2 } from "@moba/shared";
 import type { Decoy, Hero, MatchState, Monster, Unit } from "@moba/shared/schema";
 import { monsterRuntime, type MonsterRuntime, type World } from "../world";
 import { applyDamage, recoverMonsterHp } from "./damage";
@@ -17,16 +17,20 @@ const REPATH_MS = 300;
 /** Perto assim de casa (px), considera que chegou. */
 const HOME_SLOP = 6;
 
-/** Casa e acampamento de cada monstro, pelo id (vêm do mapa). */
-const SPAWNS = new Map(getMonsterSpawns(laneMap).map((s) => [s.id, s]));
+/** Casa e acampamento de cada monstro (vêm do mapa da partida, em createMonstersFromMap). */
+const HOMES = new WeakMap<Monster, { camp: string; home: Vec2 }>();
+
+export function registerMonsterHome(monster: Monster, camp: string, home: Vec2): void {
+  HOMES.set(monster, { camp, home: { x: home.x, y: home.y } });
+}
 
 export function campOf(monster: Monster): string {
-  return SPAWNS.get(monster.id)?.camp ?? "";
+  return HOMES.get(monster)?.camp ?? "";
 }
 
 export function campHome(monster: Monster): Vec2 {
-  const spawn = SPAWNS.get(monster.id);
-  return spawn ? { x: spawn.x, y: spawn.y } : { x: monster.x, y: monster.y };
+  const h = HOMES.get(monster)?.home;
+  return h ? { x: h.x, y: h.y } : { x: monster.x, y: monster.y };
 }
 
 function stats(monster: Monster) {

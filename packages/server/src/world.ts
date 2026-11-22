@@ -2,17 +2,22 @@
 // Os sistemas recebem o World e o tick; a room só liga os sistemas na ordem certa.
 
 import {
+  DEFAULT_MAP_ID,
   HERO_RADIUS,
+  MAPS,
   WAVE,
   minionRadius,
   monsterRadius,
   towerRadius,
+  type BushMap,
   type CollisionGrid,
+  type GameMap,
   type ServerEvents,
   type SkillEffect,
   type Vec2,
 } from "@moba/shared";
 import type { Decoy, Hero, MatchState, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
+import { mapBushes, mapGrid } from "./grid";
 
 /** Dados de combate de cada herói que o cliente não precisa ver. */
 export interface HeroRuntime {
@@ -176,7 +181,10 @@ export type GameEvent = { [K in keyof ServerEvents]: { type: K; payload: ServerE
 
 export interface World {
   state: MatchState;
+  /** Mapa da partida (o mesmo de `state.mapId`), com o grid e os arbustos dele. */
+  map: GameMap;
   grid: CollisionGrid;
+  bushes: BushMap;
   /** Caminho atual de cada herói ou minion (chave = id da unidade). */
   paths: Map<string, Vec2[]>;
   /** Heróis andando pelo teclado: direção unitária (chave = id do herói). Substitui o caminho. */
@@ -215,10 +223,15 @@ export interface World {
   idCounter: number;
 }
 
-export function createWorld(state: MatchState, grid: CollisionGrid): World {
+/** `grid` troca o grid do mapa por outro (testes de movimento). */
+export function createWorld(state: MatchState, options: { map?: GameMap; grid?: CollisionGrid } = {}): World {
+  const map = options.map ?? MAPS[DEFAULT_MAP_ID];
+  state.mapId = map.id;
   return {
     state,
-    grid,
+    map,
+    grid: options.grid ?? mapGrid(map),
+    bushes: mapBushes(map),
     paths: new Map(),
     steer: new Map(),
     attackMoves: new Map(),

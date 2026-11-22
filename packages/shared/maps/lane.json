@@ -10,7 +10,7 @@
  "tilewidth": 32,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 22,
+ "nextobjectid": 24,
  "layers": [
   {
    "type": "tilelayer",
@@ -148,6 +148,11 @@
        "name": "tier",
        "type": "string",
        "value": "nexus"
+      },
+      {
+       "name": "lane",
+       "type": "string",
+       "value": ""
       }
      ]
     },
@@ -172,6 +177,11 @@
        "name": "tier",
        "type": "string",
        "value": "inner"
+      },
+      {
+       "name": "lane",
+       "type": "string",
+       "value": "mid"
       }
      ]
     },
@@ -196,11 +206,34 @@
        "name": "tier",
        "type": "string",
        "value": "outer"
+      },
+      {
+       "name": "lane",
+       "type": "string",
+       "value": "mid"
       }
      ]
     },
     {
      "id": 5,
+     "name": "shop_blue",
+     "type": "shop",
+     "x": 0,
+     "y": 288,
+     "width": 384,
+     "height": 384,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "team",
+       "type": "string",
+       "value": "blue"
+      }
+     ]
+    },
+    {
+     "id": 6,
      "name": "spawn_red",
      "type": "spawn",
      "x": 3088,
@@ -219,7 +252,7 @@
      ]
     },
     {
-     "id": 6,
+     "id": 7,
      "name": "nexus_red",
      "type": "tower",
      "x": 3024,
@@ -239,11 +272,16 @@
        "name": "tier",
        "type": "string",
        "value": "nexus"
+      },
+      {
+       "name": "lane",
+       "type": "string",
+       "value": ""
       }
      ]
     },
     {
-     "id": 7,
+     "id": 8,
      "name": "inner_red",
      "type": "tower",
      "x": 2544,
@@ -263,11 +301,16 @@
        "name": "tier",
        "type": "string",
        "value": "inner"
+      },
+      {
+       "name": "lane",
+       "type": "string",
+       "value": "mid"
       }
      ]
     },
     {
-     "id": 8,
+     "id": 9,
      "name": "outer_red",
      "type": "tower",
      "x": 1968,
@@ -287,11 +330,34 @@
        "name": "tier",
        "type": "string",
        "value": "outer"
+      },
+      {
+       "name": "lane",
+       "type": "string",
+       "value": "mid"
       }
      ]
     },
     {
-     "id": 9,
+     "id": 10,
+     "name": "shop_red",
+     "type": "shop",
+     "x": 2816,
+     "y": 288,
+     "width": 384,
+     "height": 384,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "team",
+       "type": "string",
+       "value": "red"
+      }
+     ]
+    },
+    {
+     "id": 11,
      "name": "ciclope",
      "type": "monster",
      "x": 1600,
@@ -310,7 +376,7 @@
      ]
     },
     {
-     "id": 10,
+     "id": 12,
      "name": "cogumelo_cima_azul_1",
      "type": "monster",
      "x": 656,
@@ -334,7 +400,7 @@
      ]
     },
     {
-     "id": 11,
+     "id": 13,
      "name": "cogumelo_cima_azul_2",
      "type": "monster",
      "x": 720,
@@ -358,7 +424,7 @@
      ]
     },
     {
-     "id": 12,
+     "id": 14,
      "name": "urso_baixo_azul_1",
      "type": "monster",
      "x": 1104,
@@ -382,7 +448,7 @@
      ]
     },
     {
-     "id": 13,
+     "id": 15,
      "name": "fera_baixo_azul_2",
      "type": "monster",
      "x": 1040,
@@ -406,7 +472,7 @@
      ]
     },
     {
-     "id": 14,
+     "id": 16,
      "name": "fera_baixo_azul_3",
      "type": "monster",
      "x": 1040,
@@ -430,7 +496,7 @@
      ]
     },
     {
-     "id": 15,
+     "id": 17,
      "name": "cogumelo_cima_vermelho_1",
      "type": "monster",
      "x": 2544,
@@ -454,7 +520,7 @@
      ]
     },
     {
-     "id": 16,
+     "id": 18,
      "name": "cogumelo_cima_vermelho_2",
      "type": "monster",
      "x": 2480,
@@ -478,7 +544,7 @@
      ]
     },
     {
-     "id": 17,
+     "id": 19,
      "name": "urso_baixo_vermelho_1",
      "type": "monster",
      "x": 2096,
@@ -502,7 +568,7 @@
      ]
     },
     {
-     "id": 18,
+     "id": 20,
      "name": "fera_baixo_vermelho_2",
      "type": "monster",
      "x": 2160,
@@ -526,7 +592,7 @@
      ]
     },
     {
-     "id": 19,
+     "id": 21,
      "name": "fera_baixo_vermelho_3",
      "type": "monster",
      "x": 2160,
@@ -550,7 +616,7 @@
      ]
     },
     {
-     "id": 20,
+     "id": 22,
      "name": "runa",
      "type": "rune",
      "x": 1600,
@@ -563,9 +629,16 @@
      "properties": []
     },
     {
-     "id": 21,
+     "id": 23,
      "name": "lane_mid",
      "type": "lane",
+     "properties": [
+      {
+       "name": "lane",
+       "type": "string",
+       "value": "mid"
+      }
+     ],
      "x": 0,
      "y": 0,
      "width": 0,

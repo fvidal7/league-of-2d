@@ -1,21 +1,15 @@
 // Regras da loja: onde dá para comprar e se a compra é válida. O servidor decide; o cliente só mostra.
-import { CONSUMABLES, ITEMS, MAP_WIDTH_TILES, SHOP, TILE_SIZE, isConsumableId, type ItemId } from "./balance";
-import { LAYOUT } from "./map/generateLaneMap";
+import { CONSUMABLES, ITEMS, SHOP, isConsumableId, type ItemId } from "./balance";
+import type { GameMap, MapRect } from "./map/gameMap";
 import { isItemId } from "./heroStats";
 
-/** Borda interna da base (inclui a abertura do muro), em px a partir do lado do time. */
-const BASE_DEPTH = (LAYOUT.baseWallX + 1) * TILE_SIZE;
-const BASE_TOP = LAYOUT.base.top * TILE_SIZE;
-const BASE_BOTTOM = (LAYOUT.base.bottom + 1) * TILE_SIZE;
-
-/** Retângulo da base de cada time (onde fica a loja). */
-export function shopZone(team: string): { x: number; y: number; width: number; height: number } {
-  const x = team === "red" ? MAP_WIDTH_TILES * TILE_SIZE - BASE_DEPTH : 0;
-  return { x, y: BASE_TOP, width: BASE_DEPTH, height: BASE_BOTTOM - BASE_TOP };
+/** Retângulo da base de cada time (onde fica a loja), no mapa da partida. */
+export function shopZone(map: GameMap, team: string): MapRect {
+  return map.shops[team === "red" ? "red" : "blue"];
 }
 
-export function inShopZone(team: string, x: number, y: number): boolean {
-  const z = shopZone(team);
+export function inShopZone(map: GameMap, team: string, x: number, y: number): boolean {
+  const z = shopZone(map, team);
   return x >= z.x && x <= z.x + z.width && y >= z.y && y <= z.y + z.height;
 }
 
@@ -29,8 +23,8 @@ interface ShopperLike {
 }
 
 /** Morto ou dentro da própria base. */
-export function canUseShop(hero: ShopperLike): boolean {
-  return hero.dead || inShopZone(hero.team, hero.x, hero.y);
+export function canUseShop(map: GameMap, hero: ShopperLike): boolean {
+  return hero.dead || inShopZone(map, hero.team, hero.x, hero.y);
 }
 
 export type BuyBlock = "unknown" | "away" | "full" | "unique" | "gold";
@@ -51,9 +45,9 @@ export function buyCost(items: Iterable<string>, itemId: ItemId): number {
   return slot >= 0 && from ? ITEMS[itemId].cost - ITEMS[from].cost : ITEMS[itemId].cost;
 }
 
-export function buyBlockedReason(hero: ShopperLike, itemId: string): BuyBlock | null {
+export function buyBlockedReason(map: GameMap, hero: ShopperLike, itemId: string): BuyBlock | null {
   if (!isItemId(itemId)) return "unknown";
-  if (!canUseShop(hero)) return "away";
+  if (!canUseShop(map, hero)) return "away";
   if (hero.items.length >= SHOP.slots && upgradeSlot(hero.items, itemId) < 0) return "full";
   if (ITEMS[itemId].unique && [...hero.items].includes(itemId)) return "unique";
   if (hero.gold < buyCost(hero.items, itemId)) return "gold";
@@ -70,9 +64,13 @@ export function netWorth(hero: { gold: number; items: Iterable<string>; potions?
 export type ConsumableBuyBlock = "unknown" | "away" | "max" | "gold";
 
 /** Comprar consumível: na base ou morto, até o máximo que dá para carregar. */
-export function consumableBuyBlockedReason(hero: ShopperLike & { potions: number }, id: string): ConsumableBuyBlock | null {
+export function consumableBuyBlockedReason(
+  map: GameMap,
+  hero: ShopperLike & { potions: number },
+  id: string,
+): ConsumableBuyBlock | null {
   if (!isConsumableId(id)) return "unknown";
-  if (!canUseShop(hero)) return "away";
+  if (!canUseShop(map, hero)) return "away";
   const def = CONSUMABLES[id];
   if (hero.potions >= def.maxCarried) return "max";
   if (hero.gold < def.cost) return "gold";

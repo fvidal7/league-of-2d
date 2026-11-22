@@ -35,14 +35,13 @@ import {
   towerStats,
   distance,
   findPath,
-  getSpawnPoint,
+  spawnPoint,
   hasLineOfSight,
   buyBlockedReason,
   heroAttacksPerSecond,
   isCampMonsterKind,
   canUseShop,
   isIncapacitated,
-  laneMap,
   skillBlockedReason,
   skillPower,
   type HeroType,
@@ -52,7 +51,6 @@ import {
   type Vec2,
 } from "@moba/shared";
 import type { Hero, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
-import { gameBushes } from "../grid";
 import { attackDistance, type BotRuntime, type World } from "../world";
 import { baseField, dangerCosts, updateEnemyMemory, walkDistance, walkField, type KnownEnemy } from "./botMap";
 import { campHome, campOf } from "./camps";
@@ -64,7 +62,6 @@ import { buyItem } from "./shop";
 import { castSkill } from "./skills";
 import { buyConsumable, useConsumable } from "./consumables";
 import { isRecalling, startRecall } from "./recall";
-import { LANE } from "./minionLifecycle";
 
 /** Não pede movimento novo se o destino mudou menos que isso. */
 const SAME_DESTINATION = 24;
@@ -89,7 +86,7 @@ const BUILD: Record<HeroType, ItemId[]> = {
 
 /** Cria o herói do bot e passa a controlá-lo. */
 export function addBot(world: World, id: string, name: string, team: Team, heroType: HeroType): Hero {
-  const spawn = getSpawnPoint(laneMap, team);
+  const spawn = spawnPoint(world.map, team);
   const hero = createHero(id, name, team, heroType, spawn.x, spawn.y);
   hero.ready = true;
   world.state.players.set(id, hero);
@@ -115,14 +112,14 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   const hp = hpRatio(hero);
   const known = updateEnemyMemory(world, hero, (rt.seen ??= new Map()));
 
-  if (hp < BOT.potionHp && !canUseShop(hero)) useConsumable(world, hero, "pocao");
+  if (hp < BOT.potionHp && !canUseShop(world.map, hero)) useConsumable(world, hero, "pocao");
 
   // 1. Recuar.
   if (hp < BOT.fleeHp) rt.retreating = true;
   else if (hp >= BOT.resumeHp) rt.retreating = false;
   if (rt.retreating) {
     if (recallWhenSafe(world, hero, rt, known)) return;
-    moveTo(world, hero, rt, juke(world, hero, rt, known) ?? getSpawnPoint(laneMap, team), known);
+    moveTo(world, hero, rt, juke(world, hero, rt, known) ?? spawnPoint(world.map, team), known);
     escape(world, hero);
     return;
   }
@@ -401,7 +398,7 @@ export function canClearCamp(world: World, hero: Hero, monsters: Monster[]): boo
 function bushNear(world: World, hero: Hero, spot: Vec2, known: readonly KnownEnemy[]): Vec2 | undefined {
   let best: Vec2 | undefined;
   let bestDist: number = BOT.bushWaitRadius;
-  for (const c of gameBushes.tileCenters()) {
+  for (const c of world.bushes.tileCenters()) {
     const d = distance(c, spot);
     if (d > bestDist || isUnsafe(world, hero, c)) continue;
     if (known.some((e) => !e.visible && distance(e, c) <= BOT.lurkRadius)) continue;
@@ -487,7 +484,7 @@ function juke(world: World, hero: Hero, rt: BotRuntime, known: readonly KnownEne
   const now = world.state.time;
   const chasers = known.filter((e) => e.visible && distance(e, hero) <= BOT.jukeChaseRadius);
   const current = rt.juke;
-  if (current && gameBushes.regionAt(hero.x, hero.y) === current.region) {
+  if (current && world.bushes.regionAt(hero.x, hero.y) === current.region) {
     current.holdUntil ??= now + BOT.jukeHoldMs;
     // Recém-revelado por ter atacado ainda conta: some assim que o revelado acabar.
     const concealed = hero.hidden || (world.revealedUntil.get(hero.id) ?? 0) > now;
@@ -503,7 +500,7 @@ function juke(world: World, hero: Hero, rt: BotRuntime, known: readonly KnownEne
   const fromHere = field.at(hero);
   let best: { x: number; y: number; region: number } | undefined;
   let bestToBase = Infinity;
-  for (const c of gameBushes.tileCenters()) {
+  for (const c of world.bushes.tileCenters()) {
     const d = distance(hero, c);
     if (d > BOT.jukeRadius) continue;
     const toBase = field.at(c);
@@ -547,7 +544,7 @@ function isUnsafe(world: World, hero: Hero, at: Vec2): boolean {
 /** Atrás do minion aliado mais à frente; sem minions, um pouco à frente da torre aliada mais avançada. */
 function waitingSpot(world: World, team: Team): Vec2 {
   const dir = forward(team);
-  const laneY = LANE.blue.y;
+  const laneY = world.map.lanes[0]!.points[0]!.y;
   let front: Minion | undefined;
   world.state.minions.forEach((m) => {
     if (m.dead || m.team !== team) return;
@@ -561,7 +558,7 @@ function waitingSpot(world: World, team: Team): Vec2 {
     if (!tower || (t.x - tower.x) * dir > 0) tower = t;
   });
   if (tower) return { x: tower.x + dir * 60, y: laneY };
-  return getSpawnPoint(laneMap, team);
+  return spawnPoint(world.map, team);
 }
 
 /**
@@ -788,14 +785,14 @@ const UPGRADE_OF = new Map<string, ItemId>(
  * o último enquanto houver espaço e, com os espaços cheios, melhora os itens na ordem dos espaços.
  */
 function shop(world: World, hero: Hero): void {
-  if (!canUseShop(hero)) return;
+  if (!canUseShop(world.map, hero)) return;
   const build = BUILD[hero.heroType as HeroType] ?? BUILD.cavaleiro;
   const owned = [...hero.items];
   const missing = build.find((id) => !owned.includes(id));
   let next: ItemId | undefined = missing;
   if (!next && owned.length < SHOP.slots) next = build[build.length - 1];
   if (!next) next = owned.map((id) => UPGRADE_OF.get(id)).find((id) => id !== undefined);
-  if (next && !buyBlockedReason(hero, next)) {
+  if (next && !buyBlockedReason(world.map, hero, next)) {
     buyItem(world, hero, next);
     return;
   }

@@ -6,7 +6,7 @@ import type { Hero } from "@moba/shared/schema";
 import type { World } from "../world";
 
 export function buyConsumable(world: World, hero: Hero, id: string): boolean {
-  if (world.state.phase !== "playing" || consumableBuyBlockedReason(hero, id)) return false;
+  if (world.state.phase !== "playing" || consumableBuyBlockedReason(world.map, hero, id)) return false;
   const def = CONSUMABLES.pocao;
   hero.gold -= def.cost;
   hero.potions += 1;

@@ -5,8 +5,7 @@
 import {
   BOT,
   DistanceField,
-  getSpawnPoint,
-  laneMap,
+  spawnPoint,
   towerStats,
   type CollisionGrid,
   type Team,
@@ -37,7 +36,7 @@ export function walkField(world: World, goal: Vec2): DistanceField {
 
 /** Campo até o ponto de nascimento do time (dentro da base). */
 export function baseField(world: World, team: Team): DistanceField {
-  return walkField(world, getSpawnPoint(laneMap, team));
+  return walkField(world, spawnPoint(world.map, team));
 }
 
 /** Distância a pé de `from` até o lugar fixo `goal`. */

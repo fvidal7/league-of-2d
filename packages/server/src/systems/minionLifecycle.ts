@@ -1,11 +1,9 @@
 // Ondas de minions: spawn periódico e morte.
 
-import { MINION, WAVE, getLane, laneMap, minionPower, minionStats, type MinionKind, type Team } from "@moba/shared";
+import { MINION, WAVE, minionPower, minionStats, type MinionKind, type Team } from "@moba/shared";
 import { Minion } from "@moba/shared/schema";
 import { nextId, type World } from "../world";
 import { rewardMinionKill } from "./rewards";
-
-export const LANE = getLane(laneMap);
 
 /** Chegou a virada: as ondas dos dois times trazem super minions. */
 export function isLateWaves(matchTimeMs: number): boolean {
@@ -36,7 +34,8 @@ const OFFSETS = [0, -1, 1, -0.5, 0.5, 0];
 
 export function spawnWave(world: World, team: Team): void {
   const { state } = world;
-  const start = team === "blue" ? LANE.blue : LANE.red;
+  const points = world.map.lanes[0]!.points;
+  const start = team === "blue" ? points[0]! : points[points.length - 1]!;
   const dir = team === "blue" ? 1 : -1;
   // Minions mais fortes com o tempo (HP aqui; o dano fica guardado no runtime).
   const power = minionPower(state.time);

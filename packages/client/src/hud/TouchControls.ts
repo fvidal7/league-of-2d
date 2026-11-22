@@ -13,6 +13,8 @@ import {
   skillTargeting,
   type HeroType,
   type SkillSlot,
+  MAPS,
+  type GameMap,
 } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { sfx } from "../audio/sfx";
@@ -140,6 +142,9 @@ interface Grab {
  * e lançar ao mesmo tempo. Só aparecem no modo toque.
  */
 export class TouchControls {
+  /** Mapa da partida (atualizado a cada quadro em update). */
+  private map: GameMap = MAPS.lane1;
+
   /** Placar aberto pelo botão (no teclado é o Tab segurado). */
   boardOpen = false;
 
@@ -308,8 +313,9 @@ export class TouchControls {
     return this.menu.container.y + TOP_BUTTON.height / 2;
   }
 
-  update(me: Hero, time: number): void {
+  update(me: Hero, time: number, map: GameMap): void {
     this.me = me;
+    this.map = map;
     this.time = time;
     if (!this.root.visible) return;
     this.highlight(this.board, this.boardOpen);
@@ -518,7 +524,7 @@ export class TouchControls {
   private drawActions(me: Hero, time: number): void {
     const potionLeft = Math.max(0, me.potionUntil - time);
     const recallLeft = me.recallUntil > 0 ? Math.max(0, me.recallUntil - time) : 0;
-    const canRecall = !me.dead && !inShopZone(me.team, me.x, me.y) && !isIncapacitated(me, time);
+    const canRecall = !me.dead && !inShopZone(this.map, me.team, me.x, me.y) && !isIncapacitated(me, time);
     const draw = (b: ActionButton, key: string, enabled: boolean, fill: number, color: number, info: string) => {
       if (b.lastKey === key) return;
       b.lastKey = key;

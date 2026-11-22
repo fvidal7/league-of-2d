@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONSUMABLES, RECALL, getSpawnPoint, laneMap, shopZone } from "@moba/shared";
+import { CONSUMABLES, MAPS, RECALL, getSpawnPoint, laneMap, shopZone } from "@moba/shared";
 import { newWorld, run, tick } from "../testing/world";
 import { buyConsumable, useConsumable } from "./consumables";
 import { applyDamage } from "./damage";
@@ -78,7 +78,7 @@ describe("voltar para a base", () => {
     expect(startRecall(world, hero)).toBe(false);
 
     const inBase = setup();
-    const zone = shopZone("blue");
+    const zone = shopZone(MAPS.lane1, "blue");
     inBase.hero.x = zone.x + zone.width / 2;
     inBase.hero.y = zone.y + zone.height / 2;
     expect(startRecall(inBase.world, inBase.hero)).toBe(false);
@@ -92,7 +92,7 @@ describe("poção de vida", () => {
     const { world, hero } = setup();
     hero.gold = 1000;
     expect(buyConsumable(world, hero, "pocao")).toBe(false); // longe da base
-    const zone = shopZone("blue");
+    const zone = shopZone(MAPS.lane1, "blue");
     hero.x = zone.x + zone.width / 2;
     hero.y = zone.y + zone.height / 2;
     for (let i = 0; i < pot.maxCarried; i++) expect(buyConsumable(world, hero, "pocao")).toBe(true);

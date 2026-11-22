@@ -104,7 +104,7 @@ describe("updateSteering", () => {
     hero.x = 50;
     hero.y = 50;
     state.players.set("a", hero);
-    const world = createWorld(state, walledGrid());
+    const world = createWorld(state, { grid: walledGrid() });
     world.steer.set("a", { x: 0, y: 1 });
     return { world, hero };
   }

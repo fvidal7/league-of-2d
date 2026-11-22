@@ -16,6 +16,8 @@ import {
   type ConsumableBuyBlock,
   type ConsumableId,
   type ItemId,
+  gameMap,
+  type GameMap,
 } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { sfx } from "../audio/sfx";
@@ -84,6 +86,11 @@ const CONSUMABLE_BLOCK_TEXT: Record<ConsumableBuyBlock, string> = {
  * servidor; aqui só se envia o pedido.
  */
 export class ShopPanel {
+  /** Mapa da partida (a loja só funciona na base dele). */
+  private get map(): GameMap {
+    return gameMap(this.room.state.mapId ?? "");
+  }
+
   private readonly panel: HTMLElement;
   private readonly gold: HTMLElement;
   private readonly where: HTMLElement;
@@ -166,7 +173,7 @@ export class ShopPanel {
   update(me: Hero): void {
     if (!this.open) return;
     const items = [...me.items];
-    const here = canUseShop(me);
+    const here = canUseShop(this.map, me);
     const key = `${me.gold}|${items.join(",")}|${me.potions}|${here}|${me.dead}|${this.selected ?? ""}`;
     if (key === this.lastKey) return;
     const slotsKey = `${items.join(",")}|${here}`;
@@ -184,7 +191,7 @@ export class ShopPanel {
 
     // Os botões são fixos; só o estado muda (recriar no meio de um clique perderia o clique).
     for (const [id, button] of this.tiles) {
-      const block = buyBlockedReason(me, id);
+      const block = buyBlockedReason(this.map, me, id);
       button.classList.toggle("blocked", !!block && block !== "gold");
       button.classList.toggle("owned", items.includes(id));
       button.classList.toggle("selected", id === this.selected);
@@ -198,7 +205,7 @@ export class ShopPanel {
       if (costText) costText.textContent = String(cost);
     }
     for (const [id, button] of this.consumableTiles) {
-      const block = consumableBuyBlockedReason(me, id);
+      const block = consumableBuyBlockedReason(this.map, me, id);
       button.classList.toggle("blocked", !!block && block !== "gold");
       button.classList.toggle("selected", id === this.selected);
       button.title = `${CONSUMABLES[id].name}${block ? ` (${CONSUMABLE_BLOCK_TEXT[block]})` : ""}`;
@@ -238,7 +245,7 @@ export class ShopPanel {
     const item = ITEMS[id];
     const items = [...me.items];
     const cost = buyCost(items, id);
-    const block = buyBlockedReason(me, id);
+    const block = buyBlockedReason(this.map, me, id);
     const upgrades = ITEM_IDS.filter((other) => ITEMS[other].upgradeFrom === id);
     const tree = item.upgradeFrom
       ? `<p class="detail-tree">Melhoria de <b>${ITEMS[item.upgradeFrom].name}</b>: quem tem ele paga só a diferença, no mesmo espaço.</p>`
@@ -265,7 +272,7 @@ export class ShopPanel {
 
   private renderConsumableDetail(me: Hero, id: ConsumableId): void {
     const def = CONSUMABLES[id];
-    const block = consumableBuyBlockedReason(me, id);
+    const block = consumableBuyBlockedReason(this.map, me, id);
     this.detail.innerHTML = `
       <div class="detail-head">
         <span class="cell big"><img src="${CONSUMABLE_ICON[id]}" alt="" /></span>
@@ -304,7 +311,7 @@ export class ShopPanel {
     const me = this.room.state.players?.get(this.room.sessionId);
     if (!me) return;
     if (isConsumableId(id)) {
-      const block = consumableBuyBlockedReason(me, id);
+      const block = consumableBuyBlockedReason(this.map, me, id);
       if (block) {
         sfx.play("error");
         this.notice(CONSUMABLE_BLOCK_TEXT[block]);
@@ -314,7 +321,7 @@ export class ShopPanel {
       sendCommand(this.room, "buyConsumable", { id });
       return;
     }
-    const block = buyBlockedReason(me, id);
+    const block = buyBlockedReason(this.map, me, id);
     if (block) {
       sfx.play("error");
       this.notice(BLOCK_TEXT[block]);

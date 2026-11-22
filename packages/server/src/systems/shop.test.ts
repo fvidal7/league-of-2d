@@ -13,7 +13,7 @@ import {
 import { newWorld } from "../testing/world";
 import type { World } from "../world";
 import { createHero } from "./heroLifecycle";
-import { LANE } from "./minionLifecycle";
+import { LANE } from "../testing/world";
 import { buyItem, sellItem } from "./shop";
 
 const BASE = getSpawnPoint(laneMap, "blue");

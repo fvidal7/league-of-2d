@@ -273,8 +273,23 @@ export function generateLaneMap(seed = 7): TiledMap {
       point(`${tier}_${team}`, "tower", pos.x, LANE_CENTER_Y, [
         { name: "team", type: "string", value: team },
         { name: "tier", type: "string", value: tier },
+        { name: "lane", type: "string", value: tier === "nexus" ? "" : "mid" },
       ]);
     }
+    // Loja: o retângulo atrás do muro da base, incluindo a abertura.
+    const depth = (LAYOUT.baseWallX + 1) * TILE_SIZE;
+    objects.push({
+      id: nextObjectId++,
+      name: `shop_${team}`,
+      type: "shop",
+      x: team === "blue" ? 0 : W * TILE_SIZE - depth,
+      y: LAYOUT.base.top * TILE_SIZE,
+      width: depth,
+      height: (LAYOUT.base.bottom + 1 - LAYOUT.base.top) * TILE_SIZE,
+      rotation: 0,
+      visible: true,
+      properties: [{ name: "team", type: "string", value: team }],
+    });
   }
 
   // Monstro épico no centro do covil (no eixo do espelho, igual para os dois times).
@@ -308,6 +323,7 @@ export function generateLaneMap(seed = 7): TiledMap {
     id: nextObjectId++,
     name: "lane_mid",
     type: "lane",
+    properties: [{ name: "lane", type: "string", value: "mid" }],
     x: 0,
     y: 0,
     width: 0,

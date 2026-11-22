@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { HEROES, LOBBY, WAVE, getSpawnPoint, laneMap } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import { createWorld } from "../world";
-import { gameGrid } from "../grid";
 import { createHero } from "./heroLifecycle";
 import {
   balancedTeam,
@@ -18,7 +17,6 @@ import {
 } from "./lobby";
 
 const RULES: LobbyRules = { devSolo: false, ignoreIds: new Set(["boneco"]) };
-const grid = gameGrid;
 
 function lobby(teamSize: number = LOBBY.defaultTeamSize) {
   const state = new MatchState(); // nasce em "lobby"
@@ -108,7 +106,7 @@ describe("lobby", () => {
     join("b"); // vermelho
     join("c"); // azul
     setHeroType(a, "maga");
-    const world = createWorld(state, grid);
+    const world = createWorld(state);
     const bots = fillWithBots(world, RULES);
     expect(bots).toHaveLength(1);
     expect(bots[0]!.team).toBe("red");
@@ -119,7 +117,7 @@ describe("lobby", () => {
 
     const { state: s2, join: j2 } = lobby(3);
     j2("x");
-    const w2 = createWorld(s2, grid);
+    const w2 = createWorld(s2);
     const all = fillWithBots(w2, RULES, "ninja");
     expect(all).toHaveLength(5);
     expect(all.every((h) => h.heroType === "ninja")).toBe(true);
@@ -165,7 +163,7 @@ describe("lobby", () => {
     const c = join("c");
     a.hp = 1;
     state.time = 999;
-    const world = createWorld(state, grid);
+    const world = createWorld(state);
     startMatch(world);
     expect(state.phase).toBe("playing");
     expect(state.time).toBe(0);

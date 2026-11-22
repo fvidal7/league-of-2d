@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { captureProgress, getTileLayer, isCampMonsterKind, isRuneKind, laneMap, type TiledMap } from "@moba/shared";
+import { captureProgress, gameMap, getTileLayer, isCampMonsterKind, isRuneKind, type GameMap } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import type { CameraController } from "../camera/CameraController";
 import { sendCommand, type MatchRoom } from "../net/connection";
@@ -12,15 +12,15 @@ import { resizePanel, woodPanel } from "./uiKit";
 /** A moldura de madeira passa um pouco por fora do minimapa (borda de 10 px, 2 px por cima do mapa). */
 const FRAME_OUT = 8;
 
-const TEXTURE = "minimap-terrain";
 /** As unidades são redesenhadas neste intervalo (ms), não a cada quadro. */
 const REDRAW_MS = 100;
 
 /** Desenha o chão do mapa uma vez, 1 px por tile (ampliado sem suavizar). */
-function buildTerrain(scene: Phaser.Scene, map: TiledMap): void {
-  if (scene.textures.exists(TEXTURE)) return;
-  const ground = getTileLayer(map, "ground");
-  const texture = scene.textures.createCanvas(TEXTURE, ground.width, ground.height);
+function buildTerrain(scene: Phaser.Scene, map: GameMap): string {
+  const key = `minimap-terrain-${map.id}`;
+  if (scene.textures.exists(key)) return key;
+  const ground = getTileLayer(map.tiled, "ground");
+  const texture = scene.textures.createCanvas(key, ground.width, ground.height);
   if (!texture) throw new Error("Não foi possível criar a textura do minimapa");
   const ctx = texture.getContext();
   ground.data.forEach((tile, i) => {
@@ -30,6 +30,7 @@ function buildTerrain(scene: Phaser.Scene, map: TiledMap): void {
   });
   texture.refresh();
   texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  return key;
 }
 
 /**
@@ -57,10 +58,11 @@ export class Minimap {
     private readonly room: MatchRoom,
     private readonly camera: CameraController,
   ) {
-    buildTerrain(scene, laneMap);
-    this.world = { width: laneMap.width * laneMap.tilewidth, height: laneMap.height * laneMap.tileheight };
+    const map = gameMap(room.state.mapId ?? "");
+    const terrainKey = buildTerrain(scene, map);
+    this.world = { width: map.widthPx, height: map.heightPx };
     this.frame = woodPanel(scene, 30, 30, 2);
-    this.terrain = scene.add.image(0, 0, TEXTURE).setOrigin(0);
+    this.terrain = scene.add.image(0, 0, terrainKey).setOrigin(0);
     this.units = scene.add.graphics();
     this.monsterTimer = scene.add
       .text(0, 0, "", { fontFamily: UI_FONT, fontSize: "11px", color: "#e9c8ff" })
