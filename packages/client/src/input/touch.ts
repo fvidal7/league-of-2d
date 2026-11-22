@@ -59,6 +59,8 @@ export const TOUCH_EVENTS = {
   recall: "touch:recall",
   /** HUD → partida: usar consumível. Arg: id (ConsumableId). O mesmo das teclas numéricas. */
   consumable: "touch:consumable",
+  /** HUD → partida: sinal escolhido no botão de sinais. Arg: PingKind. */
+  ping: "touch:ping",
 } as const;
 
 export type TouchAttackKind = "any" | "minion";

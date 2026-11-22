@@ -1,9 +1,11 @@
 import Phaser from "phaser";
-import { captureProgress, gameMap, getTileLayer, isCampMonsterKind, isRuneKind, type GameMap } from "@moba/shared";
+import { PING, captureProgress, gameMap, getTileLayer, isCampMonsterKind, isRuneKind, type GameMap, type PingKind } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import type { CameraController } from "../camera/CameraController";
 import { sendCommand, type MatchRoom } from "../net/connection";
 import { TOUCH_EVENTS } from "../input/touch";
+import { isPingModifier } from "../input/pingInput";
+import { PING_COLOR } from "../gfx/pingStyle";
 import { NEUTRAL_COLOR, RUNE_COLOR, TEAM_COLOR, UI_FONT } from "../theme";
 import { MINIMAP_TILE_COLOR, minimapToWorld, worldToMinimap, type Rect } from "./minimapLayout";
 import { clock } from "./names";
@@ -52,6 +54,8 @@ export class Minimap {
   /** Ponteiro arrastando a câmera pelo minimapa (os outros dedos, no joystick, não contam). */
   private dragPointer: number | null = null;
   private nextDrawAt = 0;
+  /** Sinais de aliados: anel pulsando no ponto (ou na unidade marcada) por PING.showMs. */
+  private pings: { kind: PingKind; x: number; y: number; targetId: string; at: number }[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -73,6 +77,11 @@ export class Minimap {
     this.zone = scene.add.zone(0, 0, 1, 1).setOrigin(0).setInteractive({ useHandCursor: true });
     this.zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (p: Phaser.Input.Pointer) => {
       const at = minimapToWorld(p, this.rect, this.world);
+      // Alt/G + clique: sinal no ponto.
+      if (!p.wasTouch && p.leftButtonDown() && isPingModifier(p.event)) {
+        sendCommand(this.room, "ping", { kind: "sinal", x: Math.round(at.x), y: Math.round(at.y) });
+        return;
+      }
       if (p.rightButtonDown()) {
         sendCommand(this.room, "move", at);
         return;
@@ -116,6 +125,12 @@ export class Minimap {
     const state = this.room.state;
     if (!state.players) return;
     this.draw(state);
+  }
+
+  /** Sinal de um aliado: pulsa no minimapa até sumir. */
+  addPing(ping: { kind: PingKind; x: number; y: number; targetId: string }): void {
+    this.pings.push({ ...ping, at: this.scene.time.now });
+    this.nextDrawAt = 0;
   }
 
   /** Leva a câmera até o ponto e para de seguir o herói (o botão "Herói" ou o Espaço voltam). */
@@ -198,6 +213,19 @@ export class Minimap {
       g.lineStyle(mine ? 2 : 1, mine ? 0xffe066 : 0xffffff, 0.95).strokeCircle(p.x, p.y, mine ? 5 : 4);
     });
 
+    // Sinais de aliados: anéis crescendo na cor do sinal; marcando uma unidade, vão com ela.
+    const now = this.scene.time.now;
+    this.pings = this.pings.filter((ping) => now - ping.at < PING.showMs);
+    for (const ping of this.pings) {
+      const unit = ping.targetId ? this.liveUnit(state, ping.targetId) : undefined;
+      const p = at(unit ?? ping);
+      const t = ((now - ping.at) % 800) / 800;
+      const c = PING_COLOR[ping.kind];
+      g.lineStyle(2, c, 1 - t).strokeCircle(p.x, p.y, 4 + 10 * t);
+      g.fillStyle(c, 1).fillCircle(p.x, p.y, 3);
+      g.lineStyle(1, 0x000000, 0.9).strokeCircle(p.x, p.y, 3);
+    }
+
     // O que a câmera está mostrando.
     const view = this.camera.view;
     const a = at({ x: view.x, y: view.y });
@@ -207,5 +235,14 @@ export class Minimap {
     const x2 = Math.min(this.rect.x + this.rect.width, b.x);
     const y2 = Math.min(this.rect.y + this.rect.height, b.y);
     g.lineStyle(1, 0xffffff, 0.85).strokeRect(x1, y1, x2 - x1, y2 - y1);
+  }
+
+  /** Unidade viva (e, se for herói, não escondida) com esse id, para o sinal acompanhar. */
+  private liveUnit(state: MatchState, id: string): { x: number; y: number } | undefined {
+    const unit = state.players.get(id) ?? state.minions.get(id) ?? state.towers.get(id) ?? state.monsters?.get(id) ?? state.decoys?.get(id);
+    if (!unit || unit.dead) return undefined;
+    const hero = state.players.get(id);
+    if (hero?.hidden && hero.team !== state.players.get(this.room.sessionId)?.team) return undefined;
+    return unit;
   }
 }

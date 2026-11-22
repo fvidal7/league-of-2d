@@ -26,6 +26,7 @@ import {
   parseLobbyTeam,
   parseMove,
   parseMoveDir,
+  parsePing,
 } from "../commands";
 import { applyDamage, isValidTarget } from "../systems/damage";
 import { createHero } from "../systems/heroLifecycle";
@@ -49,6 +50,7 @@ import { cancelRecall, startRecall } from "../systems/recall";
 import { startAttackMove } from "../systems/attackMove";
 import { orderAttack, orderMoveDir } from "../systems/combat";
 import { clearCastBuffer, requestCast } from "../systems/castBuffer";
+import { acceptPing } from "../systems/pings";
 import { paceSummary, type TowerFall } from "../systems/pace";
 import { createWorld, findUnit, type World } from "../world";
 import { formatClock, type ReportContext } from "../reports";
@@ -244,6 +246,18 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       const hero = this.playingHero(client);
       if (!cmd || !hero) return;
       requestCast(this.world, hero, cmd.slot, { x: cmd.x, y: cmd.y });
+    });
+
+    // Sinal rápido: vale morto também; só os clientes do time de quem sinalizou recebem.
+    this.onMessage("ping", (client, msg: unknown) => {
+      const cmd = parsePing(msg);
+      const hero = this.state.players.get(client.sessionId);
+      if (!cmd || !hero) return;
+      const ping = acceptPing(this.world, hero, cmd);
+      if (!ping) return;
+      for (const other of this.clients) {
+        if (this.state.players.get(other.sessionId)?.team === hero.team) other.send("ping", ping);
+      }
     });
 
     // Loja: vale também morto (a regra de onde dá para comprar fica no sistema da loja).

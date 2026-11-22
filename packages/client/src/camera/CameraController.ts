@@ -28,6 +28,8 @@ interface Pinch {
 export class CameraController {
   /** Toque curto no mapa (um dedo, sem arrastar). */
   onTap?: (p: Phaser.Input.Pointer) => void;
+  /** Mouse: esse clique não arrasta a câmera (ex.: Alt/G + clique é um sinal). */
+  blockPan?: (p: Phaser.Input.Pointer) => boolean;
   /** Arrastar com o botão esquerdo move a câmera (no controle WASD o esquerdo ataca e só o do meio arrasta). */
   leftButtonPans = true;
   /**
@@ -57,6 +59,7 @@ export class CameraController {
 
     scene.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
       if (p.wasTouch) return this.touchDown(p);
+      if (this.blockPan?.(p)) return;
       if ((p.leftButtonDown() && this.leftButtonPans) || p.middleButtonDown()) this.dragging = true;
     });
     const up = (p: Phaser.Input.Pointer) => {

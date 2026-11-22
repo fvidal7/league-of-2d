@@ -219,6 +219,8 @@ export interface World {
   dashes: Map<string, Dash>;
   /** Habilidade pedida um pouco antes de poder sair, esperando para sair (chave = id do herói). Ver systems/castBuffer.ts. */
   castBuffer: Map<string, BufferedCast>;
+  /** Horários (MatchState.time) dos últimos sinais aceitos de cada herói, para o limite de frequência. */
+  pingTimes: Map<string, number[]>;
   delayed: DelayedBlast[];
   zones: Zone[];
   /** Chave = id da unidade envenenada. */
@@ -262,6 +264,7 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     projectiles: new Map(),
     dashes: new Map(),
     castBuffer: new Map(),
+    pingTimes: new Map(),
     delayed: [],
     zones: [],
     poisons: new Map(),

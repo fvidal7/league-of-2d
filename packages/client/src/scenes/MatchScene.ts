@@ -15,6 +15,8 @@ import {
   isCampMonsterKind,
   heroAttackDamage,
   isCastBufferable,
+  isPingKind,
+  type PingKind,
   isLethalHit,
   isMinionEmpowered,
   isMobilitySkill,
@@ -43,6 +45,9 @@ import { showFloatingText } from "../entities/floatingText";
 import { decoyLook, HeroView } from "../entities/HeroView";
 import { bodyHit, type Targetable } from "../entities/hitArea";
 import { MinionView } from "../entities/MinionView";
+import { PingMarker } from "../entities/PingMarker";
+import { drawPingIcon, PING_COLOR } from "../gfx/pingStyle";
+import { isPingModifier, pingFromDrag, PING_EVENT, PING_WHEEL, PING_WHEEL_DEAD_ZONE, PING_WHEEL_RADIUS } from "../input/pingInput";
 import { CampMonsterView } from "../entities/CampMonsterView";
 import { MonsterView } from "../entities/MonsterView";
 import { RuneView } from "../entities/RuneView";
@@ -165,6 +170,12 @@ export class MatchScene extends Phaser.Scene {
   private room!: MatchRoom;
   private camera!: CameraController;
   private overlay!: Phaser.GameObjects.Graphics;
+  /** Sinais de aliados na tela. */
+  private pingMarkers: PingMarker[] = [];
+  /** PC: Alt/G + botão esquerdo apertado (sinal rápido ou roda), de onde começou e o inimigo embaixo. */
+  private pingGesture: { pointerId: number; screen: Vec; world: Vec; enemyId: string } | null = null;
+  /** Roda de sinais (desenhada no mundo, com tamanho de tela). */
+  private pingWheel!: Phaser.GameObjects.Graphics;
   private readonly heroes = new Map<string, Tracked<HeroView>>();
   private readonly minions = new Map<string, Tracked<MinionView>>();
   private readonly towers = new Map<string, TowerView>();
@@ -223,6 +234,8 @@ export class MatchScene extends Phaser.Scene {
     this.touchAim = null;
     this.touchAttackAim = null;
     this.touchLockId = "";
+    this.pingMarkers = [];
+    this.pingGesture = null;
     this.lastHeroPos = undefined;
     this.heroes.clear();
     this.minions.clear();
@@ -240,6 +253,7 @@ export class MatchScene extends Phaser.Scene {
     const map = drawTerrain(this, { width: ground.width, height: ground.height, data: ground.data });
     // Linhas de mira e círculos de alcance, redesenhados a cada quadro.
     this.overlay = this.add.graphics().setDepth(9);
+    this.pingWheel = this.add.graphics().setDepth(70);
     this.targetMarker = new TargetMarker(this);
 
     this.camera = new CameraController(this, map.widthInPixels, map.heightInPixels);
@@ -277,6 +291,7 @@ export class MatchScene extends Phaser.Scene {
       room.onMessage("heal", (heal: ServerEvents["heal"]) => {
         this.time.delayedCall(REMOTE_DELAY_MS, () => this.showHeal(heal));
       }),
+      room.onMessage("ping", (ping: ServerEvents["ping"]) => this.onPing(ping)),
     );
 
     // Conexão caiu: o SDK tenta voltar sozinho; o servidor segura o herói por alguns segundos.
@@ -345,6 +360,7 @@ export class MatchScene extends Phaser.Scene {
     if (this.attackMoveArmed && (!me || me.dead)) this.setAttackMoveArmed(false);
     this.updateMoveKeys();
     this.drawOverlay();
+    this.updatePings();
     this.drawTargets(me?.targetId ?? "");
   }
 
@@ -514,7 +530,18 @@ export class MatchScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
 
     const wasd = this.controls === "wasd";
+    // Alt/G + botão esquerdo: sinal (rápido ou pela roda). Não arrasta a câmera nem dá ordem.
+    const pingClick = (p: Phaser.Input.Pointer) => !p.wasTouch && p.leftButtonDown() && isPingModifier(p.event);
+    this.camera.blockPan = pingClick;
+    this.input.on(Phaser.Input.Events.POINTER_UP, (p: Phaser.Input.Pointer) => this.endPingGesture(p));
+    this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, (p: Phaser.Input.Pointer) => this.endPingGesture(p));
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
+      if (pingClick(p)) {
+        const world = this.toWorld(p);
+        const enemy = this.enemyAt(world.x, world.y);
+        this.pingGesture = { pointerId: p.id, screen: { x: p.x, y: p.y }, world, enemyId: enemy?.id ?? "" };
+        return;
+      }
       if (wasd && !p.wasTouch && p.leftButtonDown()) {
         // WASD: botão esquerdo no inimigo ataca; no chão não faz nada.
         this.attackAt(this.toWorld(p));
@@ -637,6 +664,7 @@ export class MatchScene extends Phaser.Scene {
     };
     const onCast = (slot: SkillSlot, drag: Vec | null) => this.touchCast(slot, drag);
     const onCenter = () => this.followLocalHero();
+    const onPing = (kind: PingKind) => this.touchPing(kind);
     // Também vêm dos botões do painel de baixo (fora do toque).
     const onRecall = () => this.recall();
     const onConsumable = (id: ConsumableId) => this.useConsumable(id);
@@ -648,6 +676,7 @@ export class MatchScene extends Phaser.Scene {
     events.on(TOUCH_EVENTS.aim, onAim);
     events.on(TOUCH_EVENTS.cast, onCast);
     events.on(TOUCH_EVENTS.center, onCenter);
+    events.on(TOUCH_EVENTS.ping, onPing);
 
     const applyTouchMode = () => {
       this.camera.touchDrag = "peek";
@@ -667,10 +696,84 @@ export class MatchScene extends Phaser.Scene {
       events.off(TOUCH_EVENTS.aim, onAim);
       events.off(TOUCH_EVENTS.cast, onCast);
       events.off(TOUCH_EVENTS.center, onCenter);
+      events.off(TOUCH_EVENTS.ping, onPing);
       events.off(TOUCH_EVENTS.recall, onRecall);
       events.off(TOUCH_EVENTS.consumable, onConsumable);
       offTouchMode();
     });
+  }
+
+  /** Sinal de um aliado (o servidor só manda os do meu time): marcador no mapa e aviso no HUD. */
+  private onPing(ping: ServerEvents["ping"]): void {
+    if (!isPingKind(ping.kind)) return;
+    const name = this.room.state.players.get(ping.heroId)?.name ?? "";
+    this.pingMarkers.push(new PingMarker(this, ping.kind, ping.targetId, ping.x, ping.y, name));
+    this.game.events.emit(PING_EVENT, ping);
+  }
+
+  /** Marcadores de sinal: acompanham a unidade marcada (enquanto está à vista) e somem no fim. */
+  private updatePings(): void {
+    this.pingMarkers = this.pingMarkers.filter((m) => {
+      if (m.expired) {
+        m.destroy();
+        return false;
+      }
+      m.update(m.targetId && this.targetable(m.targetId) ? this.drawnPosition(m.targetId) : undefined);
+      return true;
+    });
+    this.drawPingWheel();
+  }
+
+  /** Roda de sinais do PC, enquanto o Alt/G + botão esquerdo está apertado e o mouse arrastou. */
+  private drawPingWheel(): void {
+    const g = this.pingWheel;
+    g.clear();
+    const gesture = this.pingGesture;
+    if (!gesture) return;
+    const p = this.input.activePointer;
+    const dx = p.x - gesture.screen.x;
+    const dy = p.y - gesture.screen.y;
+    if (Math.hypot(dx, dy) < PING_WHEEL_DEAD_ZONE / 2) return;
+    // Tamanho de tela: divide pelo zoom da câmera.
+    const k = 1 / this.cameras.main.zoom;
+    const { x, y } = gesture.world;
+    const r = PING_WHEEL_RADIUS * k;
+    const chosen = pingFromDrag(dx, dy, !!gesture.enemyId);
+    g.fillStyle(0x0b1020, 0.55).fillCircle(x, y, r);
+    g.lineStyle(2 * k, 0xffffff, 0.35).strokeCircle(x, y, r).strokeCircle(x, y, PING_WHEEL_DEAD_ZONE * k);
+    for (const option of PING_WHEEL) {
+      const ox = x + Math.cos(option.angle) * r * 0.62;
+      const oy = y + Math.sin(option.angle) * r * 0.62;
+      const on = option.kind === chosen;
+      if (on) g.fillStyle(PING_COLOR[option.kind], 0.3).fillCircle(ox, oy, 17 * k);
+      drawPingIcon(g, option.kind, ox, oy, (on ? 22 : 16) * k, PING_COLOR[option.kind], on ? 1 : 0.6);
+    }
+    g.lineStyle(2 * k, PING_COLOR[chosen], 0.8).lineBetween(x, y, x + dx * k, y + dy * k);
+  }
+
+  /** Soltou o Alt/G + botão esquerdo: manda o sinal escolhido (no inimigo de onde começou, se for "atacar"). */
+  private endPingGesture(p: Phaser.Input.Pointer): void {
+    const gesture = this.pingGesture;
+    if (!gesture || gesture.pointerId !== p.id) return;
+    this.pingGesture = null;
+    this.pingWheel.clear();
+    const kind = pingFromDrag(p.x - gesture.screen.x, p.y - gesture.screen.y, !!gesture.enemyId);
+    const targetId = kind === "atacar" ? gesture.enemyId : "";
+    sendCommand(this.room, "ping", { kind, x: Math.round(gesture.world.x), y: Math.round(gesture.world.y), targetId });
+  }
+
+  /**
+   * Toque: botão de sinais. "Atacar" marca o alvo travado (ou o do auto-ataque), se estiver à vista;
+   * os outros, e "atacar" sem alvo, saem onde o herói está.
+   */
+  private touchPing(kind: PingKind): void {
+    const state = this.room.state;
+    const me = state.players?.get(this.room.sessionId);
+    const view = this.heroes.get(this.room.sessionId)?.view;
+    if (!me || !view || state.phase !== "playing") return;
+    const targetId = kind === "atacar" ? ([this.touchLockId, me.targetId].find((id) => id && this.targetable(id)) ?? "") : "";
+    const at = (targetId && this.drawnPosition(targetId)) || { x: view.x, y: view.y };
+    sendCommand(this.room, "ping", { kind, x: Math.round(at.x), y: Math.round(at.y), targetId });
   }
 
   /** Manda a direção de andar (joystick ou WASD) quando ela muda. */

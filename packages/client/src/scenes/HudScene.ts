@@ -5,6 +5,8 @@ import {
   SKILL_SLOTS,
   SKILL_UNLOCK_LEVEL,
   WAVE,
+  PING_LABEL,
+  isPingKind,
   isRuneKind,
   gameMap,
   skillName,
@@ -28,6 +30,7 @@ import { TouchControls } from "../hud/TouchControls";
 import { resizePanel, TextButton, woodPanel } from "../hud/uiKit";
 import { TOUCH_STATUS_WIDTH, TouchStatus } from "../hud/TouchStatus";
 import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
+import { PING_EVENT } from "../input/pingInput";
 import type { MatchRoom } from "../net/connection";
 import { UI_FONT } from "../theme";
 import { CAMERA_LOCK_EVENT, loadControlScheme, loadQuickAttack } from "../input/controls";
@@ -176,12 +179,15 @@ export class HudScene extends Phaser.Scene {
     const onNotice = (msg: string, holdMs?: number) => this.showNotice(msg, holdMs);
     const onShop = () => this.toggleShop();
     const onReport = () => this.report.toggle();
+    const onPing = (ping: ServerEvents["ping"]) => this.onPing(ping);
+    this.game.events.on(PING_EVENT, onPing);
     this.game.events.on(HUD_NOTICE, onNotice);
     this.game.events.on(TOUCH_EVENTS.shop, onShop);
     this.game.events.on(TOUCH_EVENTS.report, onReport);
     const offs = [
       offTouchMode,
       () => this.game.events.off(HUD_NOTICE, onNotice),
+      () => this.game.events.off(PING_EVENT, onPing),
       () => this.game.events.off(TOUCH_EVENTS.shop, onShop),
       () => this.game.events.off(TOUCH_EVENTS.report, onReport),
       this.room.onMessage("kill", (e: ServerEvents["kill"]) => this.onKill(e)),
@@ -335,6 +341,23 @@ ${RUNE_EFFECT[e.kind]} por ${RUNE.buffSeconds} s`, 2500);
       [`Time ${e.team === "red" ? "vermelho" : "azul"}`, e.team],
       [` capturou a runa de ${name}`, ""],
     ]);
+  }
+
+  /** Sinal de um aliado: pulsa no minimapa, vira linha no feed e toca (alerta para Recuar e Cuidado). */
+  private onPing(ping: ServerEvents["ping"]): void {
+    if (!isPingKind(ping.kind)) return;
+    const state = this.room.state;
+    const from = state.players.get(ping.heroId);
+    if (!from) return;
+    this.minimap.addPing({ ...ping, kind: ping.kind });
+    const target = ping.targetId ? unitName(state, ping.targetId) : undefined;
+    const parts: [string, string][] = [
+      [from.name, from.team],
+      [`: ${PING_LABEL[ping.kind]}`, ""],
+    ];
+    if (target && target.team !== from.team) parts.push([` ${target.name}`, target.team]);
+    this.feed.push(parts);
+    sfx.play(ping.kind === "recuar" || ping.kind === "cuidado" ? "pingAlert" : "ping");
   }
 
   /** Ciclope apareceu no covil ou caiu. */

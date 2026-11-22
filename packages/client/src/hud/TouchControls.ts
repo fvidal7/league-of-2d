@@ -16,12 +16,15 @@ import {
   type SkillSlot,
   MAPS,
   type GameMap,
+  type PingKind,
+  PING_LABEL,
 } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
 import { sfx } from "../audio/sfx";
 import { joystickDirection, skillAimDrag, type Vec } from "../input/autoTarget";
 import { TOUCH_EVENTS, type TouchAttackKind } from "../input/touch";
 import { skillTexture, UI } from "../gfx/assets";
+import { drawPingIcon, PING_COLOR } from "../gfx/pingStyle";
 import { UI_FONT } from "../theme";
 import type { Insets } from "./safeArea";
 import { roundIconTexture, woodButton } from "./uiKit";
@@ -67,6 +70,17 @@ const CANCEL_OFFSET = { x: -30, y: -190 };
 const ACTION_RADIUS = 21;
 const POTION_OFFSET = { x: -150, y: -8 };
 const RECALL_OFFSET = { x: -204, y: -8 };
+/** Botão de sinais: acima, entre a poção e o retorno. */
+const PING_OFFSET = { x: -177, y: -58 };
+/** Opções do botão de sinais, num leque acima dele (graus: 180 = esquerda, 270 = cima). */
+const PING_OPTIONS: readonly { kind: PingKind; angle: number }[] = [
+  { kind: "recuar", angle: 180 },
+  { kind: "cuidado", angle: 225 },
+  { kind: "atacar", angle: 270 },
+  { kind: "caminho", angle: 315 },
+];
+const PING_MENU_RING = 64;
+const PING_OPTION_RADIUS = 19;
 /**
  * Arraste máximo da mira do ataque: menor que o das habilidades porque o botão fica colado no canto
  * (para a direita e para baixo o dedo logo sai da tela).
@@ -113,6 +127,15 @@ interface ActionButton {
   lastKey: string;
 }
 
+/** Uma opção do leque de sinais. */
+interface PingOption {
+  kind: PingKind;
+  x: number;
+  y: number;
+  container: Phaser.GameObjects.Container;
+  gfx: Phaser.GameObjects.Graphics;
+}
+
 interface TextButton {
   container: Phaser.GameObjects.Container;
   bg: Phaser.GameObjects.NineSlice;
@@ -121,7 +144,7 @@ interface TextButton {
 
 /** Um dedo preso a um controle (joystick, ataque ou habilidade) até ser solto. */
 interface Grab {
-  kind: "joystick" | "attack" | "skill";
+  kind: "joystick" | "attack" | "skill" | "ping";
   /** Habilidade sendo mirada. */
   slot?: SkillSlot;
   attack?: TouchAttackKind;
@@ -158,6 +181,11 @@ export class TouchControls {
   private readonly skills: SkillButton[];
   private readonly potion: ActionButton;
   private readonly recall: ActionButton;
+  private readonly pingButton: Phaser.GameObjects.Container;
+  private readonly pingOptions: PingOption[];
+  private pingMenuOpen = false;
+  /** Opção do leque embaixo do dedo que abriu o menu (deslizando até ela). */
+  private pingHover: PingKind | null = null;
   private readonly aimKnob: Phaser.GameObjects.Arc;
   private readonly cancel: Phaser.GameObjects.Container;
   private readonly cancelBg: Phaser.GameObjects.Arc;
@@ -195,6 +223,8 @@ export class TouchControls {
     this.skills = SKILL_SLOTS.map((slot) => this.skillButton(slot));
     this.potion = this.actionButton(UI.potion, POTION_OFFSET, () => scene.game.events.emit(TOUCH_EVENTS.consumable, "pocao"));
     this.recall = this.actionButton(UI.recall, RECALL_OFFSET, () => scene.game.events.emit(TOUCH_EVENTS.recall));
+    this.pingButton = this.makePingButton();
+    this.pingOptions = PING_OPTIONS.map((o) => this.makePingOption(o.kind, o.angle));
     this.aimKnob = scene.add.circle(0, 0, 14, 0xffe066, 0.85).setStrokeStyle(2, 0x000000, 0.6).setVisible(false);
 
     this.cancelBg = scene.add.circle(0, 0, CANCEL_RADIUS, 0x501313, 0.85).setStrokeStyle(2, 0xff8080);
@@ -210,6 +240,8 @@ export class TouchControls {
       this.minion,
       this.potion.container,
       this.recall.container,
+      this.pingButton,
+      ...this.pingOptions.map((o) => o.container),
       ...this.skills.map((s) => s.container),
       this.aimKnob,
       this.cancel,
@@ -241,8 +273,16 @@ export class TouchControls {
       }, MENU_WIDTH),
     );
     this.setMenuOpen(false);
+    this.setPingMenuOpen(false);
 
     const input = scene.input;
+    // Tocar fora do botão de sinais e do leque fecha o leque.
+    input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
+      if (!this.pingMenuOpen || this.pingOptionAt(p)) return;
+      const bx = this.attackCenter.x + PING_OFFSET.x;
+      const by = this.attackCenter.y + PING_OFFSET.y;
+      if (Math.hypot(p.x - bx, p.y - by) > ACTION_RADIUS + 8) this.setPingMenuOpen(false);
+    });
     const onMove = (p: Phaser.Input.Pointer) => this.dragMove(p);
     const onUp = (p: Phaser.Input.Pointer) => this.release(p);
     input.on(Phaser.Input.Events.POINTER_MOVE, onMove);
@@ -275,6 +315,7 @@ export class TouchControls {
     if (!visible) {
       this.boardOpen = false;
       this.setMenuOpen(false);
+      this.setPingMenuOpen(false);
       this.releaseAll();
     }
   }
@@ -340,6 +381,7 @@ export class TouchControls {
     if (this.grabs.has(p.id)) return;
     this.grabs.set(p.id, { ...g, dragged: false, fired: false, nextRepeatAt: this.scene.time.now + firstRepeatMs });
     this.setMenuOpen(false);
+    if (g.kind !== "ping") this.setPingMenuOpen(false);
     if (g.kind === "joystick") this.dragMove(p);
   }
 
@@ -381,6 +423,11 @@ export class TouchControls {
     if (!g) return;
     const dx = p.x - g.originX;
     const dy = p.y - g.originY;
+    if (g.kind === "ping") {
+      this.pingHover = this.pingOptionAt(p);
+      this.drawPingOptions();
+      return;
+    }
     if (g.kind === "joystick") {
       const len = Math.hypot(dx, dy);
       const k = len > JOY_RADIUS ? JOY_RADIUS / len : 1;
@@ -419,6 +466,13 @@ export class TouchControls {
       return;
     }
     const events = this.scene.game.events;
+    if (g.kind === "ping") {
+      const kind = this.pingOptionAt(p);
+      this.pingHover = null;
+      if (kind) this.sendPing(kind);
+      else this.drawPingOptions();
+      return;
+    }
     if (g.kind === "attack") {
       // Toque curto: o alvo automático sai agora.
       if (!g.dragged && !g.fired) events.emit(TOUCH_EVENTS.attack, g.attack, false);
@@ -488,6 +542,87 @@ export class TouchControls {
     this.menuOpen = open;
     const show = open && this.root?.visible !== false;
     for (const b of this.menuItems ?? []) b.container.setVisible(show);
+  }
+
+  /** Botão de sinais: abre (ou fecha) o leque; o mesmo dedo pode deslizar até uma opção. */
+  private pressPing(p: Phaser.Input.Pointer): void {
+    if (this.grabs.has(p.id)) return;
+    const open = !this.pingMenuOpen;
+    this.setPingMenuOpen(open);
+    sfx.play("click");
+    if (!open) return;
+    this.grab(p, {
+      kind: "ping",
+      originX: this.attackCenter.x + PING_OFFSET.x,
+      originY: this.attackCenter.y + PING_OFFSET.y,
+    });
+  }
+
+  private sendPing(kind: PingKind): void {
+    this.setPingMenuOpen(false);
+    this.scene.game.events.emit(TOUCH_EVENTS.ping, kind);
+  }
+
+  private setPingMenuOpen(open: boolean): void {
+    this.pingMenuOpen = open;
+    this.pingHover = null;
+    const show = open && this.root?.visible !== false;
+    for (const o of this.pingOptions ?? []) o.container.setVisible(show);
+    if (show) this.drawPingOptions();
+  }
+
+  /** Opção do leque embaixo do ponteiro (com folga), ou null. */
+  private pingOptionAt(p: Phaser.Input.Pointer): PingKind | null {
+    if (!this.pingMenuOpen) return null;
+    for (const o of this.pingOptions) {
+      const x = this.attackCenter.x + o.x;
+      const y = this.attackCenter.y + o.y;
+      if (Math.hypot(p.x - x, p.y - y) <= PING_OPTION_RADIUS + 8) return o.kind;
+    }
+    return null;
+  }
+
+  private drawPingOptions(): void {
+    for (const o of this.pingOptions) {
+      const on = this.pingHover === o.kind;
+      const g = o.gfx;
+      const color = PING_COLOR[o.kind];
+      g.clear();
+      g.fillStyle(RING_INK, 0.9).fillCircle(0, 0, PING_OPTION_RADIUS + (on ? 3 : 0));
+      g.lineStyle(3, on ? color : RING_COLOR).strokeCircle(0, 0, PING_OPTION_RADIUS + (on ? 3 : 0));
+      drawPingIcon(g, o.kind, 0, 0, on ? 22 : 18, color);
+    }
+  }
+
+  private makePingButton(): Phaser.GameObjects.Container {
+    const scene = this.scene;
+    const g = scene.add.graphics();
+    g.fillStyle(RING_INK, 0.9).fillCircle(0, 0, ACTION_RADIUS);
+    drawPingIcon(g, "sinal", 0, 0, 20, PING_COLOR.sinal);
+    g.lineStyle(3, RING_INK).strokeCircle(0, 0, ACTION_RADIUS);
+    g.lineStyle(3, RING_COLOR).strokeCircle(0, 0, ACTION_RADIUS - 2);
+    const hit = scene.add.zone(0, 0, ACTION_RADIUS * 2 + 10, ACTION_RADIUS * 2 + 10).setInteractive();
+    hit.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (p: Phaser.Input.Pointer) => this.pressPing(p));
+    return scene.add.container(PING_OFFSET.x, PING_OFFSET.y, [g, hit]);
+  }
+
+  private makePingOption(kind: PingKind, angle: number): PingOption {
+    const scene = this.scene;
+    const rad = Phaser.Math.DegToRad(angle);
+    const x = Math.round(PING_OFFSET.x + Math.cos(rad) * PING_MENU_RING);
+    const y = Math.round(PING_OFFSET.y + Math.sin(rad) * PING_MENU_RING);
+    const gfx = scene.add.graphics();
+    const label = scene.add
+      .text(0, PING_OPTION_RADIUS + 7, PING_LABEL[kind], { fontFamily: UI_FONT, fontSize: "9px", color: "#ffffff" })
+      .setStroke("#000000", 3)
+      .setOrigin(0.5);
+    const hit = scene.add.zone(0, 0, PING_OPTION_RADIUS * 2 + 12, PING_OPTION_RADIUS * 2 + 12).setInteractive();
+    // Tocar na opção com o leque aberto manda o sinal.
+    hit.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
+      if (this.pingMenuOpen) this.sendPing(kind);
+    });
+    const container = scene.add.container(x, y, [gfx, label, hit]).setVisible(false);
+    return { kind, x, y, container, gfx };
   }
 
   private drawSkill(s: SkillButton, me: Hero, time: number, aiming: boolean): void {

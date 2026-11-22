@@ -31,6 +31,7 @@ Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.
 - `Sounds/Elemental/Fireball`, `Explosion`, `Explosion4` → `fireball`, `explosion`, `towerDown`
 - `Sounds/Bonus/Coin` → `gold`
 - `Sounds/Magic & Skill/Heal`, `Magic1`, `Sounds/Whoosh & Slash/Whoosh` → `heal`, `magic`, `smoke`
+- `ping`, `pingAlert` (sinais rápidos): não vêm do pacote, são gerados por script (tons de seno), CC0.
 - `Jingles/LevelUp1`, `Success1`, `GameOver2`, `Success4`, `GameOver4` → `levelUp`, `kill`, `death`, `victory`, `defeat`
 - `Ui/Theme/Theme Wood/nine_path_panel`, `button_normal`, `button_hover`, `button_pressed`, `button_disabled`, `inventory_cell` → `ui/panel.png`, `ui/button*.png`, `ui/cell.png`
 - `Ui/Font/NormalFont.ttf` → `ui/NormalFont.ttf` (espaço alargado de 1 para 4 pixels da fonte)

@@ -26,7 +26,9 @@ export type SoundName =
   | "defeat"
   | "heal"
   | "magic"
-  | "smoke";
+  | "smoke"
+  | "ping"
+  | "pingAlert";
 
 /** Volume de cada som (0 a 1) antes do volume geral. Os mais frequentes ficam mais baixos. */
 const VOLUME: Record<SoundName, number> = {
@@ -50,6 +52,8 @@ const VOLUME: Record<SoundName, number> = {
   heal: 0.5,
   magic: 0.55,
   smoke: 0.55,
+  ping: 0.45,
+  pingAlert: 0.5,
 };
 
 export const SOUND_NAMES = Object.keys(VOLUME) as SoundName[];
@@ -74,6 +78,8 @@ const MIN_GAP_MS: Partial<Record<SoundName, number>> = {
   dash: 150,
   smoke: 200,
   fireball: 150,
+  ping: 150,
+  pingAlert: 300,
 };
 /** No máximo tantos sons de jogo nessa janela; o resto é descartado (briga grande não vira chiado). */
 const BURST_LIMIT = 3;
@@ -88,6 +94,8 @@ const ALWAYS: ReadonlySet<SoundName> = new Set<SoundName>([
   "towerDown",
   "victory",
   "defeat",
+  "ping",
+  "pingAlert",
 ]);
 /** Variação aleatória de tom (em cents) a cada toque, para o mesmo som não soar idêntico em sequência. */
 const DETUNE_CENTS = 120;

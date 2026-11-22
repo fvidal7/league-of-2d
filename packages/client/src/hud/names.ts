@@ -35,6 +35,10 @@ export function unitName(state: MatchState, id: string): { name: string; team: s
   if (minion) return { name: "Minion", team: minion.team };
   const monster = state.monsters?.get(id);
   if (monster) return { name: monsterName(monster.kind), team: monster.team };
+  // Casca da Troca de pele: para o inimigo, é o próprio Switch.
+  const decoy = state.decoys?.get(id);
+  const owner = decoy && state.players.get(decoy.ownerId);
+  if (decoy && owner) return { name: owner.name, team: decoy.team };
   return { name: "Minion", team: "" };
 }
 

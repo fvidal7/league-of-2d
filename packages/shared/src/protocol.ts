@@ -94,6 +94,11 @@ export interface ServerEvents {
   monster: { kind: "spawn" | "slain"; monsterId: string; team: Team | ""; killerId: string };
   /** Virada (WAVE.superForAllMinutes): a partir de agora as ondas dos dois times trazem super minions. */
   lateWaves: Record<string, never>;
+  /**
+   * Sinal de um aliado (só para o time de quem sinalizou; ver `shared/src/pings.ts`). `kind` é um
+   * PingKind; `targetId`, a unidade marcada ("" = só o ponto).
+   */
+  ping: { kind: string; heroId: string; x: number; y: number; targetId: string };
 }
 
 /** Comandos (intenções) que o cliente pode enviar. O servidor valida tudo. */
@@ -127,6 +132,8 @@ export interface Commands {
   "lobby:format": { teamSize: number };
   /** O jogador abriu o painel de relato: o servidor guarda como a partida está agora. */
   "report:mark": Record<string, never>;
+  /** Sinal rápido para o time (vale morto também). `targetId` opcional: a unidade marcada. */
+  ping: { kind: string; x: number; y: number; targetId?: string };
 }
 
 export type CommandName = keyof Commands;
