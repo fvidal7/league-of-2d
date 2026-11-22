@@ -19,8 +19,8 @@ export function isTeam(v: unknown): v is Team {
 
 /** Regras do lobby. */
 export const LOBBY = {
-  /** Maior formato possível (5v5). O formato da sala (`MatchState.teamSize`) vai de 1 a isto. */
-  maxPerTeam: 5,
+  /** Maior formato possível (4v4). O formato da sala (`MatchState.teamSize`) vai de 1 a isto. */
+  maxPerTeam: 4,
   /** Formato com que a sala nasce (2 = 2v2). Quem criou a sala pode mudar no lobby. */
   defaultTeamSize: 2,
   /** Mínimo para começar (o modo DEV_SOLO permite 1). Também precisa de 1 por time. */
@@ -81,7 +81,8 @@ export interface ServerEvents {
   /** Herói abatido (killerId pode ser torre ou minion). Vai para o feed de abates. */
   kill: { killerId: string; victimId: string };
   /** Estrutura destruída. */
-  towerDown: { towerId: string; team: Team; tier: string };
+  /** `lane`: "mid", "top" ou "bot" ("" no nexus). */
+  towerDown: { towerId: string; team: Team; tier: string; lane: string };
   /** Herói subiu de nível. */
   levelUp: { heroId: string; level: number };
   /**

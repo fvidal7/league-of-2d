@@ -18,7 +18,7 @@ import { recentErrors } from "../debug/errorLog";
 import { KillFeed } from "../hud/KillFeed";
 import { Minimap } from "../hud/Minimap";
 import { minimapRect } from "../hud/minimapLayout";
-import { clock, destroyedWord, towerName, unitName } from "../hud/names";
+import { LANE_NAME, clock, destroyedWord, towerName, unitName } from "../hud/names";
 import { PlayerPanel } from "../hud/PlayerPanel";
 import { ReportPanel } from "../hud/ReportPanel";
 import { Scoreboard } from "../hud/Scoreboard";
@@ -286,15 +286,17 @@ export class HudScene extends Phaser.Scene {
 
   private onTowerDown(e: ServerEvents["towerDown"]): void {
     const mine = this.room.state.players.get(this.room.sessionId)?.team === e.team;
-    this.feed.push([[`${towerName(e.tier, e.team)} ${destroyedWord(e.tier)}`, e.team]]);
+    this.feed.push([[`${towerName(e.tier, e.team, e.lane)} ${destroyedWord(e.tier)}`, e.team]]);
     // A torre interna libera os super minions do time que a derrubou (depois da virada os dois já
     // têm). O nexus encerra a partida: a tela de fim já diz tudo.
     const lateWaves = this.room.state.time >= WAVE.superForAllMinutes * 60_000;
     if (e.tier === "inner" && !lateWaves) {
+      // No mapa de 2 lanes, o super minion vem só na lane da torre.
+      const lane = LANE_NAME[e.lane] ? ` da lane ${LANE_NAME[e.lane]}` : "";
       this.showNotice(
         mine
-          ? "Uma torre aliada caiu!\nO inimigo agora tem super minions"
-          : "Torre inimiga destruída!\nSuas ondas agora trazem super minions",
+          ? `Uma torre aliada caiu!\nO inimigo agora tem super minions${lane}`
+          : `Torre inimiga destruída!\nSuas ondas${lane} agora trazem super minions`,
         2500,
       );
     } else if (e.tier !== "nexus") this.showNotice(mine ? "Uma torre aliada caiu!" : "Torre inimiga destruída!", 1500);

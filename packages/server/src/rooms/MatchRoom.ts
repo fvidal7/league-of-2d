@@ -47,9 +47,6 @@ import { cancelRecall, startRecall } from "../systems/recall";
 import { startAttackMove } from "../systems/attackMove";
 import { orderAttack, orderMoveDir } from "../systems/combat";
 import { castSkill } from "../systems/skills";
-import { createMonstersFromMap } from "../systems/monsters";
-import { createRunesFromMap } from "../systems/runes";
-import { createTowersFromMap } from "../systems/structures";
 import { paceSummary, type TowerFall } from "../systems/pace";
 import { createWorld, findUnit, type World } from "../world";
 import { formatClock, type ReportContext } from "../reports";
@@ -105,14 +102,6 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     // O id da room é o próprio código que os jogadores digitam para entrar.
     this.roomId = generateRoomCode();
     this.state.phase = "lobby";
-    createTowersFromMap(this.state, this.world.map);
-    createMonstersFromMap(this.state, this.world.map);
-    createRunesFromMap(this.state, this.world.map);
-    if (Number.isFinite(DEV_MONSTER_SECONDS)) {
-      this.state.monsters.forEach((m) => {
-        if (m.kind === "ciclope") m.respawnAt = DEV_MONSTER_SECONDS * 1000;
-      });
-    }
     this.setPatchRate(TICK_MS);
     this.setSimulationInterval((dtMs) => this.update(dtMs), TICK_MS);
     this.registerLobbyMessages();
@@ -308,10 +297,15 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     const dummy = DEV_SOLO && !DEV_BOT;
     if (!dummy) this.addBots();
     startMatch(this.world);
+    if (Number.isFinite(DEV_MONSTER_SECONDS)) {
+      this.state.monsters.forEach((m) => {
+        if (m.kind === "ciclope") m.respawnAt = DEV_MONSTER_SECONDS * 1000;
+      });
+    }
     if (dummy) this.addDummy();
     // Partida em andamento: ninguém novo entra (quem caiu ainda pode reconectar).
     void this.lock();
-    console.log(`[sala ${this.roomId}] partida começou com ${this.state.players.size} herói(s)`);
+    console.log(`[sala ${this.roomId}] partida começou com ${this.state.players.size} herói(s) no mapa ${this.state.mapId}`);
   }
 
   private update(dtMs: number): void {

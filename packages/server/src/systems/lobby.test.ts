@@ -175,4 +175,23 @@ describe("lobby", () => {
     }
     expect(a.x === c.x && a.y === c.y).toBe(false); // mesmo time, posições diferentes
   });
+
+  it("o formato escolhe o mapa: 2v2 na lane única, 3v3 e 4v4 nas 2 lanes", () => {
+    for (const [size, mapId, towers] of [
+      [2, "lane1", 6],
+      [3, "lane2", 10],
+      [4, "lane2", 10],
+    ] as const) {
+      const { state, join } = lobby(size);
+      const a = join("a");
+      join("b");
+      const world = createWorld(state);
+      startMatch(world);
+      expect(state.mapId, `${size}v${size}`).toBe(mapId);
+      expect(world.map.id).toBe(mapId);
+      expect(state.towers.size).toBe(towers);
+      const spawn = world.map.spawns[a.team as "blue" | "red"];
+      expect(Math.hypot(a.x - spawn.x, a.y - spawn.y)).toBeLessThanOrEqual(90);
+    }
+  });
 });

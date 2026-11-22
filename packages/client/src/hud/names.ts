@@ -8,9 +8,13 @@ const TEAM_NAME: Record<string, { f: string; m: string }> = {
   red: { f: "vermelha", m: "vermelho" },
 };
 
-export function towerName(tier: string, team: string): string {
+/** Nome da lane no mapa de 2 lanes ("" na lane única). */
+export const LANE_NAME: Record<string, string> = { top: "de cima", bot: "de baixo" };
+
+/** "Torre externa azul", ou "Torre externa azul de cima" no mapa de 2 lanes. */
+export function towerName(tier: string, team: string, lane = ""): string {
   const color = TEAM_NAME[team]?.[tier === "nexus" ? "m" : "f"] ?? "";
-  return `${TIER_NAME[tier] ?? "Torre"} ${color}`.trim();
+  return `${TIER_NAME[tier] ?? "Torre"} ${color} ${LANE_NAME[lane] ?? ""}`.trim();
 }
 
 /** "destruída" ou "destruído", conforme a estrutura. */
@@ -23,7 +27,7 @@ export function unitName(state: MatchState, id: string): { name: string; team: s
   const hero = state.players.get(id);
   if (hero) return { name: hero.name, team: hero.team };
   const tower = state.towers.get(id);
-  if (tower) return { name: towerName(tower.tier, tower.team), team: tower.team };
+  if (tower) return { name: towerName(tower.tier, tower.team, tower.lane), team: tower.team };
   const minion = state.minions.get(id);
   if (minion) return { name: "Minion", team: minion.team };
   const monster = state.monsters?.get(id);

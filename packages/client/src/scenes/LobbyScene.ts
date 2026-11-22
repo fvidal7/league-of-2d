@@ -3,11 +3,13 @@ import {
   HEROES,
   HERO_TYPES,
   LOBBY,
+  MAP_LABEL,
   SKILLS,
   SKILL_NAME,
   SKILL_SLOTS,
   SKILL_UNLOCK_LEVEL,
   isHeroType,
+  mapForTeamSize,
   type HeroType,
   type SkillSlot,
   type Team,
@@ -19,7 +21,7 @@ import { $, copyText, escapeHtml, mountHtml } from "../ui/dom";
 import { heroFace, heroSheet, skillIcon } from "../ui/icons";
 
 const TEAM_LABEL: Record<Team, string> = { blue: "Time azul", red: "Time vermelho" };
-/** Formatos que dá para escolher: 1v1 até 5v5. */
+/** Formatos que dá para escolher: 1v1 até 4v4 (3v3 e 4v4 no mapa de 2 lanes). */
 const FORMATS = Array.from({ length: LOBBY.maxPerTeam }, (_, i) => i + 1);
 
 /** Textos da tela de escolha: função e descrição das habilidades de cada herói. */
@@ -158,7 +160,8 @@ export class LobbyScene extends Phaser.Scene {
           </div>
           <div class="format">
             <span>Formato</span>
-            <div class="format-options">${FORMATS.map((n) => `<button data-format="${n}">${n}v${n}</button>`).join("")}</div>
+            <div class="format-options">${FORMATS.map((n) => `<button data-format="${n}" title="Mapa de ${MAP_LABEL[mapForTeamSize(n)]}">${n}v${n}</button>`).join("")}</div>
+            <span class="format-map" data-map-label></span>
           </div>
         </div>
         <div class="lobby-body">
@@ -289,6 +292,7 @@ export class LobbyScene extends Phaser.Scene {
       $(root, `[data-count="${team}"]`).textContent = `${count[team]}/${size}`;
     }
 
+    $(root, "[data-map-label]").textContent = `Mapa de ${MAP_LABEL[mapForTeamSize(size)]}`;
     root.querySelectorAll<HTMLButtonElement>("[data-format]").forEach((btn) => {
       const n = Number(btn.dataset.format);
       btn.classList.toggle("selected", n === size);

@@ -87,6 +87,14 @@ export const MAPS: Record<MapId, GameMap> = {
   lane2: buildMap("lane2", twoLanesJson as unknown as TiledMap),
 };
 
+/** Mapa de cada formato: 1v1 e 2v2 na lane única; 3v3 e 4v4 nas 2 lanes. */
+export function mapForTeamSize(teamSize: number): MapId {
+  return teamSize >= 3 ? "lane2" : "lane1";
+}
+
+/** Nome curto do mapa para o lobby. */
+export const MAP_LABEL: Record<MapId, string> = { lane1: "1 lane", lane2: "2 lanes" };
+
 /** O mapa de um id (o padrão se o id for desconhecido, como no lobby). */
 export function gameMap(id: string): GameMap {
   return MAPS[isMapId(id) ? id : DEFAULT_MAP_ID];

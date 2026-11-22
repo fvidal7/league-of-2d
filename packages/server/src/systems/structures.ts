@@ -36,7 +36,7 @@ export function destroyTower(world: World, tower: Tower): void {
   tower.targetId = "";
   world.events.push({
     type: "towerDown",
-    payload: { towerId: tower.id, team: tower.team as Team, tier: tower.tier },
+    payload: { towerId: tower.id, team: tower.team as Team, tier: tower.tier, lane: tower.lane },
   });
   const winners = otherTeam(tower.team);
   state.players.forEach((hero) => {

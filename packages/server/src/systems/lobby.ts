@@ -1,8 +1,13 @@
-// Lobby: formato da sala (1v1 a 5v5), times, escolha de herói, pronto e início da partida.
+// Lobby: formato da sala (1v1 a 4v4), times, escolha de herói, pronto e início da partida.
+// Ao começar, a sala passa a usar o mapa do formato (mapForTeamSize) e cria as estruturas dele.
 
-import { HERO_TYPES, LOBBY, WAVE, spawnPoint, type HeroType, type Team } from "@moba/shared";
+import { HERO_TYPES, LOBBY, WAVE, gameMap, mapForTeamSize, spawnPoint, type HeroType, type Team } from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
+import { mapBushes, mapGrid } from "../grid";
 import type { World } from "../world";
+import { createMonstersFromMap } from "./monsters";
+import { createRunesFromMap } from "./runes";
+import { createTowersFromMap } from "./structures";
 import { pickBotNames } from "./botNames";
 import { addBot } from "./heroBot";
 import { applyHeroStats } from "./heroStats";
@@ -114,9 +119,28 @@ export function canStart(state: MatchState, rules: LobbyRules): boolean {
   return list.some((h) => h.team === "blue") && list.some((h) => h.team === "red");
 }
 
-/** Começa a partida: posiciona todo mundo na base, enche HP/mana e zera o relógio. */
+/** Passa a usar o mapa do formato da sala e cria as torres, os monstros e as runas dele. */
+export function useMatchMap(world: World): void {
+  const { state } = world;
+  const map = gameMap(mapForTeamSize(state.teamSize));
+  world.map = map;
+  world.grid = mapGrid(map);
+  world.bushes = mapBushes(map);
+  state.mapId = map.id;
+  state.towers.clear();
+  state.monsters.clear();
+  state.runes.clear();
+  world.towers.clear();
+  world.monsters.clear();
+  createTowersFromMap(state, map);
+  createMonstersFromMap(state, map);
+  createRunesFromMap(state, map);
+}
+
+/** Começa a partida: usa o mapa do formato, posiciona todo mundo na base, enche HP/mana e zera o relógio. */
 export function startMatch(world: World): void {
   const { state } = world;
+  useMatchMap(world);
   state.phase = "playing";
   state.time = 0;
   world.nextWaveAt = WAVE.firstWaveSeconds * 1000;
