@@ -1493,8 +1493,10 @@ export class MatchScene extends Phaser.Scene {
     } else if (mine && onHero) sfx.play("hit");
     // Dano em minion só aparece se fui eu que bati, para não poluir a tela.
     if (this.minions.has(hit.targetId) && !mine) return;
-    // Golpe de herói que eu levo ou dou fica maior e mais visível.
-    showFloatingText(this, view.x, view.y, `-${hit.amount}`, onMe ? "#ff6b6b" : mine ? "#fff3b0" : "#ffffff", onHero ? 18 : 14);
+    // Golpe de herói que eu levo ou dou fica maior e mais visível; o crítico, maior ainda e laranja.
+    const size = (onHero ? 18 : 14) + (hit.crit ? 6 : 0);
+    const color = onMe ? "#ff6b6b" : hit.crit ? "#ffa53a" : mine ? "#fff3b0" : "#ffffff";
+    showFloatingText(this, view.x, view.y, hit.crit ? `-${hit.amount}!` : `-${hit.amount}`, color, size);
   }
 
   private isMelee(unitId: string): boolean {

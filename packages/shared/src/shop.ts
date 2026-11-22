@@ -116,5 +116,11 @@ export function itemBonusLines(itemId: ItemId): string[] {
   if (b.cooldown) parts.push(`-${Math.round(b.cooldown * 100)}% recarga`);
   if (b.damageReduction) parts.push(`-${Math.round(b.damageReduction * 100)}% dano recebido`);
   if (b.tenacity) parts.push(`-${Math.round(b.tenacity * 100)}% duração de controle`);
+  if (b.abilityPower) parts.push(`+${b.abilityPower} poder de habilidade`);
+  if (b.critChance) parts.push(`+${Math.round(b.critChance * 100)}% chance de crítico`);
+  if (b.critDamage) parts.push(`+${Math.round(b.critDamage * 100)}% dano crítico`);
+  if (b.lifesteal) parts.push(`+${Math.round(b.lifesteal * 100)}% roubo de vida`);
+  if (b.omnivamp) parts.push(`+${Math.round(b.omnivamp * 100)}% vampirismo`);
+  if (b.healShieldPower) parts.push(`+${Math.round(b.healShieldPower * 100)}% cura e escudo`);
   return parts;
 }

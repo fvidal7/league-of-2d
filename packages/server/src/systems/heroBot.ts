@@ -38,6 +38,7 @@ import {
   spawnPoint,
   hasLineOfSight,
   buyBlockedReason,
+  averageCritFactor,
   heroAttacksPerSecond,
   campPower,
   isCampMonsterKind,
@@ -334,7 +335,7 @@ export function canFinishEpic(monster: Monster, heroes: readonly Hero[]): boolea
   let dps = 0;
   let pool = 0;
   for (const h of heroes) {
-    dps += heroDamage(h) * heroAttacksPerSecond(h);
+    dps += heroDamage(h) * averageCritFactor(h) * heroAttacksPerSecond(h);
     pool += Math.max(0, h.hp - h.maxHp * BOT.fleeHp) + h.potions * CONSUMABLES.pocao.healPerSecond * CONSUMABLES.pocao.seconds;
   }
   if (dps <= 0) return false;
@@ -402,7 +403,7 @@ export function canClearCamp(world: World, hero: Hero, monsters: Monster[]): boo
   let dps = 0;
   for (const h of world.state.players.values()) {
     if (h.dead || h.team !== hero.team || distance(h, hero) > BOT.campAllyRadius) continue;
-    dps += heroDamage(h) * heroAttacksPerSecond(h);
+    dps += heroDamage(h) * averageCritFactor(h) * heroAttacksPerSecond(h);
   }
   if (dps <= 0) return false;
   let hp = 0;

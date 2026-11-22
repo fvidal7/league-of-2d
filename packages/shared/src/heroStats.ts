@@ -1,11 +1,13 @@
 // Atributos do herói já com nível e itens. O servidor usa para simular; o cliente, para mostrar.
 import {
+  CRIT,
   HEROES,
   ITEMS,
   MONSTER,
   REGEN,
   SHOP,
   SKILLS,
+  SKILL_SCALING,
   levelMultiplier,
   type HeroStats,
   type HeroType,
@@ -44,6 +46,12 @@ export function itemBonus(items: Iterable<string>): TotalBonus {
     cooldown: 0,
     damageReduction: 0,
     tenacity: 0,
+    lifesteal: 0,
+    omnivamp: 0,
+    critChance: 0,
+    critDamage: 0,
+    abilityPower: 0,
+    healShieldPower: 0,
   };
   for (const id of items) {
     if (!isItemId(id)) continue;
@@ -115,9 +123,50 @@ export function skillCooldownMs(hero: HeroLike, slot: SkillSlot): number {
   return baseStats(hero.heroType).skills[slot].cooldownSeconds * 1000 * (1 - cooldownReduction(hero));
 }
 
-/** Dano (ou escudo) da habilidade no nível atual. */
+/**
+ * Quanto as habilidades do herói crescem com o nível e os itens: as mágicas com o poder de
+ * habilidade, as físicas com o dano dos itens (`SKILL_SCALING`). Multiplica dano, cura e escudo.
+ */
+export function skillMultiplier(hero: HeroLike): number {
+  const bonus = itemBonus(hero.items);
+  const items =
+    baseStats(hero.heroType).skillType === "magico"
+      ? bonus.abilityPower * SKILL_SCALING.perAbilityPower
+      : bonus.damage * SKILL_SCALING.perBonusDamage;
+  return levelMultiplier(hero.level) * (1 + items);
+}
+
+/** Dano (ou escudo, ou cura) da habilidade no nível atual, com os itens. */
 export function skillPower(hero: HeroLike, slot: SkillSlot): number {
-  return baseStats(hero.heroType).skills[slot].damage * levelMultiplier(hero.level);
+  return baseStats(hero.heroType).skills[slot].damage * skillMultiplier(hero);
+}
+
+/** Curas e escudos das habilidades do herói ficam este tanto maiores (força de cura e escudo). */
+export function healShieldMultiplier(hero: HeroLike): number {
+  return 1 + itemBonus(hero.items).healShieldPower;
+}
+
+/** Chance de acerto crítico do auto-ataque, já com o limite. */
+export function critChance(hero: HeroLike): number {
+  return Math.min(SHOP.maxCritChance, itemBonus(hero.items).critChance);
+}
+
+/** Multiplicador do dano no acerto crítico. */
+export function critMultiplier(hero: HeroLike): number {
+  return CRIT.baseMultiplier + itemBonus(hero.items).critDamage;
+}
+
+/** Quanto o crítico aumenta o auto-ataque na média (para contas de dano por segundo dos bots). */
+export function averageCritFactor(hero: HeroLike): number {
+  return 1 + critChance(hero) * (critMultiplier(hero) - 1);
+}
+
+/**
+ * Fração do dano causado que vira cura: roubo de vida (só auto-ataque) mais vampirismo (tudo).
+ */
+export function vampFraction(hero: HeroLike, basicAttack: boolean): number {
+  const bonus = itemBonus(hero.items);
+  return bonus.omnivamp + (basicAttack ? bonus.lifesteal : 0);
 }
 
 /**

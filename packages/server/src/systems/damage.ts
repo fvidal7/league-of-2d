@@ -1,8 +1,16 @@
 // Dano e alvos válidos, para qualquer unidade (herói, minion, torre).
 
-import { RUNE, SKILLS, damageTakenMultiplier, isMinionEmpowered, isTowerInvulnerable, minionDamageTaken } from "@moba/shared";
+import {
+  RUNE,
+  SKILLS,
+  damageTakenMultiplier,
+  isMinionEmpowered,
+  isTowerInvulnerable,
+  minionDamageTaken,
+  vampFraction,
+} from "@moba/shared";
 import type { Hero, MatchState, Unit } from "@moba/shared/schema";
-import { isDecoy, isHero, isMinion, isMonster, isTower, type World } from "../world";
+import { isDecoy, isHero, isMinion, isMonster, isTower, type HitInfo, type World } from "../world";
 import { popDecoy } from "./decoys";
 import { killHero } from "./heroLifecycle";
 import { killMinion } from "./minionLifecycle";
@@ -29,7 +37,7 @@ export function isValidTarget(state: MatchState, attacker: Unit, target: Unit | 
 }
 
 /** Aplica dano numa unidade e resolve a morte. Ignora alvos mortos ou invulneráveis. */
-export function applyDamage(world: World, target: Unit, amount: number, sourceId: string): void {
+export function applyDamage(world: World, target: Unit, amount: number, sourceId: string, hit: HitInfo = {}): void {
   const { state } = world;
   if (target.dead || amount <= 0 || state.phase !== "playing" || isInvulnerable(state, target)) return;
   // Casca da Troca de pele: o primeiro golpe estoura.
@@ -54,12 +62,17 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   const landed = total - toHp + dealt;
   // Levar dano (mesmo no escudo) interrompe o retorno à base.
   if (isHero(state, target) && landed > 0) cancelRecall(target);
-  world.events.push({ type: "hit", payload: { targetId: target.id, sourceId, amount: landed } });
+  world.events.push({
+    type: "hit",
+    payload: { targetId: target.id, sourceId, amount: landed, ...(hit.crit ? { crit: true } : {}) },
+  });
 
   const source = state.players.get(sourceId);
-  // Sede de batalha (Samurai): cura parte do dano causado; bater em estrutura não conta.
-  if (source && state.time < source.lifestealUntil && !isTower(state, target)) {
-    healHero(world, source, landed * SKILLS.sedeLifesteal, source.id);
+  // Cura pelo dano causado: Sede de batalha (Samurai), roubo de vida (auto-ataque) e vampirismo dos
+  // itens. Bater em estrutura não conta.
+  if (source && !isTower(state, target)) {
+    const fraction = (state.time < source.lifestealUntil ? SKILLS.sedeLifesteal : 0) + vampFraction(source, !!hit.basicAttack);
+    if (fraction > 0) healHero(world, source, landed * fraction, source.id);
   }
 
   // Herói batendo em herói: as torres do time da vítima ficam sabendo.

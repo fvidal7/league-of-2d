@@ -18,11 +18,12 @@ import {
   distanceToSegment,
   hasLineOfSight,
   isIncapacitated,
+  healShieldMultiplier,
   isRooted,
-  levelMultiplier,
   minionRadius,
   skillBlockedReason,
   skillCooldownMs,
+  skillMultiplier,
   skillPower,
   type SkillSlot,
   type SkillEffect,
@@ -71,7 +72,7 @@ type SkillImpl = (world: World, hero: Hero, aim: Vec2, power: number) => boolean
 const SKILL_IMPL: Record<string, SkillImpl> = {
   "cavaleiro:Q": (world, hero, aim, power) => startDash(world, hero, aim, SKILLS.investidaDistance, power, "investida"),
   "cavaleiro:W": (world, hero, _aim, power) => {
-    shield(world, hero, power, SKILLS.escudoSeconds);
+    shield(world, hero, power * healShieldMultiplier(hero), SKILLS.escudoSeconds);
     effect(world, "escudo", hero, hero, 0);
     return true;
   },
@@ -128,14 +129,15 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
 
   "monge:Q": (world, hero, aim, power) => {
     const at = clampToRange(hero, aim, SKILLS.palmaCastRange);
-    for (const ally of alliedHeroes(world.state, hero.team, at, SKILLS.palmaRadius)) healHero(world, ally, power, hero.id);
+    const heal = power * healShieldMultiplier(hero);
+    for (const ally of alliedHeroes(world.state, hero.team, at, SKILLS.palmaRadius)) healHero(world, ally, heal, hero.id);
     areaBlast(world, hero.id, hero.team, at, SKILLS.palmaRadius, power * SKILLS.palmaDamageFraction);
     effect(world, "palma", hero, at, SKILLS.palmaRadius);
     return true;
   },
   "monge:W": (world, hero, _aim, power) => {
     for (const ally of alliedHeroes(world.state, hero.team, hero, SKILLS.bencaoRadius)) {
-      shield(world, ally, power, SKILLS.bencaoSeconds);
+      shield(world, ally, power * healShieldMultiplier(hero), SKILLS.bencaoSeconds);
     }
     effect(world, "bencao", hero, hero, SKILLS.bencaoRadius);
     return true;
@@ -153,7 +155,7 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
       until: now + SKILLS.santuarioSeconds * 1000,
       nextPulseAt: now,
       pulseMs: SKILLS.santuarioPulseMs,
-      healPerPulse: (power * SKILLS.santuarioPulseMs) / 1000,
+      healPerPulse: (power * healShieldMultiplier(hero) * SKILLS.santuarioPulseMs) / 1000,
       damagePerPulse: 0,
     });
     effect(world, "santuario", hero, at, SKILLS.santuarioRadius);
@@ -268,7 +270,7 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
       if (isHero(world.state, unit) && Math.hypot(unit.x - hero.x, unit.y - hero.y) <= SKILLS.bradoRadius + radius) heroes++;
     }
     areaBlast(world, hero.id, hero.team, hero, SKILLS.bradoRadius, power, (unit) => slow(world, unit, SKILLS.bradoSlowSeconds));
-    const amount = (SKILLS.bradoShieldBase + SKILLS.bradoShieldPerHero * heroes) * levelMultiplier(hero.level);
+    const amount = (SKILLS.bradoShieldBase + SKILLS.bradoShieldPerHero * heroes) * skillMultiplier(hero) * healShieldMultiplier(hero);
     shield(world, hero, amount, SKILLS.bradoShieldSeconds);
     effect(world, "brado", hero, hero, SKILLS.bradoRadius);
     return true;

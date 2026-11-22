@@ -153,9 +153,29 @@ export const SHOP = {
   maxDamageReduction: 0.4,
   /** Redução máxima da duração de controle (atordoar, prender, medo, lentidão) somando todos os itens. */
   maxTenacity: 0.5,
+  /** Chance de acerto crítico máxima somando todos os itens. */
+  maxCritChance: 1,
 } as const;
 
-/** Bônus que um item pode dar. Frações em `attackSpeed` e `cooldown`; o resto em valor absoluto. */
+/** Acerto crítico do auto-ataque: o golpe causa o dano vezes `baseMultiplier` (+ `critDamage` dos itens). */
+export const CRIT = {
+  baseMultiplier: 1.5,
+} as const;
+
+/**
+ * Como as habilidades crescem com os itens (além do nível). As mágicas (`skillType: "magico"`) ganham
+ * `perAbilityPower` por ponto de poder de habilidade; as físicas, `perBonusDamage` por ponto de dano
+ * dos itens. Vale para dano, cura e escudo das habilidades.
+ */
+export const SKILL_SCALING = {
+  perAbilityPower: 0.01,
+  perBonusDamage: 0.008,
+} as const;
+
+/**
+ * Bônus que um item pode dar. Frações em `attackSpeed`, `cooldown`, `lifesteal`, `omnivamp`,
+ * `critChance`, `critDamage` e `healShieldPower`; o resto em valor absoluto.
+ */
 export interface ItemBonus {
   damage?: number;
   hp?: number;
@@ -172,6 +192,18 @@ export interface ItemBonus {
   damageReduction?: number;
   /** Atordoar, prender, medo e lentidão duram menos nele (0.3 = -30%). Soma limitada a SHOP.maxTenacity. */
   tenacity?: number;
+  /** Roubo de vida: cura esta fração do dano dos auto-ataques (0.1 = 10%). Estrutura não conta. */
+  lifesteal?: number;
+  /** Vampirismo: cura esta fração de todo dano causado, auto-ataque e habilidades. Estrutura não conta. */
+  omnivamp?: number;
+  /** Chance de acerto crítico do auto-ataque (0.2 = 20%). Soma limitada a SHOP.maxCritChance. */
+  critChance?: number;
+  /** Dano crítico a mais, somado a CRIT.baseMultiplier (0.25 = o crítico causa +25% do dano). */
+  critDamage?: number;
+  /** Poder de habilidade: as habilidades mágicas ganham SKILL_SCALING.perAbilityPower por ponto. */
+  abilityPower?: number;
+  /** Força de cura e escudo: curas e escudos das habilidades do herói ficam esta fração maiores. */
+  healShieldPower?: number;
 }
 
 export interface ItemDef {
@@ -666,8 +698,12 @@ export interface SkillStats {
   damage: number;
 }
 
+/** Tipo das habilidades do herói: decide com que atributo de item elas crescem (ver SKILL_SCALING). */
+export type SkillDamageType = "fisico" | "magico";
+
 export interface HeroStats {
   displayName: string;
+  skillType: SkillDamageType;
   hp: number;
   mana: number;
   damage: number;
@@ -680,6 +716,7 @@ export interface HeroStats {
 export const HEROES: Record<HeroType, HeroStats> = {
   cavaleiro: {
     displayName: "Alphonse",
+    skillType: "fisico",
     hp: 845,
     mana: 200,
     damage: 45,
@@ -694,6 +731,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   maga: {
     displayName: "Sonya",
+    skillType: "magico",
     hp: 585,
     mana: 400,
     damage: 35,
@@ -708,6 +746,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   arqueiro: {
     displayName: "Kuru",
+    skillType: "fisico",
     hp: 625,
     mana: 300,
     damage: 40,
@@ -722,6 +761,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   monge: {
     displayName: "Monjo",
+    skillType: "magico",
     hp: 675,
     mana: 350,
     damage: 30,
@@ -736,6 +776,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   ninja: {
     displayName: "Zedson",
+    skillType: "fisico",
     hp: 650,
     mana: 250,
     damage: 50,
@@ -750,6 +791,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   samurai: {
     displayName: "Yenji",
+    skillType: "fisico",
     hp: 780,
     mana: 220,
     damage: 48,
@@ -764,6 +806,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   xama: {
     displayName: "Zord",
+    skillType: "magico",
     hp: 610,
     mana: 380,
     damage: 34,
@@ -778,6 +821,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   princesa: {
     displayName: "Solane",
+    skillType: "magico",
     hp: 805,
     mana: 260,
     damage: 38,
@@ -792,6 +836,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   envenenador: {
     displayName: "Switch",
+    skillType: "magico",
     hp: 625,
     mana: 340,
     damage: 32,
@@ -806,6 +851,7 @@ export const HEROES: Record<HeroType, HeroStats> = {
   },
   berserker: {
     displayName: "Belzebu",
+    skillType: "fisico",
     hp: 830,
     mana: 180,
     damage: 46,

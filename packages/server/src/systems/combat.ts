@@ -6,6 +6,8 @@ import {
   PROJECTILE_SPEED,
   RANGED_THRESHOLD,
   SKILLS,
+  critChance,
+  critMultiplier,
   findPath,
   heroAttacksPerSecond,
   isIncapacitated,
@@ -13,7 +15,7 @@ import {
   type Vec2,
 } from "@moba/shared";
 import type { Hero, Unit } from "@moba/shared/schema";
-import { attackDistance, findUnit, heroRuntime, isTower, type World } from "../world";
+import { attackDistance, findUnit, heroRuntime, isTower, type HitInfo, type World } from "../world";
 import { applyDamage, isValidTarget } from "./damage";
 import { revealHero } from "./vision";
 import { damageMultiplier, heroDamage, heroStats } from "./heroStats";
@@ -44,9 +46,21 @@ export function performAttack(
   range: number,
   projectileSpeed: number = PROJECTILE_SPEED.hero,
   projectileKind: ProjectileKind = "ranged",
+  hit?: HitInfo,
 ): void {
-  if (range >= RANGED_THRESHOLD) spawnProjectile(world, attacker, target, damage, projectileSpeed, projectileKind);
-  else applyDamage(world, target, damage, attacker.id);
+  if (range >= RANGED_THRESHOLD) spawnProjectile(world, attacker, target, damage, projectileSpeed, projectileKind, hit);
+  else applyDamage(world, target, damage, attacker.id, hit);
+}
+
+/**
+ * Dano de um auto-ataque do herói agora: sorteia o acerto crítico (que multiplica o golpe, sem o
+ * bônus da Bomba de fumaça) e gasta esse bônus.
+ */
+function heroAttackHit(world: World, hero: Hero, target: Unit): { damage: number; hit: HitInfo } {
+  const base = heroDamage(hero) * damageMultiplier(hero, world.state.time, isTower(world.state, target));
+  const crit = world.random() < critChance(hero);
+  const damage = (crit ? base * critMultiplier(hero) : base) + takeEmpowered(world, hero);
+  return { damage, hit: crit ? { basicAttack: true, crit: true } : { basicAttack: true } };
 }
 
 /**
@@ -118,7 +132,8 @@ export function updateHeroCombat(world: World): void {
         rt.nextAttackAt = state.time + interval;
         rt.attackLockUntil = state.time + Math.min(HERO_ATTACK.moveLockMaxMs, interval * HERO_ATTACK.moveLockFraction);
         revealHero(world, hero.id);
-        performAttack(world, hero, target, heroDamage(hero) * damageMultiplier(hero, state.time, isTower(state, target)) + takeEmpowered(world, hero), stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero));
+        const { damage, hit } = heroAttackHit(world, hero, target);
+        performAttack(world, hero, target, damage, stats.range, PROJECTILE_SPEED.hero, basicProjectile(hero), hit);
         // Andando: um golpe por pedido (segurar o botão de ataque pede de novo).
         if (steering) hero.targetId = "";
       }

@@ -13,6 +13,7 @@ import {
   lanePicks,
   mapForTeamSize,
   type HeroType,
+  type SkillDamageType,
   type SkillSlot,
   type Team,
 } from "@moba/shared";
@@ -101,6 +102,12 @@ function heroPick(type: HeroType): string {
   </button>`;
 }
 
+/** Com que atributo de item as habilidades do herói crescem (ver SKILL_SCALING). */
+const SKILL_TYPE_TEXT: Record<SkillDamageType, string> = {
+  fisico: "Habilidades <b>físicas</b>: crescem com o dano dos itens.",
+  magico: "Habilidades <b>mágicas</b>: crescem com o poder de habilidade.",
+};
+
 /** Detalhe do herói: boneco andando, função, atributos, passiva e Q/W/R com ícone. */
 function heroDetail(type: HeroType): string {
   const s = HEROES[type];
@@ -124,6 +131,7 @@ function heroDetail(type: HeroType): string {
     </div>
     <div class="hero-info">
       ${info.passive ? `<p class="passive">Passiva: ${info.passive}</p>` : ""}
+      <p class="passive">${SKILL_TYPE_TEXT[s.skillType]}</p>
       <ul class="hero-skills">${skills.join("")}</ul>
     </div>`;
 }

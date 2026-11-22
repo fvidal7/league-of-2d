@@ -2,7 +2,7 @@
 
 import { SKILLS } from "@moba/shared";
 import { Projectile, type Unit } from "@moba/shared/schema";
-import { findUnit, isHero, nextId, type ProjectileRuntime, type World } from "../world";
+import { findUnit, isHero, nextId, type HitInfo, type ProjectileRuntime, type World } from "../world";
 import { applyDamage } from "./damage";
 import { renewPoison } from "./poison";
 import { explodeFireball, hitAlongSegment, hitFirstEnemy, hitFirstHero, pierceMinions, pullToHero, spitPoison } from "./skills";
@@ -31,6 +31,7 @@ export function spawnProjectile(
   damage: number,
   speed: number,
   kind: ProjectileKind,
+  hit?: HitInfo,
 ): void {
   const p = new Projectile();
   p.id = nextId(world, "p");
@@ -41,7 +42,7 @@ export function spawnProjectile(
   p.ownerTeam = source.team;
   p.speed = speed;
   world.state.projectiles.set(p.id, p);
-  world.projectiles.set(p.id, { damage, sourceId: source.id });
+  world.projectiles.set(p.id, { damage, sourceId: source.id, ...(hit ? { hit } : {}) });
 }
 
 export function updateProjectiles(world: World, dt: number): void {
@@ -62,7 +63,7 @@ export function updateProjectiles(world: World, dt: number): void {
     const dist = Math.hypot(dx, dy);
     const step = p.speed * dt;
     if (dist <= step) {
-      applyDamage(world, target, rt.damage, rt.sourceId);
+      applyDamage(world, target, rt.damage, rt.sourceId, rt.hit);
       if (p.kind === "cuspe") {
         const poisoned = state.players.get(target.id) ?? state.minions.get(target.id);
         if (poisoned) renewPoison(world, poisoned, SKILLS.toxinaRenewSeconds);

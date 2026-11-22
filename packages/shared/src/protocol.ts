@@ -71,7 +71,13 @@ export type SkillEffect =
 /** Eventos que o servidor manda para todos (efeitos visuais; o estado continua no schema). */
 export interface ServerEvents {
   /** Uma unidade levou dano. */
-  hit: { targetId: string; sourceId: string; amount: number };
+  hit: {
+    targetId: string;
+    sourceId: string;
+    amount: number;
+    /** Acerto crítico de auto-ataque (o número aparece maior). */
+    crit?: boolean;
+  };
   /** Herói recuperou HP por habilidade (mostrado como "+N" verde). */
   heal: { targetId: string; sourceId: string; amount: number };
   /** Um herói ganhou ouro por last hit, abate ou torre (mostrado como "+20" no lugar). */

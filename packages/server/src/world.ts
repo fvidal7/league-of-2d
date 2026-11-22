@@ -90,9 +90,19 @@ export interface HeroAggression {
   at: number;
 }
 
+/** Detalhes do golpe que mudam o que acontece além do dano (ver `applyDamage`). */
+export interface HitInfo {
+  /** Auto-ataque de herói (vale o roubo de vida dos itens). */
+  basicAttack?: boolean;
+  /** Acerto crítico (o número aparece maior no cliente). */
+  crit?: boolean;
+}
+
 export interface ProjectileRuntime {
   damage: number;
   sourceId: string;
+  /** Auto-ataque de herói: roubo de vida e crítico chegam junto com o projétil. */
+  hit?: HitInfo;
   /** Skillshots que atravessam: quem já foi atingido não leva dano de novo. */
   hitIds?: Set<string>;
   /** Chamado da coroa: último herói inimigo atingido (a Princesa avança até ele no fim). */
@@ -201,6 +211,8 @@ export interface World {
   map: GameMap;
   grid: CollisionGrid;
   bushes: BushMap;
+  /** Sorteio da partida (acerto crítico), número em [0, 1). Os testes trocam por um fixo. */
+  random: () => number;
   /** Caminho atual de cada herói ou minion (chave = id da unidade). */
   paths: Map<string, Vec2[]>;
   /** Heróis andando pelo teclado: direção unitária (chave = id do herói). Substitui o caminho. */
@@ -252,6 +264,7 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
   return {
     state,
     map,
+    random: Math.random,
     grid: options.grid ?? mapGrid(map),
     bushes: mapBushes(map),
     paths: new Map(),
