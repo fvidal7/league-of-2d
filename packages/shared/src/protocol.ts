@@ -120,11 +120,22 @@ export interface ServerEvents {
     stacks?: number;
   };
   /**
-   * Herói abatido (killerId pode ser torre ou minion). Vai para o feed de abates. Quando quem abateu
+   * Herói abatido (killerId pode ser torre, minion ou monstro, quando nenhum herói inimigo bateu na
+   * vítima nos últimos ASSIST.windowSeconds: senão o abate é do último que bateu). Vai para o feed de abates. Quando quem abateu
    * é herói: `multi` = abates seguidos dele (1 = só este, 2 = abate duplo...), `streak` = a sequência
    * dele agora e `bounty` = ouro a mais pago por encerrar a sequência da vítima (`victimStreak`).
    */
-  kill: { killerId: string; victimId: string; multi: number; streak: number; bounty: number; victimStreak: number };
+  kill: {
+    killerId: string;
+    victimId: string;
+    multi: number;
+    streak: number;
+    bounty: number;
+    victimStreak: number;
+    /** Quem ajudou (ASSIST) e o ouro de cada um. */
+    assistIds: string[];
+    assistGold: number;
+  };
   /** Estrutura destruída. */
   /** `lane`: "mid", "top" ou "bot" ("" no nexus). */
   towerDown: { towerId: string; team: Team; tier: string; lane: string };

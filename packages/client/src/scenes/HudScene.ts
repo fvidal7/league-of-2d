@@ -346,10 +346,18 @@ export class HudScene extends Phaser.Scene {
     const killer = unitName(state, e.killerId);
     const victim = unitName(state, e.victimId);
     const multi = multiKillName(e.multi);
+    // Assistências: "A abateu B (+C, D)", com os nomes na cor do time.
+    const helpers: [string, string][] = [];
+    e.assistIds.forEach((id, i) => {
+      const helper = unitName(state, id);
+      helpers.push([i === 0 ? " (+" : ", ", ""], [helper.name, helper.team]);
+    });
+    if (helpers.length > 0) helpers.push([")", ""]);
     this.feed.push([
       [killer.name, killer.team],
       [" abateu ", ""],
       [victim.name, victim.team],
+      ...helpers,
       ...(multi ? ([[` (${multi.toLowerCase()})`, ""]] as [string, string][]) : []),
     ]);
     if (e.bounty > 0) {
@@ -362,6 +370,7 @@ export class HudScene extends Phaser.Scene {
     }
     const myId = this.room.sessionId;
     const mine = e.killerId === myId;
+    const assisted = e.assistIds.includes(myId);
     // Abates seguidos e sequência encerrada: anúncio para todos.
     const lines: string[] = [];
     if (multi) lines.push(mine ? `${multi}!` : `${killer.name}: ${multi}!`);
@@ -375,11 +384,12 @@ export class HudScene extends Phaser.Scene {
     if (e.victimId === myId) {
       this.killedBy = killer.name;
       sfx.play("death");
-    } else if (mine || lines.length > 0) {
+    } else if (mine || assisted || lines.length > 0) {
       sfx.play("kill");
     }
     if (lines.length > 0) this.showNotice(lines.join("\n"), 2200, true);
     else if (mine) this.showNotice(`Você abateu ${victim.name}!`, 1200);
+    else if (assisted) this.showNotice(`Assistência! +${e.assistGold}`, 1200);
   }
 
   private onTowerDown(e: ServerEvents["towerDown"]): void {

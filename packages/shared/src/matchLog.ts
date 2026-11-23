@@ -47,6 +47,8 @@ export interface MatchLogPlayer extends HeroMatchStats {
   level: number;
   kills: number;
   deaths: number;
+  /** Assistências (registros de antes delas não têm). */
+  assists?: number;
   /** Ouro na mão + preço dos itens (`netWorth`). */
   netWorth: number;
   items: string[];
@@ -65,7 +67,7 @@ export interface MatchLogTimeline {
   /** Estruturas que caíram, em ordem (segundos de partida). */
   towers: { t: number; id: string; team: Team; tier: string; lane: string }[];
   /** Abates de herói. `killerId` pode ser torre, minion ou monstro. */
-  kills: { t: number; killerId: string; victimId: string }[];
+  kills: { t: number; killerId: string; victimId: string; assistIds?: string[] }[];
   /** Ciclope abatido e por qual time. */
   epic: { t: number; team: Team | "" }[];
   /** Runas capturadas. */

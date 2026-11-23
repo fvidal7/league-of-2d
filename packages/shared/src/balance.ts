@@ -109,6 +109,20 @@ export const KILL_STREAK = {
   multiKillWindowMs: 10_000,
 } as const;
 
+/**
+ * Assistências (`server/src/systems/assists.ts`). Quando um herói morre, ganha assistência cada
+ * herói do time de quem abateu (menos ele) que causou dano na vítima ou curou ou deu escudo em quem
+ * abateu nos últimos `windowSeconds`. Os assistentes dividem `goldPool` e cada um, vivo e a até
+ * `XP.shareRadius` da vítima, ganha `xpFraction` do XP do abate. Abate de torre, minion ou monstro
+ * vai para o último herói inimigo que bateu na vítima nesse tempo (abate roubado).
+ * `windowSeconds` não pode passar de `DEATH_RECAP.windowSeconds` (o registro de dano é o mesmo).
+ */
+export const ASSIST = {
+  windowSeconds: 10,
+  goldPool: 150,
+  xpFraction: 0.5,
+} as const;
+
 /** Ouro a mais por abater um herói com essa sequência (0 até 1 abate). */
 export function killBounty(streak: number): number {
   return Math.min(KILL_STREAK.bountyMax, KILL_STREAK.bountyPerKill * Math.max(0, streak - 1));

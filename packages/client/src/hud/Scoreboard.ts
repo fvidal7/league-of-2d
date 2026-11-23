@@ -36,7 +36,7 @@ function row(h: Hero, myId: string): string {
   return `<div class="board-row${h.id === myId ? " me" : ""}${h.dead ? " dead" : ""}">
     <span class="board-face"><img src="${heroFace(h.heroType)}" alt="" /><b>${h.level}</b></span>
     <span class="board-name">${escapeHtml(h.name)}${h.botControlled ? " (bot)" : ""}<small>${heroName}</small></span>
-    <span class="board-kd">${h.kills} / ${h.deaths}${bountyBadge(h.streak)}</span>
+    <span class="board-kd">${h.kills}/${h.deaths}/${h.assists}${bountyBadge(h.streak)}</span>
     <span class="board-gold"><img class="coin" src="${COIN_ICON}" alt="" />${netWorth(h)}</span>
     <span class="board-items">${itemCells(h.items)}</span>
   </div>`;
@@ -93,7 +93,7 @@ export class Scoreboard {
       .map(
         (team) => `<section class="board-team ${team}">
           <h3>${TEAM_TITLE[team]} <span>${kills[team]} abates</span></h3>
-          <div class="board-row head"><span></span><span>Jogador</span><span>K / D</span><span>Ouro total</span><span>Itens</span></div>
+          <div class="board-row head"><span></span><span>Jogador</span><span>K / D / A</span><span>Ouro total</span><span>Itens</span></div>
           ${teams[team]!.map((h) => row(h, myId)).join("")}
         </section>`,
       )

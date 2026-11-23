@@ -5,6 +5,7 @@
 import type { HeroMatchStats } from "@moba/shared";
 import type { Hero, Unit } from "@moba/shared/schema";
 import { isHero, isTower, type World } from "../world";
+import { recordSupport } from "./assists";
 
 export interface HeroStatsRuntime extends HeroMatchStats {
   /** Morto desde este MatchState.time (null = vivo). */
@@ -49,20 +50,22 @@ export function recordDamageStat(world: World, target: Unit, sourceId: string, l
   else s.damageToUnits += landed;
 }
 
-/** Cura que entrou de fato, separada entre aliados e ele mesmo. */
+/** Cura que entrou de fato, separada entre aliados e ele mesmo (a de aliado conta para assistência). */
 export function recordHealStat(world: World, target: Hero, sourceId: string, healed: number): void {
   if (healed <= 0 || !world.state.players.has(sourceId)) return;
   const s = heroStats(world, sourceId);
   if (sourceId === target.id) s.healSelf += healed;
   else s.healAllies += healed;
+  recordSupport(world, target, sourceId);
 }
 
-/** Escudo dado (habilidades e passivas de item). */
+/** Escudo dado (habilidades e passivas de item; o de aliado conta para assistência). */
 export function recordShieldStat(world: World, target: Hero, sourceId: string | undefined, amount: number): void {
   if (!sourceId || amount <= 0 || !world.state.players.has(sourceId)) return;
   const s = heroStats(world, sourceId);
   if (sourceId === target.id) s.shieldSelf += amount;
   else s.shieldAllies += amount;
+  recordSupport(world, target, sourceId);
 }
 
 /** Último golpe num minion inimigo ou num monstro neutro: conta também no estado (Hero.cs). */

@@ -42,6 +42,7 @@ function playerEntry(world: World, hero: Hero, left: boolean): MatchLogPlayer {
     level: hero.level,
     kills: hero.kills,
     deaths: hero.deaths,
+    assists: hero.assists,
     netWorth: netWorth(hero),
     items: [...hero.items].filter((id) => id !== ""),
     potions: hero.potions,
@@ -85,7 +86,12 @@ export class MatchRecorder {
         break;
       }
       case "kill":
-        this.timeline.kills.push({ t, killerId: event.payload.killerId, victimId: event.payload.victimId });
+        this.timeline.kills.push({
+          t,
+          killerId: event.payload.killerId,
+          victimId: event.payload.victimId,
+          ...(event.payload.assistIds.length > 0 ? { assistIds: event.payload.assistIds } : {}),
+        });
         break;
       case "monster":
         if (event.payload.kind === "slain") this.timeline.epic.push({ t, team: event.payload.team });

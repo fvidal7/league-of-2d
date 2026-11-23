@@ -55,6 +55,7 @@ export interface HeroRow {
   wins: number;
   kills: number;
   deaths: number;
+  assists: number;
   damageToHeroes: number;
   /** Cura e escudo dados a aliados. */
   support: number;
@@ -83,6 +84,7 @@ export function heroRows(logs: readonly MatchLog[], humansOnly: boolean): HeroRo
       wins: withWinner.filter(({ log, player }) => log.winner === player.team).length,
       kills: avg((p) => p.kills),
       deaths: avg((p) => p.deaths),
+      assists: avg((p) => p.assists),
       damageToHeroes: avg((p) => p.damageToHeroes),
       support: avg((p) => (p.healAllies ?? 0) + (p.shieldAllies ?? 0)),
       lastHits: avg((p) => (p.minionKills ?? 0) + (p.monsterKills ?? 0)),
@@ -148,12 +150,12 @@ export function statsReport(logs: readonly MatchLog[], humansOnly = false): stri
 
   out.push("");
   out.push(humansOnly ? "Por herói (só jogados por gente; médias por partida):" : "Por herói (médias por partida):");
-  const header = ["Herói", "Jogos", "Vitórias", "K/D", "Dano em heróis", "Cura+escudo", "Últ. golpes"];
+  const header = ["Herói", "Jogos", "Vitórias", "K/D/A", "Dano em heróis", "Cura+escudo", "Últ. golpes"];
   const rows = heroRows(logs, humansOnly).map((r) => [
     heroName(r.heroType),
     String(r.games),
     `${pct(r.wins, r.decided)} (${r.wins}/${r.decided})`,
-    `${r.kills.toFixed(1)}/${r.deaths.toFixed(1)}`,
+    `${r.kills.toFixed(1)}/${r.deaths.toFixed(1)}/${r.assists.toFixed(1)}`,
     int(r.damageToHeroes),
     int(r.support),
     r.lastHits.toFixed(0),

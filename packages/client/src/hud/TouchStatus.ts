@@ -123,7 +123,7 @@ export class TouchStatus {
     const items = [...me.items];
     const shop = canUseShop(map, me);
     const key = [
-      me.hp, me.maxHp, shield, Math.floor(me.mana), me.maxMana, me.xp, me.level, me.gold, me.kills, me.deaths, me.dead,
+      me.hp, me.maxHp, shield, Math.floor(me.mana), me.maxMana, me.xp, me.level, me.gold, me.kills, me.deaths, me.assists, me.dead,
       stunned, slowed, shop, items.join(","), me.team, me.heroType,
     ].join("|");
     if (key === this.lastKey) return;
@@ -159,7 +159,7 @@ export class TouchStatus {
     this.gold.setText(String(me.gold));
     const status = stunned ? "ATORD." : slowed ? "lento" : "";
     this.stats
-      .setText(status || `${me.kills}/${me.deaths}`)
+      .setText(status || `${me.kills}/${me.deaths}/${me.assists}`)
       .setColor(stunned ? "#ff9a6a" : slowed ? "#9fd8ff" : WOOD.text);
     for (const [goldSize, statsSize] of STATS_FONTS) {
       this.gold.setFontSize(goldSize);

@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapas 1 e 2 feitas). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 feita). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -41,7 +41,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | [x] 2.2 | Bot assume quem caiu ou ficou parado | M |
 | [x] 2.3 | Render-se e menu Esc | M |
 | **3. Gameplay** | | |
-| [ ] 3.1 | Assistências (K/D/A) e abate roubado pela torre | M |
+| [x] 3.1 | Assistências (K/D/A) e abate roubado pela torre | M |
 | [ ] 3.2 | Partida contra bots e dificuldade dos bots | M |
 | [ ] 3.3 | Um herói de cada por time e botão Aleatório | P |
 | [ ] 3.4 | Elixires (ouro de fim de jogo) | M |
@@ -261,6 +261,12 @@ Hoje, quem cai por mais de 20 s some da partida (`onLeave` apaga o herói) e o t
 - O bot suporte, que não tira último golpe, passa a ganhar pelas assistências.
 - **Testes:** janela de tempo, divisão do ouro e do XP, assistência por cura ou escudo, abate roubado
   da torre, a vítima não dá assistência ao próprio time.
+
+**Feito (2026-11-23).** Como planejado; o placar (Tab), o painel de baixo e o quadro do toque já
+mostram K/D/A, e o `pnpm stats` também. O abate roubado de um monstro neutro passa a contar ponto
+para o time de quem bateu. Medido com `pnpm sim` (40 partidas 2v2, limite de 30 min): mediana
+14:35 e p90 19:37 (antes 14:54 e 21:54), 1 passou de 30:00 (antes 0 em 50): o ouro a mais não
+alongou as partidas.
 
 ### 3.2 Partida contra bots e dificuldade (M)
 

@@ -425,6 +425,11 @@ export interface World {
   castSlot?: SkillSlot;
   /** Dano recebido por cada herói nos últimos segundos (chave = id do herói). Ver systems/deathRecap.ts. */
   damageTaken: Map<string, DamageTaken[]>;
+  /**
+   * Última cura ou escudo que cada herói recebeu de cada aliado (chave = quem recebeu, depois quem
+   * deu; valor = MatchState.time). Ver systems/assists.ts.
+   */
+  recentSupport: Map<string, Map<string, number>>;
   /** Estatísticas de cada herói na partida (chave = id do herói). Ver systems/matchStats.ts. */
   stats: Map<string, HeroStatsRuntime>;
   /** Eventos gerados neste tick, enviados aos clientes no fim dele. */
@@ -482,6 +487,7 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     sentences: new Map(),
     bubbles: new Map(),
     damageTaken: new Map(),
+    recentSupport: new Map(),
     stats: new Map(),
     events: [],
     nextRegenAt: 0,

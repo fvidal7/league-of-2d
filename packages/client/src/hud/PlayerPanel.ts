@@ -63,7 +63,7 @@ interface SkillView {
   timer: Phaser.GameObjects.Text;
 }
 
-/** Painel do canto inferior esquerdo: retrato, HP, mana, XP, ouro, K/D, itens e Q/W/R com recarga. */
+/** Painel do canto inferior esquerdo: retrato, HP, mana, XP, ouro, K/D/A, itens e Q/W/R com recarga. */
 export class PlayerPanel {
   readonly container: Phaser.GameObjects.Container;
   private readonly bars: Phaser.GameObjects.Graphics;
@@ -195,7 +195,7 @@ export class PlayerPanel {
     // Redesenha só quando algo visível mudou (o tempo das habilidades muda em passos de 0,1 s).
     const key = [
       me.heroType, me.team, me.hp, me.maxHp, shield, Math.floor(me.mana), me.maxMana, me.xp, me.level, me.gold, me.kills,
-      me.deaths, me.dead, stunned, slowed, shop, items.join(","), me.potions, Math.ceil(potionLeft / 100),
+      me.deaths, me.assists, me.dead, stunned, slowed, shop, items.join(","), me.potions, Math.ceil(potionLeft / 100),
       Math.ceil(recallLeft / 100), canRecall, ...skillState.map((s) => `${Math.ceil(s.left / 100)}${s.blocked}`),
     ].join("|");
     if (key === this.lastKey) return;
@@ -235,7 +235,7 @@ export class PlayerPanel {
     this.hpText.setText(`${Math.ceil(me.hp)} / ${me.maxHp}${shield > 0 ? ` (+${Math.ceil(shield)})` : ""}`);
     this.manaText.setText(`${Math.floor(me.mana)} / ${me.maxMana}`);
     this.gold.setText(String(me.gold));
-    this.kd.setText(`K ${me.kills} / D ${me.deaths}`);
+    this.kd.setText(`K/D/A ${me.kills}/${me.deaths}/${me.assists}`);
 
     // Itens com ícone; contorno dourado quando dá para comprar (na base ou morto).
     for (let i = 0; i < SHOP.slots; i++) {

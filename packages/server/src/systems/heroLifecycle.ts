@@ -23,6 +23,7 @@ import { onHeroKill } from "./itemPassives";
 import { onSentencedDeath } from "./carcereiro";
 import { deathRecap } from "./deathRecap";
 import { recordDeath, recordRespawn } from "./matchStats";
+import { assistIds, assistShare, resolveKiller, rewardAssists } from "./assists";
 
 export { applyHeroStats } from "./heroStats";
 
@@ -45,9 +46,14 @@ export function respawnSeconds(level: number, matchTimeMs = 0): number {
   return Math.min(RESPAWN.maxSeconds, seconds);
 }
 
-/** Herói morreu: conta o abate, agenda o respawn e cancela o que ele estava fazendo. */
-export function killHero(world: World, hero: Hero, killerId: string): void {
+/**
+ * Herói morreu: conta o abate (e as assistências), agenda o respawn e cancela o que ele estava
+ * fazendo. Morte para torre, minion ou monstro com um herói inimigo batendo nele há pouco vira abate
+ * desse herói (`resolveKiller`).
+ */
+export function killHero(world: World, hero: Hero, sourceId: string): void {
   const { state } = world;
+  const killerId = resolveKiller(world, hero, sourceId);
   hero.dead = true;
   hero.hp = 0;
   hero.targetId = "";
@@ -98,14 +104,23 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   const victimStreak = hero.streak;
   hero.streak = 0;
 
+  const killerHero = state.players.get(killerId);
+  const enemyKiller = killerHero && killerHero.team !== hero.team ? killerHero : undefined;
+  // Antes do resumo da morte, que limpa o registro de dano da vítima.
+  const assisters = enemyKiller ? assistIds(world, hero, enemyKiller) : [];
+  world.recentSupport.delete(hero.id);
+
   // Só o jogador que morreu recebe (ver MatchRoom).
   world.events.push({ type: "deathRecap", payload: deathRecap(world, hero, killerId) });
 
-  const killer = state.players.get(killerId);
-  if (!killer || killer.team === hero.team) {
-    world.events.push({ type: "kill", payload: { killerId, victimId: hero.id, multi: 0, streak: 0, bounty: 0, victimStreak } });
+  if (!enemyKiller) {
+    world.events.push({
+      type: "kill",
+      payload: { killerId, victimId: hero.id, multi: 0, streak: 0, bounty: 0, victimStreak, assistIds: [], assistGold: 0 },
+    });
     return;
   }
+  const killer = enemyKiller;
   killer.kills += 1;
   killer.streak = Math.min(255, killer.streak + 1);
   onHeroKill(world, killer);
@@ -115,10 +130,20 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   const bounty = killBounty(victimStreak);
   world.events.push({
     type: "kill",
-    payload: { killerId, victimId: hero.id, multi: krt.multiKill, streak: killer.streak, bounty, victimStreak },
+    payload: {
+      killerId,
+      victimId: hero.id,
+      multi: krt.multiKill,
+      streak: killer.streak,
+      bounty,
+      victimStreak,
+      assistIds: assisters,
+      assistGold: assistShare(assisters.length),
+    },
   });
   giveGold(world, killer, GOLD.heroKill + bounty, hero);
   grantXp(killer, heroKillXp(hero.level), world);
+  rewardAssists(world, hero, assisters);
 }
 
 /** Revive quem já cumpriu o tempo de respawn, na base do time. */
