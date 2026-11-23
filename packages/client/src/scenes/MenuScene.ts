@@ -3,8 +3,11 @@ import { LOBBY, ROOM_CODE_LENGTH, normalizeRoomCode } from "@moba/shared";
 import { createRoom, describeJoinError, joinRoom, type MatchRoom } from "../net/connection";
 import { music } from "../audio/music";
 import { sfx } from "../audio/sfx";
-import { $, mountHtml } from "../ui/dom";
+import { MenuBackdrop } from "../gfx/menuBackdrop";
+import { $, escapeHtml, mountHtml } from "../ui/dom";
+import { CreditsPanel, HowToPlayPanel } from "../ui/MenuPanels";
 import { SettingsPanel } from "../ui/SettingsPanel";
+import { GAME_VERSION } from "../version";
 import { enterRoom } from "./routing";
 
 const NAME_KEY = "moba:nome";
@@ -25,8 +28,13 @@ function saveName(name: string): void {
   }
 }
 
-/** Tela inicial: nome, criar sala ou entrar com código. */
+/**
+ * Tela inicial: o mapa passando ao fundo e, por cima, o nome do jogador e os botões Jogar com amigos
+ * (criar sala ou entrar com código), Contra bots, Como jogar, Configurações e Créditos.
+ */
 export class MenuScene extends Phaser.Scene {
+  private backdrop?: MenuBackdrop;
+
   constructor() {
     super("Menu");
   }
@@ -35,25 +43,38 @@ export class MenuScene extends Phaser.Scene {
     // Com o menu na tela: a música dele começa a baixar (toca no primeiro clique) e a da partida vem junto.
     music.play("menu");
     music.preload("match");
+    this.backdrop = new MenuBackdrop(this);
+
     const root = mountHtml(
       this,
-      `<div class="panel narrow">
-        <h1>League of 2D</h1>
+      `<div class="menu-shade"></div>
+      <div class="panel narrow main-menu">
+        <h1 class="menu-logo">League of 2D</h1>
+        <p class="beta-tag" title="Versão do jogo">beta ${escapeHtml(GAME_VERSION)}</p>
         <label for="nome">Seu nome</label>
         <input id="nome" data-name maxlength="${LOBBY.maxNameLength}" autocomplete="off" />
-        <div class="row">
-          <button class="primary" data-create title="Sala para jogar com os amigos (as vagas que sobrarem viram bots)">Criar sala</button>
+        <div class="menu-buttons" data-home>
+          <button class="primary" data-friends title="Criar uma sala para os amigos ou entrar com o código de uma">Jogar com amigos</button>
           <button data-create-bots title="Você (e quem entrar pelo código) no time azul contra um time só de bots">Contra bots</button>
+          <button data-how>Como jogar</button>
+          <button data-settings>Configurações</button>
+          <button data-credits>Créditos</button>
         </div>
-        <div class="divider">ou entre na sala de um amigo</div>
-        <div class="row">
-          <input class="code" data-code maxlength="${ROOM_CODE_LENGTH}" placeholder="CÓDIGO" autocomplete="off" />
-          <button data-join>Entrar</button>
+        <div class="menu-friends" data-friends-box hidden>
+          <button class="primary" data-create title="As vagas que sobrarem viram bots">Criar sala</button>
+          <div class="divider">ou entre na sala de um amigo</div>
+          <div class="row">
+            <input class="code" data-code maxlength="${ROOM_CODE_LENGTH}" placeholder="CÓDIGO" autocomplete="off" />
+            <button data-join>Entrar</button>
+          </div>
+          <button class="menu-back" data-back>Voltar</button>
         </div>
         <p class="error" data-error></p>
-        <button class="menu-settings" data-settings>Configurações</button>
       </div>`,
     );
+    const menu = $(root, ".main-menu");
+    const home = $(root, "[data-home]");
+    const friends = $(root, "[data-friends-box]");
     const nameInput = $<HTMLInputElement>(root, "[data-name]");
     const codeInput = $<HTMLInputElement>(root, "[data-code]");
     const createBtn = $<HTMLButtonElement>(root, "[data-create]");
@@ -63,21 +84,50 @@ export class MenuScene extends Phaser.Scene {
 
     nameInput.value = loadName();
 
-    // Configurações (som, controles, tela) no lugar do menu enquanto estão abertas.
-    const menu = $(root, ".panel");
-    const settings = new SettingsPanel(this, { inMatch: false, onClose: () => (menu.hidden = false) });
-    $(root, "[data-settings]").addEventListener("click", () => {
-      menu.hidden = true;
-      settings.setOpen(true);
+    // Jogar com amigos troca os botões pelo criar/entrar; Voltar desfaz.
+    const showFriends = (on: boolean) => {
+      home.hidden = on;
+      friends.hidden = !on;
+      error.textContent = "";
+    };
+    $(root, "[data-friends]").addEventListener("click", () => {
+      sfx.play("click");
+      showFriends(true);
+      (nameInput.value.trim() ? createBtn : nameInput).focus();
     });
-    // Link compartilhado (?sala=K7QF) já vem com o código preenchido.
+    $(root, "[data-back]").addEventListener("click", () => {
+      sfx.play("click");
+      showFriends(false);
+    });
+
+    // Como jogar, Configurações e Créditos abrem no lugar do menu.
+    const back = () => (menu.hidden = false);
+    const howTo = new HowToPlayPanel(this, back);
+    const credits = new CreditsPanel(this, back);
+    const settings = new SettingsPanel(this, { inMatch: false, onClose: back });
+    const open = (panel: { setOpen(open: boolean): void }) => {
+      menu.hidden = true;
+      panel.setOpen(true);
+    };
+    $(root, "[data-how]").addEventListener("click", () => open(howTo));
+    $(root, "[data-settings]").addEventListener("click", () => open(settings));
+    $(root, "[data-credits]").addEventListener("click", () => open(credits));
+    this.input.keyboard?.on("keydown-ESC", () => {
+      if (howTo.open) howTo.setOpen(false);
+      else if (credits.open) credits.setOpen(false);
+      else if (!friends.hidden) showFriends(false);
+    });
+
+    // Link compartilhado (?sala=K7QF): já abre o entrar com o código preenchido.
     const fromLink = new URLSearchParams(window.location.search).get("sala");
-    if (fromLink) codeInput.value = normalizeRoomCode(fromLink);
-    (nameInput.value ? (fromLink ? joinBtn : createBtn) : nameInput).focus();
+    if (fromLink) {
+      codeInput.value = normalizeRoomCode(fromLink);
+      showFriends(true);
+    }
+    (nameInput.value ? (fromLink ? joinBtn : $(root, "[data-friends]")) : nameInput).focus();
 
     const busy = (on: boolean) => {
-      createBtn.disabled = on;
-      joinBtn.disabled = on;
+      for (const b of [createBtn, createBotsBtn, joinBtn]) b.disabled = on;
     };
     const go = async (action: (name: string) => Promise<MatchRoom>) => {
       const name = nameInput.value.trim();
@@ -114,7 +164,15 @@ export class MenuScene extends Phaser.Scene {
     joinBtn.addEventListener("click", join);
     codeInput.addEventListener("keydown", (e) => e.key === "Enter" && join());
     nameInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") (codeInput.value ? join() : void go((name) => createRoom({ name })));
+      if (e.key !== "Enter") return;
+      // Enter no nome: entra com o código, se já houver um; senão abre o Jogar com amigos.
+      if (!friends.hidden && codeInput.value) join();
+      else if (friends.hidden) showFriends(true);
+      else void go((name) => createRoom({ name, mode: "amigos" }));
     });
+  }
+
+  override update(_time: number, delta: number): void {
+    this.backdrop?.update(delta);
   }
 }

@@ -1,5 +1,7 @@
 import Phaser from "phaser";
 
+export { escapeHtml } from "./text";
+
 /**
  * Monta um pedaço de HTML na camada #ui (por cima do canvas) enquanto a cena estiver ativa.
  * Ao desligar a cena, o HTML é removido sozinho.
@@ -50,9 +52,4 @@ export async function copyText(text: string): Promise<boolean> {
   }
   area.remove();
   return ok;
-}
-
-/** Escapa texto vindo de jogadores (nomes) antes de pôr no HTML. */
-export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }

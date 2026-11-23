@@ -9,7 +9,7 @@ import type { BodyRect, Targetable } from "./hitArea";
 const BAR_W = 56;
 const BAR_H = 6;
 /** Pé da torre em relação ao centro da unidade. */
-const FEET_Y = 16;
+export const FEET_Y = 16;
 /** Altura do sprite da torre (32 px ampliado). */
 const SPRITE_H = 32 * PIXEL_SCALE;
 /** Abaixo desta fração de HP a torre aparece rachada. */
@@ -26,6 +26,11 @@ const FRAMES = {
   red: 21, // torre vermelha
   nexus: 33, // cristal
 } as const;
+
+/** Quadro inteiro da torre (o seguinte é a danificada; o outro, os escombros). */
+export function towerFrame(team: string, tier: string): number {
+  return tier === "nexus" ? FRAMES.nexus : team === "red" ? FRAMES.red : FRAMES.blue;
+}
 
 /** Visual de torre/nexus: sprite com estados de dano, bandeira do time, barra de HP e escudo. */
 export class TowerView implements Targetable {
@@ -49,7 +54,7 @@ export class TowerView implements Targetable {
   ) {
     this.color = teamColor(tower.team);
     this.radius = towerRadius(tower.tier);
-    this.firstFrame = tower.tier === "nexus" ? FRAMES.nexus : tower.team === "red" ? FRAMES.red : FRAMES.blue;
+    this.firstFrame = towerFrame(tower.team, tower.tier);
 
     this.ring = scene.add.ellipse(0, FEET_Y - 4, this.radius * 2 + 16, this.radius + 6, this.color, 0.3);
     this.ring.setStrokeStyle(2, this.color, 0.9);

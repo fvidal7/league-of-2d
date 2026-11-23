@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3, 4.1 a 4.5 e a etapa 5 feitas; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3, 4.1 a 4.5, a etapa 5 e o 6.1 feitos; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -60,7 +60,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | [x] 5.3 | Nexus explodindo no fim | P |
 | [x] 5.4 | Tela de carregamento | P |
 | **6. Telas** | | |
-| [ ] 6.1 | Menu inicial novo, Como jogar e Créditos | M |
+| [x] 6.1 | Menu inicial novo, Como jogar e Créditos | M |
 | [ ] 6.2 | Tela de fim com estatísticas | M |
 | [ ] 6.3 | Jogar de novo na mesma sala | M |
 | [ ] 6.4 | Dicas da primeira partida | M |
@@ -526,6 +526,13 @@ ficam em `ui/tips.ts`, com as só de PC ou só de toque marcadas, para o 6.1 e o
 - **Como jogar:** objetivo; o mapa (lanes, torres na ordem, Ciclope, runa, acampamentos, base e loja);
   os controles do esquema escolhido; dicas.
 - **Créditos:** Ninja Adventure (CC0), Pixelify Sans (OFL) e quem fez o jogo.
+
+**Feito (2026-11-23).** O fundo é o mapa de 1 lane com as torres e um herói sorteado com 3 minions de
+cada time marchando pela lane, cada time de um lado dela, enquanto a câmera vai e volta de uma base à
+outra (`gfx/menuBackdrop.ts`). "Jogar com amigos" troca os botões por criar sala e entrar com código.
+O selo mostra "beta" e o `version` do `package.json` do cliente (0.1.0); o 7.1 junta o hash do commit.
+O Como jogar tem abas (Objetivo, Mapa, Controles, Dicas) com os números tirados do `balance.ts`. Ainda
+sem logo desenhado (7.5).
 
 ### 6.2 Tela de fim com estatísticas (M)
 
