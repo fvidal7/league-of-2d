@@ -3,8 +3,11 @@
 
 import type { Team } from "./protocol";
 
-/** Por que a partida acabou: nexus destruído, um time se rendeu ou todos os humanos saíram. */
-export type MatchEndReason = "nexus" | "rendicao" | "abandonada";
+/**
+ * Por que a partida acabou: nexus destruído, um time se rendeu, todos os humanos saíram ou (só no
+ * `pnpm sim`) chegou ao limite de minutos sem acabar.
+ */
+export type MatchEndReason = "nexus" | "rendicao" | "abandonada" | "limite";
 
 /** "amigos" = sala de hoje; "sim" = partidas só de bots do `pnpm sim`. */
 export type MatchMode = "amigos" | "sim";

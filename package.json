@@ -11,7 +11,8 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run --passWithNoTests",
-    "gen:map": "tsx packages/shared/scripts/gen-map.ts"
+    "gen:map": "tsx packages/shared/scripts/gen-map.ts",
+    "sim": "pnpm --filter server sim"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",

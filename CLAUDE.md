@@ -88,6 +88,7 @@ O cliente importa os schemas de `shared` só como tipo (`import type`); o estado
 - O `roomId` é o próprio código curto da sala (ex.: `K7QF`); entrar é `joinById(codigo)`.
 - **Mapa por formato:** a sala nasce no mapa de 1 lane (`lane1`) e, ao começar a partida, passa para o do formato (`mapForTeamSize` em `shared/src/map/gameMap.ts`: 1v1 e 2v2 → `lane1`; 3v3 e 4v4 → `lane2`, de 2 lanes) e cria as torres, os monstros e as runas dele (`useMatchMap` em `server/src/systems/lobby.ts`). Tudo o que depende do mapa (grid, arbustos, lanes, nascimento, loja) vem do mapa da partida: `World.map`, `World.grid` e `World.bushes` no servidor; `gameMap(state.mapId)` no cliente.
 - **Registro de partidas** (`server/src/matchLog.ts`, formato `MatchLog` em `shared/src/matchLog.ts`): toda partida vira uma linha JSON em `MATCHES_DIR` (padrão `packages/server/matches/`, fora do git), num arquivo por dia (`AAAA-MM-DD.jsonl`). A room junta a linha do tempo pelos eventos do tick (`MatchRecorder.observe`: torres, abates, Ciclope, runas capturadas, virada) e grava no fim da partida ou, se todos os humanos saíram com ela rolando, no `onDispose` (motivo `abandonada`). Traz sala, formato, mapa, modo, horários, duração, vencedor, motivo (`World.endReason`, passado a `endMatch`: `nexus`, `rendicao` ou `abandonada`) e, por jogador, herói, time, bot ou não, lane escolhida, papel, nível, K/D, ouro total, itens, poções, se saiu no meio e as **estatísticas da partida** (`server/src/systems/matchStats.ts`, `World.stats`, só no servidor): dano em heróis, em estruturas e em minions e monstros, dano recebido (o que entrou, HP e escudo, já com resistências; contado em `applyDamage`), cura em aliados e nele mesmo (`healHero`), escudo dado a aliados e a si (`shield` e as passivas Sacrifício e Saciar), últimos golpes em minions e monstros e tempo morto. Os últimos golpes vão também para o estado (`Hero.cs`), para o placar.
+- **`pnpm sim`** (`server/scripts/sim.ts`): roda partidas só de bots em lote, sem rede (formato 1 a 4, o mapa é o do formato; `--partidas`, `--minutos` de limite, `--saida`, `--sem-gravar`). Grava no mesmo formato, em `matches/sim/`, com modo `sim` (quem passa do limite termina com motivo `limite`), e imprime a duração (mediana e p90), quantas passaram do limite, vitórias por lado, custo do tick (média, p99 e máximo) e o patch médio (`Encoder` do `@colyseus/schema`). Sem semente: comparar por amostra grande (30 ou mais). Uma partida 2v2 leva uns 6 s.
 - Do mesmo registro sai a linha de **ritmo** no log do servidor (`paceSummary` em `server/src/systems/pace.ts`): formato e mapa, duração, vencedor, abates, quando cada torre caiu, nível e ouro total médios. Serve para calibrar a duração (alvo: ~10 min). Os testes de duração do dono são em 2v2.
 
 ## Estado sincronizado (`@colyseus/schema`)
@@ -404,6 +405,7 @@ pnpm build
 pnpm typecheck
 pnpm test
 pnpm gen:map        # regera packages/shared/maps/lane.json a partir do gerador
+pnpm sim --formato 2 --partidas 30 --minutos 30   # partidas só de bots em lote (ver abaixo)
 pnpm --filter server start
 ```
 
