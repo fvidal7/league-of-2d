@@ -17,3 +17,4 @@ export * from "./runes";
 export * from "./pings";
 export * from "./roles";
 export * from "./matchLog";
+export * from "./matchSummary";

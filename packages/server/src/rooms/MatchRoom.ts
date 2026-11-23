@@ -12,9 +12,12 @@ import {
   spawnPoint,
   isHeroType,
   isRoomMode,
+  matchSummary,
   xpToNextLevel,
   type JoinOptions,
   type MatchEndReason,
+  type MatchLog,
+  type MatchSummary,
   type ServerEvents,
   type Team,
 } from "@moba/shared";
@@ -112,6 +115,8 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   override state = new MatchState();
   private readonly world: World = createWorld(this.state);
   private endHandled = false;
+  /** Resumo para a tela de fim (evento `matchEnd`), guardado para quem pedir depois. */
+  private summary: MatchSummary | null = null;
   /** Registro da partida (matchLog.ts): linha do tempo e jogadores, gravado no fim. */
   private recorder!: MatchRecorder;
   /** Últimos acontecimentos da partida, para os relatos. */
@@ -212,7 +217,8 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     // Todos os humanos saíram com a partida rolando: grava assim mesmo.
     if (this.state.phase === "playing") {
       this.world.endReason = "abandonada";
-      await this.saveMatchLog("abandonada");
+      const log = this.finishMatchLog("abandonada");
+      if (log) await this.writeMatchLog(log);
     }
     console.log(`[sala ${this.roomId}] encerrada`);
   }
@@ -360,6 +366,11 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       if (hero && cmd.ping > 0 && hero.ping !== cmd.ping) hero.ping = cmd.ping;
     });
 
+    // Quem chegou à tela de fim sem o resumo (voltou depois do fim) pede de novo.
+    this.onMessage("matchEnd:get", (client) => {
+      if (this.summary) client.send("matchEnd", this.summary satisfies ServerEvents["matchEnd"]);
+    });
+
     // Painel de relato aberto: guarda a partida como está agora (o relato chega por HTTP depois).
     this.onMessage("report:mark", (client) => {
       const context = this.currentReportContext(client.sessionId);
@@ -464,15 +475,26 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     if (this.state.phase === "ended" && !this.endHandled) {
       this.endHandled = true;
       console.log(`[sala ${this.roomId}] fim de partida, vitória do time ${this.state.winner}`);
-      void this.saveMatchLog(world.endReason || "nexus");
+      const log = this.finishMatchLog(world.endReason || "nexus");
+      // A tela de fim sai do mesmo registro que é gravado.
+      if (log) {
+        this.summary = matchSummary(log);
+        this.broadcast("matchEnd", this.summary satisfies ServerEvents["matchEnd"]);
+        void this.writeMatchLog(log);
+      }
     }
   }
 
-  /** Monta o registro da partida, escreve o ritmo no log e grava em MATCHES_DIR (uma vez por partida). */
-  private async saveMatchLog(reason: MatchEndReason): Promise<void> {
-    if (!this.recorder.pending) return;
+  /** Fecha o registro da partida (uma vez por partida) e escreve o ritmo no log. */
+  private finishMatchLog(reason: MatchEndReason): MatchLog | null {
+    if (!this.recorder.pending) return null;
     const log = this.recorder.finish(this.world, new Date(), reason);
     console.log(`[sala ${this.roomId}] ritmo: ${paceSummary(log)}`);
+    return log;
+  }
+
+  /** Grava o registro em MATCHES_DIR. */
+  private async writeMatchLog(log: MatchLog): Promise<void> {
     try {
       const file = await appendMatchLog(MATCHES_DIR, log);
       console.log(`[sala ${this.roomId}] registro da partida em ${file}`);

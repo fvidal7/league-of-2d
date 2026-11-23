@@ -761,9 +761,6 @@
       .panel.scoreboard.closable button.board-close {
         display: block;
       }
-      .panel.scoreboard.end {
-        max-height: 58vh;
-      }
       .board-team + .board-team {
         margin-top: 10px;
       }
@@ -880,6 +877,142 @@
       .board-bounty {
         color: var(--gold);
         font-size: 12px;
+      }
+      /* Tela de fim (hud/EndScreen.ts): título, destaques e a tabela de cada time. */
+      /* Só a tabela rola: o título e o "Voltar ao menu" ficam sempre à vista (no 4v4 ela passa da tela). */
+      .panel.end-screen {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        width: min(980px, calc(100vw - 24px));
+      }
+      .panel.end-screen[hidden] {
+        display: none;
+      }
+      .panel.end-screen h1 {
+        margin: 0;
+        font-size: 44px;
+      }
+      .panel.end-screen h1.won {
+        color: var(--ok);
+      }
+      .panel.end-screen h1.lost {
+        color: var(--red);
+      }
+      .end-sub {
+        margin: 2px 0 10px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      .end-highlights {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .end-highlight {
+        display: grid;
+        grid-template-columns: 32px auto;
+        grid-template-rows: auto auto auto;
+        column-gap: 8px;
+        align-items: center;
+        min-width: 150px;
+        padding: 4px 10px;
+        background: var(--panel-dark);
+        border: 3px solid var(--line);
+      }
+      .end-highlight.blue {
+        border-left-color: var(--blue);
+      }
+      .end-highlight.red {
+        border-left-color: var(--red);
+      }
+      .end-highlight.me {
+        border-color: var(--gold);
+      }
+      .end-highlight small {
+        grid-column: 1 / -1;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .end-highlight img {
+        grid-row: 2 / 4;
+        width: 32px;
+        height: 32px;
+      }
+      .end-hl-name {
+        max-width: 140px;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 14px;
+      }
+      .end-highlight b {
+        font-weight: normal;
+        color: var(--gold);
+        font-size: 18px;
+      }
+      /* A tabela rola de lado na tela estreita, sem apertar as colunas. */
+      .end-table {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--orange) var(--panel-dark);
+      }
+      .end-rows {
+        min-width: 820px;
+      }
+      .end-row {
+        display: grid;
+        grid-template-columns: 44px minmax(110px, 1fr) 64px 64px 72px 84px 56px 76px 140px;
+        align-items: center;
+        gap: 8px;
+        padding: 3px 6px;
+        font-size: 15px;
+      }
+      .end-row > span:nth-child(n + 3):nth-child(-n + 7) {
+        text-align: center;
+      }
+      .end-row + .end-row:not(.head) {
+        border-top: 2px solid var(--line);
+      }
+      .end-row.head {
+        color: var(--muted);
+        font-size: 12px;
+        padding-bottom: 0;
+      }
+      .end-row.me {
+        background: rgba(255, 216, 74, 0.1);
+      }
+      .end-row.me .board-name {
+        color: var(--gold);
+      }
+      .end-actions {
+        display: flex;
+        justify-content: center;
+        margin-top: 12px;
+      }
+      .panel .end-actions button {
+        min-width: 220px;
+      }
+      /* Celular deitado: título menor para sobrar altura para a tabela. */
+      @media (max-height: 480px) {
+        .panel.end-screen h1 {
+          font-size: 30px;
+        }
+        .end-highlight {
+          min-width: 0;
+        }
+        .end-sub,
+        .end-highlights {
+          margin-bottom: 6px;
+        }
+        .end-actions {
+          margin-top: 6px;
+        }
       }
       /* Resumo da morte (enquanto o herói está morto): não pega o mouse, só o ✕. */
       .panel.death-recap {

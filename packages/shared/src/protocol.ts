@@ -1,6 +1,7 @@
 // Contrato entre cliente e servidor: nome da room, porta padrão, comandos e eventos.
 
 import type { DamageType, SkillSlot } from "./balance";
+import type { MatchSummary } from "./matchSummary";
 
 export const ROOM_NAME = "match";
 export const DEFAULT_SERVER_PORT = 2567;
@@ -195,6 +196,11 @@ export interface ServerEvents {
   deathRecap: DeathRecap;
   /** Resposta ao `rtt` do cliente, só para ele, com o mesmo `t` (ver RTT). */
   rtt: { t: number };
+  /**
+   * Fim da partida: duração, motivo, números de cada jogador e itens, para a tela de fim. Vai para
+   * todos quando acaba e, de novo, para quem pede (`matchEnd:get`, quem voltou depois do fim).
+   */
+  matchEnd: MatchSummary;
 }
 
 /**

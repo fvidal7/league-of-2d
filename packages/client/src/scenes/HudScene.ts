@@ -20,6 +20,7 @@ import { sfx } from "../audio/sfx";
 import type { CameraController } from "../camera/CameraController";
 import { recentErrors } from "../debug/errorLog";
 import { NEXUS_FALL_EVENT, NEXUS_FALL_MS } from "../entities/structureFx";
+import { EndScreen } from "../hud/EndScreen";
 import { DeathRecapPanel } from "../hud/DeathRecapPanel";
 import { GameMenu } from "../hud/GameMenu";
 import { SurrenderPanel } from "../hud/SurrenderPanel";
@@ -107,8 +108,9 @@ export class HudScene extends Phaser.Scene {
   private recap!: DeathRecapPanel;
   /** Estava morto no quadro anterior (o resumo da morte some quando renasce). */
   private wasDead = false;
-  private endTitle!: Phaser.GameObjects.Text;
-  private endButton!: TextButton;
+  /** Tela de fim (HTML) e se o resumo já foi pedido de novo ao servidor. */
+  private endScreen!: EndScreen;
+  private summaryAsked = false;
   private tabKey?: Phaser.Input.Keyboard.Key;
   private touch!: TouchControls;
   /** No toque, no lugar do painel grande: quadro compacto perto do minimapa e itens embaixo. */
@@ -126,8 +128,6 @@ export class HudScene extends Phaser.Scene {
   /** Menu da partida (Esc) e votação para se render. */
   private gameMenu!: GameMenu;
   private surrender!: SurrenderPanel;
-  /** Embaixo do "Vitória!"/"Derrota": por que acabou (rendição). */
-  private endReason!: Phaser.GameObjects.Text;
 
   constructor() {
     super("Hud");
@@ -140,6 +140,7 @@ export class HudScene extends Phaser.Scene {
     this.killedBy = "";
     this.wasDead = false;
     this.endPlayed = false;
+    this.summaryAsked = false;
     this.endHoldUntil = 0;
     this.importantNoticeUntil = 0;
     this.queuedNotice = undefined;
@@ -167,8 +168,6 @@ export class HudScene extends Phaser.Scene {
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x000000, 0.5).setOrigin(0).setVisible(false);
     this.death = text(30, "#ff6b6b").setOrigin(0.5).setVisible(false);
     this.recap = new DeathRecapPanel(this);
-    this.endTitle = text(60).setOrigin(0.5).setVisible(false).setStroke("#000000", 8);
-    this.endReason = text(22, "#f7ecd9").setOrigin(0.5, 0).setVisible(false);
     this.scoreboard = new Scoreboard(
       this,
       () => {
@@ -181,11 +180,11 @@ export class HudScene extends Phaser.Scene {
         this.touch.boardOpen = false;
       },
     );
-    this.endButton = new TextButton(this, "Voltar ao menu", 22, () => {
+    this.endScreen = new EndScreen(this, () => {
       sfx.play("click");
       // Sair da sala faz a cena da partida voltar ao menu.
       void this.room.leave();
-    }).setVisible(false);
+    });
 
     this.heroSheet = new HeroSheetPanel(this);
     this.touchStatus = new TouchStatus(this, () => this.heroSheet.toggle());
@@ -215,7 +214,7 @@ export class HudScene extends Phaser.Scene {
       this.touchStatus.setVisible(touch);
       if (!touch) this.heroSheet.setOpen(false);
       // No toque: sem painel grande, sem textos de ajuda; o relato fica no menu "···".
-      this.panel.container.setVisible(!touch);
+      this.panel.container.setVisible(!touch && this.room.state.phase !== "ended");
       this.controlsHint.setVisible(this.showControlsHint());
       this.reportButton.setVisible(!touch).setText("Relatar problema · F8");
       this.layout();
@@ -271,6 +270,7 @@ export class HudScene extends Phaser.Scene {
       () => this.game.events.off(TOUCH_EVENTS.report, onReport),
       () => this.game.events.off(TOUCH_EVENTS.menu, onMenu),
       this.room.onMessage("kill", (e: ServerEvents["kill"]) => this.onKill(e)),
+      this.room.onMessage("matchEnd", (e: ServerEvents["matchEnd"]) => this.endScreen.setSummary(e)),
       this.room.onMessage("deathRecap", (e: ServerEvents["deathRecap"]) => {
         const team = this.room.state.players.get(this.room.sessionId)?.team ?? "";
         this.recap.set(e, this.room.state, team);
@@ -352,6 +352,7 @@ export class HudScene extends Phaser.Scene {
         this.death.setVisible(false);
         this.recap.update(false, "", 0);
         this.scoreboard.setVisible(false);
+        this.endScreen.setVisible(false);
         this.touch.setVisible(false);
         return;
       }
@@ -370,20 +371,21 @@ export class HudScene extends Phaser.Scene {
       this.shade.setVisible(true);
       this.death.setVisible(false);
       this.recap.update(false, "", 0);
-      this.endTitle.setText(won ? "Vitória!" : "Derrota").setColor(won ? "#7dff7d" : "#ff6b6b").setVisible(true);
-      // Rendição: quem perdeu é quem se rendeu.
-      const surrendered = state.endReason === "rendicao" ? (won ? "O time inimigo se rendeu" : "Seu time se rendeu") : "";
-      this.endReason.setText(surrendered).setVisible(surrendered !== "");
-      this.endButton.setVisible(true);
+      // Só a tela de fim: o painel de baixo, a compra rápida, o minimapa e os controles do toque somem.
       this.touch.setVisible(false);
       this.touchStatus.setVisible(false);
+      this.panel.container.setVisible(false);
       this.heroSheet.setOpen(false);
       this.minimap.setVisible(false);
       this.shop.setOpen(false);
-      this.scoreboard.setEndScreen(true);
-      this.scoreboard.setClosable(false);
-      this.scoreboard.setVisible(true);
-      this.scoreboard.update(state, this.room.sessionId);
+      this.scoreboard.setVisible(false);
+      this.endScreen.setVisible(true);
+      this.endScreen.update(won, this.room.sessionId);
+      // Voltou depois do fim (o `matchEnd` foi antes de ele chegar): pede o resumo uma vez.
+      if (!this.endScreen.hasSummary && !this.summaryAsked) {
+        this.summaryAsked = true;
+        this.room.send("matchEnd:get");
+      }
       return;
     }
 
@@ -719,9 +721,6 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
     }
     this.shade.setSize(width, height);
     this.death.setPosition(width / 2, height / 2 - 40);
-    this.endTitle.setPosition(width / 2, height * 0.18);
-    this.endReason.setPosition(width / 2, height * 0.18 + 42);
-    this.endButton.setPosition(width / 2, height * 0.85);
     const portrait = this.touch.visible && height > width;
     this.rotateShade.setSize(width, height).setVisible(portrait);
     // A área de toque não acompanha o setSize sozinha.

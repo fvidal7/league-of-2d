@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3, 4.1 a 4.5, a etapa 5 e o 6.1 feitos; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3, 4.1 a 4.5, a etapa 5, o 6.1 e o 6.2 feitos; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -61,7 +61,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | [x] 5.4 | Tela de carregamento | P |
 | **6. Telas** | | |
 | [x] 6.1 | Menu inicial novo, Como jogar e Créditos | M |
-| [ ] 6.2 | Tela de fim com estatísticas | M |
+| [x] 6.2 | Tela de fim com estatísticas | M |
 | [ ] 6.3 | Jogar de novo na mesma sala | M |
 | [ ] 6.4 | Dicas da primeira partida | M |
 | [ ] 6.5 | Lobby: chat, tirar da sala e botões | P |
@@ -546,6 +546,12 @@ sem logo desenhado (7.5).
 - Botões "Jogar de novo" (6.3) e "Voltar ao menu".
 - O painel de baixo e a compra rápida somem. Hoje, em janela pequena, o botão cobre o painel.
 - A pesquisa (6.6) fica num canto.
+
+**Feito (2026-11-23).** O `matchEnd` sai do mesmo registro da partida que é gravado (`matchSummary` em
+`shared/src/matchSummary.ts`), então a tela e o `pnpm stats` contam igual. A room guarda o resumo e
+manda de novo para quem pede (`matchEnd:get`, quem volta depois do fim). "Cura e escudo" conta só o
+dado aos aliados, para o destaque ser do suporte (a cura em si mesmo fica no registro). Só a tabela rola:
+o botão fica sempre à vista, também no 4v4 e no celular. "Jogar de novo" entra com o 6.3.
 
 ### 6.3 Jogar de novo na mesma sala (M)
 

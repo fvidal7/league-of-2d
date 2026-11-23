@@ -59,7 +59,7 @@ function row(h: Hero, myId: string, watchable: boolean, time: number): string {
   </div>`;
 }
 
-/** Placar com todos os jogadores, em HTML por cima do jogo (Tab durante a partida e na tela de fim). */
+/** Placar com todos os jogadores, em HTML por cima do jogo (Tab durante a partida). */
 export class Scoreboard {
   private readonly panel: HTMLElement;
   private readonly body: HTMLElement;
@@ -102,11 +102,6 @@ export class Scoreboard {
     if (this.panel.hidden === !visible) return;
     this.panel.hidden = !visible;
     this.lastKey = "";
-  }
-
-  /** No fim da partida o placar fica mais baixo (o título e o botão do Phaser ficam em volta). */
-  setEndScreen(end: boolean): void {
-    this.panel.classList.toggle("end", end);
   }
 
   update(state: MatchState, myId: string): void {
