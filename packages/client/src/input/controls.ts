@@ -29,7 +29,7 @@ export const CAMERA_LOCK_EVENT = "camera:lock";
 
 /**
  * Câmera presa no herói no esquema de mouse (no WASD e no toque ela sempre começa presa). Arrastar
- * solta; Espaço prende de novo; Y liga/desliga na partida. Desligada (o padrão), Espaço só centraliza.
+ * (o mapa ou o minimapa) espia e, ao soltar, ela volta; Y liga/desliga na partida. Desligada (o padrão), Espaço só centraliza.
  */
 export function loadCameraLock(): boolean {
   return getSettings().cameraLock;

@@ -22,7 +22,7 @@ const CONTROL_TOGGLES: Toggle[] = [
   {
     key: "cameraLock",
     label: "Câmera presa no herói",
-    title: "A câmera acompanha o herói (arrastar solta; Espaço prende de novo; Y liga/desliga na partida)",
+    title: "A câmera acompanha o herói (arrastar espia e, ao soltar, ela volta; Y liga/desliga na partida)",
   },
 ];
 const SCREEN_TOGGLES: Toggle[] = [

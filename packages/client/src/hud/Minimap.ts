@@ -92,6 +92,7 @@ export class Minimap {
     const stop = (p: Phaser.Input.Pointer) => {
       if (this.dragPointer !== p.id) return;
       this.dragPointer = null;
+      this.camera.endPeek();
       if (p.wasTouch) scene.game.events.emit(TOUCH_EVENTS.center);
     };
     scene.input.on(Phaser.Input.Events.POINTER_UP, stop);
@@ -130,9 +131,9 @@ export class Minimap {
     this.nextDrawAt = 0;
   }
 
-  /** Leva a câmera até o ponto e para de seguir o herói (o botão "Herói" ou o Espaço voltam). */
+  /** Leva a câmera até o ponto; se ela seguia o herói, volta para ele ao soltar (`endPeek`). */
   private lookAt(at: { x: number; y: number }): void {
-    this.camera.follow(undefined);
+    this.camera.beginPeek();
     this.camera.centerOn(at.x, at.y);
     this.nextDrawAt = 0;
   }

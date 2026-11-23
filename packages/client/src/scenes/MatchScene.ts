@@ -680,7 +680,7 @@ export class MatchScene extends Phaser.Scene {
         this.keyAim = null;
         sendCommand(this.room, "stop", {});
       });
-      // Câmera presa (opção do menu): segue o herói; arrastar solta e Espaço prende de novo.
+      // Câmera presa (opção do menu): segue o herói; arrastar espia e, ao soltar, ela volta.
       // Desligada, Espaço só centraliza. Y liga/desliga na hora (e fica salvo).
       if (loadCameraLock()) this.followLocalHero();
       this.input.keyboard?.on("keydown-SPACE", () => {
@@ -707,7 +707,7 @@ export class MatchScene extends Phaser.Scene {
     }
     this.camera.leftButtonPans = false;
     this.followLocalHero();
-    // Arrastar com o botão do meio solta a câmera; Espaço prende de novo no herói.
+    // Arrastar com o botão do meio espia (ao soltar, a câmera volta); Espaço volta do aliado acompanhado.
     this.input.keyboard?.on("keydown-SPACE", () => {
       if (!this.spectateNext()) this.followLocalHero();
     });

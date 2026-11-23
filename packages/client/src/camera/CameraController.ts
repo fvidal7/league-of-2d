@@ -21,8 +21,9 @@ interface Pinch {
  *   fixo o ponto sob o cursor).
  * - Toque: um dedo arrasta a câmera, dois dedos fazem pinça (zoom), e um toque curto sem arrastar
  *   vira `onTap` (a cena decide se é andar ou atacar).
- * A câmera pode seguir o herói (`follow`); arrastar à mão desliga o seguir (no modo `"peek"` do toque,
- * só enquanto o dedo estiver na tela).
+ * A câmera pode seguir o herói (`follow`); arrastar com o mouse solta ela só enquanto o botão estiver
+ * apertado (ao soltar, volta para o alvo). No toque, o mesmo vale no modo `"peek"`; no `"pan"`, o arraste
+ * desliga o seguir.
  * A câmera não sai do mapa; quando o mapa é menor que a tela num eixo, ele fica centralizado nesse eixo.
  */
 export class CameraController {
@@ -47,7 +48,7 @@ export class CameraController {
   private gesture: Gesture = "none";
   private pinch?: Pinch;
   private target?: () => { x: number; y: number } | undefined;
-  /** No modo `"peek"`: o alvo que a câmera seguia antes do arraste, para voltar a ele ao soltar. */
+  /** Numa espiada (arraste do mouse, do minimapa ou do toque em `"peek"`): o alvo que a câmera seguia, para voltar a ele ao soltar. */
   private peekReturn?: () => { x: number; y: number } | undefined;
 
   constructor(
@@ -64,18 +65,24 @@ export class CameraController {
     });
     const up = (p: Phaser.Input.Pointer) => {
       if (p.wasTouch) return this.touchUp(p);
-      if (!p.leftButtonDown() && !p.middleButtonDown()) this.dragging = false;
+      if (p.leftButtonDown() || p.middleButtonDown()) return;
+      this.dragging = false;
+      this.endPeek();
     };
     scene.input.on(Phaser.Input.Events.POINTER_UP, up);
     scene.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, up);
-    scene.input.on(Phaser.Input.Events.GAME_OUT, () => (this.dragging = false));
+    scene.input.on(Phaser.Input.Events.GAME_OUT, () => {
+      this.dragging = false;
+      this.endPeek();
+    });
     scene.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
       if (p.wasTouch) return this.touchMove(p);
       if (!this.dragging) return;
       if (this.target) {
-        // Câmera presa no herói: só um arraste de verdade (não um clique tremido) solta ela.
+        // Câmera presa no herói: só um arraste de verdade (não um clique tremido) solta ela, e só até
+        // soltar o botão.
         if (Math.hypot(p.x - p.downX, p.y - p.downY) < TAP_SLOP) return;
-        this.target = undefined;
+        this.beginPeek();
       }
       this.pan(p.x - p.prevPosition.x, p.y - p.prevPosition.y);
     });
@@ -91,6 +98,7 @@ export class CameraController {
 
     // Segue o alvo e aplica os limites depois de toda a lógica do quadro, antes de desenhar.
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, () => {
+      this.releaseLostPointers(scene.input.mousePointer);
       const pos = this.target?.();
       if (pos) this.cam.centerOn(pos.x, pos.y);
       this.clamp();
@@ -114,6 +122,20 @@ export class CameraController {
   /** Prende a câmera num alvo; `undefined` solta. */
   follow(target: (() => { x: number; y: number } | undefined) | undefined): void {
     this.target = target;
+    this.peekReturn = undefined;
+  }
+
+  /** Solta a câmera do alvo até `endPeek` (arrastar o mapa ou o minimapa). */
+  beginPeek(): void {
+    if (!this.target) return;
+    this.peekReturn = this.target;
+    this.target = undefined;
+  }
+
+  /** Fim da espiada: a câmera volta para quem ela seguia (se seguia alguém). */
+  endPeek(): void {
+    if (!this.peekReturn) return;
+    this.target = this.peekReturn;
     this.peekReturn = undefined;
   }
 
@@ -144,6 +166,25 @@ export class CameraController {
     this.clamp();
   }
 
+  /**
+   * Soltar o dedo ou o botão em cima de algo do HUD (botão, joystick, minimapa) não chega a esta cena:
+   * o Phaser entrega o evento só à cena de cima. Sem isso a espiada ficava aberta (a câmera não voltava
+   * ao herói) até o próximo arraste. Aqui, a cada quadro, quem já não está apertado encerra o arraste.
+   */
+  private releaseLostPointers(mouse: Phaser.Input.Pointer | null | undefined): void {
+    if (this.dragging && !(mouse?.leftButtonDown() || mouse?.middleButtonDown())) {
+      this.dragging = false;
+      this.endPeek();
+    }
+    if (this.touches.size === 0) return;
+    for (const [id, t] of this.touches) if (!t.isDown) this.touches.delete(id);
+    if (this.touches.size > 0) return;
+    // Os dedos saíram fora do mapa: fim do gesto, sem virar toque no chão.
+    this.gesture = "none";
+    this.pinch = undefined;
+    this.endPeek();
+  }
+
   private touchDown(p: Phaser.Input.Pointer): void {
     this.touches.set(p.id, p);
     // Primeiro dedo pode virar toque ou arraste; um segundo dedo vira pinça.
@@ -157,11 +198,7 @@ export class CameraController {
     if (this.touches.size > 0) return;
     if (this.gesture === "tap") this.onTap?.(p);
     this.gesture = "none";
-    // Fim da espiada: a câmera volta para quem ela seguia.
-    if (this.peekReturn) {
-      this.target = this.peekReturn;
-      this.peekReturn = undefined;
-    }
+    this.endPeek();
   }
 
   private touchMove(p: Phaser.Input.Pointer): void {
@@ -178,8 +215,8 @@ export class CameraController {
       if (Math.hypot(p.x - p.downX, p.y - p.downY) < TAP_SLOP) return;
       // Virou arraste: a câmera passa a ser do jogador (no "peek", até ele tirar o dedo).
       this.gesture = "drag";
-      if (this.touchDrag === "peek" && this.target) this.peekReturn = this.target;
-      this.target = undefined;
+      if (this.touchDrag === "peek") this.beginPeek();
+      else this.follow(undefined);
     }
     // Depois de uma pinça, o dedo que ficou continua arrastando.
     if (this.target) return;
