@@ -27,7 +27,7 @@ import { skillTexture, UI } from "../gfx/assets";
 import { drawPingIcon, PING_COLOR } from "../gfx/pingStyle";
 import { UI_FONT } from "../theme";
 import type { Insets } from "./safeArea";
-import { roundIconTexture, woodButton } from "./uiKit";
+import { hudPoint, roundIconTexture, woodButton } from "./uiKit";
 
 /** Joystick: raio da base, do pino e margem até o canto inferior esquerdo. */
 const JOY_RADIUS = 56;
@@ -285,7 +285,8 @@ export class TouchControls {
       if (!this.pingMenuOpen || this.pingOptionAt(p)) return;
       const bx = this.attackCenter.x + PING_OFFSET.x;
       const by = this.attackCenter.y + PING_OFFSET.y;
-      if (Math.hypot(p.x - bx, p.y - by) > ACTION_RADIUS + 8) this.setPingMenuOpen(false);
+      const q = hudPoint(scene, p);
+      if (Math.hypot(q.x - bx, q.y - by) > ACTION_RADIUS + 8) this.setPingMenuOpen(false);
     });
     const onMove = (p: Phaser.Input.Pointer) => this.dragMove(p);
     const onUp = (p: Phaser.Input.Pointer) => this.release(p);
@@ -425,8 +426,9 @@ export class TouchControls {
   private dragMove(p: Phaser.Input.Pointer): void {
     const g = this.grabs.get(p.id);
     if (!g) return;
-    const dx = p.x - g.originX;
-    const dy = p.y - g.originY;
+    const q = hudPoint(this.scene, p);
+    const dx = q.x - g.originX;
+    const dy = q.y - g.originY;
     if (g.kind === "ping") {
       this.pingHover = this.pingOptionAt(p);
       this.drawPingOptions();
@@ -504,8 +506,9 @@ export class TouchControls {
 
   /** Arraste do dedo a partir do controle, dividido pelo máximo (tamanho de 0 a 1; habilidade sem a folga). */
   private dragOf(p: Phaser.Input.Pointer, g: Grab): Vec {
-    const dx = p.x - g.originX;
-    const dy = p.y - g.originY;
+    const q = hudPoint(this.scene, p);
+    const dx = q.x - g.originX;
+    const dy = q.y - g.originY;
     if (g.kind === "skill") return skillAimDrag(dx, dy, AIM_DRAG, SKILL_AIM_SLOP);
     const len = Math.max(1, Math.hypot(dx, dy));
     const k = len > ATTACK_AIM_DRAG ? ATTACK_AIM_DRAG / len : 1;
@@ -533,7 +536,8 @@ export class TouchControls {
   private overCancel(p: Phaser.Input.Pointer): boolean {
     const cx = this.attackCenter.x + CANCEL_OFFSET.x;
     const cy = this.attackCenter.y + CANCEL_OFFSET.y;
-    return Math.hypot(p.x - cx, p.y - cy) <= CANCEL_RADIUS + 12;
+    const q = hudPoint(this.scene, p);
+    return Math.hypot(q.x - cx, q.y - cy) <= CANCEL_RADIUS + 12;
   }
 
   private sendDir(dir: Vec): void {
@@ -578,10 +582,11 @@ export class TouchControls {
   /** Opção do leque embaixo do ponteiro (com folga), ou null. */
   private pingOptionAt(p: Phaser.Input.Pointer): PingKind | null {
     if (!this.pingMenuOpen) return null;
+    const q = hudPoint(this.scene, p);
     for (const o of this.pingOptions) {
       const x = this.attackCenter.x + o.x;
       const y = this.attackCenter.y + o.y;
-      if (Math.hypot(p.x - x, p.y - y) <= PING_OPTION_RADIUS + 8) return o.kind;
+      if (Math.hypot(q.x - x, q.y - y) <= PING_OPTION_RADIUS + 8) return o.kind;
     }
     return null;
   }

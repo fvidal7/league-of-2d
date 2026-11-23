@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { getSettings, updateSettings } from "../settings";
 
 // Efeitos sonoros do pacote Ninja Adventure (public/assets/ninja/sfx), tocados pelo Phaser.
 // Os arquivos já vêm com volume parecido (normalizados na conversão); aqui só o ajuste fino.
@@ -63,7 +64,6 @@ export function soundKey(name: SoundName): string {
   return `sfx-${name}`;
 }
 
-const MUTE_KEY = "moba:mudo";
 const MASTER_VOLUME = 0.45;
 /** Intervalo mínimo entre dois sons iguais, para não virar barulho com muitos golpes ao mesmo tempo. */
 const MIN_GAP_MS: Partial<Record<SoundName, number>> = {
@@ -104,42 +104,28 @@ class Sfx {
   private manager?: Phaser.Sound.BaseSoundManager;
   private readonly lastPlayed = new Map<SoundName, number>();
   private recent: number[] = [];
-  private mutedValue: boolean;
-
-  constructor() {
-    let muted = false;
-    try {
-      muted = localStorage.getItem(MUTE_KEY) === "1";
-    } catch {
-      // sem storage: começa com som
-    }
-    this.mutedValue = muted;
-  }
 
   /** Liga ao gerenciador de som do jogo (chamado no Boot, depois de carregar os arquivos). */
   attach(manager: Phaser.Sound.BaseSoundManager): void {
     this.manager = manager;
   }
 
+  /** Mudo rápido (M); fica nas Configurações. */
   get muted(): boolean {
-    return this.mutedValue;
+    return getSettings().muted;
   }
 
   toggleMute(): boolean {
-    this.mutedValue = !this.mutedValue;
-    try {
-      localStorage.setItem(MUTE_KEY, this.mutedValue ? "1" : "0");
-    } catch {
-      // ok
-    }
-    return this.mutedValue;
+    return updateSettings({ muted: !this.muted }).muted;
   }
 
-  /** `volume` de 0 a 1, multiplicado pelo volume do som e pelo geral. */
+  /** `volume` de 0 a 1, multiplicado pelo volume do som, pelo geral e pelos das Configurações. */
   play(name: SoundName, volume = 1): void {
     const manager = this.manager;
+    const settings = getSettings();
+    const user = settings.masterVolume * settings.sfxVolume;
     // Antes do primeiro clique/tecla o navegador bloqueia o áudio: descarta em vez de acumular.
-    if (this.mutedValue || !manager || manager.locked) return;
+    if (settings.muted || user <= 0 || !manager || manager.locked) return;
     const nowMs = performance.now();
     const gap = MIN_GAP_MS[name];
     if (gap !== undefined && nowMs - (this.lastPlayed.get(name) ?? -Infinity) < gap) return;
@@ -152,7 +138,7 @@ class Sfx {
     this.lastPlayed.set(name, nowMs);
     const v = Math.max(0, Math.min(1, volume));
     const detune = important ? 0 : (Math.random() * 2 - 1) * DETUNE_CENTS;
-    manager.play(soundKey(name), { volume: MASTER_VOLUME * VOLUME[name] * v, detune });
+    manager.play(soundKey(name), { volume: MASTER_VOLUME * user * VOLUME[name] * v, detune });
   }
 }
 

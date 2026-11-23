@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3 e 4.1 feitas; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3 e 4.1 a 4.5 feitas; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -51,7 +51,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | [x] 4.2 | Dicas de habilidade e ficha do herói | M |
 | [x] 4.3 | Placar completo e ping | P |
 | [x] 4.4 | Barras de vida legíveis | P |
-| [ ] 4.5 | Configurações | M |
+| [x] 4.5 | Configurações | M |
 | [ ] 4.6 | Loja com Recomendados | P |
 | [ ] 4.7 | Chat rápido | M |
 | **5. Som e visual** | | |
@@ -434,6 +434,15 @@ ficariam a menos de 3 px umas das outras (HP alto), e ficam só as de 500. Torre
   - dicas da primeira partida (6.4);
   - mostrar o ping.
 - "M" continua sendo o mudo rápido.
+
+**Feito (2026-11-23).** Como planejado, com três ajustes. O volume da música fica para a 5.1 (não há
+música ainda, e um controle que não faz nada confundiria). "Dicas da primeira partida" liga e
+desliga, por enquanto, o "F1: controles" do canto; a 6.4 usa a mesma opção. O esquema de controle
+trocado no meio da partida vale a partir da próxima (as teclas são ligadas ao criar a cena); o resto
+vale na hora. As escolhas antigas (esquema, ataque rápido, câmera presa, mudo) são lidas das chaves
+de antes na primeira vez. O tamanho do HUD é o zoom da câmera do HUD: vale para o painel, o
+minimapa, o placar do topo e os controles do toque; a loja, o placar do Tab e os outros painéis em
+HTML ficam como estão.
 
 ### 4.6 Loja com Recomendados (P)
 

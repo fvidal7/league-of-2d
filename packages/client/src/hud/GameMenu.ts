@@ -5,8 +5,8 @@ import { $, mountHtml } from "../ui/dom";
 import type { SurrenderPanel } from "./SurrenderPanel";
 
 /**
- * Menu da partida (Esc no PC; "···" → "Menu da partida" no toque): Continuar, Controles, Render-se (com o
- * que falta para liberar) e Sair da partida, que pede confirmação porque o herói fica com um bot até
+ * Menu da partida (Esc no PC; "···" → "Menu da partida" no toque): Continuar, Controles, Configurações,
+ * Render-se (com o que falta para liberar) e Sair da partida, que pede confirmação porque o herói fica com um bot até
  * o fim. O jogo continua rodando por trás.
  */
 export class GameMenu {
@@ -22,6 +22,8 @@ export class GameMenu {
     private readonly surrender: SurrenderPanel,
     /** "Controles": abre a lista do esquema em uso (a mesma do F1). */
     onControls: () => void,
+    /** "Configurações": abre o painel de som, controles e tela. */
+    onSettings: () => void,
   ) {
     const root = mountHtml(
       scene,
@@ -33,6 +35,7 @@ export class GameMenu {
         <div class="game-menu-list" data-main>
           <button class="primary" data-close>Continuar</button>
           <button data-controls>Controles · F1</button>
+          <button data-settings>Configurações</button>
           <button data-surrender>Render-se</button>
           <p class="hint" data-surrender-hint></p>
           <button data-leave>Sair da partida</button>
@@ -56,8 +59,10 @@ export class GameMenu {
       else if (b.dataset.controls !== undefined) {
         this.setOpen(false);
         onControls();
-      }
-      else if (b.dataset.surrender !== undefined) {
+      } else if (b.dataset.settings !== undefined) {
+        this.setOpen(false);
+        onSettings();
+      } else if (b.dataset.surrender !== undefined) {
         this.surrender.request();
         this.setOpen(false);
       } else if (b.dataset.leave !== undefined) this.showConfirm(true);

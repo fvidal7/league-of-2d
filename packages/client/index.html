@@ -1257,6 +1257,75 @@
         max-height: calc(100vh - 24px);
         overflow-y: auto;
       }
+      /* Configurações (menu inicial e menu da partida). */
+      .panel.settings[hidden],
+      .panel.settings [hidden] {
+        display: none;
+      }
+      .panel.settings {
+        width: min(460px, calc(100vw - 24px));
+      }
+      .panel.settings h3 {
+        margin: 14px 0 6px;
+        font-size: 16px;
+        font-weight: normal;
+        color: var(--gold);
+      }
+      .panel.settings .controls-options {
+        margin-bottom: 6px;
+      }
+      .panel.settings .hint {
+        margin: 0 0 6px;
+      }
+      .settings-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 40px;
+        color: var(--text);
+        font-size: 15px;
+      }
+      .panel .settings-row button {
+        width: 120px;
+        font-size: 14px;
+      }
+      .panel .settings-row label {
+        color: var(--text);
+        font-size: 15px;
+        margin: 0;
+      }
+      .settings-volume {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .settings-volume input[type="range"] {
+        width: 150px;
+        accent-color: var(--orange);
+        cursor: pointer;
+      }
+      .settings-volume output {
+        width: 3.5em;
+        text-align: right;
+        color: var(--muted);
+      }
+      .settings-choices {
+        display: flex;
+        gap: 4px;
+      }
+      .panel .settings-choices button {
+        width: 64px;
+        padding: 0 4px;
+      }
+      .panel button.menu-settings {
+        width: 100%;
+        margin-top: 4px;
+      }
+      .panel button.settings-done {
+        width: 100%;
+        margin-top: 14px;
+      }
       .controls-list {
         display: grid;
         grid-template-columns: max-content 1fr;

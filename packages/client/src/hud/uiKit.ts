@@ -119,3 +119,12 @@ export function roundIconTexture(scene: Phaser.Scene, key: string, size: number)
   canvas.refresh();
   return roundKey;
 }
+
+/**
+ * Posição do ponteiro no espaço do HUD. A câmera do HUD tem zoom (tamanho do HUD, nas
+ * Configurações) a partir do canto de cima à esquerda, então a tela é o HUD vezes o zoom.
+ */
+export function hudPoint(scene: Phaser.Scene, p: { x: number; y: number }): { x: number; y: number } {
+  const zoom = scene.cameras.main.zoom;
+  return { x: p.x / zoom, y: p.y / zoom };
+}

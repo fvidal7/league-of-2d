@@ -45,6 +45,8 @@ import { livingAllies, SPECTATE_EVENT } from "../camera/spectate";
 import { ControlsPanel, countMatchPlayed, loadMatchesPlayed } from "../hud/ControlsPanel";
 import { HudTip } from "../hud/HudTip";
 import { HeroSheetPanel } from "../hud/HeroSheetPanel";
+import { SettingsPanel } from "../ui/SettingsPanel";
+import { getSettings, onSettingsChange } from "../settings";
 
 /** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). Args: texto, ms visível (0 = fixo). */
 export const HUD_NOTICE = "hud:notice";
@@ -85,6 +87,7 @@ export class HudScene extends Phaser.Scene {
   /** "F1: controles" no canto de cima, até o jogador terminar a primeira partida. */
   private controlsHint!: Phaser.GameObjects.Text;
   private controlsPanel!: ControlsPanel;
+  private settingsPanel!: SettingsPanel;
   private panel!: PlayerPanel;
   private feed!: KillFeed;
   private minimap!: Minimap;
@@ -188,7 +191,14 @@ export class HudScene extends Phaser.Scene {
     this.report = new ReportPanel(this, this.room, () => this.clientInfo(), (msg) => this.showNotice(msg, 1200));
     this.surrender = new SurrenderPanel(this, this.room);
     this.controlsPanel = new ControlsPanel(this);
-    this.gameMenu = new GameMenu(this, this.room, this.surrender, () => this.controlsPanel.setOpen(true));
+    this.settingsPanel = new SettingsPanel(this, { inMatch: true });
+    this.gameMenu = new GameMenu(
+      this,
+      this.room,
+      this.surrender,
+      () => this.controlsPanel.setOpen(true),
+      () => this.settingsPanel.setOpen(true),
+    );
     // Embaixo do placar: discreto, mas sempre à mão (também no fim da partida).
     this.reportButton = new TextButton(this, "Relatar problema · F8", 12, () => this.report.toggle());
     // Interativo para engolir os toques: com o aviso na tela, nada chega no mapa nem nos botões.
@@ -201,7 +211,7 @@ export class HudScene extends Phaser.Scene {
       if (!touch) this.heroSheet.setOpen(false);
       // No toque: sem painel grande, sem textos de ajuda; o relato fica no menu "···".
       this.panel.container.setVisible(!touch);
-      this.controlsHint.setVisible(!touch && loadMatchesPlayed() === 0);
+      this.controlsHint.setVisible(this.showControlsHint());
       this.reportButton.setVisible(!touch).setText("Relatar problema · F8");
       this.layout();
     };
@@ -213,10 +223,11 @@ export class HudScene extends Phaser.Scene {
     // Esc: desiste da mira; senão fecha o que estiver aberto (loja, relato); senão abre o menu da partida.
     this.input.keyboard?.on("keydown-ESC", () => {
       if ((this.scene.get("Match") as MatchScene).cancelAim()) return;
-      if (this.shop.open || this.report.open || this.controlsPanel.open || this.heroSheet.open) {
+      if (this.shop.open || this.report.open || this.controlsPanel.open || this.heroSheet.open || this.settingsPanel.open) {
         this.shop.setOpen(false);
         this.report.setOpen(false);
         this.controlsPanel.setOpen(false);
+        this.settingsPanel.setOpen(false);
         this.heroSheet.setOpen(false);
         return;
       }
@@ -274,7 +285,14 @@ export class HudScene extends Phaser.Scene {
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
 
-    this.layout();
+    // Configurações que valem na hora: tamanho do HUD, ping e dicas.
+    const offSettings = onSettingsChange((_, changed) => {
+      if (changed.includes("hudScale")) this.applyHudScale();
+      if (changed.includes("firstMatchTips")) this.controlsHint.setVisible(this.showControlsHint());
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, offSettings);
+
+    this.applyHudScale();
     // O ScaleManager é do jogo inteiro: sem desligar, a próxima partida redimensionaria os objetos
     // desta cena já destruídos.
     const onResize = () => this.layout();
@@ -285,14 +303,13 @@ export class HudScene extends Phaser.Scene {
   override update(time: number): void {
     const state = this.room.state;
     if (!state.players) return;
-    const { width, height } = this.scale;
 
     this.score.setText(
       this.touch.visible ? `${state.killsBlue} × ${state.killsRed}` : `Azul ${state.killsBlue}  ×  ${state.killsRed} Vermelho`,
     );
     this.clockText.setText(clock(state.time));
     const rtt = Math.round(this.rtt.ms);
-    this.pingText.setText(rtt > 0 ? `${rtt} ms` : "").setColor(pingColor(rtt));
+    this.pingText.setText(rtt > 0 && getSettings().showPing ? `${rtt} ms` : "").setColor(pingColor(rtt));
     this.feed.update(time);
     this.minimap.update(time);
     if (this.queuedNotice && this.time.now >= this.importantNoticeUntil) {
@@ -323,6 +340,7 @@ export class HudScene extends Phaser.Scene {
         countMatchPlayed();
         this.controlsHint.setVisible(false);
         this.controlsPanel.setOpen(false);
+        this.settingsPanel.setOpen(false);
         sfx.play(won ? "victory" : "defeat");
         this.noticeTween?.stop();
         this.notice.setAlpha(0);
@@ -599,10 +617,33 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
     this.noticeTween = this.tweens.add({ targets: this.notice, alpha: 0, delay: holdMs, duration: 400 });
   }
 
+  /** "F1: controles" no canto: no PC, até terminar a primeira partida (e com as dicas ligadas). */
+  private showControlsHint(): boolean {
+    return !isTouchMode() && loadMatchesPlayed() === 0 && getSettings().firstMatchTips && this.room.state.phase !== "ended";
+  }
+
+  /**
+   * Tamanho do HUD (Configurações): zoom da câmera desta cena, a partir do canto de cima à esquerda.
+   * O layout trabalha no tamanho da tela dividido pelo zoom, e quem lê a posição do ponteiro
+   * converte com `hudPoint`.
+   */
+  private applyHudScale(): void {
+    this.cameras.main.setOrigin(0, 0).setZoom(getSettings().hudScale);
+    this.layout();
+  }
+
   private layout(): void {
-    const { width, height } = this.scale;
+    const zoom = this.cameras.main.zoom;
+    const width = this.scale.width / zoom;
+    const height = this.scale.height / zoom;
     const touch = this.touch.visible;
-    const insets = touch ? safeAreaInsets() : { top: 0, right: 0, bottom: 0, left: 0 };
+    const screenInsets = touch ? safeAreaInsets() : { top: 0, right: 0, bottom: 0, left: 0 };
+    const insets = {
+      top: screenInsets.top / zoom,
+      right: screenInsets.right / zoom,
+      bottom: screenInsets.bottom / zoom,
+      left: screenInsets.left / zoom,
+    };
     const bar = touch ? TOP_BAR_TOUCH : TOP_BAR;
     const barTop = touch ? Math.max(6, insets.top) : 6;
     this.topBar.setPosition(width / 2 - bar.width / 2, barTop);

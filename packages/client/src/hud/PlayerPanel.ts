@@ -90,7 +90,7 @@ export class PlayerPanel {
   private heroType = "";
   private lastKey = "";
   /** Dica do PC: o que está sob o mouse e o objeto de onde ela sai. */
-  private hover?: { what: Hover; target: Phaser.GameObjects.Components.GetBounds };
+  private hover?: { what: Hover; target: Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.GetBounds };
 
   constructor(
     scene: Phaser.Scene,
@@ -328,7 +328,9 @@ export class PlayerPanel {
       this.tip.hide();
       return;
     }
+    // Na tela: a câmera do HUD tem o zoom do tamanho do HUD (Configurações).
     const b = hover.target.getBounds();
-    this.tip.show(html, { x: b.x, y: b.y, width: b.width, height: b.height });
+    const z = hover.target.scene.cameras.main.zoom;
+    this.tip.show(html, { x: b.x * z, y: b.y * z, width: b.width * z, height: b.height * z });
   }
 }

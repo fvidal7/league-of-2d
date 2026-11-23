@@ -9,7 +9,7 @@ import { PING_COLOR } from "../gfx/pingStyle";
 import { NEUTRAL_COLOR, RUNE_COLOR, TEAM_COLOR, UI_FONT } from "../theme";
 import { MINIMAP_FRAME_OUT, MINIMAP_TILE_COLOR, minimapToWorld, worldToMinimap, type Rect } from "./minimapLayout";
 import { clock } from "./names";
-import { resizePanel, woodPanel } from "./uiKit";
+import { hudPoint, resizePanel, woodPanel } from "./uiKit";
 
 /** As unidades são redesenhadas neste intervalo (ms), não a cada quadro. */
 const REDRAW_MS = 100;
@@ -73,7 +73,7 @@ export class Minimap {
     // A área interativa segura o clique: ele não chega ao mapa por baixo do HUD.
     this.zone = scene.add.zone(0, 0, 1, 1).setOrigin(0).setInteractive({ useHandCursor: true });
     this.zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (p: Phaser.Input.Pointer) => {
-      const at = minimapToWorld(p, this.rect, this.world);
+      const at = minimapToWorld(hudPoint(scene, p), this.rect, this.world);
       // Alt/G + clique: sinal no ponto.
       if (!p.wasTouch && p.leftButtonDown() && isPingModifier(p.event)) {
         sendCommand(this.room, "ping", { kind: "sinal", x: Math.round(at.x), y: Math.round(at.y) });
@@ -87,7 +87,7 @@ export class Minimap {
       this.lookAt(at);
     });
     scene.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
-      if (this.dragPointer === p.id && p.isDown) this.lookAt(minimapToWorld(p, this.rect, this.world));
+      if (this.dragPointer === p.id && p.isDown) this.lookAt(minimapToWorld(hudPoint(scene, p), this.rect, this.world));
     });
     const stop = (p: Phaser.Input.Pointer) => {
       if (this.dragPointer !== p.id) return;

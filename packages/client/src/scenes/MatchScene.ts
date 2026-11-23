@@ -136,6 +136,7 @@ import {
   skillKey,
   type ControlScheme,
 } from "../input/controls";
+import { getSettings, onSettingsChange } from "../settings";
 
 /** Ataques com alcance até aqui são corpo a corpo (o golpe aparece no "hit", sem projétil). */
 const MELEE_MAX_RANGE = 80;
@@ -348,6 +349,17 @@ export class MatchScene extends Phaser.Scene {
     room.onDrop(onDrop);
     room.onReconnect(onReconnect);
     room.onLeave(onLeave);
+    // Configurações mudadas com a partida rolando (painel do menu Esc, tecla Y). O esquema de
+    // controle só vale na próxima partida (as teclas são ligadas ao criar a cena).
+    offs.push(
+      onSettingsChange((settings, changed) => {
+        if (changed.includes("quickAttack")) this.quickAttack = settings.quickAttack;
+        if (changed.includes("cameraLock") && this.controls === "mouse" && !isTouchMode() && !this.spectating) {
+          if (settings.cameraLock) this.followLocalHero();
+          else this.camera.follow(undefined);
+        }
+      }),
+    );
     offs.push(
       () => room.onDrop.remove(onDrop),
       () => room.onReconnect.remove(onReconnect),
@@ -665,11 +677,10 @@ export class MatchScene extends Phaser.Scene {
         if (loadCameraLock()) this.followLocalHero();
         else this.centerOnLocalHero();
       });
+      // Y liga/desliga (a câmera muda em `onSettingsChange`, como pelo painel de Configurações).
       this.input.keyboard?.on("keydown-Y", () => {
         const on = !loadCameraLock();
         saveCameraLock(on);
-        if (on) this.followLocalHero();
-        else this.camera.follow(undefined);
         this.game.events.emit(CAMERA_LOCK_EVENT, on);
       });
       return;
@@ -1450,7 +1461,7 @@ export class MatchScene extends Phaser.Scene {
         case "golpe":
           showShockwave(this, x, y, radius);
           play("explosion", x, y);
-          if (this.onScreen(x, y)) this.cameras.main.shake(180, 0.004);
+          this.shake(x, y, 180, 0.004);
           break;
         case "geada":
           showFrost(this, x, y, radius);
@@ -1459,7 +1470,7 @@ export class MatchScene extends Phaser.Scene {
         case "meteoro":
           showExplosion(this, x, y, radius);
           play("explosion", x, y);
-          if (this.onScreen(x, y)) this.cameras.main.shake(220, 0.006);
+          this.shake(x, y, 220, 0.006);
           break;
         case "cacador":
           showHunterHit(this, x, y);
@@ -1509,7 +1520,7 @@ export class MatchScene extends Phaser.Scene {
         case "decreto":
           showDecree(this, x, y, radius, SKILLS.decretoCenterRadius);
           play("explosion", x, y);
-          if (this.onScreen(x, y)) this.cameras.main.shake(160, 0.004);
+          this.shake(x, y, 160, 0.004);
           break;
         case "erupcao": {
           const from = this.drawnPosition(skill.heroId) ?? { x: skill.fromX ?? x, y: skill.fromY ?? y };
@@ -1520,7 +1531,7 @@ export class MatchScene extends Phaser.Scene {
         case "saltoImpacto":
           showLeapImpact(this, x, y, radius);
           play("explosion", x, y);
-          if (this.onScreen(x, y)) this.cameras.main.shake(120, 0.003);
+          this.shake(x, y, 120, 0.003);
           break;
         case "grito": {
           const at = this.drawnPosition(skill.heroId) ?? { x, y };
@@ -1554,12 +1565,12 @@ export class MatchScene extends Phaser.Scene {
         case "ressaca":
           showSplash(this, x, y);
           play("hurt", x, y);
-          if (this.onScreen(x, y)) this.cameras.main.shake(100, 0.003);
+          this.shake(x, y, 100, 0.003);
           break;
         case "mergulho":
           showDiveImpact(this, x, y, radius);
           play("explosion", x, y);
-          if (this.onScreen(x, y)) this.cameras.main.shake(140, 0.004);
+          this.shake(x, y, 140, 0.004);
           break;
         default:
           showExplosion(this, x, y, radius);
@@ -1570,6 +1581,11 @@ export class MatchScene extends Phaser.Scene {
 
   private onScreen(x: number, y: number): boolean {
     return this.cameras.main.worldView.contains(x, y);
+  }
+
+  /** Tremor de tela num impacto que está na tela (dá para desligar nas Configurações). */
+  private shake(x: number, y: number, durationMs: number, intensity: number): void {
+    if (getSettings().screenShake && this.onScreen(x, y)) this.cameras.main.shake(durationMs, intensity);
   }
 
   private toWorld(p: Phaser.Input.Pointer): { x: number; y: number } {
