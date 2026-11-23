@@ -135,6 +135,18 @@ export class CharacterSprite {
     s.setFrame(idleFrame(this.facing));
   }
 
+  /**
+   * Cópia solta do boneco como está agora, com o centro da unidade em (x, y). A morte usa: a cópia pisca
+   * e some enquanto a view já está escondida.
+   */
+  ghost(x: number, y: number, depth: number): Phaser.GameObjects.Sprite {
+    return this.scene.add
+      .sprite(x, y + this.opts.feetY + this.opts.scale, this.opts.texture, this.sprite.frame.name)
+      .setOrigin(0.5, 1)
+      .setScale(this.opts.scale)
+      .setDepth(depth);
+  }
+
   /** Pisca em branco ao levar dano. */
   flash(): void {
     this.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);

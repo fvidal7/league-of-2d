@@ -39,6 +39,8 @@ export class TowerView implements Targetable {
   private readonly radius: number;
   private readonly firstFrame: number;
   private lastKey = "";
+  /** Como estava na última sincronização (`undefined` antes da primeira: quem entra com ela caída não vê a queda). */
+  private wasDead?: boolean;
   private flashTimer?: Phaser.Time.TimerEvent;
 
   constructor(
@@ -80,10 +82,22 @@ export class TowerView implements Targetable {
     return BODY;
   }
 
-  sync(tower: Tower, invulnerable: boolean): void {
+  /** Meio do corpo da torre (no mundo), onde as explosões da queda acontecem. */
+  get center(): { x: number; y: number } {
+    return { x: this.tower.x, y: this.tower.y + FEET_Y - SPRITE_H / 2 };
+  }
+
+  get depth(): number {
+    return this.container.depth;
+  }
+
+  /** Atualiza o desenho; devolve `true` se a torre acabou de cair (vista de pé antes nesta tela). */
+  sync(tower: Tower, invulnerable: boolean): boolean {
+    const fell = this.wasDead === false && tower.dead;
+    this.wasDead = tower.dead;
     const ratio = tower.maxHp > 0 ? Phaser.Math.Clamp(tower.hp / tower.maxHp, 0, 1) : 0;
     const key = `${tower.dead}|${invulnerable}|${ratio.toFixed(3)}`;
-    if (key === this.lastKey) return;
+    if (key === this.lastKey) return fell;
     this.lastKey = key;
     this.shield.setVisible(invulnerable && !tower.dead);
     this.flag.setVisible(!tower.dead);
@@ -91,11 +105,12 @@ export class TowerView implements Targetable {
     const state = tower.dead ? 2 : ratio < DAMAGED_RATIO ? 1 : 0;
     this.sprite.setFrame(this.firstFrame + state);
     this.hpBar.clear();
-    if (tower.dead) return;
+    if (tower.dead) return fell;
     const x = -BAR_W / 2;
     const y = FEET_Y - SPRITE_H - 10;
     this.hpBar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, BAR_W + 2, BAR_H + 2);
     this.hpBar.fillStyle(this.color).fillRect(x, y, BAR_W * ratio, BAR_H);
+    return fell;
   }
 
   flash(): void {

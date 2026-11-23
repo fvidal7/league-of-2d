@@ -21,6 +21,7 @@ describe("parseSettings", () => {
     expect(parseSettings({ masterVolume: 3 }).masterVolume).toBe(1);
     expect(parseSettings({ sfxVolume: -1 }).sfxVolume).toBe(0);
     expect(parseSettings({ sfxVolume: Number.NaN }).sfxVolume).toBe(DEFAULT_SETTINGS.sfxVolume);
+    expect(parseSettings({ musicVolume: 2 }).musicVolume).toBe(1);
   });
 
   it("só os tamanhos de HUD da lista", () => {

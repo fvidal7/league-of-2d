@@ -16,6 +16,7 @@ import {
 } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
+import { music } from "../audio/music";
 import { sfx } from "../audio/sfx";
 import { $, copyText, escapeHtml, mountHtml } from "../ui/dom";
 import { heroFace, heroSheet, roleIcon } from "../ui/icons";
@@ -88,6 +89,7 @@ export class LobbyScene extends Phaser.Scene {
 
   create(): void {
     const room = this.room;
+    music.play("menu");
     const team = (t: Team) =>
       `<div class="team ${t}">
         <h4>${TEAM_LABEL[t]} <span data-count="${t}"></span></h4>

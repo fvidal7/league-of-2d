@@ -13,7 +13,9 @@ export interface Settings {
   masterVolume: number;
   /** Volume dos efeitos sonoros (0 a 1). */
   sfxVolume: number;
-  /** Mudo rápido (tecla M, botão "Som" do toque). */
+  /** Volume da música (0 a 1). */
+  musicVolume: number;
+  /** Mudo rápido (tecla M, botão "Som" do toque): efeitos e música. */
   muted: boolean;
   /** Esquema de controle no PC; no toque vale só para um teclado físico ligado junto. */
   controlScheme: ControlScheme;
@@ -33,6 +35,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   masterVolume: 1,
   sfxVolume: 1,
+  musicVolume: 1,
   muted: false,
   controlScheme: "mouse",
   quickAttack: false,
@@ -78,6 +81,7 @@ export function parseSettings(raw: unknown, base: Readonly<Settings> = DEFAULT_S
   return {
     masterVolume: volume(o.masterVolume, base.masterVolume),
     sfxVolume: volume(o.sfxVolume, base.sfxVolume),
+    musicVolume: volume(o.musicVolume, base.musicVolume),
     muted: bool(o.muted, base.muted),
     controlScheme: isControlScheme(o.controlScheme) ? o.controlScheme : base.controlScheme,
     quickAttack: bool(o.quickAttack, base.quickAttack),

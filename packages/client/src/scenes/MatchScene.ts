@@ -42,6 +42,7 @@ import {
   type GameMap,
 } from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
+import { music } from "../audio/music";
 import { sfx, type SoundName } from "../audio/sfx";
 import { CameraController } from "../camera/CameraController";
 import { touchZoom } from "../camera/touchZoom";
@@ -108,6 +109,7 @@ import {
 } from "../entities/skillEffects";
 import { HUD_NOTICE } from "./HudScene";
 import { TargetMarker } from "../entities/TargetMarker";
+import { NEXUS_FALL_EVENT, NEXUS_PAN_MS, showNexusFall, showTowerCollapse } from "../entities/structureFx";
 import { TowerView } from "../entities/TowerView";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { SnapshotBuffer } from "../net/SnapshotBuffer";
@@ -286,6 +288,7 @@ export class MatchScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play("match");
     // O mapa vem embutido no bundle (pacote shared); o visual é escolhido a partir dos tiles lógicos.
     const ground = getTileLayer(this.map.tiled, "ground");
     const map = drawTerrain(this, { width: ground.width, height: ground.height, data: ground.data });
@@ -1583,6 +1586,43 @@ export class MatchScene extends Phaser.Scene {
     return this.cameras.main.worldView.contains(x, y);
   }
 
+  /**
+   * Torre caiu: explosão pequena e tremor leve se estiver na tela. Nexus: a câmera desliza até ele,
+   * explosões em sequência com tremor, e o HUD segura a tela de fim até acabar (`NEXUS_FALL_MS`).
+   */
+  private onStructureFell(view: TowerView, nexus: boolean): void {
+    const { x, y } = view.center;
+    const depth = view.depth + 0.01;
+    if (!nexus) {
+      if (!this.onScreen(x, y)) return;
+      showTowerCollapse(this, x, y, depth);
+      this.playAt("explosion", x, y);
+      this.shake(x, y, 200, 0.004);
+      return;
+    }
+    this.game.events.emit(NEXUS_FALL_EVENT);
+    // A partida acabou: a câmera deixa o herói (ou o aliado acompanhado) e vai até o nexus.
+    this.spectating = "";
+    this.camera.follow(undefined);
+    const cam = this.cameras.main;
+    const from = { x: cam.midPoint.x, y: cam.midPoint.y };
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: NEXUS_PAN_MS,
+      ease: "Sine.InOut",
+      onUpdate: (tween) => {
+        const t = tween.getValue() ?? 1;
+        this.camera.centerOn(from.x + (x - from.x) * t, from.y + (y - from.y) * t);
+      },
+    });
+    const shake = getSettings().screenShake;
+    showNexusFall(this, x, y, depth, (final) => {
+      sfx.play(final ? "towerDown" : "explosion", final ? 1 : 0.7);
+      if (shake) cam.shake(final ? 450 : 160, final ? 0.012 : 0.005);
+    });
+  }
+
   /** Tremor de tela num impacto que está na tela (dá para desligar nas Configurações). */
   private shake(x: number, y: number, durationMs: number, intensity: number): void {
     if (getSettings().screenShake && this.onScreen(x, y)) this.cameras.main.shake(durationMs, intensity);
@@ -1690,7 +1730,7 @@ export class MatchScene extends Phaser.Scene {
         view = new TowerView(this, tower);
         this.towers.set(id, view);
       }
-      view.sync(tower, isTowerInvulnerable(state.towers.values(), tower));
+      if (view.sync(tower, isTowerInvulnerable(state.towers.values(), tower))) this.onStructureFell(view, tower.tier === "nexus");
     });
 
     // O Ciclope fica parado no covil (sem interpolação); os dos acampamentos andam.

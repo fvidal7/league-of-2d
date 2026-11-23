@@ -217,6 +217,39 @@
         font-size: 13px;
         margin: 12px 0 0;
       }
+      /* Tela de carregamento (BootScene): nome, barra no meio e uma dica sorteada. */
+      .panel.loading {
+        width: min(460px, calc(100vw - 24px));
+      }
+      .loading-bar {
+        height: 18px;
+        background: var(--panel-dark);
+        border: 3px solid var(--line);
+        padding: 2px;
+      }
+      .loading-bar > div {
+        width: 0;
+        height: 100%;
+        background: var(--orange);
+        box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25);
+        transition: width 0.15s linear;
+      }
+      .loading-status {
+        margin: 8px 0 0;
+        text-align: center;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .loading-tip {
+        margin: 16px 0 4px;
+        font-size: 15px;
+        line-height: 1.4;
+        text-align: center;
+      }
+      .loading-tip b {
+        color: var(--gold);
+        font-weight: normal;
+      }
       .code-line {
         display: flex;
         align-items: center;

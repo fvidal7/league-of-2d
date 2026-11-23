@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3 e 4.1 a 4.5 feitas; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3, 4.1 a 4.5 e a etapa 5 feitas; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -55,10 +55,10 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | [ ] 4.6 | Loja com Recomendados | P |
 | [ ] 4.7 | Chat rápido | M |
 | **5. Som e visual** | | |
-| [ ] 5.1 | Música | P |
-| [ ] 5.2 | Morte, renascer e subir de nível | P |
-| [ ] 5.3 | Nexus explodindo no fim | P |
-| [ ] 5.4 | Tela de carregamento | P |
+| [x] 5.1 | Música | P |
+| [x] 5.2 | Morte, renascer e subir de nível | P |
+| [x] 5.3 | Nexus explodindo no fim | P |
+| [x] 5.4 | Tela de carregamento | P |
 | **6. Telas** | | |
 | [ ] 6.1 | Menu inicial novo, Como jogar e Créditos | M |
 | [ ] 6.2 | Tela de fim com estatísticas | M |
@@ -474,11 +474,23 @@ HTML ficam como estão.
   - volume próprio (4.5);
   - param na tela de fim, onde tocam a vitória ou a derrota.
 
+**Feito (2026-11-23).** Faixas `1 - Adventure Begin` (menu e lobby) e `35 - Adventure` (partida),
+normalizadas e em `.ogg` (~70 kbps) e `.m4a` (80 kbps): ~1,6 MB as duas no formato do navegador.
+Tocam num `<audio>` (baixa enquanto toca, sem decodificar a faixa inteira) ligado ao contexto de som
+do Phaser por um `GainNode`, porque no iPhone o volume do `<audio>` não muda nada. O menu começa a
+baixar as duas quando aparece; antes do primeiro clique o navegador não deixa tocar, então a música
+entra no primeiro gesto. Troca de faixa com transição de 1,5 s. O volume da música entrou nas
+Configurações e o mudo (M) vale para ela também.
+
 ### 5.2 Morte, renascer e subir de nível (P)
 
 - **Morte:** hoje o herói some na hora. Passa a piscar e apagar em ~0,6 s, com fumaça (`FX.smoke`) no lugar.
 - **Renascer:** um brilho no ponto de nascimento.
 - **Subir de nível:** um anel dourado subindo pelo boneco, que todos veem.
+
+**Feito (2026-11-23).** Como planejado, em `entities/lifeFx.ts`: na morte, uma cópia do boneco pisca
+e apaga (a view some na hora, como antes); quem morre escondido num arbusto não aparece. O nível
+sobe com dois anéis dourados. Os três só aparecem para quem vê o herói.
 
 ### 5.3 Nexus explodindo no fim (P)
 
@@ -486,10 +498,18 @@ HTML ficam como estão.
 - A tela de fim aparece ~2,5 s depois. É só no cliente: o servidor já encerrou a partida.
 - **Torres:** explosão menor e tremor leve quando estão na tela.
 
+**Feito (2026-11-23).** Em `entities/structureFx.ts`. A queda é vista pela mudança no estado (a torre
+estava de pé e caiu), então quem entra numa partida já acabada não vê a cena. Na rendição não há
+explosão e a tela de fim vem na hora. O som de torre caindo do nexus passou para a explosão final.
+
 ### 5.4 Tela de carregamento (P)
 
 - Logo, barra de progresso no meio e uma dica sorteada (as mesmas do 6.4 e do Como jogar).
 - Hoje é "Carregando... 37%" no canto, e no 4G os ~2,7 MB demoram.
+
+**Feito (2026-11-23).** Em HTML (como o menu), para a fonte pixelada aparecer sem esperar o canvas.
+Ainda não há logo desenhado: vai o nome do jogo no estilo do menu (7.5 decide o nome). As dicas
+ficam em `ui/tips.ts`, com as só de PC ou só de toque marcadas, para o 6.1 e o 6.4 usarem.
 
 ## Etapa 6 — Telas
 

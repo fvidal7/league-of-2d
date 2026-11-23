@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { LOBBY, ROOM_CODE_LENGTH, normalizeRoomCode } from "@moba/shared";
 import { createRoom, describeJoinError, joinRoom, type MatchRoom } from "../net/connection";
+import { music } from "../audio/music";
 import { sfx } from "../audio/sfx";
 import { $, mountHtml } from "../ui/dom";
 import { SettingsPanel } from "../ui/SettingsPanel";
@@ -31,6 +32,9 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Com o menu na tela: a música dele começa a baixar (toca no primeiro clique) e a da partida vem junto.
+    music.play("menu");
+    music.preload("match");
     const root = mountHtml(
       this,
       `<div class="panel narrow">

@@ -54,3 +54,7 @@ Sons (`Audio/`), convertidos para mono 22 kHz com volume normalizado → `sfx/*.
   Envenenador `Job & Action/Potion`, `Spell/Camouflage`, `Spell/OrbPlant`; Berserker `Spell/Downgrade`, `Job & Action/Talk`, `Spell/Necromancy`;
   Malabarista `Meteo/Moon`, `Spell/BookWind`, `Items & Weapon/Guard`; Coruja `Spell/OrbDarkness`, `Spell/Upgrade`, `Spell/BookDarkness`;
   Carcereiro `Items & Weapon/Hook`, `Job & Action/Interact`, `Spell/BookDeath`; Guardiã `Spell/WaterCanon`, `Spell/OrbWater`, `Job & Action/Water`
+
+Música (`Audio/Musics`), com volume normalizado (loudnorm, -18 LUFS) e convertida para `.ogg` (Vorbis, ~70 kbps) e `.m4a` (AAC, 80 kbps; o Safari não toca `.ogg`) → `music/*`:
+- `1 - Adventure Begin` → `menu` (menu e lobby)
+- `35 - Adventure` → `match` (partida)

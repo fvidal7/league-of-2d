@@ -8,6 +8,7 @@ import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
 import { StatusFx } from "./StatusFx";
 import { hpTicks } from "./hpTrail";
+import { showDeathFade, showLevelUp, showRespawnGlow } from "./lifeFx";
 import { HpTrailBar } from "./unitBar";
 
 const BAR_W = 44;
@@ -138,6 +139,9 @@ export class HeroView implements Targetable {
   private nameScreenPx = NAME_PX;
   private lift = 0;
   private flying = false;
+  /** O que a última sincronização viu: a mudança vira efeito (morrer, renascer, subir de nível). */
+  private wasDead?: boolean;
+  private lastLevel?: number;
 
   constructor(
     scene: Phaser.Scene,
@@ -243,6 +247,23 @@ export class HeroView implements Targetable {
     });
   }
 
+  /** Morreu (estava à vista): pisca e apaga; renasceu: brilho no ponto de nascimento; subiu de nível: anel dourado. */
+  private lifeEffects(hero: HeroLook, wasVisible: boolean): void {
+    const scene = this.container.scene;
+    const { x, y } = this.container;
+    if (this.wasDead === false && hero.dead && wasVisible) {
+      showDeathFade(scene, this.character.ghost(x, y, this.container.depth), x, y + FEET_Y);
+    } else if (this.wasDead === true && !hero.dead && this.container.visible) {
+      // A posição desenhada ainda é a de onde ele morreu; a do estado já é a do nascimento.
+      showRespawnGlow(scene, hero.x, hero.y + FEET_Y, 10 + hero.y / 10000);
+    }
+    if (this.lastLevel !== undefined && hero.level > this.lastLevel && !hero.dead && this.container.visible) {
+      showLevelUp(scene, this.container, FEET_Y, this.character.top + 4, HERO_RADIUS * 2 + 12);
+    }
+    this.wasDead = hero.dead;
+    this.lastLevel = hero.level;
+  }
+
   /** Para onde o boneco está virado. */
   get direction(): Direction {
     return this.character.direction;
@@ -266,7 +287,9 @@ export class HeroView implements Targetable {
     const enemyHidden = hero.hidden && hero.team !== viewerTeam;
     // No ar (Mergulho da Coruja): some para todos; no chão fica só a sombra do aviso.
     const airborne = time < hero.airborneUntil;
+    const wasVisible = this.container.visible;
     this.container.setVisible(!hero.dead && !enemyHidden && !airborne);
+    this.lifeEffects(hero, wasVisible);
     this.flying = isFlying(hero, time);
     // Ricochete: uma faca por golpe contado; com todas, o próximo pula (ficam laranja).
     const stacks = hero.dead ? 0 : hero.passiveStacks;

@@ -38,7 +38,7 @@ function toggleRow(t: Toggle): string {
   </div>`;
 }
 
-function volumeRow(key: "masterVolume" | "sfxVolume", label: string): string {
+function volumeRow(key: "masterVolume" | "sfxVolume" | "musicVolume", label: string): string {
   return `<div class="settings-row">
     <label for="cfg-${key}">${label}</label>
     <span class="settings-volume">
@@ -76,6 +76,7 @@ export class SettingsPanel {
         <h3>Som</h3>
         ${volumeRow("masterVolume", "Volume geral")}
         ${volumeRow("sfxVolume", "Efeitos")}
+        ${volumeRow("musicVolume", "Música")}
         ${toggleRow(SOUND_TOGGLE)}
         <div data-controls-box>
           <h3>Controles</h3>
@@ -111,7 +112,7 @@ export class SettingsPanel {
       sfx.play("click");
     });
     this.panel.querySelectorAll<HTMLInputElement>("[data-volume]").forEach((input) => {
-      const key = input.dataset.volume as "masterVolume" | "sfxVolume";
+      const key = input.dataset.volume as "masterVolume" | "sfxVolume" | "musicVolume";
       input.addEventListener("input", () => updateSettings({ [key]: Number(input.value) / 100 }));
       // Ao soltar: um clique no volume novo, para ouvir como ficou.
       input.addEventListener("change", () => sfx.play("click"));
@@ -166,7 +167,7 @@ export class SettingsPanel {
       b.textContent = on ? "Ligado" : "Desligado";
     });
     this.panel.querySelectorAll<HTMLInputElement>("[data-volume]").forEach((input) => {
-      const key = input.dataset.volume as "masterVolume" | "sfxVolume";
+      const key = input.dataset.volume as "masterVolume" | "sfxVolume" | "musicVolume";
       const pct = Math.round(s[key] * 100);
       // Não mexe no controle enquanto ele é arrastado (o valor já é o dele).
       if (document.activeElement !== input) input.value = String(pct);

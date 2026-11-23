@@ -15,9 +15,11 @@ import {
   type ServerEvents,
   type GameMap,
 } from "@moba/shared";
+import { music } from "../audio/music";
 import { sfx } from "../audio/sfx";
 import type { CameraController } from "../camera/CameraController";
 import { recentErrors } from "../debug/errorLog";
+import { NEXUS_FALL_EVENT, NEXUS_FALL_MS } from "../entities/structureFx";
 import { DeathRecapPanel } from "../hud/DeathRecapPanel";
 import { GameMenu } from "../hud/GameMenu";
 import { SurrenderPanel } from "../hud/SurrenderPanel";
@@ -119,6 +121,8 @@ export class HudScene extends Phaser.Scene {
   private rotateText!: Phaser.GameObjects.Text;
   private killedBy = "";
   private endPlayed = false;
+  /** O nexus caiu: a tela de fim espera as explosões até aqui (`performance.now()`). */
+  private endHoldUntil = 0;
   /** Menu da partida (Esc) e votação para se render. */
   private gameMenu!: GameMenu;
   private surrender!: SurrenderPanel;
@@ -136,6 +140,7 @@ export class HudScene extends Phaser.Scene {
     this.killedBy = "";
     this.wasDead = false;
     this.endPlayed = false;
+    this.endHoldUntil = 0;
     this.importantNoticeUntil = 0;
     this.queuedNotice = undefined;
   }
@@ -250,7 +255,9 @@ export class HudScene extends Phaser.Scene {
     const onReport = () => this.report.toggle();
     const onMenu = () => this.gameMenu.toggle();
     const onPing = (ping: ServerEvents["ping"]) => this.onPing(ping);
+    const onNexusFall = () => (this.endHoldUntil = performance.now() + NEXUS_FALL_MS);
     this.game.events.on(PING_EVENT, onPing);
+    this.game.events.on(NEXUS_FALL_EVENT, onNexusFall);
     this.game.events.on(HUD_NOTICE, onNotice);
     this.game.events.on(TOUCH_EVENTS.shop, onShop);
     this.game.events.on(TOUCH_EVENTS.report, onReport);
@@ -259,6 +266,7 @@ export class HudScene extends Phaser.Scene {
       offTouchMode,
       () => this.game.events.off(HUD_NOTICE, onNotice),
       () => this.game.events.off(PING_EVENT, onPing),
+      () => this.game.events.off(NEXUS_FALL_EVENT, onNexusFall),
       () => this.game.events.off(TOUCH_EVENTS.shop, onShop),
       () => this.game.events.off(TOUCH_EVENTS.report, onReport),
       () => this.game.events.off(TOUCH_EVENTS.menu, onMenu),
@@ -334,6 +342,19 @@ export class HudScene extends Phaser.Scene {
     if (state.phase === "ended") {
       const won = state.winner === me.team;
       this.gameMenu.setOpen(false);
+      if (performance.now() < this.endHoldUntil) {
+        // O nexus está explodindo (a câmera foi até ele): a tela de fim vem depois.
+        this.shop.setOpen(false);
+        this.settingsPanel.setOpen(false);
+        this.controlsPanel.setOpen(false);
+        this.heroSheet.setOpen(false);
+        this.shade.setVisible(false);
+        this.death.setVisible(false);
+        this.recap.update(false, "", 0);
+        this.scoreboard.setVisible(false);
+        this.touch.setVisible(false);
+        return;
+      }
       if (!this.endPlayed) {
         this.endPlayed = true;
         // Terminou uma partida: o "F1: controles" do canto não aparece mais nas próximas.
@@ -341,6 +362,7 @@ export class HudScene extends Phaser.Scene {
         this.controlsHint.setVisible(false);
         this.controlsPanel.setOpen(false);
         this.settingsPanel.setOpen(false);
+        music.stop();
         sfx.play(won ? "victory" : "defeat");
         this.noticeTween?.stop();
         this.notice.setAlpha(0);
@@ -458,7 +480,8 @@ export class HudScene extends Phaser.Scene {
         2500,
       );
     } else if (e.tier !== "nexus") this.showNotice(mine ? "Uma torre aliada caiu!" : "Torre inimiga destruída!", 1500);
-    sfx.play("towerDown");
+    // O nexus tem o som nas explosões da queda (MatchScene).
+    if (e.tier !== "nexus") sfx.play("towerDown");
   }
 
   /** Virada: daqui em diante as ondas dos dois times trazem super minions. */
