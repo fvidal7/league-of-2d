@@ -8,3 +8,17 @@ export function enterRoom(scene: Phaser.Scene, room: MatchRoom): void {
   if (room.state?.phase) go();
   else room.onStateChange.once(go);
 }
+
+/** Aviso para o menu inicial mostrar na próxima vez que abrir (ex.: o dono tirou você da sala). */
+let menuNotice = "";
+
+export function setMenuNotice(text: string): void {
+  menuNotice = text;
+}
+
+/** Pega o aviso pendente (e esquece). */
+export function takeMenuNotice(): string {
+  const text = menuNotice;
+  menuNotice = "";
+  return text;
+}

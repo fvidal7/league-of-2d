@@ -170,6 +170,15 @@ export function setBotDifficulty(state: MatchState, hero: Hero, difficulty: stri
   return true;
 }
 
+/**
+ * O dono pode tirar `targetId` da sala: só no lobby, só o dono, e não ele mesmo nem o boneco do
+ * DEV_SOLO. Quem é tirado pode entrar de novo pelo código (não há contas para barrar).
+ */
+export function canKick(state: MatchState, senderId: string, targetId: string, rules: LobbyRules): boolean {
+  if (state.phase !== "lobby" || senderId !== state.hostId || senderId === targetId) return false;
+  return state.players.has(targetId) && !rules.ignoreIds?.has(targetId);
+}
+
 /** Passa o comando da sala para outro jogador quando o dono sai (vazio se não sobrou ninguém). */
 export function reassignHost(state: MatchState, rules: LobbyRules): void {
   if (state.players.has(state.hostId)) return;

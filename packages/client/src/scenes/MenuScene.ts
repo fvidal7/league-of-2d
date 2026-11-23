@@ -8,7 +8,7 @@ import { $, escapeHtml, mountHtml } from "../ui/dom";
 import { CreditsPanel, HowToPlayPanel } from "../ui/MenuPanels";
 import { SettingsPanel } from "../ui/SettingsPanel";
 import { GAME_VERSION } from "../version";
-import { enterRoom } from "./routing";
+import { enterRoom, takeMenuNotice } from "./routing";
 
 const NAME_KEY = "moba:nome";
 
@@ -125,6 +125,8 @@ export class MenuScene extends Phaser.Scene {
       showFriends(true);
     }
     (nameInput.value ? (fromLink ? joinBtn : $(root, "[data-friends]")) : nameInput).focus();
+    // Aviso de quem chegou aqui sem querer (o dono tirou da sala). Depois do link, que limpa o erro.
+    error.textContent = takeMenuNotice();
 
     const busy = (on: boolean) => {
       for (const b of [createBtn, createBotsBtn, joinBtn]) b.disabled = on;

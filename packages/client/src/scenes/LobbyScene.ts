@@ -11,7 +11,9 @@ import {
   isHeroType,
   lanePicks,
   mapForTeamSize,
+  type ChatLine,
   type HeroType,
+  type ServerEvents,
   type Team,
 } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
@@ -23,6 +25,16 @@ import { heroFace, heroSheet, roleIcon } from "../ui/icons";
 import { HERO_INFO, passiveHtml, skillHtml } from "../ui/heroInfo";
 import { LANE_PICK_LABEL } from "../hud/names";
 import { CATEGORY_NAME, HERO_CATEGORY } from "../hud/shopLayout";
+import { setMenuNotice } from "./routing";
+
+/** O ✕ de tirar alguém da sala pede um segundo clique dentro deste tempo. */
+const KICK_CONFIRM_MS = 3000;
+
+/** Uma linha do chat: nome na cor do time (o próprio em dourado) e o texto. */
+function chatLineHtml(line: ChatLine, myId: string): string {
+  const who = line.heroId === myId ? "me" : `team-${line.team}`;
+  return `<li><b class="${who}">${escapeHtml(line.name)}:</b> ${escapeHtml(line.text)}</li>`;
+}
 
 const TEAM_LABEL: Record<Team, string> = { blue: "Time azul", red: "Time vermelho" };
 /** Formatos que dá para escolher: 1v1 até 4v4 (3v3 e 4v4 no mapa de 2 lanes). */
@@ -76,6 +88,13 @@ export class LobbyScene extends Phaser.Scene {
   /** Herói mostrado no detalhe agora (o escolhido, ou o que está sob o mouse). */
   private shownHero = "";
   private hoverHero?: HeroType;
+  /** Mensagens do chat na tela (as últimas LOBBY.chatHistory). */
+  private chatLines: ChatLine[] = [];
+  /** Quando o próprio jogador mandou as últimas mensagens (o mesmo limite do servidor, para avisar). */
+  private chatSentAt: number[] = [];
+  /** ✕ apertado uma vez: tira esse jogador se apertar de novo antes de `kickArmedUntil`. */
+  private kickArmed = "";
+  private kickArmedUntil = 0;
 
   constructor() {
     super("Lobby");
@@ -85,6 +104,9 @@ export class LobbyScene extends Phaser.Scene {
     this.room = data.room;
     this.shownHero = "";
     this.hoverHero = undefined;
+    this.chatLines = [];
+    this.chatSentAt = [];
+    this.kickArmed = "";
   }
 
   create(): void {
@@ -119,7 +141,16 @@ export class LobbyScene extends Phaser.Scene {
           </div>
         </div>
         <div class="lobby-body">
-          ${team("blue")}
+          <div class="lobby-side">
+            ${team("blue")}
+            <div class="lobby-chat">
+              <ul class="chat-lines" data-chat-lines><li class="chat-empty">Ninguém falou nada ainda.</li></ul>
+              <form class="chat-form" data-chat-form>
+                <input data-chat-input maxlength="${LOBBY.chatMaxLength}" placeholder="Mensagem para a sala" autocomplete="off" enterkeyhint="send" />
+                <button type="submit">Enviar</button>
+              </form>
+            </div>
+          </div>
           <div class="lobby-center">
             <div class="hero-grid" data-grid>${HERO_TYPES.map(heroPick).join("")}${randomPick()}</div>
             <div class="hero-detail" data-detail></div>
@@ -128,7 +159,7 @@ export class LobbyScene extends Phaser.Scene {
         </div>
         <div class="row">
           <button class="primary" data-ready>Pronto</button>
-          <button data-leave>Sair</button>
+          <button class="quiet" data-leave>Sair</button>
         </div>
         <p class="hint" data-hint></p>
       </div>`,
@@ -205,6 +236,51 @@ export class LobbyScene extends Phaser.Scene {
       void room.leave();
     });
 
+    // Chat: as últimas mensagens da sala chegam ao entrar; as novas, uma a uma.
+    const chatInput = $<HTMLInputElement>(root, "[data-chat-input]");
+    $(root, "[data-chat-form]").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+      const now = Date.now();
+      this.chatSentAt = this.chatSentAt.filter((t) => now - t < LOBBY.chatWindowSeconds * 1000);
+      if (this.chatSentAt.length >= LOBBY.chatBurst) {
+        $(root, "[data-hint]").textContent = "Calma: espere alguns segundos para mandar mais mensagens.";
+        return;
+      }
+      this.chatSentAt.push(now);
+      sendCommand(room, "lobby:chat", { text });
+      chatInput.value = "";
+    });
+    const offChat = room.onMessage("chat", (line: ServerEvents["chat"]) => {
+      if (line.heroId !== room.sessionId) sfx.play("click");
+      this.addChat(root, [line]);
+    });
+    const offHistory = room.onMessage("chatHistory", (e: ServerEvents["chatHistory"]) => this.addChat(root, e.lines));
+    // O dono tirou este jogador: o aviso aparece no menu, para onde a saída leva.
+    const offKicked = room.onMessage("kicked", () => setMenuNotice("O dono da sala tirou você da sala."));
+    sendCommand(room, "lobby:chatHistory", {});
+
+    // ✕ ao lado de cada jogador (só para o dono): o primeiro clique pede confirmação, o segundo tira.
+    root.querySelectorAll<HTMLElement>("[data-list]").forEach((list) =>
+      list.addEventListener("click", (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-kick]");
+        if (!btn) return;
+        const id = btn.dataset.kick!;
+        sfx.play("click");
+        if (this.kickArmed === id && performance.now() < this.kickArmedUntil) {
+          this.kickArmed = "";
+          sendCommand(room, "lobby:kick", { id });
+        } else {
+          this.kickArmed = id;
+          this.kickArmedUntil = performance.now() + KICK_CONFIRM_MS;
+          // Sem o segundo clique, o botão volta a ser ✕.
+          this.time.delayedCall(KICK_CONFIRM_MS, () => this.render(root, room.state));
+        }
+        this.render(root, room.state);
+      }),
+    );
+
     const onState = (state: MatchState) => {
       if (state.phase !== "lobby") {
         this.scene.start("Match", { room });
@@ -221,8 +297,23 @@ export class LobbyScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       room.onStateChange.remove(onState);
       room.onLeave.remove(onLeave);
+      offChat();
+      offHistory();
+      offKicked();
     });
     this.render(root, room.state);
+  }
+
+  /** Acrescenta mensagens ao chat (sem repetir) e rola até a mais nova. */
+  private addChat(root: HTMLElement, lines: readonly ChatLine[]): void {
+    const known = new Set(this.chatLines.map((l) => l.id));
+    for (const line of lines) if (!known.has(line.id)) this.chatLines.push(line);
+    this.chatLines.sort((a, b) => a.id - b.id);
+    this.chatLines = this.chatLines.slice(-LOBBY.chatHistory);
+    if (this.chatLines.length === 0) return;
+    const list = $(root, "[data-chat-lines]");
+    list.innerHTML = this.chatLines.map((l) => chatLineHtml(l, this.room.sessionId)).join("");
+    list.scrollTop = list.scrollHeight;
   }
 
   /** Escolha de lane: refeita só quando o mapa do formato muda; o resto é marcar a escolhida. */
@@ -274,10 +365,16 @@ export class LobbyScene extends Phaser.Scene {
             : `<span class="off">escolhendo</span>`;
         const lane = hero.lanePick ? ` · ${LANE_PICK_LABEL[hero.lanePick] ?? hero.lanePick}` : "";
         const host = hero.id === state.hostId ? ` <span class="host" title="Dono da sala">★</span>` : "";
+        // O dono pode tirar os outros da sala (segundo clique confirma).
+        const armed = this.kickArmed === hero.id && performance.now() < this.kickArmedUntil;
+        const kick =
+          isHost && hero.id !== myId
+            ? `<button class="kick${armed ? " armed" : ""}" data-kick="${escapeHtml(hero.id)}" title="Tirar ${name} da sala">${armed ? "Tirar?" : "✕"}</button>`
+            : "";
         items.push(
           `<li class="${hero.ready ? "is-ready" : ""}"><img class="face" src="${heroFace(hero.heroType)}" alt="" />
             <div><span><span class="${hero.id === myId ? "me" : ""}">${name}${hero.id === myId ? " (você)" : ""}</span>${host}</span>
-            <small>${heroName}${lane} · ${status}</small></div></li>`,
+            <small>${heroName}${lane} · ${status}</small></div>${kick}</li>`,
         );
       });
       // Vagas que ninguém ocupou viram bots quando a partida começar.

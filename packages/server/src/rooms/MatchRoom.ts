@@ -1,4 +1,4 @@
-import { Room, type Client } from "colyseus";
+import { CloseCode, Room, type Client } from "colyseus";
 import {
   CollisionGrid,
   LEAVER,
@@ -29,6 +29,7 @@ import {
   parseConsumable,
   parseSell,
   parseLobbyBots,
+  parseLobbyKick,
   parseLobbyFormat,
   parseLobbyHero,
   parseLobbyLane,
@@ -46,6 +47,7 @@ import { createHero } from "../systems/heroLifecycle";
 import { grantXp } from "../systems/rewards";
 import {
   balancedTeam,
+  canKick,
   canStart,
   fillWithBots,
   freeHero,
@@ -72,6 +74,7 @@ import { acceptPing } from "../systems/pings";
 import { paceSummary } from "../systems/pace";
 import { noteCommand, noteDrop, noteLeave, noteReconnect, registerHuman } from "../systems/leaver";
 import { requestSurrender } from "../systems/surrender";
+import { LobbyChat } from "../systems/lobbyChat";
 import { createWorld, findUnit, type World } from "../world";
 import { formatClock, type ReportContext } from "../reports";
 import { MATCHES_DIR, MatchRecorder, appendMatchLog } from "../matchLog";
@@ -125,6 +128,8 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   private readonly recentEvents: unknown[] = [];
   /** Partida congelada no momento em que cada jogador abriu o painel de relato. */
   private readonly reportMarks = new Map<string, { at: number; context: ReportContext }>();
+  /** Chat do lobby (continua de uma partida para a outra no "Jogar de novo"). */
+  private readonly chat = new LobbyChat();
   /** Último resumo da morte de cada jogador (vai junto no relato de problema dele). */
   private readonly lastDeathRecaps = new Map<string, unknown>();
 
@@ -203,6 +208,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       return;
     }
     this.state.players.delete(client.sessionId);
+    this.chat.forget(client.sessionId);
     this.world.paths.delete(client.sessionId);
     this.world.steer.delete(client.sessionId);
     this.world.heroes.delete(client.sessionId);
@@ -226,6 +232,33 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   }
 
   private registerLobbyMessages(): void {
+    // Chat: só no lobby, com o texto limpo e limite de frequência (lobbyChat.ts); vai para todos na sala.
+    this.onMessage("lobby:chat", (client, msg: unknown) => {
+      const hero = this.lobbyHero(client);
+      if (!hero || typeof msg !== "object" || msg === null) return;
+      const line = this.chat.post(hero, (msg as { text?: unknown }).text, Date.now());
+      if (line) this.broadcast("chat", line satisfies ServerEvents["chat"]);
+    });
+    this.onMessage("lobby:chatHistory", (client) => {
+      client.send("chatHistory", { lines: this.chat.history() } satisfies ServerEvents["chatHistory"]);
+    });
+    // O dono tira alguém da sala: avisa e desconecta (onLeave tira o herói do lobby).
+    this.onMessage("lobby:kick", (client, msg: unknown) => {
+      const cmd = parseLobbyKick(msg);
+      if (!cmd || !canKick(this.state, client.sessionId, cmd.id, this.rules)) return;
+      const target = this.clients.getById(cmd.id);
+      const name = this.state.players.get(cmd.id)?.name ?? cmd.id;
+      console.log(`[sala ${this.roomId}] o dono tirou ${name} da sala`);
+      if (target) {
+        target.send("kicked", {} satisfies ServerEvents["kicked"]);
+        // Fechamento "consentido": vai direto para onLeave, sem esperar reconexão (o SDK nem tenta).
+        target.leave(CloseCode.CONSENTED);
+      } else {
+        // Caído, esperando reconectar: sai do lobby já.
+        this.state.players.delete(cmd.id);
+        this.tryStart();
+      }
+    });
     this.onMessage("lobby:team", (client, msg: unknown) => {
       const cmd = parseLobbyTeam(msg);
       const hero = this.lobbyHero(client);

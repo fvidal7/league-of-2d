@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3, 4.1 a 4.5, a etapa 5, o 6.1 a 6.3 feitos; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3, 4.1 a 4.5, a etapa 5, o 6.1 a 6.3 e o 6.5 feitos; o 6.4 ficou para depois; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -64,7 +64,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | [x] 6.2 | Tela de fim com estatísticas | M |
 | [x] 6.3 | Jogar de novo na mesma sala | M |
 | [ ] 6.4 | Dicas da primeira partida | M |
-| [ ] 6.5 | Lobby: chat, tirar da sala e botões | P |
+| [x] 6.5 | Lobby: chat, tirar da sala e botões | P |
 | [ ] 6.6 | Pesquisa no fim da partida | P |
 | **7. Preparação para o lançamento** | | |
 | [ ] 7.1 | Versão do cliente × servidor | P |
@@ -594,6 +594,11 @@ reconectar continua na sala (desconectado); enquanto isso o "Pronto" de todos n�
 - O dono pode tirar alguém da sala (`lobby:kick`), útil se o beta for aberto.
 - "Sair" fica com cor neutra; hoje chama tanto a atenção quanto "Pronto".
 - O modo, a dificuldade e o Aleatório já entram no 3.2 e no 3.3.
+
+**Feito (2026-11-23).** Chat na coluna do time azul (5 mensagens a cada 10 s; as 30 últimas para quem
+entra). Tirar da sala pede um segundo clique e fecha a conexão como saída consentida: com outro código
+o Colyseus trata como queda e segura o herói esperando reconexão. Quem foi tirado pode voltar pelo
+código; barrar de verdade precisaria de contas (ou do IP, se o beta aberto pedir).
 
 ### 6.6 Pesquisa no fim da partida (P)
 

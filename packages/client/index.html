@@ -418,6 +418,71 @@
         margin-top: 10px;
         align-items: start;
       }
+      /* Chat do lobby: as últimas mensagens e o campo para escrever. */
+      /* Coluna da esquerda: o time azul e, embaixo, o chat. */
+      .lobby-side {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+      .lobby-chat {
+        background: var(--panel-dark);
+        border: 3px solid var(--line);
+        padding: 6px 8px;
+      }
+      .chat-lines {
+        list-style: none;
+        margin: 0 0 6px;
+        padding: 0;
+        height: 150px;
+        overflow-y: auto;
+        font-size: 14px;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+        scrollbar-width: thin;
+        scrollbar-color: var(--orange) var(--panel-dark);
+      }
+      .chat-lines b {
+        font-weight: normal;
+      }
+      .chat-lines b.me {
+        color: var(--gold);
+      }
+      .chat-lines b.team-blue {
+        color: var(--blue);
+      }
+      .chat-lines b.team-red {
+        color: var(--red);
+      }
+      .chat-lines .chat-empty {
+        color: var(--muted);
+      }
+      .chat-form {
+        display: flex;
+        gap: 6px;
+      }
+      .panel .chat-form input {
+        flex: 1;
+        min-width: 0;
+        padding: 6px 8px;
+        font-size: 15px;
+      }
+      .panel .chat-form button {
+        min-height: 36px;
+        padding: 0 8px;
+        font-size: 14px;
+      }
+      /* Botão discreto (Sair): sem a cor que chama a atenção, para não competir com o "Pronto". */
+      .panel button.quiet:not(:disabled) {
+        filter: saturate(0.15) brightness(0.8);
+      }
+      .panel button.quiet:hover:not(:disabled) {
+        filter: saturate(0.15) brightness(0.95);
+      }
+      .panel.lobby > .row > button.quiet {
+        flex: 0 0 140px;
+      }
       /* "Pronto" sempre à vista, mesmo com a sala rolando (celular deitado). */
       .panel.lobby > .row {
         position: sticky;
@@ -506,6 +571,18 @@
       .team li .host,
       .team li .me {
         color: var(--gold);
+      }
+      /* ✕ do dono para tirar alguém da sala; o segundo clique ("Tirar?") confirma. */
+      .panel .team li button.kick {
+        margin-left: auto;
+        flex: none;
+        min-height: 28px;
+        padding: 0 6px;
+        font-size: 12px;
+        filter: saturate(0.2) brightness(0.85);
+      }
+      .panel .team li button.kick.armed {
+        filter: hue-rotate(-25deg) saturate(1.4);
       }
       .team li .ok {
         color: var(--ok);
@@ -1848,6 +1925,9 @@
         }
         .lobby-body {
           margin-top: 6px;
+        }
+        .chat-lines {
+          height: 60px;
         }
         .team {
           padding: 6px;

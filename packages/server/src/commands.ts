@@ -85,6 +85,11 @@ export function parseLobbyBots(msg: unknown): Commands["lobby:bots"] | null {
   return { difficulty: msg.difficulty };
 }
 
+export function parseLobbyKick(msg: unknown): Commands["lobby:kick"] | null {
+  if (!isObject(msg) || typeof msg.id !== "string" || msg.id.length === 0 || msg.id.length > 64) return null;
+  return { id: msg.id };
+}
+
 /** Sinal rápido: tipo conhecido e ponto; `targetId` opcional (vazio = só o ponto). */
 export function parsePing(msg: unknown): { kind: PingKind; x: number; y: number; targetId: string } | null {
   if (!isObject(msg) || !isPingKind(msg.kind) || !isFiniteNumber(msg.x) || !isFiniteNumber(msg.y)) return null;

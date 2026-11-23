@@ -42,7 +42,23 @@ export const LOBBY = {
   /** No lobby: quanto tempo (s) a sala espera o jogador voltar depois de cair (na partida, LEAVER). */
   reconnectSeconds: 20,
   maxNameLength: 16,
+  /** Chat do lobby: tamanho máximo de uma mensagem. */
+  chatMaxLength: 120,
+  /** Cada jogador manda no máximo `chatBurst` mensagens a cada `chatWindowSeconds` (as outras são descartadas). */
+  chatBurst: 5,
+  chatWindowSeconds: 10,
+  /** Últimas mensagens guardadas pela sala, para quem entra depois. */
+  chatHistory: 30,
 } as const;
+
+/** Uma mensagem do chat do lobby. `id` cresce a cada mensagem da sala. */
+export interface ChatLine {
+  id: number;
+  heroId: string;
+  name: string;
+  team: Team;
+  text: string;
+}
 
 /** Efeitos de habilidade que o cliente desenha. */
 export type SkillEffect =
@@ -201,6 +217,12 @@ export interface ServerEvents {
    * todos quando acaba e, de novo, para quem pede (`matchEnd:get`, quem voltou depois do fim).
    */
   matchEnd: MatchSummary;
+  /** Chat do lobby: uma mensagem nova (para todos na sala). */
+  chat: ChatLine;
+  /** Resposta ao `lobby:chatHistory`: as últimas mensagens, da mais velha para a mais nova. */
+  chatHistory: { lines: ChatLine[] };
+  /** Só para quem o dono tirou da sala, logo antes de desconectar. */
+  kicked: Record<string, never>;
 }
 
 /**
@@ -290,6 +312,12 @@ export interface Commands {
   "lobby:format": { teamSize: number };
   /** Dificuldade dos bots (só o dono, no lobby). */
   "lobby:bots": { difficulty: string };
+  /** Chat do lobby (até LOBBY.chatMaxLength, com limite de frequência). */
+  "lobby:chat": { text: string };
+  /** Pede as últimas mensagens do chat (quem acabou de entrar no lobby). */
+  "lobby:chatHistory": Record<string, never>;
+  /** Só o dono, no lobby: tira o jogador `id` da sala. */
+  "lobby:kick": { id: string };
   /** O jogador abriu o painel de relato: o servidor guarda como a partida está agora. */
   "report:mark": Record<string, never>;
   /** Sinal rápido para o time (vale morto também). `targetId` opcional: a unidade marcada. */
