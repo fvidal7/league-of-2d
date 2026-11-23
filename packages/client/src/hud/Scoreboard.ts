@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { HEROES, ITEMS, SHOP, isItemId, killBounty, netWorth, type HeroType } from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
 import { $, escapeHtml, mountHtml } from "../ui/dom";
+import { pingColor, towersTaken } from "./names";
 import { COIN_ICON, heroFace, itemIcon } from "../ui/icons";
 
 /** O toque que abriu o placar solta um "click" ao levantar o dedo, já em cima dele: ignora por este tempo. */
@@ -30,16 +31,30 @@ function bountyBadge(streak: number): string {
   return `<small class="board-bounty" title="Sequência de ${streak} abates: vale +${bounty} de ouro">+${bounty}</small>`;
 }
 
+/** Atraso do jogador; bots (e quem um bot assumiu) não têm. */
+function pingCell(h: Hero): string {
+  if (h.ping <= 0 || h.botControlled) return `<span class="board-ping muted">—</span>`;
+  return `<span class="board-ping" style="color:${pingColor(h.ping)}">${h.ping}</span>`;
+}
+
+/** Segundos até renascer, por cima do retrato de quem está morto. */
+function respawnBadge(h: Hero, time: number): string {
+  if (!h.dead || h.respawnAt <= 0) return "";
+  return `<i class="board-respawn">${Math.max(0, Math.ceil((h.respawnAt - time) / 1000))}</i>`;
+}
+
 /** `watchable`: estou morto e ele é um aliado vivo (tocar leva a câmera até ele). */
-function row(h: Hero, myId: string, watchable: boolean): string {
+function row(h: Hero, myId: string, watchable: boolean, time: number): string {
   const heroName = HEROES[h.heroType as HeroType]?.displayName ?? h.heroType;
   const watch = watchable ? ` watchable" data-watch="${escapeHtml(h.id)}" title="Ver ${escapeHtml(h.name)}` : "";
   // Ouro total = patrimônio (ouro na mão + preço dos itens), para comparar quem está mais forte.
   return `<div class="board-row${h.id === myId ? " me" : ""}${h.dead ? " dead" : ""}${watch}">
-    <span class="board-face"><img src="${heroFace(h.heroType)}" alt="" /><b>${h.level}</b></span>
+    <span class="board-face"><img src="${heroFace(h.heroType)}" alt="" /><b>${h.level}</b>${respawnBadge(h, time)}</span>
     <span class="board-name">${escapeHtml(h.name)}${h.botControlled ? " (bot)" : ""}<small>${heroName}</small></span>
     <span class="board-kd">${h.kills}/${h.deaths}/${h.assists}${bountyBadge(h.streak)}</span>
+    <span class="board-cs">${h.cs}</span>
     <span class="board-gold"><img class="coin" src="${COIN_ICON}" alt="" />${netWorth(h)}</span>
+    ${pingCell(h)}
     <span class="board-items">${itemCells(h.items)}</span>
   </div>`;
 }
@@ -101,12 +116,13 @@ export class Scoreboard {
     const me = state.players.get(myId);
     const watching = !!me?.dead && state.phase === "playing";
     const kills: Record<string, number> = { blue: state.killsBlue, red: state.killsRed };
+    const towers = [...state.towers.values()];
     const html = (["blue", "red"] as const)
       .map(
         (team) => `<section class="board-team ${team}">
-          <h3>${TEAM_TITLE[team]} <span>${kills[team]} abates</span></h3>
-          <div class="board-row head"><span></span><span>Jogador</span><span>K / D / A</span><span>Ouro total</span><span>Itens</span></div>
-          ${teams[team]!.map((h) => row(h, myId, watching && h.team === me!.team && h.id !== myId && !h.dead)).join("")}
+          <h3>${TEAM_TITLE[team]} <span>${kills[team]} abates · ${plural(towersTaken(towers, team), "torre derrubada", "torres derrubadas")}</span></h3>
+          <div class="board-row head"><span></span><span>Jogador</span><span>K / D / A</span><span class="board-cs" title="Últimos golpes em minions e monstros">Minions</span><span>Ouro total</span><span class="board-ping" title="Atraso até o servidor (ms)">Ping</span><span>Itens</span></div>
+          ${teams[team]!.map((h) => row(h, myId, watching && h.team === me!.team && h.id !== myId && !h.dead, state.time)).join("")}
         </section>`,
       )
       .join("");
@@ -114,4 +130,8 @@ export class Scoreboard {
     this.lastKey = html;
     this.body.innerHTML = html;
   }
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
 }

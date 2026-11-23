@@ -193,7 +193,20 @@ export interface ServerEvents {
   ping: { kind: string; heroId: string; x: number; y: number; targetId: string };
   /** Resumo da morte: vai só para quem morreu (ver `DeathRecap`). */
   deathRecap: DeathRecap;
+  /** Resposta ao `rtt` do cliente, só para ele, com o mesmo `t` (ver RTT). */
+  rtt: { t: number };
 }
+
+/**
+ * Medida do atraso (ping): o cliente manda `rtt` a cada `intervalMs` com o próprio relógio (`t`) e o
+ * último valor medido; o servidor devolve o `t` na hora e guarda o valor em `Hero.ping` (placar).
+ * Não conta como comando (não tira ninguém de parado). O nome `ping` já é dos sinais.
+ */
+export const RTT = {
+  intervalMs: 2000,
+  /** Acima disso o valor é guardado como o máximo (cabe no uint16 do schema). */
+  maxMs: 9999,
+};
 
 /** Por que um bot assumiu o herói de um jogador (ver LEAVER no balance.ts). */
 export type BotTakeoverReason = "caiu" | "saiu" | "parado";
@@ -277,6 +290,8 @@ export interface Commands {
   ping: { kind: string; x: number; y: number; targetId?: string };
   /** Render-se: abre a votação do time (yes = true) ou vota nela (ver SURRENDER). */
   surrender: { yes: boolean };
+  /** Medida do atraso (ver RTT): `t` = relógio do cliente; `ping` = último atraso medido em ms (0 = nenhum ainda). */
+  rtt: { t: number; ping: number };
 }
 
 export type CommandName = keyof Commands;

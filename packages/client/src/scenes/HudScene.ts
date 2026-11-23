@@ -24,7 +24,7 @@ import { SurrenderPanel } from "../hud/SurrenderPanel";
 import { KillFeed } from "../hud/KillFeed";
 import { Minimap } from "../hud/Minimap";
 import { MINIMAP_FRAME_OUT, minimapRect } from "../hud/minimapLayout";
-import { LANE_NAME, clock, destroyedWord, multiKillName, towerName, unitName } from "../hud/names";
+import { LANE_NAME, clock, destroyedWord, multiKillName, pingColor, towerName, unitName } from "../hud/names";
 import { PlayerPanel } from "../hud/PlayerPanel";
 import { QuickBuy } from "../hud/QuickBuy";
 import { ReportPanel } from "../hud/ReportPanel";
@@ -37,6 +37,7 @@ import { TOUCH_ITEMS_HEIGHT, TOUCH_STATUS_WIDTH, TouchStatus } from "../hud/Touc
 import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
 import { PING_EVENT } from "../input/pingInput";
 import type { MatchRoom } from "../net/connection";
+import type { RttMeter } from "../net/rtt";
 import type { MatchScene } from "./MatchScene";
 import { UI_FONT } from "../theme";
 import { CAMERA_LOCK_EVENT } from "../input/controls";
@@ -78,6 +79,9 @@ export class HudScene extends Phaser.Scene {
   private topBar!: Phaser.GameObjects.NineSlice;
   private score!: Phaser.GameObjects.Text;
   private clockText!: Phaser.GameObjects.Text;
+  /** Atraso medido (ms), no canto de baixo à direita da barra do placar. */
+  private pingText!: Phaser.GameObjects.Text;
+  private rtt!: RttMeter;
   /** "F1: controles" no canto de cima, até o jogador terminar a primeira partida. */
   private controlsHint!: Phaser.GameObjects.Text;
   private controlsPanel!: ControlsPanel;
@@ -122,9 +126,10 @@ export class HudScene extends Phaser.Scene {
     super("Hud");
   }
 
-  init(data: { room: MatchRoom; camera: CameraController }): void {
+  init(data: { room: MatchRoom; camera: CameraController; rtt: RttMeter }): void {
     this.room = data.room;
     this.camera = data.camera;
+    this.rtt = data.rtt;
     this.killedBy = "";
     this.wasDead = false;
     this.endPlayed = false;
@@ -140,6 +145,7 @@ export class HudScene extends Phaser.Scene {
     this.topBar = woodPanel(this, TOP_BAR.width, TOP_BAR.height, 2);
     this.score = text(22).setOrigin(0.5, 0);
     this.clockText = text(14, "#c9d4e8").setOrigin(0.5, 0);
+    this.pingText = text(11).setOrigin(1, 1).setStroke("#000000", 3);
     this.controlsHint = text(12, "#9aa7bd").setOrigin(0, 0).setText("F1: controles");
 
     // Dicas do PC: passar o mouse em Q/W/R, no retrato e nos itens do painel.
@@ -285,6 +291,8 @@ export class HudScene extends Phaser.Scene {
       this.touch.visible ? `${state.killsBlue} × ${state.killsRed}` : `Azul ${state.killsBlue}  ×  ${state.killsRed} Vermelho`,
     );
     this.clockText.setText(clock(state.time));
+    const rtt = Math.round(this.rtt.ms);
+    this.pingText.setText(rtt > 0 ? `${rtt} ms` : "").setColor(pingColor(rtt));
     this.feed.update(time);
     this.minimap.update(time);
     if (this.queuedNotice && this.time.now >= this.importantNoticeUntil) {
@@ -601,6 +609,7 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
     resizePanel(this.topBar, bar.width, bar.height);
     this.score.setPosition(width / 2, barTop + (touch ? 8 : 10)).setFontSize(touch ? 18 : 22);
     this.clockText.setPosition(width / 2, barTop + (touch ? 28 : 36)).setFontSize(touch ? 12 : 14);
+    this.pingText.setPosition(width / 2 + bar.width / 2 - 8, barTop + bar.height - 6).setFontSize(touch ? 10 : 11);
     this.reportButton.setPosition(width / 2, barTop + bar.height + 16);
     this.controlsHint.setPosition(12, 10);
     const map = this.map;

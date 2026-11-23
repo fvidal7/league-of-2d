@@ -63,6 +63,7 @@ export const Hero = Unit.extend(
     cs: t.uint16().default(0), // últimos golpes em minions inimigos e monstros neutros (placar)
     botControlled: t.boolean().default(false), // um bot assumiu o herói (o jogador caiu, saiu ou ficou parado)
     assists: t.uint16().default(0), // assistências em abates de heróis (ASSIST)
+    ping: t.uint16().default(0), // atraso do jogador em ms, medido pelo cliente (RTT); 0 = bot ou ainda sem medida
   },
   "Hero",
 );

@@ -49,7 +49,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | **4. HUD e controles** | | |
 | [x] 4.1 | Limpeza do HUD, F1 e câmera de quem está morto | P |
 | [x] 4.2 | Dicas de habilidade e ficha do herói | M |
-| [ ] 4.3 | Placar completo e ping | P |
+| [x] 4.3 | Placar completo e ping | P |
 | [ ] 4.4 | Barras de vida legíveis | P |
 | [ ] 4.5 | Configurações | M |
 | [ ] 4.6 | Loja com Recomendados | P |
@@ -405,6 +405,11 @@ preenche). A ficha do toque fecha no ✕, num novo toque no retrato ou no Esc.
     (fim do schema) para o placar;
   - a mira antecipada do toque passa a usar o atraso medido (hoje `AIM_LATENCY_MS = 50`, pensado para
     rede local).
+
+**Feito (2026-11-23).** Como planejado. O tempo para renascer aparece por cima do retrato de quem
+está morto, em vez de numa coluna. O ping fica no canto de baixo à direita da barra do placar, na cor
+do atraso (verde até 80 ms, amarelo até 150), e no placar bots mostram "—". A mira do toque soma o
+ping de ida e volta a um tick (`aimLatencyMs`); antes da primeira medida continua 50 ms.
 
 ### 4.4 Barras de vida legíveis (P)
 

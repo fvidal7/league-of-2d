@@ -55,3 +55,15 @@ export function multiKillName(multi: number): string {
   if (multi === 4) return "Abate quádruplo";
   return "Massacre";
 }
+
+/** Cor do atraso: verde até 80 ms, amarelo até 150, vermelho acima. */
+export function pingColor(ms: number): string {
+  return ms <= 80 ? "#7fe08a" : ms <= 150 ? "#ffd84a" : "#ff6b6b";
+}
+
+/** Torres derrubadas por `team` (as do outro time que caíram; o nexus encerra a partida). */
+export function towersTaken(towers: Iterable<{ team: string; tier: string; dead: boolean }>, team: string): number {
+  let n = 0;
+  for (const t of towers) if (t.dead && t.tier !== "nexus" && t.team !== team) n++;
+  return n;
+}

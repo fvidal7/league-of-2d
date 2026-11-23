@@ -15,6 +15,7 @@ import {
   xpToNextLevel,
   type JoinOptions,
   type MatchEndReason,
+  type ServerEvents,
   type Team,
 } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
@@ -33,6 +34,7 @@ import {
   parseMove,
   parseMoveDir,
   parsePing,
+  parseRtt,
   parseSurrender,
 } from "../commands";
 import { applyDamage, isValidTarget } from "../systems/damage";
@@ -346,6 +348,16 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       const cmd = parseSell(msg);
       const hero = this.shopper(client);
       if (cmd && hero) sellItem(this.world, hero, cmd.slot);
+    });
+
+    // Medida do atraso (RTT): devolve na hora, só para quem mandou, e guarda o último valor dele para
+    // o placar. Não é comando: não tira ninguém de parado.
+    this.onMessage("rtt", (client, msg: unknown) => {
+      const cmd = parseRtt(msg);
+      if (!cmd) return;
+      client.send("rtt", { t: cmd.t } satisfies ServerEvents["rtt"]);
+      const hero = this.state.players.get(client.sessionId);
+      if (hero && cmd.ping > 0 && hero.ping !== cmd.ping) hero.ping = cmd.ping;
     });
 
     // Painel de relato aberto: guarda a partida como está agora (o relato chega por HTTP depois).

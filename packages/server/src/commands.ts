@@ -1,5 +1,5 @@
 // Validação do formato dos comandos vindos do cliente. Mensagem fora do formato é descartada.
-import { LOBBY, SHOP, isBotDifficulty, isHeroType, isPingKind, isSkillSlot, isTeam, type Commands, type HeroType, type PingKind, type SkillSlot } from "@moba/shared";
+import { LOBBY, RTT, SHOP, isBotDifficulty, isHeroType, isPingKind, isSkillSlot, isTeam, type Commands, type HeroType, type PingKind, type SkillSlot } from "@moba/shared";
 
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
@@ -90,4 +90,11 @@ export function parsePing(msg: unknown): { kind: PingKind; x: number; y: number;
   if (!isObject(msg) || !isPingKind(msg.kind) || !isFiniteNumber(msg.x) || !isFiniteNumber(msg.y)) return null;
   const targetId = typeof msg.targetId === "string" && msg.targetId.length <= 64 ? msg.targetId : "";
   return { kind: msg.kind, x: msg.x, y: msg.y, targetId };
+}
+
+/** Medida do atraso: `t` volta para o cliente como veio; o `ping` dele fica entre 0 e RTT.maxMs. */
+export function parseRtt(msg: unknown): Commands["rtt"] | null {
+  if (!isObject(msg) || !isFiniteNumber(msg.t)) return null;
+  const ping = isFiniteNumber(msg.ping) ? Math.round(Math.min(RTT.maxMs, Math.max(0, msg.ping))) : 0;
+  return { t: msg.t, ping };
 }

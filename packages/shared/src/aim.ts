@@ -1,6 +1,7 @@
 // Mira antecipada: onde mirar para acertar quem anda. Usada pelo toque (cliente) e pelos bots
 // na dificuldade difícil (servidor).
 
+import { TICK_MS } from "./balance";
 import type { Vec2 } from "./math";
 
 /** Antecipação máxima (ms): mais que isso o alvo já mudou de ideia, não adianta prever. */
@@ -28,4 +29,14 @@ export function leadTarget(
     at = { x: target.x + (velocity.x * t) / 1000, y: target.y + (velocity.y * t) / 1000 };
   }
   return at;
+}
+
+/**
+ * Atraso a somar na mira antecipada do cliente (`extraMs` de `leadTarget`): a posição mais nova que
+ * ele tem saiu do servidor meio `rttMs` atrás e o pedido leva outro meio para chegar, mais até um
+ * tick no patch e outro até o servidor lançar (em média, um tick no total). Sem medida ainda
+ * (`rttMs` = 0), fica só o tick, o que valia para a rede local.
+ */
+export function aimLatencyMs(rttMs: number): number {
+  return Math.max(0, rttMs) + TICK_MS;
 }

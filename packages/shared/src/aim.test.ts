@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { LEAD_MAX_MS, leadTarget } from "./aim";
+import { LEAD_MAX_MS, aimLatencyMs, leadTarget } from "./aim";
+import { TICK_MS } from "./balance";
 
 describe("antecipar quem anda", () => {
   const from = { x: 0, y: 0 };
@@ -27,5 +28,13 @@ describe("antecipar quem anda", () => {
   it("não antecipa mais que LEAD_MAX_MS", () => {
     const at = leadTarget(from, { x: 0, y: 0 }, { x: 100, y: 0 }, { speed: 0, delayMs: 5000 });
     expect(at.x).toBeCloseTo((100 * LEAD_MAX_MS) / 1000);
+  });
+});
+
+describe("aimLatencyMs", () => {
+  it("soma o atraso de ida e volta a um tick", () => {
+    expect(aimLatencyMs(0)).toBe(TICK_MS);
+    expect(aimLatencyMs(80)).toBe(80 + TICK_MS);
+    expect(aimLatencyMs(-3)).toBe(TICK_MS);
   });
 });

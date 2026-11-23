@@ -603,7 +603,7 @@
       /* Placar (Tab e fim de partida). */
       .panel.scoreboard {
         pointer-events: none;
-        width: min(720px, calc(100vw - 24px));
+        width: min(780px, calc(100vw - 24px));
       }
       .panel.scoreboard[hidden] {
         display: none;
@@ -652,9 +652,9 @@
       }
       .board-row {
         display: grid;
-        grid-template-columns: 44px 1fr 80px 96px 140px;
+        grid-template-columns: 44px 1fr 72px 56px 84px 44px 140px;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
         padding: 3px 6px;
         font-size: 15px;
       }
@@ -718,6 +718,26 @@
       }
       .board-gold {
         color: var(--gold);
+      }
+      .board-cs,
+      .board-ping {
+        text-align: center;
+      }
+      .board-ping.muted {
+        color: var(--muted);
+      }
+      /* Morto: segundos até renascer, por cima do retrato. */
+      .board-respawn {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-style: normal;
+        font-size: 20px;
+        color: var(--text);
+        background: rgba(19, 27, 27, 0.55);
+        text-shadow: 0 2px 0 var(--ink), 0 0 4px var(--ink);
       }
       .board-kd {
         display: flex;
@@ -1422,7 +1442,8 @@
           grid-template-columns: 1fr;
         }
         .board-row {
-          grid-template-columns: 44px 1fr 72px 80px;
+          grid-template-columns: 44px 1fr 64px 44px 76px 40px;
+          gap: 6px;
         }
         .board-items {
           display: none;

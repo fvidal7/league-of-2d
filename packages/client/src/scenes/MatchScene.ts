@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import {
   ATTACK_MOVE,
   leadTarget,
+  aimLatencyMs,
   CONSUMABLES,
   HEROES,
   RECALL,
@@ -110,6 +111,7 @@ import { TargetMarker } from "../entities/TargetMarker";
 import { TowerView } from "../entities/TowerView";
 import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { SnapshotBuffer } from "../net/SnapshotBuffer";
+import { RttMeter } from "../net/rtt";
 import { drawTerrain } from "../gfx/terrain";
 import { isTouchMode, onTouchMode, TOUCH_EVENTS, type TouchAttackKind } from "../input/touch";
 import {
@@ -156,11 +158,6 @@ const ATTACK_MARKER_COLOR = 0xff5050;
 const TOUCH_PAN_SPEED = 1.35;
 /** O alcance da torre inimiga aparece quando o herói chega a esta distância da borda dele. */
 const SHOW_TOWER_RANGE_MARGIN = 150;
-/**
- * Toque: quanto o pedido de habilidade leva até o servidor lançar (o estado mais novo já tem esse
- * atraso, mais um tick). Somado à antecipação de quem anda.
- */
-const AIM_LATENCY_MS = 50;
 /** Toque: habilidades de cura que, tocadas sem inimigo no alcance, saem em cima do próprio herói. */
 const QUICK_CAST_ON_SELF = new Set(["monge:Q", "monge:R"]);
 /**
@@ -195,6 +192,8 @@ export class MatchScene extends Phaser.Scene {
 
   private room!: MatchRoom;
   private camera!: CameraController;
+  /** Atraso medido até o servidor (placar, canto do HUD e mira antecipada do toque). */
+  private rtt!: RttMeter;
   private overlay!: Phaser.GameObjects.Graphics;
   /** Sinais de aliados na tela. */
   private pingMarkers: PingMarker[] = [];
@@ -298,7 +297,9 @@ export class MatchScene extends Phaser.Scene {
     this.setupInput();
     this.setupTouch();
 
-    this.scene.launch("Hud", { room: this.room, camera: this.camera });
+    this.rtt = new RttMeter(this.room);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.rtt.stop());
+    this.scene.launch("Hud", { room: this.room, camera: this.camera, rtt: this.rtt });
 
     this.listenToRoom();
   }
@@ -1069,7 +1070,7 @@ export class MatchScene extends Phaser.Scene {
       // Habilidade que viaja ou cai depois: mira onde o alvo vai estar quando o golpe chegar.
       const timing = skillHitTiming(hero.heroType, slot);
       const velocity = timing ? this.unitVelocity(target.id) : undefined;
-      return send(timing && velocity ? leadTarget({ x: hero.x, y: hero.y }, target, velocity, timing, AIM_LATENCY_MS) : target);
+      return send(timing && velocity ? leadTarget({ x: hero.x, y: hero.y }, target, velocity, timing, aimLatencyMs(this.rtt.ms)) : target);
     }
     if (QUICK_CAST_ON_SELF.has(key)) return send(at);
     send(aimPoint(at, stick ?? this.facing, range, "direction"));
