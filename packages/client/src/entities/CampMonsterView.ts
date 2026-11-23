@@ -5,7 +5,7 @@ import { campMonsterTexture } from "../gfx/assets";
 import { NEUTRAL_COLOR, UI_FONT } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
-import { drawUnitBar } from "./unitBar";
+import { drawUnitBar, HpTrailBar } from "./unitBar";
 
 /** Ampliação do sprite de 16 px de cada monstro (o urso é o grandão do acampamento). */
 const SCALE: Record<string, number> = { cogumelo: 1.8, fera: 2, urso: 2.6, slime: 2.6, slimeMini: 1.6 };
@@ -21,6 +21,8 @@ export class CampMonsterView implements Targetable {
   readonly container: Phaser.GameObjects.Container;
   private readonly character: CharacterSprite;
   private readonly hpBar: Phaser.GameObjects.Graphics;
+  /** Rastro do dano (pedaço claro que encolhe). */
+  private readonly trail: HpTrailBar;
   private readonly levelText: Phaser.GameObjects.Text;
   private readonly barY: number;
   private readonly barW: number;
@@ -43,11 +45,12 @@ export class CampMonsterView implements Targetable {
     this.barY = this.character.top - 5;
     this.barW = Math.round(radius * 1.8);
     this.hpBar = scene.add.graphics();
+    this.trail = new HpTrailBar(scene, -this.barW / 2, this.barY, this.barW, BAR_H);
     this.levelText = scene.add
       .text(-this.barW / 2 - 2 - LEVEL_W / 2, this.barY + BAR_H / 2, "", { fontFamily: UI_FONT, fontSize: "8px", color: "#e9c8ff" })
       .setOrigin(0.5, 0.5)
       .setStroke("#000000", 2);
-    this.container = scene.add.container(monster.x, monster.y, [...this.character.objects, this.hpBar, this.levelText]);
+    this.container = scene.add.container(monster.x, monster.y, [...this.character.objects, this.hpBar, this.trail.gfx, this.levelText]);
     this.container.setVisible(false);
     this.sync(monster);
   }
@@ -104,6 +107,7 @@ export class CampMonsterView implements Targetable {
     const y = this.barY;
     this.hpBar.clear();
     drawUnitBar(this.hpBar, x, y, this.barW, BAR_H, ratio, NEUTRAL_COLOR, lethal);
+    this.trail.set(ratio);
     // Nível do acampamento: sobe a cada vez que ele volta.
     this.hpBar.fillStyle(0x000000, 0.8).fillRect(x - 2 - LEVEL_W, y - 3, LEVEL_W, BAR_H + 6);
     const level = String(Math.max(1, monster.level));

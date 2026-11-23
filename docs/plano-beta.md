@@ -50,7 +50,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | [x] 4.1 | Limpeza do HUD, F1 e câmera de quem está morto | P |
 | [x] 4.2 | Dicas de habilidade e ficha do herói | M |
 | [x] 4.3 | Placar completo e ping | P |
-| [ ] 4.4 | Barras de vida legíveis | P |
+| [x] 4.4 | Barras de vida legíveis | P |
 | [ ] 4.5 | Configurações | M |
 | [ ] 4.6 | Loja com Recomendados | P |
 | [ ] 4.7 | Chat rápido | M |
@@ -417,6 +417,10 @@ ping de ida e volta a um tick (`aimLatencyMs`); antes da primeira medida continu
 - Rastro do dano: um pedaço claro que encolhe em ~0,4 s.
 - A barra do próprio herói fica verde; os outros heróis continuam na cor do time.
 - Minions e monstros ganham só o rastro.
+
+**Feito (2026-11-23).** Como planejado. O rastro é dourado pálido (o branco já é do escudo) e, no
+herói, acompanha HP + escudo, então dano no escudo também deixa rastro. As marcas finas somem quando
+ficariam a menos de 3 px umas das outras (HP alto), e ficam só as de 500. Torres ficaram sem rastro.
 
 ### 4.5 Configurações (M)
 

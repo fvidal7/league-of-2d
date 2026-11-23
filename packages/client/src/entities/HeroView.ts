@@ -7,8 +7,12 @@ import { NEUTRAL_COLOR, RUNE_COLOR, teamColor, UI_FONT } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
 import { StatusFx } from "./StatusFx";
+import { hpTicks } from "./hpTrail";
+import { HpTrailBar } from "./unitBar";
 
 const BAR_W = 44;
+/** Barra do próprio herói: verde (os outros ficam na cor do time). */
+const OWN_BAR_COLOR = 0x3fbf4f;
 const BAR_H = 5;
 const MANA_H = 3;
 /** Caixinha do nível, colada à esquerda da barra de HP. */
@@ -111,6 +115,12 @@ export class HeroView implements Targetable {
   private readonly character: CharacterSprite;
   private readonly label: Phaser.GameObjects.Text;
   private readonly hpBar: Phaser.GameObjects.Graphics;
+  /** Rastro do dano (pedaço claro que encolhe) e marcas de HP, por cima da barra. */
+  private readonly trail: HpTrailBar;
+  private readonly ticks: Phaser.GameObjects.Graphics;
+  private ticksMaxHp = 0;
+  /** Cor da parte cheia da barra de HP. */
+  private readonly barColor: number;
   private readonly levelText: Phaser.GameObjects.Text;
   private readonly status: StatusFx;
   /** Brilho no chão: roxo com a Bênção do Ciclope, amarelo com a runa de velocidade. */
@@ -150,6 +160,9 @@ export class HeroView implements Targetable {
       .setOrigin(0.5, 1)
       .setStroke("#000000", 3);
     this.hpBar = scene.add.graphics();
+    this.trail = new HpTrailBar(scene, -BAR_W / 2, this.barY, BAR_W, BAR_H);
+    this.ticks = scene.add.graphics();
+    this.barColor = isLocal ? OWN_BAR_COLOR : this.baseColor;
     const barsH = isLocal ? BAR_H + MANA_H + 1 : BAR_H;
     this.levelText = scene.add
       .text(-BAR_W / 2 - 2 - LEVEL_W / 2, this.barY + barsH / 2, String(hero.level), {
@@ -173,7 +186,7 @@ export class HeroView implements Targetable {
     if (hero.heroType === "malabarista") {
       for (let i = 0; i < SKILLS.ricocheteEvery - 1; i++) this.knives.push(scene.add.image(0, 0, FX.kunai).setScale(2).setVisible(false));
     }
-    this.container = scene.add.container(hero.x, hero.y, [this.flyShadow, this.rageAura, this.buffAura, ...this.status.ground, ...this.character.objects, ...this.knives, ...this.status.overlay, this.hpBar, this.levelText, this.label]);
+    this.container = scene.add.container(hero.x, hero.y, [this.flyShadow, this.rageAura, this.buffAura, ...this.status.ground, ...this.character.objects, ...this.knives, ...this.status.overlay, this.hpBar, this.trail.gfx, this.ticks, this.levelText, this.label]);
     this.container.setDepth(10);
     this.syncStats(hero, 0, hero.team);
   }
@@ -304,9 +317,12 @@ export class HeroView implements Targetable {
     const hp = hero.maxHp > 0 ? Phaser.Math.Clamp(hero.hp / hero.maxHp, 0, 1) : 0;
     const shield = shielded && hero.maxHp > 0 ? Math.min(1 - hp, hero.shieldHp / hero.maxHp) : 0;
     const mana = hero.maxMana > 0 ? Phaser.Math.Clamp(hero.mana / hero.maxMana, 0, 1) : 0;
+    this.drawTicks(hero.maxHp);
     const key = `${hp}|${shield}|${this.isLocal ? mana : 0}`;
     if (key === this.lastBars) return;
     this.lastBars = key;
+    // O rastro acompanha HP + escudo: dano no escudo também deixa rastro.
+    this.trail.set(Math.min(1, hp + shield));
     const x = -BAR_W / 2;
     const y = this.barY;
     const g = this.hpBar;
@@ -315,10 +331,23 @@ export class HeroView implements Targetable {
     g.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, BAR_W + 2, height + 2);
     // Fundo da caixinha do nível (o número é um Text à parte).
     g.fillStyle(0x000000, 0.8).fillRect(x - 2 - LEVEL_W, y - 1, LEVEL_W, height + 2);
-    g.fillStyle(this.baseColor).fillRect(x, y, BAR_W * hp, BAR_H);
+    g.fillStyle(this.barColor).fillRect(x, y, BAR_W * hp, BAR_H);
     // Escudo: trecho branco logo depois do HP.
     if (shield > 0) g.fillStyle(0xe8f8ff).fillRect(x + BAR_W * hp, y, BAR_W * shield, BAR_H);
     if (this.isLocal) g.fillStyle(0x6fa8ff).fillRect(x, y + BAR_H + 1, BAR_W * mana, MANA_H);
+  }
+
+  /** Marcas a cada 100 de HP (grossas a cada 500); só mudam com o HP máximo. */
+  private drawTicks(maxHp: number): void {
+    if (maxHp === this.ticksMaxHp) return;
+    this.ticksMaxHp = maxHp;
+    const g = this.ticks;
+    g.clear();
+    const x0 = -BAR_W / 2;
+    for (const t of hpTicks(maxHp, BAR_W)) {
+      if (t.major) g.fillStyle(0x000000, 0.85).fillRect(x0 + t.x - 0.75, this.barY, 1.5, BAR_H);
+      else g.fillStyle(0x000000, 0.55).fillRect(x0 + t.x - 0.4, this.barY, 0.8, BAR_H - 2);
+    }
   }
 
   /** Pisca em branco ao levar dano. */

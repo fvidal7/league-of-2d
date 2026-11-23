@@ -6,6 +6,7 @@ import { PIXEL_SCALE } from "../gfx/terrain";
 import { clock } from "../hud/names";
 import { NEUTRAL_COLOR, UI_FONT } from "../theme";
 import type { BodyRect, Targetable } from "./hitArea";
+import { HpTrailBar } from "./unitBar";
 
 const BAR_W = 70;
 const BAR_H = 6;
@@ -24,6 +25,8 @@ export class MonsterView implements Targetable {
   readonly container: Phaser.GameObjects.Container;
   private readonly sprite: Phaser.GameObjects.Sprite;
   private readonly hpBar: Phaser.GameObjects.Graphics;
+  /** Rastro do dano (pedaço claro que encolhe). */
+  private readonly trail: HpTrailBar;
   private readonly label: Phaser.GameObjects.Text;
   private readonly timer: Phaser.GameObjects.Text;
   private readonly alive: Phaser.GameObjects.GameObject[];
@@ -40,6 +43,7 @@ export class MonsterView implements Targetable {
     this.sprite = scene.add.sprite(0, FEET_Y, MONSTER_KEYS.ciclopeIdle, 0).setOrigin(0.5, 1).setScale(PIXEL_SCALE);
     this.sprite.play(MONSTER_KEYS.ciclopeIdle);
     this.hpBar = scene.add.graphics();
+    this.trail = new HpTrailBar(scene, -BAR_W / 2, BODY.top - 10, BAR_W, BAR_H);
     this.label = scene.add
       .text(0, BODY.top - 14, MONSTER.name, { fontFamily: UI_FONT, fontSize: "13px", color: "#e9c8ff" })
       .setOrigin(0.5, 1)
@@ -48,7 +52,7 @@ export class MonsterView implements Targetable {
       .text(0, 0, "", { fontFamily: UI_FONT, fontSize: "13px", color: "#e9c8ff", align: "center" })
       .setOrigin(0.5, 0.5)
       .setStroke("#000000", 3);
-    this.alive = [ring, shadow, this.sprite, this.hpBar, this.label];
+    this.alive = [ring, shadow, this.sprite, this.hpBar, this.trail.gfx, this.label];
     this.container = scene.add.container(monster.x, monster.y, [...this.alive, this.timer]);
     this.container.setDepth(10 + (monster.y + FEET_Y) / 10000);
   }
@@ -86,6 +90,7 @@ export class MonsterView implements Targetable {
     this.hpBar.clear();
     this.hpBar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, BAR_W + 2, BAR_H + 2);
     this.hpBar.fillStyle(NEUTRAL_COLOR).fillRect(x, y, BAR_W * ratio, BAR_H);
+    this.trail.set(ratio);
   }
 
   /** Golpe no alvo: um pulo rápido para a frente. */

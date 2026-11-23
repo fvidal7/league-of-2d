@@ -6,7 +6,7 @@ import { NEUTRAL_COLOR, teamColor } from "../theme";
 import { CharacterSprite } from "./CharacterSprite";
 import type { BodyRect, Targetable } from "./hitArea";
 import { StatusFx } from "./StatusFx";
-import { drawUnitBar } from "./unitBar";
+import { drawUnitBar, HpTrailBar } from "./unitBar";
 
 const BAR_W = 22;
 const BAR_H = 3;
@@ -23,6 +23,8 @@ export class MinionView implements Targetable {
   readonly container: Phaser.GameObjects.Container;
   private readonly character: CharacterSprite;
   private readonly hpBar: Phaser.GameObjects.Graphics;
+  /** Rastro do dano (pedaço claro que encolhe). */
+  private readonly trail: HpTrailBar;
   private readonly status: StatusFx;
   private readonly color: number;
   private readonly barY: number;
@@ -49,12 +51,13 @@ export class MinionView implements Targetable {
     });
     this.barY = this.character.top - 5;
     this.hpBar = scene.add.graphics();
+    this.trail = new HpTrailBar(scene, -this.barW / 2, this.barY, this.barW, BAR_H);
     this.status = new StatusFx(scene, this.barY - 10, this.radius - 1, this.radius);
     this.aura = scene.add
       .ellipse(0, this.radius - 2, this.radius * 2 + 14, this.radius + 8, NEUTRAL_COLOR, 0.3)
       .setStrokeStyle(2, NEUTRAL_COLOR, 0.85)
       .setVisible(false);
-    this.container = scene.add.container(minion.x, minion.y, [this.aura, ...this.status.ground, ...this.character.objects, ...this.status.overlay, this.hpBar]);
+    this.container = scene.add.container(minion.x, minion.y, [this.aura, ...this.status.ground, ...this.character.objects, ...this.status.overlay, this.hpBar, this.trail.gfx]);
     this.sync(minion, 0, false);
   }
 
@@ -100,6 +103,7 @@ export class MinionView implements Targetable {
     this.lastBar = bar;
     this.hpBar.clear();
     drawUnitBar(this.hpBar, -this.barW / 2, this.barY, this.barW, BAR_H, ratio, this.color, lethal);
+    this.trail.set(ratio);
   }
 
   flash(): void {
