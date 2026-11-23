@@ -19,6 +19,7 @@ import { LOBBY, TICK_MS, mapForTeamSize, type MatchLog } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import { MATCHES_DIR, MatchRecorder, appendMatchLog } from "../src/matchLog";
 import { formatClock } from "../src/reports";
+import { average, percentile } from "../src/statsReport";
 import { fillWithBots, startMatch } from "../src/systems/lobby";
 import { simulate } from "../src/systems/simulate";
 import { createWorld } from "../src/world";
@@ -40,13 +41,6 @@ function intArg(value: string | undefined, fallback: number, min: number, max: n
   }
   return n;
 }
-
-function percentile(sorted: readonly number[], p: number): number {
-  if (sorted.length === 0) return 0;
-  return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))]!;
-}
-
-const average = (list: readonly number[]) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
 
 /** Uma partida só de bots, do começo até o nexus cair ou o limite. */
 function runMatch(index: number, teamSize: number, limitMinutes: number): SimResult {
