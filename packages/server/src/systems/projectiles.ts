@@ -57,8 +57,11 @@ export function spawnProjectile(
 
 export function updateProjectiles(world: World, dt: number): void {
   const { state } = world;
+  const previousSlot = world.castSlot;
   for (const [id, p] of state.projectiles) {
     const rt = world.projectiles.get(id);
+    // Projétil de habilidade: os golpes dele vão para o resumo da morte com ela.
+    world.castSlot = rt?.slot;
     if (rt && !p.targetId) {
       if (updateSkillshot(world, p, rt, dt)) removeProjectile(world, id);
       continue;
@@ -86,6 +89,7 @@ export function updateProjectiles(world: World, dt: number): void {
       p.y += (dy / dist) * step;
     }
   }
+  world.castSlot = previousSlot;
 }
 
 /**

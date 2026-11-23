@@ -70,7 +70,7 @@ export function updatePoison(world: World): void {
     }
     while (poison.nextTickAt <= state.time && poison.nextTickAt <= poison.until && !unit.dead) {
       poison.nextTickAt += SKILLS.poisonTickMs;
-      applyDamage(world, unit, (poison.dps * SKILLS.poisonTickMs) / 1000, poison.sourceId, { type: "magico" });
+      applyDamage(world, unit, (poison.dps * SKILLS.poisonTickMs) / 1000, poison.sourceId, { type: "magico", tag: "veneno" });
     }
     if (state.time >= poison.until) world.poisons.delete(id);
   }

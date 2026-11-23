@@ -105,6 +105,8 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   private readonly recentEvents: unknown[] = [];
   /** Partida congelada no momento em que cada jogador abriu o painel de relato. */
   private readonly reportMarks = new Map<string, { at: number; context: ReportContext }>();
+  /** Último resumo da morte de cada jogador (vai junto no relato de problema dele). */
+  private readonly lastDeathRecaps = new Map<string, unknown>();
 
   override onCreate(): void {
     // O id da room é o próprio código que os jogadores digitam para entrar.
@@ -346,6 +348,13 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     simulate(world, dtMs);
 
     for (const event of world.events) {
+      if (event.type === "deathRecap") {
+        // Só para quem morreu (bot não tem cliente).
+        const { victimId } = event.payload;
+        this.clients.getById(victimId)?.send("deathRecap", event.payload);
+        this.lastDeathRecaps.set(victimId, { relogio: formatClock(this.state.time), ...event.payload });
+        continue;
+      }
       this.broadcast(event.type, event.payload);
       if (event.type === "towerDown") this.towerFalls.push({ towerId: event.payload.towerId, time: this.state.time });
       if (RECENT_EVENT_TYPES.has(event.type)) {
@@ -390,6 +399,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       clock: formatClock(this.state.time),
       phase: this.state.phase,
       recentEvents: [...this.recentEvents],
+      lastDeathRecap: this.lastDeathRecaps.get(sessionId) ?? null,
       state: this.state.toJSON(),
     };
   }

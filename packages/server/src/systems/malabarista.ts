@@ -37,7 +37,7 @@ export function ricochet(world: World, sourceId: string, from: Unit, damage: num
   if (!hero || damage <= 0 || isTower(world.state, from)) return;
   const next = knifeTargets(world, hero.team, from, SKILLS.ricocheteRadius, new Set())[0];
   if (!next) return;
-  spawnProjectile(world, hero, next, damage, SKILLS.facaSpeed, "faca", { ...hit, ricochet: true }, from);
+  spawnProjectile(world, hero, next, damage, SKILLS.facaSpeed, "faca", { ...hit, ricochet: true, tag: "passiva" }, from);
 }
 
 /**
@@ -65,6 +65,7 @@ export function onMalabaristaAttack(world: World, hero: Hero, target: Unit, dama
       type: "fisico",
       basicAttack: true,
       ricochet: true,
+      tag: "R",
       ...(crit ? { crit: true } : {}),
     });
   }

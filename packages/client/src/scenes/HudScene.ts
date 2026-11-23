@@ -18,6 +18,7 @@ import {
 import { sfx } from "../audio/sfx";
 import type { CameraController } from "../camera/CameraController";
 import { recentErrors } from "../debug/errorLog";
+import { DeathRecapPanel } from "../hud/DeathRecapPanel";
 import { KillFeed } from "../hud/KillFeed";
 import { Minimap } from "../hud/Minimap";
 import { MINIMAP_FRAME_OUT, minimapRect } from "../hud/minimapLayout";
@@ -90,6 +91,9 @@ export class HudScene extends Phaser.Scene {
   private queuedNotice?: { msg: string; holdMs: number };
   private shade!: Phaser.GameObjects.Rectangle;
   private death!: Phaser.GameObjects.Text;
+  private recap!: DeathRecapPanel;
+  /** Estava morto no quadro anterior (o resumo da morte some quando renasce). */
+  private wasDead = false;
   private endTitle!: Phaser.GameObjects.Text;
   private endButton!: TextButton;
   private tabKey?: Phaser.Input.Keyboard.Key;
@@ -111,6 +115,7 @@ export class HudScene extends Phaser.Scene {
     this.room = data.room;
     this.camera = data.camera;
     this.killedBy = "";
+    this.wasDead = false;
     this.endPlayed = false;
     this.importantNoticeUntil = 0;
     this.queuedNotice = undefined;
@@ -136,6 +141,7 @@ export class HudScene extends Phaser.Scene {
     // Sobreposições: morte e fim de partida escurecem a tela.
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x000000, 0.5).setOrigin(0).setVisible(false);
     this.death = text(30, "#ff6b6b").setOrigin(0.5).setVisible(false);
+    this.recap = new DeathRecapPanel(this);
     this.endTitle = text(60).setOrigin(0.5).setVisible(false).setStroke("#000000", 8);
     this.scoreboard = new Scoreboard(this, () => {
       this.touch.boardOpen = false;
@@ -202,6 +208,10 @@ export class HudScene extends Phaser.Scene {
       () => this.game.events.off(TOUCH_EVENTS.shop, onShop),
       () => this.game.events.off(TOUCH_EVENTS.report, onReport),
       this.room.onMessage("kill", (e: ServerEvents["kill"]) => this.onKill(e)),
+      this.room.onMessage("deathRecap", (e: ServerEvents["deathRecap"]) => {
+        const team = this.room.state.players.get(this.room.sessionId)?.team ?? "";
+        this.recap.set(e, this.room.state, team);
+      }),
       this.room.onMessage("towerDown", (e: ServerEvents["towerDown"]) => this.onTowerDown(e)),
       this.room.onMessage("levelUp", (e: ServerEvents["levelUp"]) => this.onLevelUp(e)),
       this.room.onMessage("monster", (e: ServerEvents["monster"]) => this.onMonster(e)),
@@ -258,6 +268,7 @@ export class HudScene extends Phaser.Scene {
       }
       this.shade.setVisible(true);
       this.death.setVisible(false);
+      this.recap.update(false, "", 0);
       this.endTitle.setText(won ? "Vitória!" : "Derrota").setColor(won ? "#7dff7d" : "#ff6b6b").setVisible(true);
       this.endButton.setVisible(true);
       this.touch.setVisible(false);
@@ -271,18 +282,24 @@ export class HudScene extends Phaser.Scene {
       return;
     }
 
+    const tabHeld = !!this.tabKey?.isDown;
+    const showBoard = tabHeld || this.touch.boardOpen;
+
     if (me.dead) {
       const left = Math.max(0, Math.ceil((me.respawnAt - state.time) / 1000));
+      // Resumo da morte por cima (some com a loja ou o placar abertos, que ficam no mesmo lugar).
+      this.recap.update(!this.shop.open && !showBoard, this.killedBy, left);
       const by = this.killedBy ? `Abatido por ${this.killedBy}\n` : "";
-      this.death.setText(`Você morreu\n${by}Renasce em ${left} s`).setVisible(true);
+      this.death.setText(`Você morreu\n${by}Renasce em ${left} s`).setVisible(!this.recap.shown);
       this.shade.setVisible(true);
     } else {
+      // Só ao renascer: o resumo chega antes do patch que marca a morte.
+      if (this.wasDead) this.recap.clear();
       this.death.setVisible(false);
       this.shade.setVisible(false);
     }
+    this.wasDead = me.dead;
 
-    const tabHeld = !!this.tabKey?.isDown;
-    const showBoard = tabHeld || this.touch.boardOpen;
     this.scoreboard.setClosable(this.touch.boardOpen && !tabHeld);
     this.scoreboard.setVisible(showBoard);
     if (showBoard) this.scoreboard.update(state, this.room.sessionId);

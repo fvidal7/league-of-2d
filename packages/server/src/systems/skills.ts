@@ -34,7 +34,7 @@ import {
   type Vec2,
 } from "@moba/shared";
 import { Projectile, type Hero, type Minion, type Unit } from "@moba/shared/schema";
-import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, type Dash, type HitInfo, type World } from "../world";
+import { alliedHeroes, heroRuntime, isHero, nextId, skillTargets, withCastSlot, type Dash, type HitInfo, type World } from "../world";
 import { applyDamage, healHero } from "./damage";
 import { jailTarget, sentence, startTether } from "./carcereiro";
 import { landingSpot, markUnit, startFlight } from "./coruja";
@@ -72,8 +72,10 @@ export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2):
   if (skillBlockedReason(hero, slot, state.time)) return false;
 
   const power = skillPower(hero, slot) * damageMultiplier(hero, state.time);
-  const cast = SKILL_IMPL[`${hero.heroType}:${slot}`]?.(world, hero, aim, power) ?? false;
+  const before = { projectiles: new Set(world.projectiles.keys()), delayed: world.delayed.length, zones: world.zones.length };
+  const cast = withCastSlot(world, slot, () => SKILL_IMPL[`${hero.heroType}:${slot}`]?.(world, hero, aim, power) ?? false);
   if (!cast) return false;
+  markCastOrigin(world, hero, slot, before);
   onSkillCast(world, hero);
   cancelRecall(hero);
   revealHero(world, hero.id);
@@ -88,12 +90,32 @@ export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2):
 type SkillImpl = (world: World, hero: Hero, aim: Vec2, power: number) => boolean;
 
 /**
+ * O que a habilidade deixou para agir depois (projétil, avanço, queda com atraso, área no chão) guarda
+ * de qual habilidade veio, para os golpes dele irem para o resumo da morte com ela. Marca tudo o que
+ * nasceu durante o lançamento, sem cada habilidade precisar lembrar.
+ */
+function markCastOrigin(
+  world: World,
+  hero: Hero,
+  slot: SkillSlot,
+  before: { projectiles: Set<string>; delayed: number; zones: number },
+): void {
+  for (const [id, rt] of world.projectiles) if (!before.projectiles.has(id)) rt.slot = slot;
+  const dash = world.dashes.get(hero.id);
+  if (dash) dash.slot = slot;
+  for (const d of world.delayed.slice(before.delayed)) d.slot = slot;
+  for (const z of world.zones.slice(before.zones)) z.slot = slot;
+}
+
+/**
  * Golpe de habilidade: físico ou mágico conforme o herói que lançou (`skillType`). Sem herói (golpe
  * no chão do Ciclope), físico.
  */
 export function skillHit(world: World, sourceId: string): HitInfo {
   const hero = world.state.players.get(sourceId);
-  return { type: hero ? baseStats(hero.heroType).skillType : "fisico", skill: true };
+  const hit: HitInfo = { type: hero ? baseStats(hero.heroType).skillType : "fisico", skill: true };
+  if (world.castSlot) hit.tag = world.castSlot;
+  return hit;
 }
 
 const SKILL_IMPL: Record<string, SkillImpl> = {
@@ -910,7 +932,7 @@ export function updateDelayed(world: World): void {
             else if (d.slowSeconds) slow(world, unit, d.slowSeconds);
           }
         : undefined;
-    areaBlast(world, d.sourceId, d.team, d, d.radius, d.damage, onHit);
+    withCastSlot(world, d.slot, () => areaBlast(world, d.sourceId, d.team, d, d.radius, d.damage, onHit));
     world.events.push({ type: "skill", payload: { kind: d.effect ?? "meteoro", heroId: d.sourceId, x: d.x, y: d.y, radius: d.radius } });
   }
 }
@@ -935,7 +957,7 @@ export function updateZones(world: World): void {
         continue;
       }
       if (zone.kind === "tempestade") {
-        areaBlast(world, zone.sourceId, zone.team, zone, zone.radius, zone.damagePerPulse);
+        withCastSlot(world, zone.slot, () => areaBlast(world, zone.sourceId, zone.team, zone, zone.radius, zone.damagePerPulse));
         world.events.push({
           type: "skill",
           payload: { kind: "trovao", heroId: zone.sourceId, x: zone.x, y: zone.y, radius: zone.radius },
@@ -956,7 +978,10 @@ export function updateZones(world: World): void {
 /** Avança os deslocamentos em andamento; a Investida e os Mil cortes ferem os inimigos no caminho. */
 export function updateDashes(world: World, dt: number): void {
   const { state } = world;
+  const previousSlot = world.castSlot;
   for (const [heroId, dash] of world.dashes) {
+    // Os golpes do avanço (e da queda) vão para o resumo da morte com a habilidade dele.
+    world.castSlot = dash.slot;
     const hero = state.players.get(heroId);
     if (!hero || hero.dead || state.phase !== "playing") {
       world.dashes.delete(heroId);
@@ -1010,4 +1035,5 @@ export function updateDashes(world: World, dt: number): void {
       world.dashes.delete(heroId);
     }
   }
+  world.castSlot = previousSlot;
 }

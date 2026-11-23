@@ -11,7 +11,9 @@ import {
   towerRadius,
   type BushMap,
   type CollisionGrid,
+  type DamageTag,
   type DamageType,
+  type DeathRecapEntry,
   type GameMap,
   type Role,
   type ServerEvents,
@@ -137,9 +139,31 @@ export interface HitInfo {
   crit?: boolean;
   /** Faca que pulou ou extra do Malabarista: não ricocheteia de novo e não aciona os Espinhos. */
   ricochet?: boolean;
+  /**
+   * De onde veio, para o resumo da morte (habilidade, veneno, item...). Sem isto, auto-ataque vale
+   * como "auto". `skillHit` põe a habilidade sendo resolvida (`World.castSlot`).
+   */
+  tag?: DamageTag;
 }
 
-export interface ProjectileRuntime {
+/**
+ * Habilidade que lançou um efeito que age depois (projétil, avanço, queda com atraso, área no chão):
+ * marcada em `castSkill` e posta de volta em `World.castSlot` quando ele age (resumo da morte).
+ */
+interface CastOrigin {
+  slot?: SkillSlot;
+}
+
+/** Dano que um herói levou (resumo da morte; ver systems/deathRecap.ts). */
+export interface DamageTaken {
+  at: number; // MatchState.time
+  /** Agrupa os golpes da mesma fonte (herói + habilidade, torre, tipo de minion...). */
+  key: string;
+  entry: Omit<DeathRecapEntry, "amount" | "hits">;
+  amount: number;
+}
+
+export interface ProjectileRuntime extends CastOrigin {
   damage: number;
   sourceId: string;
   /** Auto-ataque de herói: roubo de vida e crítico chegam junto com o projétil. */
@@ -168,7 +192,7 @@ export interface BufferedCast {
 }
 
 /** Deslocamento rápido em andamento (Investida do Cavaleiro, Passo ágil do Arqueiro, Mil cortes do Samurai...). */
-export interface Dash {
+export interface Dash extends CastOrigin {
   end: Vec2;
   speed: number;
   /** 0 = não fere ninguém no caminho. */
@@ -259,7 +283,7 @@ export interface MonsterRuntime {
 }
 
 /** Efeito que acontece depois de um tempo (queda do Meteoro, golpe do Ciclope). */
-export interface DelayedBlast {
+export interface DelayedBlast extends CastOrigin {
   /** Efeito mandado aos clientes quando acontece (padrão: meteoro). */
   effect?: SkillEffect;
   at: number; // MatchState.time
@@ -279,7 +303,7 @@ export interface DelayedBlast {
  * Área que fica no chão e age em pulsos: Santuário do Monge (cura aliados e deixa inimigos lentos),
  * Tempestade do Xamã (um raio que fere os inimigos dentro) ou nuvem da casca do Envenenador (envenena).
  */
-export interface Zone {
+export interface Zone extends CastOrigin {
   kind: "santuario" | "tempestade" | "nuvem";
   sourceId: string;
   team: string;
@@ -355,6 +379,10 @@ export interface World {
   sentences: Map<string, Sentence>;
   /** Guardiã: bolhas ativas (chave = herói aliado). */
   bubbles: Map<string, Bubble>;
+  /** Habilidade sendo resolvida agora (Q/W/R); `skillHit` marca o golpe com ela. Ver `withCastSlot`. */
+  castSlot?: SkillSlot;
+  /** Dano recebido por cada herói nos últimos segundos (chave = id do herói). Ver systems/deathRecap.ts. */
+  damageTaken: Map<string, DamageTaken[]>;
   /** Eventos gerados neste tick, enviados aos clientes no fim dele. */
   events: GameEvent[];
   nextRegenAt: number;
@@ -404,6 +432,7 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     tethers: new Map(),
     sentences: new Map(),
     bubbles: new Map(),
+    damageTaken: new Map(),
     events: [],
     nextRegenAt: 0,
     nextWaveAt: WAVE.firstWaveSeconds * 1000,
@@ -523,4 +552,18 @@ export function alliedHeroes(state: MatchState, team: string, at: Vec2, radius: 
     if (!h.dead && h.team === team && Math.hypot(h.x - at.x, h.y - at.y) <= radius + HERO_RADIUS) out.push(h);
   });
   return out;
+}
+
+/**
+ * Roda `fn` com `slot` como a habilidade sendo resolvida (`World.castSlot`): os golpes de `skillHit`
+ * dentro dela vão para o resumo da morte com essa habilidade.
+ */
+export function withCastSlot<T>(world: World, slot: SkillSlot | undefined, fn: () => T): T {
+  const previous = world.castSlot;
+  world.castSlot = slot;
+  try {
+    return fn();
+  } finally {
+    world.castSlot = previous;
+  }
 }

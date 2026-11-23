@@ -15,6 +15,7 @@ import { isDecoy, isHero, isMinion, isMonster, isTower, type HitInfo, type World
 import { jailerDamageMultiplier, onCarcereiroHit } from "./carcereiro";
 import { onCorujaHit } from "./coruja";
 import { popDecoy } from "./decoys";
+import { recordDamageTaken } from "./deathRecap";
 import { killHero } from "./heroLifecycle";
 import { killMinion } from "./minionLifecycle";
 import { killMonster, recordMonsterHit } from "./monsters";
@@ -72,6 +73,7 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   const landed = total - toHp + dealt;
   // Levar dano (mesmo no escudo) interrompe o retorno à base.
   if (isHero(state, target) && landed > 0) cancelRecall(target);
+  if (isHero(state, target)) recordDamageTaken(world, target, sourceId, hit, landed);
   world.events.push({
     type: "hit",
     payload: { targetId: target.id, sourceId, amount: landed, ...(hit.crit ? { crit: true } : {}) },

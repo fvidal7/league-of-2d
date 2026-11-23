@@ -16,6 +16,7 @@ const context: ReportContext = {
   clock: "7:05",
   phase: "playing",
   recentEvents: [{ tipo: "kill" }],
+  lastDeathRecap: null,
   state: { phase: "playing" },
 };
 

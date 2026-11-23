@@ -1,5 +1,7 @@
 // Contrato entre cliente e servidor: nome da room, porta padrão, comandos e eventos.
 
+import type { DamageType, SkillSlot } from "./balance";
+
 export const ROOM_NAME = "match";
 export const DEFAULT_SERVER_PORT = 2567;
 
@@ -142,6 +144,48 @@ export interface ServerEvents {
    * PingKind; `targetId`, a unidade marcada ("" = só o ponto).
    */
   ping: { kind: string; heroId: string; x: number; y: number; targetId: string };
+  /** Resumo da morte: vai só para quem morreu (ver `DeathRecap`). */
+  deathRecap: DeathRecap;
+}
+
+/** Resumo da morte: quanto dano o herói levou antes de morrer e de onde veio. */
+export const DEATH_RECAP = {
+  /** Conta o dano recebido nestes últimos segundos antes da morte. */
+  windowSeconds: 15,
+} as const;
+
+/**
+ * De onde veio um golpe de herói: Q/W/R, auto-ataque ou o que não é nenhum dos dois (veneno, a
+ * queimadura do Pergaminho, os Espinhos e a Imolação dos itens, a passiva Ricochete do Malabarista).
+ * Sem marca = outro (o `dev:damage`).
+ */
+export type DamageTag = SkillSlot | "auto" | "veneno" | "queimar" | "espinhos" | "imolacao" | "passiva";
+
+/** Uma linha do resumo da morte: o dano somado de uma fonte. */
+export interface DeathRecapEntry {
+  /** Herói (uma linha por habilidade dele), torre/nexus, minions (por tipo) ou monstro neutro (por tipo). */
+  source: "hero" | "tower" | "minion" | "monster" | "other";
+  /** Herói: id (sessionId); torre: id; minion e monstro: o tipo (`kind`). */
+  id: string;
+  /** Herói: o nome do jogador e o herói (o jogador pode ter saído quando o cliente desenha). */
+  name?: string;
+  heroType?: string;
+  /** Golpe de herói: qual habilidade, auto-ataque etc. */
+  tag?: DamageTag;
+  /** Tipo do dano (o do último golpe dessa linha). */
+  type: DamageType;
+  /** Dano que entrou (HP e escudo), já com armadura, RM e reduções. */
+  amount: number;
+  hits: number;
+}
+
+export interface DeathRecap {
+  victimId: string;
+  killerId: string;
+  /** Soma de todas as linhas. */
+  total: number;
+  /** Do maior dano para o menor. */
+  entries: DeathRecapEntry[];
 }
 
 /** Comandos (intenções) que o cliente pode enviar. O servidor valida tudo. */

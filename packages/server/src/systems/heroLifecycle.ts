@@ -21,6 +21,7 @@ import { applyHeroStats } from "./heroStats";
 import { giveGold, grantXp, heroKillXp } from "./rewards";
 import { onHeroKill } from "./itemPassives";
 import { onSentencedDeath } from "./carcereiro";
+import { deathRecap } from "./deathRecap";
 
 export { applyHeroStats } from "./heroStats";
 
@@ -94,6 +95,9 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   // A sequência acaba com a morte, para quem for (torre e minion também encerram, sem recompensa).
   const victimStreak = hero.streak;
   hero.streak = 0;
+
+  // Só o jogador que morreu recebe (ver MatchRoom).
+  world.events.push({ type: "deathRecap", payload: deathRecap(world, hero, killerId) });
 
   const killer = state.players.get(killerId);
   if (!killer || killer.team === hero.team) {

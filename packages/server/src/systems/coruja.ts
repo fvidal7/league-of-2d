@@ -133,6 +133,6 @@ export function onCorujaHit(world: World, target: Unit, sourceId: string, hit: H
     payload: { kind: "marcaGasta", heroId: hero.id, x: target.x, y: target.y, radius: 0, targetId: target.id },
   });
   const scale = skillMultiplier(hero);
-  if (!target.dead) applyDamage(world, target, SKILLS.rasanteMarkDamage * scale * damageMultiplier(hero, now), hero.id, { type: "fisico" });
+  if (!target.dead) applyDamage(world, target, SKILLS.rasanteMarkDamage * scale * damageMultiplier(hero, now), hero.id, { type: "fisico", tag: "Q" });
   healHero(world, hero, SKILLS.rasanteMarkHeal * scale * healShieldMultiplier(hero), hero.id);
 }

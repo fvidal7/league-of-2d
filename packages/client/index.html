@@ -698,6 +698,131 @@
         color: var(--gold);
         font-size: 12px;
       }
+      /* Resumo da morte (enquanto o herói está morto): não pega o mouse, só o ✕. */
+      .panel.death-recap {
+        position: relative;
+        pointer-events: none;
+        width: min(500px, calc(100vw - 24px));
+        margin-top: 14vh;
+        background: rgba(39, 33, 24, 0.92);
+        background-clip: padding-box;
+      }
+      .panel.death-recap[hidden] {
+        display: none;
+      }
+      .panel button.recap-close {
+        pointer-events: auto;
+        position: absolute;
+        top: 0;
+        right: 0;
+        min-height: 36px;
+        min-width: 40px;
+        padding: 0 8px;
+      }
+      .death-recap h3 {
+        margin: 2px 40px 2px 0;
+        color: var(--red);
+        font-size: 22px;
+        text-shadow: 0 2px 0 var(--ink);
+      }
+      .recap-summary {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .recap-summary + .recap-summary {
+        margin-bottom: 6px;
+      }
+      .recap-summary b {
+        font-weight: normal;
+        color: #fff;
+      }
+      .recap-summary b.recap-killer {
+        color: var(--gold);
+      }
+      .recap-row {
+        display: grid;
+        grid-template-columns: 32px 1fr 90px 74px;
+        align-items: center;
+        gap: 8px;
+        padding: 3px 0;
+        font-size: 14px;
+      }
+      .recap-row + .recap-row {
+        border-top: 2px solid var(--line);
+      }
+      .recap-icon,
+      .recap-icon img,
+      .recap-sprite {
+        display: block;
+        width: 32px;
+        height: 32px;
+      }
+      .recap-icon img,
+      .recap-sprite {
+        image-rendering: pixelated;
+        background-repeat: no-repeat;
+      }
+      .recap-name {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .recap-name b {
+        font-weight: normal;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .recap-name b.team-blue {
+        color: var(--blue);
+      }
+      .recap-name b.team-red {
+        color: var(--red);
+      }
+      .recap-name b.team-neutral {
+        color: #c9a0ff;
+      }
+      .recap-name small,
+      .recap-amount small {
+        color: var(--muted);
+        font-size: 11px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .recap-bar {
+        height: 8px;
+        background: var(--ink);
+        border: 2px solid var(--line);
+      }
+      .recap-bar i {
+        display: block;
+        height: 100%;
+      }
+      .recap-bar i.dmg-fisico {
+        background: var(--orange);
+      }
+      .recap-bar i.dmg-magico {
+        background: #7aa8ff;
+      }
+      .recap-bar i.dmg-verdadeiro {
+        background: #ffffff;
+      }
+      .recap-amount {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        color: #fff;
+        white-space: nowrap;
+      }
+      .recap-more,
+      .recap-empty {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
       .board-items {
         display: flex;
         gap: 2px;
@@ -1204,6 +1329,27 @@
         }
         .panel.scoreboard.end {
           max-height: 56vh;
+        }
+        /* Pouca altura: a lista pode não caber; o painel passa a pegar o toque para rolar. */
+        .panel.death-recap {
+          margin-top: 0;
+          max-height: 80vh;
+          pointer-events: auto;
+        }
+        .death-recap h3 {
+          font-size: 17px;
+        }
+        .recap-row {
+          grid-template-columns: 24px 1fr 60px 64px;
+          gap: 6px;
+          padding: 1px 0;
+          font-size: 12px;
+        }
+        .recap-icon,
+        .recap-icon img,
+        .recap-sprite {
+          width: 24px;
+          height: 24px;
         }
         .board-face,
         .board-face img {

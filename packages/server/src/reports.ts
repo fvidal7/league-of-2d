@@ -71,6 +71,8 @@ export interface ReportContext {
   phase: string;
   /** Últimos acontecimentos (abates, torres, runas, Ciclope, níveis). */
   recentEvents: unknown[];
+  /** Resumo da última morte de quem relatou (dano por fonte), ou null se não morreu ainda. */
+  lastDeathRecap: unknown;
   /** Estado inteiro da partida (MatchState em JSON). */
   state: unknown;
 }

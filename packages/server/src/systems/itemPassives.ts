@@ -122,7 +122,7 @@ export function onDamageLanded(world: World, target: Unit, landed: number, sourc
 
   // Espinhos: só o auto-ataque de herói volta (o dano devolvido não é auto-ataque, então não ricocheteia).
   if (source && targetHero && hit.basicAttack && !hit.ricochet && !source.dead && hasItem(targetHero, "ourico")) {
-    applyDamage(world, source, P.espinhosDamage + heroArmor(targetHero) * P.espinhosArmorFraction, targetHero.id, { type: "magico" });
+    applyDamage(world, source, P.espinhosDamage + heroArmor(targetHero) * P.espinhosArmorFraction, targetHero.id, { type: "magico", tag: "espinhos" });
     if (!source.dead) source.woundUntil = Math.max(source.woundUntil, now + P.espinhosWoundSeconds * 1000);
   }
 
@@ -216,7 +216,7 @@ export function updateItemPassives(world: World): void {
     }
     while (b.nextTickAt <= now && b.nextTickAt <= b.until && !unit.dead) {
       b.nextTickAt += P.queimarTickMs;
-      applyDamage(world, unit, b.damage, b.sourceId, { type: "magico" });
+      applyDamage(world, unit, b.damage, b.sourceId, { type: "magico", tag: "queimar" });
     }
     if (now >= b.until) world.burns.delete(id);
   }
@@ -233,6 +233,6 @@ export function updateItemPassives(world: World): void {
     for (const minion of state.minions.values()) {
       if (!minion.dead && minion.team !== hero.team && distance(minion, hero) <= P.imolacaoRadius) targets.push(minion);
     }
-    for (const unit of targets) applyDamage(world, unit, damage, hero.id, { type: "magico" });
+    for (const unit of targets) applyDamage(world, unit, damage, hero.id, { type: "magico", tag: "imolacao" });
   }
 }
