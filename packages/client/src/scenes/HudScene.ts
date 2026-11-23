@@ -42,6 +42,8 @@ import { UI_FONT } from "../theme";
 import { CAMERA_LOCK_EVENT } from "../input/controls";
 import { livingAllies, SPECTATE_EVENT } from "../camera/spectate";
 import { ControlsPanel, countMatchPlayed, loadMatchesPlayed } from "../hud/ControlsPanel";
+import { HudTip } from "../hud/HudTip";
+import { HeroSheetPanel } from "../hud/HeroSheetPanel";
 
 /** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). Args: texto, ms visível (0 = fixo). */
 export const HUD_NOTICE = "hud:notice";
@@ -102,6 +104,8 @@ export class HudScene extends Phaser.Scene {
   private touch!: TouchControls;
   /** No toque, no lugar do painel grande: quadro compacto perto do minimapa e itens embaixo. */
   private touchStatus!: TouchStatus;
+  /** Ficha do herói do toque (tocar no retrato do quadro). */
+  private heroSheet!: HeroSheetPanel;
   private quickBuy!: QuickBuy;
   /** Celular em pé: pede para girar (o mapa é largo e baixo). */
   private rotateShade!: Phaser.GameObjects.Rectangle;
@@ -138,7 +142,8 @@ export class HudScene extends Phaser.Scene {
     this.clockText = text(14, "#c9d4e8").setOrigin(0.5, 0);
     this.controlsHint = text(12, "#9aa7bd").setOrigin(0, 0).setText("F1: controles");
 
-    this.panel = new PlayerPanel(this);
+    // Dicas do PC: passar o mouse em Q/W/R, no retrato e nos itens do painel.
+    this.panel = new PlayerPanel(this, new HudTip(this));
     this.feed = new KillFeed(this);
     this.minimap = new Minimap(this, this.room, this.camera);
     // Ancorado pela base: aviso de várias linhas cresce para cima, sem cobrir o painel de baixo.
@@ -168,7 +173,8 @@ export class HudScene extends Phaser.Scene {
       void this.room.leave();
     }).setVisible(false);
 
-    this.touchStatus = new TouchStatus(this);
+    this.heroSheet = new HeroSheetPanel(this);
+    this.touchStatus = new TouchStatus(this, () => this.heroSheet.toggle());
     // Compra rápida: o próximo item da lista do herói, sem abrir a loja (a loja valida e avisa).
     this.quickBuy = new QuickBuy(this, (pick) => this.shop.purchase(pick.id));
     this.touch = new TouchControls(this);
@@ -186,6 +192,7 @@ export class HudScene extends Phaser.Scene {
       const touch = isTouchMode();
       this.touch.setVisible(touch);
       this.touchStatus.setVisible(touch);
+      if (!touch) this.heroSheet.setOpen(false);
       // No toque: sem painel grande, sem textos de ajuda; o relato fica no menu "···".
       this.panel.container.setVisible(!touch);
       this.controlsHint.setVisible(!touch && loadMatchesPlayed() === 0);
@@ -200,10 +207,11 @@ export class HudScene extends Phaser.Scene {
     // Esc: desiste da mira; senão fecha o que estiver aberto (loja, relato); senão abre o menu da partida.
     this.input.keyboard?.on("keydown-ESC", () => {
       if ((this.scene.get("Match") as MatchScene).cancelAim()) return;
-      if (this.shop.open || this.report.open || this.controlsPanel.open) {
+      if (this.shop.open || this.report.open || this.controlsPanel.open || this.heroSheet.open) {
         this.shop.setOpen(false);
         this.report.setOpen(false);
         this.controlsPanel.setOpen(false);
+        this.heroSheet.setOpen(false);
         return;
       }
       if (this.room.state.phase === "playing" || this.gameMenu.open) this.gameMenu.toggle();
@@ -290,6 +298,7 @@ export class HudScene extends Phaser.Scene {
     const map = this.map;
     this.panel.update(me, state.time, map);
     this.touchStatus.update(me, state.time, map);
+    this.heroSheet.update(me);
     this.shop.update(me);
     this.quickBuy.update(me, state.phase === "playing" && canUseShop(map, me) && !this.shop.open);
     this.touch.setShopOpen(this.shop.open);
@@ -320,6 +329,7 @@ export class HudScene extends Phaser.Scene {
       this.endButton.setVisible(true);
       this.touch.setVisible(false);
       this.touchStatus.setVisible(false);
+      this.heroSheet.setOpen(false);
       this.minimap.setVisible(false);
       this.shop.setOpen(false);
       this.scoreboard.setEndScreen(true);

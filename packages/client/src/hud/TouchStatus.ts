@@ -61,7 +61,8 @@ export class TouchStatus {
   private heroType = "";
   private lastKey = "";
 
-  constructor(scene: Phaser.Scene) {
+  /** `onPortrait`: tocar no retrato (abre a ficha do herói). */
+  constructor(scene: Phaser.Scene, onPortrait: () => void) {
     const text = (x: number, y: number, size: number, color: string = WOOD.text, stroke = 3) =>
       scene.add.text(x, y, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color }).setStroke("#131b1b", stroke);
 
@@ -78,7 +79,12 @@ export class TouchStatus {
     // Runa do time: selo no canto de cima do retrato.
     this.rune = new RuneBadge(scene, 14);
     this.rune.container.setPosition(FACE_X + 2, FACE_Y + 2);
-    this.status = scene.add.container(0, 0, [this.frame, cell, this.face, this.gfx, this.rune.container, this.level, this.hpText, coin, this.gold, this.stats]);
+    // Toque no retrato (com folga, para o dedo): ficha do herói.
+    const portrait = scene.add
+      .zone(FACE_X + FACE_CELL / 2, FACE_Y + FACE_CELL / 2, FACE_CELL + 12, FACE_CELL + 12)
+      .setInteractive()
+      .on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, onPortrait);
+    this.status = scene.add.container(0, 0, [this.frame, cell, this.face, this.gfx, this.rune.container, this.level, this.hpText, coin, this.gold, this.stats, portrait]);
 
     this.itemGfx = scene.add.graphics();
     const itemObjects: Phaser.GameObjects.GameObject[] = [];

@@ -48,7 +48,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | [ ] 3.5 | Passivas dos 8 heróis iniciais | G |
 | **4. HUD e controles** | | |
 | [x] 4.1 | Limpeza do HUD, F1 e câmera de quem está morto | P |
-| [ ] 4.2 | Dicas de habilidade e ficha do herói | M |
+| [x] 4.2 | Dicas de habilidade e ficha do herói | M |
 | [ ] 4.3 | Placar completo e ping | P |
 | [ ] 4.4 | Barras de vida legíveis | P |
 | [ ] 4.5 | Configurações | M |
@@ -387,6 +387,13 @@ leva a câmera.
   - tocar no retrato do quadro (`TouchStatus`) abre a ficha do herói, com a passiva e Q/W/R com os
     mesmos números;
   - o toque nos botões de habilidade não muda.
+
+**Feito (2026-11-23).** Como planejado. Os números de cada habilidade (`skillAmounts` em
+`ui/heroInfo.ts`) seguem as contas do servidor: dano, cura e escudo com nível, itens e força de cura
+e escudo, e os secundários (dano da Palma nos inimigos, escudo do Brado por herói, veneno do Cuspe,
+marca do Rasante, cura do Jato); ficam de fora os bônus do momento (Bênção do Ciclope, Fúria). O
+lobby mostra os mesmos números no nível 1, e os heróis sem passiva dizem "Sem passiva." (a 3.5
+preenche). A ficha do toque fecha no ✕, num novo toque no retrato ou no Esc.
 
 ### 4.3 Placar completo e ping (P)
 

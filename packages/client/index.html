@@ -1251,6 +1251,92 @@
         margin: 0;
         color: var(--text);
       }
+      /* Números das habilidades no nível e com os itens (lobby, dicas e ficha do herói). */
+      .skill-amounts {
+        margin: 3px 0 0;
+        padding: 0;
+        list-style: none;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .panel .skill-amounts b {
+        color: var(--gold);
+        font-size: 13px;
+        text-shadow: none;
+      }
+      .locked {
+        color: var(--orange);
+      }
+      .passive.muted {
+        color: var(--muted);
+      }
+      .tip-role {
+        margin: 0 0 4px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      /* Dica do HUD do PC (mouse em Q/W/R, no retrato e nos itens): não pega o mouse. */
+      .panel.hud-tip {
+        position: fixed;
+        pointer-events: none;
+        width: max-content;
+        max-width: min(320px, calc(100vw - 16px));
+        border-width: 9px;
+        border-image-width: 9px;
+        padding: 4px 8px 6px;
+        background: rgba(39, 33, 24, 0.95);
+        background-clip: padding-box;
+        z-index: 5;
+      }
+      .panel.hud-tip[hidden] {
+        display: none;
+      }
+      .hud-tip h4 {
+        margin: 0 0 2px;
+        font-size: 16px;
+        font-weight: normal;
+        color: var(--orange);
+        text-shadow: 0 2px 0 var(--ink);
+      }
+      .hud-tip .detail-bonus {
+        font-size: 13px;
+        line-height: 1.4;
+      }
+      .hud-tip .passive {
+        margin-top: 4px;
+      }
+      .tip-skill b {
+        font-weight: normal;
+        color: var(--orange);
+        font-size: 15px;
+        text-shadow: 0 2px 0 var(--ink);
+      }
+      .tip-skill .key {
+        color: var(--gold);
+      }
+      .tip-skill small {
+        color: var(--muted);
+        font-size: 12px;
+        margin-left: 6px;
+      }
+      .tip-skill p {
+        margin: 3px 0 0;
+        font-size: 13px;
+        line-height: 1.35;
+      }
+      /* Ficha do herói no toque (tocar no retrato do quadro). */
+      .panel.hero-sheet[hidden] {
+        display: none;
+      }
+      .panel.hero-sheet {
+        width: min(460px, calc(100vw - 24px));
+        overflow-y: auto;
+      }
+      .hero-sheet-body {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
       /* Menu da partida (Esc ou "···" no toque). */
       .panel.game-menu[hidden],
       .game-menu-list[hidden] {

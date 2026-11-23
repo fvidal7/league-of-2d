@@ -28,6 +28,8 @@ import { skillKey } from "../input/controls";
 import { TOUCH_EVENTS } from "../input/touch";
 import { RuneBadge } from "./RuneBadge";
 import { cellSlot, WOOD, woodPanel } from "./uiKit";
+import type { HudTip } from "./HudTip";
+import { heroTipHtml, itemTipHtml, skillHtml } from "../ui/heroInfo";
 
 const WIDTH = 588;
 const HEIGHT = 128;
@@ -55,6 +57,9 @@ interface ActionView {
   key: Phaser.GameObjects.Text;
   info: Phaser.GameObjects.Text;
 }
+
+/** O que está sob o mouse no painel (para a dica). */
+type Hover = { kind: "face" } | { kind: "item"; index: number } | { kind: "skill"; slot: SkillSlot };
 
 interface SkillView {
   icon: Phaser.GameObjects.Image;
@@ -84,13 +89,28 @@ export class PlayerPanel {
   private readonly rune: RuneBadge;
   private heroType = "";
   private lastKey = "";
+  /** Dica do PC: o que está sob o mouse e o objeto de onde ela sai. */
+  private hover?: { what: Hover; target: Phaser.GameObjects.Components.GetBounds };
 
-  constructor(scene: Phaser.Scene) {
+  constructor(
+    scene: Phaser.Scene,
+    private readonly tip: HudTip,
+  ) {
+    /** Passar o mouse mostra a dica de `what` (atualizada em `update`). */
+    const hoverable = <T extends Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.GetBounds>(obj: T, what: Hover): T => {
+      obj.setInteractive();
+      obj.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => (this.hover = { what, target: obj }));
+      obj.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => {
+        if (this.hover?.target === obj) this.hover = undefined;
+        this.tip.hide();
+      });
+      return obj;
+    };
     const text = (x: number, y: number, size: number, color: string = WOOD.text) =>
       scene.add.text(x, y, "", { fontFamily: UI_FONT, fontSize: `${size}px`, color }).setStroke("#131b1b", 4);
 
     const objects: Phaser.GameObjects.GameObject[] = [woodPanel(scene, WIDTH, HEIGHT)];
-    objects.push(cellSlot(scene, FACE_CELL).setPosition(FACE_X, FACE_Y));
+    objects.push(hoverable(cellSlot(scene, FACE_CELL).setPosition(FACE_X, FACE_Y), { kind: "face" }));
     this.face = scene.add.image(FACE_X + FACE_CELL / 2, FACE_Y + FACE_CELL / 2, heroFaceTexture("cavaleiro")).setScale(2);
     this.bars = scene.add.graphics();
     this.level = text(FACE_X + FACE_CELL - 6, FACE_Y + FACE_CELL - 6, 16, WOOD.gold).setOrigin(0.5);
@@ -105,7 +125,7 @@ export class PlayerPanel {
 
     for (let i = 0; i < SHOP.slots; i++) {
       const x = BAR_X + i * (ITEM_CELL + ITEM_GAP);
-      objects.push(cellSlot(scene, ITEM_CELL).setPosition(x, ITEM_Y));
+      objects.push(hoverable(cellSlot(scene, ITEM_CELL).setPosition(x, ITEM_Y), { kind: "item", index: i }));
       const icon = scene.add.image(x + ITEM_CELL / 2, ITEM_Y + ITEM_CELL / 2, UI.coin).setVisible(false);
       this.itemIcons.push(icon);
       objects.push(icon);
@@ -117,9 +137,9 @@ export class PlayerPanel {
     this.kd = text(infoX, ITEM_Y + 17, 13, WOOD.text);
     objects.push(this.shopHint, coin, this.gold, this.kd);
 
-    const skillIcons = SKILL_SLOTS.map((_, i) => {
+    const skillIcons = SKILL_SLOTS.map((slot, i) => {
       const x = SKILL_X + i * (SKILL_CELL + SKILL_GAP);
-      objects.push(cellSlot(scene, SKILL_CELL).setPosition(x, SKILL_Y));
+      objects.push(hoverable(cellSlot(scene, SKILL_CELL).setPosition(x, SKILL_Y), { kind: "skill", slot }));
       const icon = scene.add.image(x + SKILL_CELL / 2, SKILL_Y + SKILL_CELL / 2, UI.coin).setScale(2);
       objects.push(icon);
       return icon;
@@ -179,6 +199,7 @@ export class PlayerPanel {
 
   update(me: Hero, time: number, map: GameMap): void {
     this.rune.update(me, time);
+    this.updateTip(me);
     const stats = HEROES[me.heroType as HeroType];
     const skillState = SKILL_SLOTS.map((slot) => {
       const left = Math.max(0, skillReadyAt(me, slot) - time);
@@ -286,5 +307,28 @@ export class PlayerPanel {
       const frac = 1 - recallLeft / (RECALL.channelSeconds * 1000);
       o.fillStyle(0x9fd0ff, 0.4).fillRect(rec.x, rec.y + rec.size * (1 - frac), rec.size, rec.size * frac);
     }
+  }
+
+  /** Dica do que está sob o mouse, com os números de agora (nível e itens). */
+  private updateTip(me: Hero): void {
+    const hover = this.hover;
+    if (!hover || !this.container.visible) {
+      if (this.tip.shown && !hover) this.tip.hide();
+      return;
+    }
+    const { what } = hover;
+    let html = "";
+    if (what.kind === "face") html = heroTipHtml(me.heroType as HeroType);
+    else if (what.kind === "skill") html = `<div class="tip-skill">${skillHtml(me, what.slot, { key: skillKey(what.slot) })}</div>`;
+    else {
+      const id = [...me.items][what.index];
+      if (id && isItemId(id)) html = itemTipHtml(id);
+    }
+    if (!html) {
+      this.tip.hide();
+      return;
+    }
+    const b = hover.target.getBounds();
+    this.tip.show(html, { x: b.x, y: b.y, width: b.width, height: b.height });
   }
 }
