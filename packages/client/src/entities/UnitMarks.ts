@@ -80,6 +80,72 @@ export class SentenceMark implements UnitMark {
   }
 }
 
+export const DEATH_MARK_COLOR = 0xb04dff;
+
+/**
+ * Marca da morte armada: X roxo pulsando acima do marcado, um anel que se fecha nele até a hora do
+ * golpe e uma linha tracejada até o Ninja, para o alvo saber de onde vem.
+ */
+export class DeathMarkPending implements UnitMark {
+  readonly key: string;
+  private readonly g: Phaser.GameObjects.Graphics;
+  private readonly start = performance.now();
+
+  constructor(
+    scene: Phaser.Scene,
+    private readonly sourceId: string,
+    private readonly targetId: string,
+    private readonly until: number,
+  ) {
+    this.key = `marca:${sourceId}`;
+    this.g = scene.add.graphics().setDepth(47);
+  }
+
+  expired(now: number): boolean {
+    return now >= this.until;
+  }
+
+  update(pos: (id: string) => Pos): void {
+    const target = pos(this.targetId);
+    const source = pos(this.sourceId);
+    this.g.clear();
+    if (!target) return;
+    const now = performance.now();
+    const t = Math.min(1, (now - this.start) / Math.max(1, this.until - this.start));
+    // Linha tracejada do Ninja até o alvo.
+    if (source) {
+      const len = Math.hypot(target.x - source.x, target.y - source.y);
+      const dash = 10;
+      const steps = Math.floor(len / (dash * 2));
+      this.g.lineStyle(2, DEATH_MARK_COLOR, 0.75);
+      for (let i = 0; i < steps; i++) {
+        const a = (i * dash * 2) / len;
+        const b = (i * dash * 2 + dash) / len;
+        this.g.lineBetween(
+          source.x + (target.x - source.x) * a,
+          source.y + (target.y - source.y) * a,
+          source.x + (target.x - source.x) * b,
+          source.y + (target.y - source.y) * b,
+        );
+      }
+    }
+    // Anel que se fecha no alvo até o golpe.
+    this.g.lineStyle(3, DEATH_MARK_COLOR, 0.9).strokeCircle(target.x, target.y, 52 - 30 * t);
+    // X acima da cabeça, pulsando.
+    const s = 1 + 0.2 * Math.sin(now / 60);
+    const x = target.x;
+    const y = target.y - 62;
+    this.g.lineStyle(6, 0x1a0b26, 1);
+    this.g.lineBetween(x - 9 * s, y - 9 * s, x + 9 * s, y + 9 * s).lineBetween(x + 9 * s, y - 9 * s, x - 9 * s, y + 9 * s);
+    this.g.lineStyle(3, DEATH_MARK_COLOR, 1);
+    this.g.lineBetween(x - 9 * s, y - 9 * s, x + 9 * s, y + 9 * s).lineBetween(x + 9 * s, y - 9 * s, x - 9 * s, y + 9 * s);
+  }
+
+  destroy(): void {
+    this.g.destroy();
+  }
+}
+
 /** Bolha da Guardiã: esfera d'água translúcida em volta do aliado. */
 export class BubbleMark implements UnitMark {
   readonly key: string;

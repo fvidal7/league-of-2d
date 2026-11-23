@@ -1240,7 +1240,7 @@ export const SKILLS = {
   investidaHitPadding: 6,
   /** Maga: projétil até o ponto (no máximo castRange) e explode em área. */
   fireballRadius: 60,
-  fireballCastRange: 500,
+  fireballCastRange: 400,
   fireballSpeed: 450,
   /** Arqueiro: linha reta que atravessa todos no caminho. */
   arrowLength: 300,
@@ -1254,7 +1254,7 @@ export const SKILLS = {
   sismoStunSeconds: 1.2,
 
   /** Maga W: área no chão que fere e deixa lento. */
-  geadaCastRange: 500,
+  geadaCastRange: 400,
   geadaRadius: 90,
   geadaSlowSeconds: 2,
   /** Maga R: aviso no chão e, depois de um tempo, a queda. */
@@ -1273,7 +1273,7 @@ export const SKILLS = {
   cacadorStunSeconds: 1,
 
   /** Monge Q: área no ponto que cura heróis aliados (ele incluso) e fere inimigos. */
-  palmaCastRange: 450,
+  palmaCastRange: 380,
   palmaRadius: 90,
   /** Dano nos inimigos como fração da cura. */
   palmaDamageFraction: 0.6,
@@ -1281,7 +1281,7 @@ export const SKILLS = {
   bencaoRadius: 250,
   bencaoSeconds: 3,
   /** Monge R: área no chão que, a cada pulso, cura aliados e deixa inimigos lentos. */
-  santuarioCastRange: 500,
+  santuarioCastRange: 420,
   santuarioRadius: 170,
   santuarioSeconds: 4,
   santuarioPulseMs: 500,
@@ -1289,16 +1289,21 @@ export const SKILLS = {
   santuarioSlowSeconds: 0.7,
 
   /** Ninja Q: shuriken em linha reta que para no primeiro inimigo (herói ou minion). */
-  shurikenLength: 420,
+  shurikenLength: 340,
   shurikenSpeed: 800,
   shurikenWidth: 20,
   /** Ninja W: teleporte até o ponto (no máximo esta distância; para em obstáculo). */
   fumacaDistance: 220,
   /** Por quanto tempo o próximo ataque básico fica mais forte depois da fumaça. */
   fumacaEmpowerSeconds: 3,
-  /** Ninja R: herói inimigo mais perto do ponto mirado (até `marcaSearchRadius` dele), a até `marcaCastRange` do Ninja. */
-  marcaCastRange: 450,
+  /**
+   * Ninja R: herói inimigo mais perto do ponto mirado (até `marcaSearchRadius` dele), a até
+   * `marcaCastRange` do Ninja. O alvo fica marcado (todos veem a marca e a linha até o Ninja) e o
+   * golpe sai `marcaWindupSeconds` depois; atordoar, dar medo ou deslocar o Ninja nesse tempo cancela.
+   */
+  marcaCastRange: 350,
   marcaSearchRadius: 150,
+  marcaWindupSeconds: 0.5,
   /** Dano extra: esta fração do HP que falta ao alvo. */
   marcaMissingHpFraction: 0.25,
   /** Distância atrás do alvo onde o Ninja aparece. */
@@ -1315,7 +1320,7 @@ export const SKILLS = {
   milCortesSpeed: 1100,
 
   /** Xamã Q: inimigo mais perto do ponto mirado (até `raioSearchRadius` dele), a até `raioCastRange` do Xamã. */
-  raioCastRange: 500,
+  raioCastRange: 400,
   raioSearchRadius: 120,
   /** Depois do primeiro, salta para até `raioJumps` inimigos, cada um a até `raioJumpRadius` do anterior. */
   raioJumps: 2,
@@ -1323,11 +1328,11 @@ export const SKILLS = {
   /** Cada salto causa esta fração do dano do anterior. */
   raioJumpFalloff: 0.75,
   /** Xamã W: área no ponto que fere e prende (não anda nem usa deslocamento, mas ataca e usa habilidades). */
-  raizesCastRange: 450,
+  raizesCastRange: 380,
   raizesRadius: 85,
   raizesRootSeconds: 1.5,
   /** Xamã R: área no ponto; a cada pulso cai um raio que fere todos os inimigos dentro. */
-  tempestadeCastRange: 600,
+  tempestadeCastRange: 450,
   tempestadeRadius: 160,
   tempestadeSeconds: 3,
   tempestadePulseMs: 500,
@@ -1343,13 +1348,13 @@ export const SKILLS = {
    * Princesa W: luz em linha que atravessa e fere todos. Se acertou herói inimigo, ela avança até o
    * último atingido e ele fica preso pelo avanço inteiro mais `chamadoRootSeconds`.
    */
-  chamadoLength: 400,
+  chamadoLength: 360,
   chamadoSpeed: 850,
   chamadoWidth: 24,
   chamadoDashSpeed: 1100,
   chamadoRootSeconds: 0.5,
   /** Princesa R: área no ponto que cai depois do aviso; o centro atordoa e o resto da área deixa lento. */
-  decretoCastRange: 600,
+  decretoCastRange: 450,
   decretoRadius: 160,
   decretoCenterRadius: 70,
   decretoDelaySeconds: 0.6,
@@ -1370,7 +1375,7 @@ export const SKILLS = {
    * cada um, e para no `cuspeMaxHeroes`-ésimo herói inimigo ou no `cuspeMaxMinions`-ésimo minion
    * (contados à parte).
    */
-  cuspeLength: 400,
+  cuspeLength: 360,
   cuspeMaxHeroes: 2,
   cuspeMaxMinions: 3,
   cuspeSpeed: 650,
@@ -1396,7 +1401,7 @@ export const SKILLS = {
    * Envenenador R: detona o veneno de todos os inimigos envenenados a até `erupcaoRange`: causa o
    * dano base mais `erupcaoRemaining` × o veneno que ainda faltava, e corta a cura por `erupcaoWoundSeconds`.
    */
-  erupcaoRange: 800,
+  erupcaoRange: 550,
   erupcaoRemaining: 1.5,
   erupcaoWoundSeconds: 6,
 
@@ -1439,7 +1444,7 @@ export const SKILLS = {
    * em cada passada. O mesmo herói acertado na ida e na volta leva a volta como crítico (com o dano
    * crítico dele), e ela ricocheteia.
    */
-  bumerangueLength: 420,
+  bumerangueLength: 360,
   bumerangueSpeed: 700,
   bumerangueWidth: 18,
   /** Malabarista W: avança, zera o tempo do auto-ataque e o próximo (até `piruetaSeconds`) tem mais alcance. */
@@ -1484,7 +1489,7 @@ export const SKILLS = {
    * (não é alvo, não leva dano e não age; os inimigos veem só a sombra onde ela vai cair) e cai lá:
    * dano em `mergulhoRadius`, atordoa quem está no centro (`mergulhoCenterRadius`) e deixa lento o resto.
    */
-  mergulhoCastRange: 900,
+  mergulhoCastRange: 600,
   mergulhoSeconds: 1.2,
   mergulhoRadius: 130,
   mergulhoCenterRadius: 60,
@@ -1543,7 +1548,7 @@ export const SKILLS = {
    * Guardiã Q: feixe em linha que atravessa tudo; fere inimigos e cura heróis aliados no caminho.
    * Ela se cura ao lançar com `jatoSelfHealFraction` dessa cura.
    */
-  jatoLength: 380,
+  jatoLength: 350,
   jatoSpeed: 750,
   jatoWidth: 26,
   /** Cura no nível 1 (cresce como as habilidades). */
@@ -1554,7 +1559,7 @@ export const SKILLS = {
    * até `bolhaCastRange` dela (ela mesma conta). Quando o escudo quebra ou acaba, a bolha estoura e
    * empurra os inimigos a até `bolhaPushRadius` dele `bolhaPushDistance` px para longe.
    */
-  bolhaCastRange: 550,
+  bolhaCastRange: 450,
   bolhaSeconds: 3,
   bolhaPushRadius: 120,
   bolhaPushDistance: 130,

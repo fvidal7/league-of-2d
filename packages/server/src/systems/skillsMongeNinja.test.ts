@@ -146,10 +146,33 @@ describe("Ninja sombrio", () => {
     const e = hero(world, "e", "cavaleiro", "red", X + 300);
     e.hp -= 200;
     expect(castSkill(world, n, "R", { x: X + 320, y: Y + 30 })).toBe(true);
+    // Primeiro só a marca: todos veem quem foi marcado e de onde vem.
+    expect(e.hp).toBe(e.maxHp - 200);
+    expect(world.events.some((ev) => ev.type === "skill" && ev.payload.kind === "marcaAviso" && ev.payload.targetId === "e")).toBe(true);
+    run(world, SKILLS.marcaWindupSeconds * 1000 - 100);
+    expect(e.hp).toBe(e.maxHp - 200);
+    expect(n.x).toBe(X);
+    world.events.length = 0;
+    run(world, 150);
+    // O golpe (depois dele o Ninja continua batendo, então confere pelo evento).
     const damage = Math.round(power("ninja", "R") + 200 * SKILLS.marcaMissingHpFraction);
-    expect(e.hp).toBe(e.maxHp - 200 - damage);
+    const hits = world.events.filter((ev) => ev.type === "hit" && ev.payload.targetId === "e").map((ev) => ev.payload);
+    expect(hits[0]).toMatchObject({ sourceId: "n", amount: damage });
     expect(n.x).toBeGreaterThan(e.x);
     expect(n.targetId).toBe("e");
+  });
+
+  it("Marca da morte: atordoar o Ninja antes do golpe cancela, e a recarga fica", () => {
+    const world = setup();
+    const n = hero(world, "n", "ninja", "blue", X);
+    const e = hero(world, "e", "cavaleiro", "red", X + 300);
+    expect(castSkill(world, n, "R", { x: X + 300, y: Y })).toBe(true);
+    n.stunUntil = world.state.time + 1000;
+    run(world, SKILLS.marcaWindupSeconds * 1000 + 200);
+    expect(e.hp).toBe(e.maxHp);
+    expect(n.x).toBe(X);
+    expect(n.rReadyAt).toBeGreaterThan(world.state.time);
+    expect(world.dashes.has("n")).toBe(false);
   });
 
   it("Marca da morte sem herói perto do ponto, ou fora do alcance, não acontece e não gasta nada", () => {

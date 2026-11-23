@@ -58,7 +58,7 @@ export const HERO_INFO: Record<HeroType, HeroText & Record<SkillSlot, string>> =
     role: "Corpo a corpo, assassino",
     Q: `shuriken que para no primeiro inimigo`,
     W: `teleporte curto; o próximo ataque em até ${SKILLS.fumacaEmpowerSeconds} s fere mais`,
-    R: `aparece atrás de um herói e fere mais quanto menos vida ele tiver`,
+    R: `marca um herói e, ${decimal(SKILLS.marcaWindupSeconds)} s depois, aparece atrás dele e fere mais quanto menos vida ele tiver (atordoado antes disso, desiste)`,
   },
   samurai: {
     role: "Corpo a corpo, lutador",

@@ -236,13 +236,23 @@ const SKILL_IMPL: Record<string, SkillImpl> = {
   "ninja:R": (world, hero, aim, power) => {
     const target = markTarget(world, hero, aim);
     if (!target) return false;
-    // Aparece do outro lado do alvo (ou colado nele, se atrás tiver parede).
-    const dir = direction(hero, target) ?? { x: 1, y: 0 };
-    effect(world, "marca", hero, target, 0);
-    teleport(world, hero, dashEnd(world, target, dir, SKILLS.marcaBehind));
-    applyDamage(world, target, power + (target.maxHp - target.hp) * SKILLS.marcaMissingHpFraction, hero.id, skillHit(world, hero.id));
-    // Continua batendo nele, se sobreviveu.
-    hero.targetId = target.dead ? "" : target.id;
+    // Primeiro a marca (o alvo vê de onde vem); o golpe sai depois, em `strikeMark`.
+    const now = world.state.time;
+    hero.targetId = "";
+    world.paths.delete(hero.id);
+    world.attackMoves.delete(hero.id);
+    world.dashes.set(hero.id, {
+      end: { x: hero.x, y: hero.y },
+      speed: 0,
+      damage: 0,
+      hitIds: new Set(),
+      arriveAt: now + SKILLS.marcaWindupSeconds * 1000,
+      mark: { targetId: target.id, damage: power },
+    });
+    world.events.push({
+      type: "skill",
+      payload: { kind: "marcaAviso", heroId: hero.id, x: target.x, y: target.y, radius: 0, fromX: hero.x, fromY: hero.y, targetId: target.id },
+    });
     return true;
   },
 
@@ -686,6 +696,25 @@ export function markTarget(world: World, hero: Hero, aim: Vec2): Hero | undefine
   return best;
 }
 
+/**
+ * Golpe da Marca da morte, depois do aviso: o Ninja aparece do outro lado do marcado (ou colado nele,
+ * se atrás tiver parede) e fere. A marca prende: vale mesmo que ele tenha entrado num arbusto. Morto
+ * ou no ar (Mergulho), não acontece.
+ */
+function strikeMark(world: World, hero: Hero, targetId: string, power: number): void {
+  const target = world.state.players.get(targetId);
+  if (!target || target.dead || world.state.time < target.airborneUntil) {
+    world.events.push({ type: "skill", payload: { kind: "marcaFalha", heroId: hero.id, x: hero.x, y: hero.y, radius: 0, targetId } });
+    return;
+  }
+  const dir = direction(hero, target) ?? { x: 1, y: 0 };
+  effect(world, "marca", hero, target, 0);
+  teleport(world, hero, dashEnd(world, target, dir, SKILLS.marcaBehind));
+  applyDamage(world, target, power + (target.maxHp - target.hp) * SKILLS.marcaMissingHpFraction, hero.id, skillHit(world, hero.id));
+  // Continua batendo nele, se sobreviveu.
+  hero.targetId = target.dead ? "" : target.id;
+}
+
 /** Muda o herói de lugar na hora (sem deslocamento), cancelando o caminho que fazia. */
 function teleport(world: World, hero: Hero, to: Vec2): void {
   hero.x = to.x;
@@ -985,6 +1014,17 @@ export function updateDashes(world: World, dt: number): void {
     const hero = state.players.get(heroId);
     if (!hero || hero.dead || state.phase !== "playing") {
       world.dashes.delete(heroId);
+      continue;
+    }
+    if (dash.mark) {
+      // Marca da morte: parado esperando o golpe; atordoado ou com medo, desiste (a recarga fica).
+      if (isIncapacitated(hero, state.time)) {
+        world.dashes.delete(heroId);
+        world.events.push({ type: "skill", payload: { kind: "marcaFalha", heroId, x: hero.x, y: hero.y, radius: 0, targetId: dash.mark.targetId } });
+      } else if (dash.arriveAt === undefined || state.time >= dash.arriveAt) {
+        world.dashes.delete(heroId);
+        strikeMark(world, hero, dash.mark.targetId, dash.mark.damage);
+      }
       continue;
     }
     const from = { x: hero.x, y: hero.y };

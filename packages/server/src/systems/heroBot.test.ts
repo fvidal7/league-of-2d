@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT, BOT_DIFFICULTY, GOLD, MAPS, MINION, RECALL, RUNE, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, nextBuildItem, type HeroType } from "@moba/shared";
+import { BOT, BOT_DIFFICULTY, GOLD, MAPS, MINION, RECALL, RUNE, SKILLS, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, nextBuildItem, type HeroType } from "@moba/shared";
 import { Minion, type Monster } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
@@ -118,6 +118,8 @@ describe("bot", () => {
     bot.level = 5;
     tick(world);
     expect(bot.rReadyAt).toBeGreaterThan(0);
+    // O golpe sai depois do aviso da marca.
+    run(world, SKILLS.marcaWindupSeconds * 1000 + 100);
     expect(distance(bot, enemy)).toBeLessThan(60);
   });
 

@@ -249,6 +249,11 @@ export interface Dash extends CastOrigin {
   strike?: boolean;
   /** Só termina neste MatchState.time, mesmo que chegue antes (Mergulho: o tempo no ar). */
   arriveAt?: number;
+  /**
+   * Marca da morte: o Ninja fica parado até `arriveAt` e então aparece atrás do herói marcado e
+   * fere (`damage` + a fração do HP que falta a ele).
+   */
+  mark?: { targetId: string; damage: number };
 }
 
 /** Veneno ativo numa unidade (chave = id dela). O fim também vai para o estado (`poisonUntil`). */

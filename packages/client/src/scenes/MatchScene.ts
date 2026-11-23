@@ -53,7 +53,7 @@ import { decoyLook, HeroView } from "../entities/HeroView";
 import { bodyHit, type Targetable } from "../entities/hitArea";
 import { MinionView } from "../entities/MinionView";
 import { OwlMark } from "../entities/OwlMark";
-import { BubbleMark, ChainMark, SentenceMark, ShackleMark, type UnitMark } from "../entities/UnitMarks";
+import { BubbleMark, ChainMark, DeathMarkPending, SentenceMark, ShackleMark, type UnitMark } from "../entities/UnitMarks";
 import { PingMarker } from "../entities/PingMarker";
 import { drawPingIcon, PING_COLOR } from "../gfx/pingStyle";
 import { isPingModifier, pingFromDrag, PING_EVENT, PING_WHEEL, PING_WHEEL_DEAD_ZONE, PING_WHEEL_RADIUS } from "../input/pingInput";
@@ -1316,7 +1316,18 @@ export class MatchScene extends Phaser.Scene {
         play("smoke", x, y);
         return;
       }
+      case "marcaAviso": {
+        if (!skill.targetId) return;
+        const until = performance.now() + SKILLS.marcaWindupSeconds * 1000;
+        this.addUnitMark(new DeathMarkPending(this, skill.heroId, skill.targetId, until));
+        play("magic", x, y);
+        return;
+      }
+      case "marcaFalha":
+        this.dropUnitMark(`marca:${skill.heroId}`);
+        return;
       case "marca": {
+        this.dropUnitMark(`marca:${skill.heroId}`);
         const from = this.drawnPosition(skill.heroId);
         if (from) showSmokeBomb(this, from.x, from.y);
         showDeathMark(this, x, y);
