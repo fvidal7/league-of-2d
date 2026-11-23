@@ -143,6 +143,23 @@ describe("combate dos minions", () => {
     expect(m.targetId).toBe("");
   });
 
+  it("não dá para puxar o minion para dentro da selva aos poucos", () => {
+    const world = newWorld();
+    const m = addMinion(world, "b1", "blue", 900);
+    const hero = createHero("h", "H", "red", "cavaleiro", 900, LANE_Y - 150);
+    world.state.players.set("h", hero);
+    // O herói fica sempre um pouco para fora da lane, no raio de aggro do minion, por 15 s.
+    let farthest = 0;
+    for (let i = 0; i < 300; i++) {
+      hero.x = m.x;
+      hero.y = m.y - 150;
+      hero.hp = hero.maxHp;
+      tick(world);
+      farthest = Math.max(farthest, LANE_Y - m.y);
+    }
+    expect(farthest).toBeLessThanOrEqual(MINION.heroLaneLeash);
+  });
+
   it("torre prioriza minion em vez de herói", () => {
     const world = newWorld({ towers: true });
     const outer = world.state.towers.get("outer_red")!;

@@ -315,6 +315,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - Atacam o inimigo mais próximo dentro do raio de aggro (200 px), com prioridade minion > torre > herói, exceto quando um herói inimigo ataca um herói aliado próximo.
 - Voltam à lane quando o alvo sai de alcance.
 - Perseguem um herói por pouco tempo (160 px a partir de onde começaram) e depois o ignoram por 3 s. Se um minion inimigo entra no raio enquanto perseguem um herói, trocam para o minion.
+- Herói a mais de `MINION.heroLaneLeash` (200 px) do centro da lane não é alvo de minion (nem o agressor que chama ajuda), para não dar para puxar a onda para a selva aos poucos.
 
 ---
 

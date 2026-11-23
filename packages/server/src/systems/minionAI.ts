@@ -3,7 +3,8 @@
 // inimigo acabou de atacar um herói aliado por perto (aí o agressor vira o alvo).
 // A prioridade vale também com alvo escolhido: um herói perseguido é trocado por um minion que
 // entre no raio. E um herói só é perseguido por uma distância curta; depois o minion desiste
-// dele por um tempo e volta para a lane.
+// dele por um tempo e volta para a lane. Herói longe da lane (mais que `MINION.heroLaneLeash`) nem é
+// alvo: o minion não sai da lane atrás de ninguém.
 
 import {
   CALL_FOR_HELP_MS,
@@ -22,7 +23,7 @@ import type { Hero, Minion, Unit } from "@moba/shared/schema";
 import { attackDistance, findUnit, type MinionRuntime, type World } from "../world";
 import { isValidTarget } from "./damage";
 import { performAttack } from "./combat";
-import { laneRoute, nextWaypoint, waypointTarget } from "./lanes";
+import { distanceToRoute, laneRoute, nextWaypoint, waypointTarget } from "./lanes";
 
 function nearest<T extends Unit>(from: Unit, units: Iterable<T>, accept: (u: T) => boolean): T | undefined {
   let best: T | undefined;
@@ -60,7 +61,10 @@ export function chooseMinionTarget(world: World, minion: Minion): Unit | undefin
   const heroes = [...state.players.values()];
   const aggro = MINION.aggroRadius;
   const ignore = world.minions.get(minion.id)?.ignoreHero;
-  const ignored = (u: Unit) => !!ignore && ignore.id === u.id && state.time < ignore.until;
+  const route = laneRoute(world.map, minion.lane, minion.team);
+  const ignored = (u: Unit) =>
+    (!!ignore && ignore.id === u.id && state.time < ignore.until) ||
+    (state.players.has(u.id) && distanceToRoute(route, u) > MINION.heroLaneLeash);
 
   const aggressor = nearest(minion, heroes, (h) => !ignored(h) && isAggressor(world, minion, h));
   if (aggressor) return aggressor;

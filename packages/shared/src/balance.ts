@@ -45,6 +45,11 @@ export const MINION = {
   heroChaseDistance: 160,
   /** Depois de desistir de um herói, ignora esse herói por este tempo (volta para a lane sem tremer). */
   heroGiveUpMs: 3000,
+  /**
+   * Herói a mais que isto (px) do centro da lane não é alvo de minion: sem isso, dava para puxar a
+   * onda para dentro da selva aos poucos (a distância de perseguição conta de onde ela começou).
+   */
+  heroLaneLeash: 200,
   /** Recalcula o caminho no máximo a cada X ms (perseguindo / seguindo a lane). */
   chaseRepathMs: 300,
   laneRepathMs: 1000,
