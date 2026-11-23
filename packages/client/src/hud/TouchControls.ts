@@ -247,7 +247,7 @@ export class TouchControls {
       this.cancel,
     ]);
 
-    // Canto de cima: Loja, Placar e o menu "···" (som, tela cheia e relato).
+    // Canto de cima: Loja, Placar e o menu "···" (som, tela cheia, menu da partida e relato).
     this.shop = this.textButton("Loja", () => scene.game.events.emit(TOUCH_EVENTS.shop));
     this.board = this.textButton("Placar", () => {
       this.boardOpen = !this.boardOpen;
@@ -267,6 +267,10 @@ export class TouchControls {
       );
     }
     this.menuItems.push(
+      this.textButton("Menu da partida", () => {
+        scene.game.events.emit(TOUCH_EVENTS.menu);
+        this.setMenuOpen(false);
+      }, MENU_WIDTH),
       this.textButton("Relatar problema", () => {
         scene.game.events.emit(TOUCH_EVENTS.report);
         this.setMenuOpen(false);

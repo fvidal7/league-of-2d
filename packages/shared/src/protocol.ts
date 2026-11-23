@@ -149,6 +149,22 @@ export interface ServerEvents {
    */
   botTakeover: { heroId: string; reason: BotTakeoverReason; active: boolean };
   /**
+   * Votação para se render (só para o time que vota): abriu (`start`, `heroId` = quem pediu), alguém
+   * votou (`vote`), passou (`passed`, a partida acaba) ou falhou (`failed`: alguém disse não ou o
+   * tempo acabou; outra só a partir de `cooldownUntil`). `yesIds` = quem já votou sim; `needed` =
+   * quantos precisam (os humanos conectados do time); `endsAt` = MatchState.time em que acaba.
+   */
+  surrender: {
+    action: "start" | "vote" | "passed" | "failed";
+    team: Team;
+    heroId: string;
+    yesIds: string[];
+    no: number;
+    needed: number;
+    endsAt: number;
+    cooldownUntil: number;
+  };
+  /**
    * Sinal de um aliado (só para o time de quem sinalizou; ver `shared/src/pings.ts`). `kind` é um
    * PingKind; `targetId`, a unidade marcada ("" = só o ponto).
    */
@@ -233,6 +249,8 @@ export interface Commands {
   "report:mark": Record<string, never>;
   /** Sinal rápido para o time (vale morto também). `targetId` opcional: a unidade marcada. */
   ping: { kind: string; x: number; y: number; targetId?: string };
+  /** Render-se: abre a votação do time (yes = true) ou vota nela (ver SURRENDER). */
+  surrender: { yes: boolean };
 }
 
 export type CommandName = keyof Commands;

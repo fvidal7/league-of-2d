@@ -64,6 +64,11 @@ export function parseLobbyReady(msg: unknown): Commands["lobby:ready"] | null {
   return { ready: msg.ready };
 }
 
+export function parseSurrender(msg: unknown): Commands["surrender"] | null {
+  if (!isObject(msg) || typeof msg.yes !== "boolean") return null;
+  return { yes: msg.yes };
+}
+
 export function parseLobbyLane(msg: unknown): Commands["lobby:lane"] | null {
   if (!isObject(msg) || typeof msg.lane !== "string" || msg.lane.length > 16) return null;
   return { lane: msg.lane };

@@ -73,6 +73,7 @@ export function endMatch(world: World, winner: Team, reason: MatchEndReason): vo
   if (state.phase === "ended") return;
   state.phase = "ended";
   state.winner = winner;
+  state.endReason = reason;
   world.endReason = reason;
   world.paths.clear();
   state.players.forEach((hero) => (hero.targetId = ""));

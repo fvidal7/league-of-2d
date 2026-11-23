@@ -173,6 +173,7 @@ export const MatchState = schema(
     runes: t.map(Rune),
     decoys: t.map(Decoy),
     mapId: t.string().default("lane1"), // MapId: mapa da partida (escolhido pelo formato ao começar)
+    endReason: t.string().default(""), // MatchEndReason: por que a partida acabou ("nexus", "rendicao"...)
   },
   "MatchState",
 );

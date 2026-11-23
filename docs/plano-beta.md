@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapa 1 e passos 2.1 e 2.2 feitos). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapas 1 e 2 feitas). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -39,7 +39,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | **2. Partidas que terminam** | | |
 | [x] 2.1 | Fim de jogo que não trava (bots que fecham + base exposta) | M |
 | [x] 2.2 | Bot assume quem caiu ou ficou parado | M |
-| [ ] 2.3 | Render-se e menu Esc | M |
+| [x] 2.3 | Render-se e menu Esc | M |
 | **3. Gameplay** | | |
 | [ ] 3.1 | Assistências (K/D/A) e abate roubado pela torre | M |
 | [ ] 3.2 | Partida contra bots e dificuldade dos bots | M |

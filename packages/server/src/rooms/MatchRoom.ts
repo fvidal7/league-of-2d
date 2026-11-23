@@ -31,6 +31,7 @@ import {
   parseMove,
   parseMoveDir,
   parsePing,
+  parseSurrender,
 } from "../commands";
 import { applyDamage, isValidTarget } from "../systems/damage";
 import { heroPath } from "../systems/coruja";
@@ -59,6 +60,7 @@ import { clearCastBuffer, requestCast } from "../systems/castBuffer";
 import { acceptPing } from "../systems/pings";
 import { paceSummary } from "../systems/pace";
 import { noteCommand, noteDrop, noteLeave, noteReconnect, registerHuman } from "../systems/leaver";
+import { requestSurrender } from "../systems/surrender";
 import { createWorld, findUnit, type World } from "../world";
 import { formatClock, type ReportContext } from "../reports";
 import { MATCHES_DIR, MatchRecorder, appendMatchLog } from "../matchLog";
@@ -305,6 +307,13 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       }
     });
 
+    // Render-se: abre a votação do time ou vota nela (vale morto também).
+    this.onCommand("surrender", (client, msg: unknown) => {
+      const cmd = parseSurrender(msg);
+      const hero = this.shopper(client);
+      if (cmd && hero) requestSurrender(this.world, hero, cmd.yes);
+    });
+
     // Loja: vale também morto (a regra de onde dá para comprar fica no sistema da loja).
     this.onCommand("buy", (client, msg: unknown) => {
       const cmd = parseBuy(msg);
@@ -392,6 +401,13 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     for (const event of world.events) {
       if (event.type === "afkWarning") {
         this.clients.getById(event.payload.heroId)?.send("afkWarning", event.payload);
+        continue;
+      }
+      if (event.type === "surrender") {
+        // Só o time que vota fica sabendo (o outro vê o fim da partida, se passar).
+        for (const other of this.clients) {
+          if (this.state.players.get(other.sessionId)?.team === event.payload.team) other.send("surrender", event.payload);
+        }
         continue;
       }
       if (event.type === "deathRecap") {

@@ -668,6 +668,17 @@ export const LEAVER = {
 } as const;
 
 /**
+ * Render-se: a votação abre a partir de `minMinutes` de partida, dura `voteSeconds` e passa com
+ * todos os humanos conectados do time a favor (bots não votam). Recusada ou sem resposta a tempo,
+ * o time espera `cooldownSeconds` para abrir outra.
+ */
+export const SURRENDER = {
+  minMinutes: 8,
+  voteSeconds: 30,
+  cooldownSeconds: 120,
+} as const;
+
+/**
  * Respawn: `baseSeconds + perLevelSeconds × nível` e, a partir do minuto `lateStartMinutes` da
  * partida, mais `perLateMinuteSeconds` por minuto, até `maxSeconds` no total. Morrer no fim do jogo
  * custa caro e abre espaço para derrubar torre.

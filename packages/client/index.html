@@ -1194,6 +1194,61 @@
       .report-status.error {
         color: var(--red);
       }
+      /* Menu da partida (Esc ou "···" no toque). */
+      .panel.game-menu[hidden],
+      .game-menu-list[hidden] {
+        display: none;
+      }
+      .game-menu-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .game-menu-list p {
+        margin: 0;
+        color: var(--text);
+      }
+      .game-menu-list .hint {
+        margin: -4px 0 4px;
+        font-size: 13px;
+        text-align: center;
+      }
+      .panel button.danger:not(:disabled) {
+        filter: hue-rotate(-25deg) saturate(1.4);
+      }
+      /* Votação para se render: faixa no topo, embaixo do placar. */
+      .panel.surrender-vote {
+        position: fixed;
+        top: 104px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: auto;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 4px 10px;
+        color: var(--text);
+      }
+      .panel.surrender-vote[hidden],
+      .surrender-buttons[hidden] {
+        display: none;
+      }
+      .surrender-title {
+        color: #ffd84a;
+      }
+      .surrender-clock {
+        min-width: 3ch;
+        color: var(--muted);
+      }
+      .surrender-buttons {
+        display: flex;
+        gap: 6px;
+      }
+      .panel .surrender-buttons button {
+        min-height: 32px;
+        font-size: 14px;
+      }
       /* Loja estreita (celular em pé, janela pequena): detalhe embaixo da vitrine. */
       @media (max-width: 760px) {
         .shop-body {

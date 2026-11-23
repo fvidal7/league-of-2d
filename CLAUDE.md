@@ -74,6 +74,7 @@ O cliente importa os schemas de `shared` só como tipo (`import type`); o estado
    - `buy { itemId }` / `sell { slot }`: loja (na própria base ou morto)
    - `buyConsumable { id }` / `useConsumable { id }`: consumíveis (comprar na loja; usar pelas teclas numéricas)
    - `ping { kind, x, y, targetId? }`: sinal rápido para o time (ver *Sinais*)
+   - `surrender { yes }`: abre a votação para se render (`yes: true`) ou vota nela (ver *Render-se*)
 4. **Validação no servidor:** checar alcance, cooldown, mana e se a unidade está viva, e descartar comandos inválidos. Exceção: habilidade pedida até **200 ms** antes de poder sair (recarga, atordoar, medo ou prisão acabando, ou no meio de um avanço) fica guardada e sai no primeiro tick em que der (`server/src/systems/castBuffer.ts`, `INPUT_BUFFER` no `balance.ts`, `isCastBufferable` em `shared/src/skills.ts`; o cliente manda em vez de avisar "em recarga"). Um pedido por herói (o mais novo vale); `stop` e morrer desistem.
 5. **Cliente:**
    - Todas as entidades, inclusive o próprio herói, são **interpoladas** entre snapshots (~100 ms de buffer; buffer menor para o próprio herói).
@@ -110,6 +111,7 @@ MatchState
   runes: MapSchema<Rune>             // ponto de runa da ilha do rio de baixo (chave = "runa")
   decoys: MapSchema<Decoy>           // cascas da Troca de pele do Switch
   mapId: "lane1" | "lane2"           // mapa da partida (escolhido pelo formato ao começar)
+  endReason: string                  // por que acabou ("nexus", "rendicao"...; `endMatch`), para a tela de fim
 
 Unit (base): id, team, x, y, hp, maxHp, dead
 Hero extends Unit: name, heroType, ready, lanePick, connected, mana, maxMana, level, xp, gold,
@@ -198,6 +200,10 @@ Dois mapas, gerados por `pnpm gen:map` em `shared/maps/` (o que é comum aos ger
 
 ### Condição de vitória
 Destruir o nexus inimigo. Torres precisam ser derrubadas em ordem (`isTowerInvulnerable` em `shared/src/towers.ts`): a interna fica invulnerável enquanto a externa **da mesma lane** estiver de pé, e o nexus enquanto todas as internas do time estiverem de pé (no mapa de 2 lanes, basta derrubar uma lane inteira).
+
+### Render-se
+- Votação do time (`server/src/systems/surrender.ts`, números em `SURRENDER` no `balance.ts`): a partir de **8:00** (`minMinutes`), qualquer humano abre pelo menu (mensagem `surrender { yes: true }`, que já conta como o voto dele). Votam os humanos conectados do time (`surrenderVoters`, pelos registrados em `World.humans`); bots não votam e um time sem humano conectado não se rende. Dura **30 s** (`voteSeconds`); passa com todos a favor (`endMatch(world, outroTime, "rendicao")`); um "não" ou o tempo acabando derrubam, e o time espera **2 min** (`cooldownSeconds`) para abrir outra. Quem cai no meio deixa de contar.
+- O evento `surrender` (`start`, `vote`, `passed`, `failed`, com quem votou sim, quantos precisam e quando acaba) vai só para o time que vota. Cliente: painel no topo, embaixo do placar, com "Render-se? 1/2 a favor", o tempo e Sim/Não para quem ainda não votou (`hud/SurrenderPanel.ts`); aviso quando um aliado abre e quando não passa. Na tela de fim, embaixo do título, "Seu time se rendeu" ou "O time inimigo se rendeu" (`MatchState.endReason`).
 
 ### Valores iniciais (em `shared/src/balance.ts`, fáceis de ajustar)
 
@@ -313,6 +319,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
 - **Q / W / R:** habilidades. Segurar a tecla mostra a mira como no toque (alcance e onde cai, ou a faixa do skillshot, até o cursor) e soltar lança no cursor (`keyAim` na `MatchScene`); clique direito, Esc ou S desistem, e apertar outra troca a mira. As que saem em volta do herói (Escudo, Golpe sísmico, Bênção...) lançam ao apertar. Vale também no esquema WASD (Q / E / R).
 - **B:** voltar para a base (de novo: desiste). **1:** poção de vida (as próximas teclas numéricas ficam para outros consumíveis).
 - **I:** abre/fecha a loja (Esc fecha).
+- **Esc:** desiste da mira (Q/W/R segurada ou A armado); senão fecha a loja ou o relato; senão abre o **menu da partida** (`hud/GameMenu.ts`): Continuar, Render-se (apagado com o que falta para liberar: "libera em 7:55", "de novo em 1:30", "votação em andamento") e Sair da partida, que confirma ("Um bot fica com o seu herói até o fim") e volta ao menu inicial. A `MatchScene` não escuta o Esc: o HUD chama `cancelAim()` dela primeiro.
 - **S:** parar.
 - **A + clique esquerdo** (ataque-movimento): no inimigo, ataca ele; no chão, o herói anda até lá e ataca o inimigo mais próximo (herói, minion ou estrutura; nunca monstro neutro) que chegar a até o maior entre o alcance dele e `ATTACK_MOVE.acquireRadius` (250 px). Quando o alvo morre, procura outro ou volta a andar até o ponto; termina ao chegar ou com outra ordem. Servidor em `server/src/systems/attackMove.ts` (`World.attackMoves`). Com o A apertado o cursor vira mira, aparece o círculo de alcance e o botão esquerdo não arrasta a câmera; clique direito, Esc ou S desarmam. Só no esquema de mouse (no WASD o A anda). **Ataque rápido** (opção "A ataca no cursor" no menu inicial, só no esquema de mouse; `loadQuickAttack` em `input/controls.ts`, salvo no `localStorage`): apertar A já dá a ordem no ponto do cursor, sem clicar (segurar a tecla não repete); bom para kitar.
 - **Controle WASD:** WASD (ou setas) anda enquanto a tecla estiver apertada; o servidor guarda a direção em `World.steer` e move o herói em `updateSteering` (`server/src/systems/movement.ts`), deslizando nas paredes. Apertar uma direção cancela caminho e alvo; clicar (esquerdo ou direito) no inimigo ataca sem parar de andar (ver *Auto-ataque e kite*); o clique direito no chão e no minimapa continuam andando. Habilidades em **Q / E / R** (o HUD mostra as teclas do esquema), sem tecla de parar. A câmera segue o herói; arrastar com o botão do meio solta ela e **Espaço** prende de novo. Sem predição: o atraso do servidor aparece mais que no clique.
@@ -330,7 +337,7 @@ Habilidades: **Q** desde o nível 1, **W** a partir do nível 3, **R** (ultimate
   - **Câmera presa no herói** e mais afastada que no PC: começa mostrando uns 520 px do mundo na altura (`touchZoom` em `camera/touchZoom.ts`, entre 0,6× e 1×); arrastar o dedo no mapa (num lugar sem botão; a câmera anda 1,35× o dedo, `touchPanSpeed`) ou no minimapa espia e, ao soltar, ela volta (`touchDrag = "peek"` no `CameraController`); pinça dá zoom. Tocar num inimigo no mapa ataca ele.
   - **Poção** e **voltar para a base**: botões redondos pequenos à esquerda do Q, acima da fileira de itens (quantas poções; a cura e a canalização enchem o anel).
   - **Sinais**: botão redondo acima, entre a poção e o retorno; tocar abre um leque com Recuar, Cuidado, Atacar e A caminho (tocar na opção, ou deslizar o dedo até ela, manda; tocar fora fecha). Saem onde o herói está; Atacar vai no alvo travado (ou no do auto-ataque), se houver.
-  - Canto superior direito: Loja, Placar (o placar cobre o botão, então fecha pelo ✕ no canto de cima dele) e "···" (som, tela cheia quando o navegador deixa, relatar problema). Margens do entalhe do iPhone em `hud/safeArea.ts`. Com o celular em pé aparece um aviso para girar.
+  - Canto superior direito: Loja, Placar (o placar cobre o botão, então fecha pelo ✕ no canto de cima dele) e "···" (som, tela cheia quando o navegador deixa, menu da partida e relatar problema). Margens do entalhe do iPhone em `hud/safeArea.ts`. Com o celular em pé aparece um aviso para girar.
   - **Instalar como app (PWA):** `client/public/manifest.webmanifest` (tela cheia, deitado; ícones em `public/icons/`, feitos do rosto do Alphonse). O navegador só oferece instalar com HTTPS (a VPS); para testar na LAN, no celular ative a flag *Insecure origins treated as secure* (`chrome://flags` ou `brave://flags`) com o endereço `http://<ip>:5173`.
 
 ## HUD

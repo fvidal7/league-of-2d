@@ -53,6 +53,8 @@ export const TOUCH_EVENTS = {
   shop: "touch:shop",
   /** HUD → HUD: abrir/fechar o relato de problema. */
   report: "touch:report",
+  /** HUD (menu "···") → HUD: abre o menu da partida (render-se, sair). */
+  menu: "touch:menu",
   /** HUD → partida: prender a câmera no herói de novo (depois de espiar pelo minimapa). */
   center: "touch:center",
   /** HUD → partida: voltar para a base (botão do painel ou do toque; o mesmo da tecla B). */

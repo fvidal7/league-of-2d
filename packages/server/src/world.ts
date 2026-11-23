@@ -21,6 +21,7 @@ import {
   type ServerEvents,
   type SkillEffect,
   type SkillSlot,
+  type Team,
   type Vec2,
 } from "@moba/shared";
 import type { Decoy, Hero, MatchState, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
@@ -122,6 +123,14 @@ export interface BotRuntime {
   closeOutWaitUntil?: number;
   /** O herói é de um jogador e o bot só o assumiu (caiu, saiu ou ficou parado); ver leaver.ts. */
   takeover?: BotTakeoverReason;
+}
+
+/** Votação aberta para o time se render (surrender.ts). */
+export interface SurrenderVote {
+  /** MatchState.time em que acaba sem resposta. */
+  endsAt: number;
+  /** Voto de cada humano que já votou (true = sim). */
+  votes: Map<string, boolean>;
 }
 
 /** Jogador humano na partida: conexão e comandos, para o bot assumir quem caiu ou ficou parado (leaver.ts). */
@@ -377,6 +386,10 @@ export interface World {
   bots: Map<string, BotRuntime>;
   /** Jogadores humanos da partida (registrados quando ela começa). Chave = id do herói. */
   humans: Map<string, HumanRuntime>;
+  /** Votação para se render aberta em cada time. */
+  surrenders: Map<Team, SurrenderVote>;
+  /** A partir de quando (MatchState.time) o time pode abrir outra votação. */
+  surrenderCooldown: Map<Team, number>;
   /** Chave = id do herói agressor. */
   aggression: Map<string, HeroAggression>;
   /** Até quando (MatchState.time) o herói fica visível mesmo num arbusto, por ter atacado ou usado habilidade. */
@@ -448,6 +461,8 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     monsters: new Map(),
     bots: new Map(),
     humans: new Map(),
+    surrenders: new Map(),
+    surrenderCooldown: new Map(),
     aggression: new Map(),
     revealedUntil: new Map(),
     projectiles: new Map(),

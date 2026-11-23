@@ -11,6 +11,7 @@ import { updateFear } from "./fear";
 import { updateBubbles } from "./guardia";
 import { updateBots } from "./heroBot";
 import { updateLeavers } from "./leaver";
+import { updateSurrender } from "./surrender";
 import { isAttackLocked, updateHeroCombat } from "./combat";
 import { updateRegen, updateRespawn } from "./heroLifecycle";
 import { updateMinions } from "./minionAI";
@@ -37,6 +38,8 @@ export function simulate(world: World, dtMs: number): void {
   updateWaves(world);
   // Quem caiu ou ficou parado vira bot antes de os bots pensarem.
   updateLeavers(world, dtMs);
+  updateSurrender(world);
+  if (world.state.phase !== "playing") return;
   updateBots(world);
   updateAttackMove(world);
   // Depois de quem dá ordens (bots, ataque-movimento) e antes de andar e atacar.

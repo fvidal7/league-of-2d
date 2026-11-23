@@ -19,6 +19,8 @@ import { sfx } from "../audio/sfx";
 import type { CameraController } from "../camera/CameraController";
 import { recentErrors } from "../debug/errorLog";
 import { DeathRecapPanel } from "../hud/DeathRecapPanel";
+import { GameMenu } from "../hud/GameMenu";
+import { SurrenderPanel } from "../hud/SurrenderPanel";
 import { KillFeed } from "../hud/KillFeed";
 import { Minimap } from "../hud/Minimap";
 import { MINIMAP_FRAME_OUT, minimapRect } from "../hud/minimapLayout";
@@ -35,6 +37,7 @@ import { TOUCH_ITEMS_HEIGHT, TOUCH_STATUS_WIDTH, TouchStatus } from "../hud/Touc
 import { isTouchMode, onTouchMode, TOUCH_EVENTS } from "../input/touch";
 import { PING_EVENT } from "../input/pingInput";
 import type { MatchRoom } from "../net/connection";
+import type { MatchScene } from "./MatchScene";
 import { UI_FONT } from "../theme";
 import { CAMERA_LOCK_EVENT, loadControlScheme, loadQuickAttack } from "../input/controls";
 
@@ -106,6 +109,11 @@ export class HudScene extends Phaser.Scene {
   private rotateText!: Phaser.GameObjects.Text;
   private killedBy = "";
   private endPlayed = false;
+  /** Menu da partida (Esc) e votação para se render. */
+  private gameMenu!: GameMenu;
+  private surrender!: SurrenderPanel;
+  /** Embaixo do "Vitória!"/"Derrota": por que acabou (rendição). */
+  private endReason!: Phaser.GameObjects.Text;
 
   constructor() {
     super("Hud");
@@ -143,6 +151,7 @@ export class HudScene extends Phaser.Scene {
     this.death = text(30, "#ff6b6b").setOrigin(0.5).setVisible(false);
     this.recap = new DeathRecapPanel(this);
     this.endTitle = text(60).setOrigin(0.5).setVisible(false).setStroke("#000000", 8);
+    this.endReason = text(22, "#f7ecd9").setOrigin(0.5, 0).setVisible(false);
     this.scoreboard = new Scoreboard(this, () => {
       this.touch.boardOpen = false;
       sfx.play("click");
@@ -159,6 +168,8 @@ export class HudScene extends Phaser.Scene {
     this.touch = new TouchControls(this);
     this.shop = new ShopPanel(this, this.room, (msg) => this.showNotice(msg));
     this.report = new ReportPanel(this, this.room, () => this.clientInfo(), (msg) => this.showNotice(msg, 1200));
+    this.surrender = new SurrenderPanel(this, this.room);
+    this.gameMenu = new GameMenu(this, this.room, this.surrender);
     // Embaixo do placar: discreto, mas sempre à mão (também no fim da partida).
     this.reportButton = new TextButton(this, "Relatar problema · F8", 12, () => this.report.toggle());
     // Interativo para engolir os toques: com o aviso na tela, nada chega no mapa nem nos botões.
@@ -180,9 +191,15 @@ export class HudScene extends Phaser.Scene {
 
     this.tabKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.TAB, true);
     this.input.keyboard?.on("keydown-I", () => this.toggleShop());
+    // Esc: desiste da mira; senão fecha o que estiver aberto (loja, relato); senão abre o menu da partida.
     this.input.keyboard?.on("keydown-ESC", () => {
-      this.shop.setOpen(false);
-      this.report.setOpen(false);
+      if ((this.scene.get("Match") as MatchScene).cancelAim()) return;
+      if (this.shop.open || this.report.open) {
+        this.shop.setOpen(false);
+        this.report.setOpen(false);
+        return;
+      }
+      if (this.room.state.phase === "playing" || this.gameMenu.open) this.gameMenu.toggle();
     });
     this.input.keyboard?.on("keydown-F8", () => this.report.toggle());
     const onCameraLock = (on: boolean) => this.showNotice(on ? "Câmera presa no herói" : "Câmera solta", 1200);
@@ -196,17 +213,20 @@ export class HudScene extends Phaser.Scene {
     const onNotice = (msg: string, holdMs?: number) => this.showNotice(msg, holdMs);
     const onShop = () => this.toggleShop();
     const onReport = () => this.report.toggle();
+    const onMenu = () => this.gameMenu.toggle();
     const onPing = (ping: ServerEvents["ping"]) => this.onPing(ping);
     this.game.events.on(PING_EVENT, onPing);
     this.game.events.on(HUD_NOTICE, onNotice);
     this.game.events.on(TOUCH_EVENTS.shop, onShop);
     this.game.events.on(TOUCH_EVENTS.report, onReport);
+    this.game.events.on(TOUCH_EVENTS.menu, onMenu);
     const offs = [
       offTouchMode,
       () => this.game.events.off(HUD_NOTICE, onNotice),
       () => this.game.events.off(PING_EVENT, onPing),
       () => this.game.events.off(TOUCH_EVENTS.shop, onShop),
       () => this.game.events.off(TOUCH_EVENTS.report, onReport),
+      () => this.game.events.off(TOUCH_EVENTS.menu, onMenu),
       this.room.onMessage("kill", (e: ServerEvents["kill"]) => this.onKill(e)),
       this.room.onMessage("deathRecap", (e: ServerEvents["deathRecap"]) => {
         const team = this.room.state.players.get(this.room.sessionId)?.team ?? "";
@@ -222,6 +242,11 @@ export class HudScene extends Phaser.Scene {
         this.showNotice(`Você vai virar bot em ${e.seconds} s\nMande qualquer comando para continuar jogando`, 4000, true),
       ),
       this.room.onMessage("botTakeover", (e: ServerEvents["botTakeover"]) => this.onBotTakeover(e)),
+      this.room.onMessage("surrender", (e: ServerEvents["surrender"]) => {
+        const myTeam = this.room.state.players.get(this.room.sessionId)?.team ?? "";
+        const msg = this.surrender.onEvent(e, myTeam, (id) => this.room.state.players.get(id)?.name ?? "Alguém");
+        if (msg) this.showNotice(msg, 2500);
+      }),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
 
@@ -263,8 +288,11 @@ export class HudScene extends Phaser.Scene {
     this.touch.setShopOpen(this.shop.open);
     this.touch.update(me, state.time, map);
 
+    this.surrender.update(state.time, state.phase === "ended");
+    this.gameMenu.update(state.time);
     if (state.phase === "ended") {
       const won = state.winner === me.team;
+      this.gameMenu.setOpen(false);
       if (!this.endPlayed) {
         this.endPlayed = true;
         sfx.play(won ? "victory" : "defeat");
@@ -275,6 +303,9 @@ export class HudScene extends Phaser.Scene {
       this.death.setVisible(false);
       this.recap.update(false, "", 0);
       this.endTitle.setText(won ? "Vitória!" : "Derrota").setColor(won ? "#7dff7d" : "#ff6b6b").setVisible(true);
+      // Rendição: quem perdeu é quem se rendeu.
+      const surrendered = state.endReason === "rendicao" ? (won ? "O time inimigo se rendeu" : "Seu time se rendeu") : "";
+      this.endReason.setText(surrendered).setVisible(surrendered !== "");
       this.endButton.setVisible(true);
       this.touch.setVisible(false);
       this.touchStatus.setVisible(false);
@@ -587,6 +618,7 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
     this.shade.setSize(width, height);
     this.death.setPosition(width / 2, height / 2 - 40);
     this.endTitle.setPosition(width / 2, height * 0.18);
+    this.endReason.setPosition(width / 2, height * 0.18 + 42);
     this.endButton.setPosition(width / 2, height * 0.85);
     const portrait = this.touch.visible && height > width;
     this.rotateShade.setSize(width, height).setVisible(portrait);

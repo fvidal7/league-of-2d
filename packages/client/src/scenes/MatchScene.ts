@@ -630,7 +630,6 @@ export class MatchScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
       if (!p.wasTouch && p.rightButtonDown()) this.keyAim = null;
     });
-    this.input.keyboard?.on("keydown-ESC", cancelKeyAim);
 
     // Iguais nos dois esquemas: B volta para a base, os números usam os consumíveis.
     this.input.keyboard?.on("keydown-B", () => this.recall());
@@ -647,7 +646,6 @@ export class MatchScene extends Phaser.Scene {
         }
         this.setAttackMoveArmed(true);
       });
-      this.input.keyboard?.on("keydown-ESC", () => this.setAttackMoveArmed(false));
       this.input.keyboard?.on("keydown-S", () => {
         this.setAttackMoveArmed(false);
         this.keyAim = null;
@@ -1090,6 +1088,17 @@ export class MatchScene extends Phaser.Scene {
    * Arma ou desarma o ataque-movimento. Armado, o botão esquerdo não arrasta a câmera (o clique é a
    * ordem); ao desarmar, ele volta a arrastar só depois de soltar o botão, para o clique não virar arraste.
    */
+  /**
+   * Esc (o HUD chama): desiste da mira de tecla e do ataque-movimento armado. True se havia algo
+   * para desistir (aí o Esc não abre o menu da partida).
+   */
+  cancelAim(): boolean {
+    const had = this.keyAim !== null || this.attackMoveArmed;
+    this.keyAim = null;
+    this.setAttackMoveArmed(false);
+    return had;
+  }
+
   private setAttackMoveArmed(armed: boolean): void {
     if (this.attackMoveArmed === armed) return;
     this.attackMoveArmed = armed;
