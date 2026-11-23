@@ -725,24 +725,23 @@
         background: radial-gradient(ellipse at 50% 85%, rgba(255, 173, 85, 0.25) 0 30%, transparent 31%), #343a26;
         border: 3px solid var(--line);
       }
-      /* Boneco andando para baixo: coluna 0 da folha, linhas 0–3, ampliado 5× (16 → 80 px). */
+      /* Boneco andando para baixo: coluna 0 da folha, as --frames primeiras linhas (o andar), cada quadro
+         esticado para --cell (a folha tem 4 colunas). --zoom amplia a arte própria, que tem folga no quadro. */
       .hero-sprite {
-        width: 80px;
-        height: 80px;
-        background-size: 320px auto;
+        --frames: 4;
+        --zoom: 1;
+        --cell: calc(80px * var(--zoom));
+        width: var(--cell);
+        height: var(--cell);
+        background-size: calc(var(--cell) * 4) auto;
         background-repeat: no-repeat;
         background-position: 0 0;
         image-rendering: pixelated;
-        animation: hero-walk 0.6s steps(4) infinite;
+        animation: hero-walk calc(0.15s * var(--frames)) steps(var(--frames)) infinite;
       }
       @keyframes hero-walk {
         to {
-          background-position: 0 -320px;
-        }
-      }
-      @keyframes hero-walk-small {
-        to {
-          background-position: 0 -256px;
+          background-position: 0 calc(-1 * var(--cell) * var(--frames));
         }
       }
       .hero-info {
@@ -1949,10 +1948,7 @@
           height: 84px;
         }
         .hero-sprite {
-          width: 64px;
-          height: 64px;
-          background-size: 256px auto;
-          animation-name: hero-walk-small;
+          --cell: calc(64px * var(--zoom));
         }
         .panel .format-options button {
           min-height: 30px;

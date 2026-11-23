@@ -1,6 +1,9 @@
 import type Phaser from "phaser";
 import { HERO_TYPES, ITEMS, RUNE_KINDS, SKILL_SLOTS, isCampMonsterKind, type HeroType, type ItemId, type RuneKind, type SkillSlot } from "@moba/shared";
 import { SOUND_NAMES, soundKey } from "../audio/sfx";
+import { NINJA_SHEET, OWN_ART_DIR, OWN_HERO_SHEETS, type CharacterSheet } from "./characterSheet";
+
+export type { CharacterSheet } from "./characterSheet";
 
 // Sprites do Ninja Adventure Asset Pack (CC0), em public/assets/ninja.
 // Personagens: folha 64×112 com quadros de 16×16, 4 colunas (direções) × 7 linhas:
@@ -14,7 +17,7 @@ export const DIRECTIONS = ["down", "up", "left", "right"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 
 const CHAR_COLS = 4;
-const ATTACK_ROW = 4;
+
 
 export const CHARACTER_KEYS = {
   cavaleiro: "hero-cavaleiro",
@@ -72,6 +75,20 @@ const CHARACTER_FILES: Record<string, string> = {
   [CHARACTER_KEYS.slimeMini]: "monsters/slime_mini.png",
 };
 
+/** Folhas fora do padrão do pacote, por textura (heróis com arte própria). */
+const CUSTOM_SHEETS: Record<string, CharacterSheet> = {};
+/** Caminho da arte própria a partir de `BASE` (o loader do Phaser põe `BASE` na frente). */
+const OWN_FROM_BASE = `../${OWN_ART_DIR.split("/").pop()}`;
+for (const [type, sheet] of Object.entries(OWN_HERO_SHEETS)) {
+  const key = heroTexture(type);
+  CUSTOM_SHEETS[key] = sheet;
+  CHARACTER_FILES[key] = `${OWN_FROM_BASE}/heroes/${type}.png`;
+}
+
+export function characterSheet(texture: string): CharacterSheet {
+  return CUSTOM_SHEETS[texture] ?? NINJA_SHEET;
+}
+
 /** Textura do personagem de um herói (cai no cavaleiro se o tipo for desconhecido). */
 export function heroTexture(heroType: string): string {
   return (CHARACTER_KEYS as Record<string, string>)[heroType] ?? CHARACTER_KEYS.cavaleiro;
@@ -81,8 +98,13 @@ export function heroTexture(heroType: string): string {
 const MONSTER_HEROES: ReadonlySet<HeroType> = new Set(["envenenador", "berserker", "coruja"]);
 
 export function heroIsMonster(heroType: string): boolean {
-  return MONSTER_HEROES.has(heroType as HeroType);
+  if (!MONSTER_HEROES.has(heroType as HeroType)) return false;
+  // Uma folha própria com ataque troca o bote pela animação.
+  return !CUSTOM_SHEETS[heroTexture(heroType)]?.attack;
 }
+
+/** Quanto dura a animação de ataque de várias poses (a pose única do pacote fica `ATTACK_POSE_MS`). */
+export const ATTACK_ANIM_MS = 280;
 
 export function minionTexture(kind: string, team: string): string {
   const k = `${kind === "ranged" ? "ranged" : "melee"}_${team === "red" ? "red" : "blue"}` as const;
@@ -113,17 +135,26 @@ const FACE_FILES: Record<string, string> = {
   carcereiro: "heroes/carcereiro_face.png",
   guardia: "heroes/guardia_face.png",
 };
+for (const type of Object.keys(OWN_HERO_SHEETS)) FACE_FILES[type] = `${OWN_FROM_BASE}/heroes/${type}_face.png`;
 
-export function idleFrame(dir: Direction): number {
-  return DIRECTIONS.indexOf(dir);
+export function idleFrame(texture: string, dir: Direction): number {
+  return characterSheet(texture).walk.row * CHAR_COLS + DIRECTIONS.indexOf(dir);
 }
 
-export function attackFrame(dir: Direction): number {
-  return ATTACK_ROW * CHAR_COLS + DIRECTIONS.indexOf(dir);
+/** Primeiro quadro da pose de ataque (folha sem ataque: o parado). */
+export function attackFrame(texture: string, dir: Direction): number {
+  const attack = characterSheet(texture).attack;
+  return attack ? attack.row * CHAR_COLS + DIRECTIONS.indexOf(dir) : idleFrame(texture, dir);
 }
 
 export function walkAnimKey(texture: string, dir: Direction): string {
   return `${texture}:walk-${dir}`;
+}
+
+/** Animação de ataque (só existe quando a folha tem mais de um quadro de ataque). */
+export function attackAnimKey(texture: string, dir: Direction): string | undefined {
+  const attack = characterSheet(texture).attack;
+  return attack && attack.frames > 1 ? `${texture}:attack-${dir}` : undefined;
 }
 
 /** Pergaminho de cada runa (16×16). */
@@ -175,7 +206,8 @@ export function preloadAssets(scene: Phaser.Scene): void {
   const load = scene.load;
   load.setPath(BASE);
   for (const [key, file] of Object.entries(CHARACTER_FILES)) {
-    load.spritesheet(key, file, { frameWidth: 16, frameHeight: 16 });
+    const { frame } = characterSheet(key);
+    load.spritesheet(key, file, { frameWidth: frame, frameHeight: frame });
   }
   for (const [type, file] of Object.entries(FACE_FILES)) load.image(`face-${type}`, file);
   load.image(TILES.floor, "tiles/floor.png");
@@ -237,16 +269,19 @@ export function skillTexture(heroType: string, slot: SkillSlot): string {
 /** Cria as animações globais (andar em 4 direções de cada personagem e os efeitos). */
 export function createAnimations(scene: Phaser.Scene): void {
   const anims = scene.anims;
+  const rows = (row: number, frames: number, texture: string, col: number) =>
+    Array.from({ length: frames }, (_, i) => ({ key: texture, frame: (row + i) * CHAR_COLS + col }));
   for (const texture of Object.values(CHARACTER_KEYS)) {
+    const sheet = characterSheet(texture);
     DIRECTIONS.forEach((dir, col) => {
       const key = walkAnimKey(texture, dir);
-      if (anims.exists(key)) return;
-      anims.create({
-        key,
-        frames: [0, 1, 2, 3].map((row) => ({ key: texture, frame: row * CHAR_COLS + col })),
-        frameRate: 8,
-        repeat: -1,
-      });
+      if (!anims.exists(key)) {
+        anims.create({ key, frames: rows(sheet.walk.row, sheet.walk.frames, texture, col), frameRate: sheet.walk.fps, repeat: -1 });
+      }
+      const attackKey = attackAnimKey(texture, dir);
+      if (sheet.attack && attackKey && !anims.exists(attackKey)) {
+        anims.create({ key: attackKey, frames: rows(sheet.attack.row, sheet.attack.frames, texture, col), duration: ATTACK_ANIM_MS, repeat: 0 });
+      }
     });
   }
   if (!anims.exists(MONSTER_KEYS.ciclopeIdle)) {

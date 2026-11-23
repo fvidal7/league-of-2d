@@ -1,5 +1,14 @@
 import Phaser from "phaser";
-import { attackFrame, FX, idleFrame, walkAnimKey, type Direction } from "../gfx/assets";
+import {
+  ATTACK_ANIM_MS,
+  attackAnimKey,
+  attackFrame,
+  characterSheet,
+  FX,
+  idleFrame,
+  walkAnimKey,
+  type Direction,
+} from "../gfx/assets";
 import type { BodyRect } from "./hitArea";
 
 /** Depois de quanto tempo sem se mexer o personagem volta para o quadro parado. */
@@ -11,7 +20,7 @@ const TURN_THRESHOLD = 0.5;
 
 export interface CharacterOptions {
   texture: string;
-  /** Ampliação do sprite de 16 px. */
+  /** Ampliação de um quadro de 16 px (folhas de quadro maior são reduzidas para caber no mesmo tamanho). */
   scale: number;
   /** Onde ficam os pés em relação ao centro da unidade. */
   feetY: number;
@@ -43,23 +52,33 @@ export class CharacterSprite {
   private lastMovedAt = -Infinity;
   private attackUntil = -Infinity;
   private flashTimer?: Phaser.Time.TimerEvent;
+  /** Ampliação do quadro da folha (a de 16 px usa `scale`; uma de 32 px, metade, e o boneco fica do mesmo tamanho). */
+  private readonly pixel: number;
+  /** Altura do quadro desenhado no mundo. */
+  private readonly frameH: number;
+  /** Altura do desenho no mundo (o quadro sem a folga de cima). */
+  private readonly drawnH: number;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly opts: CharacterOptions,
   ) {
+    const sheet = characterSheet(opts.texture);
+    this.frameH = 16 * opts.scale * sheet.size;
+    this.pixel = this.frameH / sheet.frame;
+    this.drawnH = this.frameH - (sheet.headroom ?? 0) * this.pixel;
     const ringW = opts.ringWidth;
     const ring = scene.add.ellipse(0, opts.feetY, ringW, ringW * 0.42, opts.ringColor, 0.35);
     ring.setStrokeStyle(2, opts.ringStroke ?? opts.ringColor, 0.95);
     const shadow = scene.add.image(0, opts.feetY, FX.shadow).setScale(opts.scale).setAlpha(0.6);
-    this.sprite = scene.add.sprite(0, opts.feetY + opts.scale, opts.texture, idleFrame("down"));
-    this.sprite.setOrigin(0.5, 1).setScale(opts.scale);
+    this.sprite = scene.add.sprite(0, opts.feetY + opts.scale, opts.texture, idleFrame(opts.texture, "down"));
+    this.sprite.setOrigin(0.5, 1).setScale(this.pixel);
     this.objects = [ring, shadow, this.sprite];
   }
 
   /** Topo do sprite em relação ao centro da unidade (para posicionar nome e barras). */
   get top(): number {
-    return this.opts.feetY + this.opts.scale - 16 * this.opts.scale;
+    return this.opts.feetY + this.opts.scale - this.drawnH;
   }
 
   /**
@@ -68,7 +87,7 @@ export class CharacterSprite {
    */
   get body(): BodyRect {
     const { scale, feetY } = this.opts;
-    const half = 6 * scale;
+    const half = (this.drawnH * 6) / 16;
     return { left: -half, right: half, top: this.top + scale, bottom: feetY + scale };
   }
 
@@ -116,23 +135,33 @@ export class CharacterSprite {
       this.refresh(this.scene.time.now);
       return;
     }
-    this.attackUntil = this.scene.time.now + ATTACK_POSE_MS;
+    const animated = attackAnimKey(this.opts.texture, this.facing);
+    this.attackUntil = this.scene.time.now + (animated ? ATTACK_ANIM_MS : ATTACK_POSE_MS);
+    // Golpe seguido recomeça a animação do primeiro quadro.
+    if (animated) this.sprite.anims.play(animated, false);
     this.refresh(this.scene.time.now);
   }
 
   private refresh(now: number): void {
     const s = this.sprite;
+    const texture = this.opts.texture;
     if (now < this.attackUntil) {
+      const animated = attackAnimKey(texture, this.facing);
+      if (animated) {
+        // Virou no meio do golpe: continua na pose da direção nova.
+        if (s.anims.currentAnim?.key !== animated) s.anims.play(animated, false);
+        return;
+      }
       s.anims.stop();
-      s.setFrame(attackFrame(this.facing));
+      s.setFrame(attackFrame(texture, this.facing));
       return;
     }
     if (now - this.lastMovedAt < IDLE_AFTER_MS) {
-      s.anims.play(walkAnimKey(this.opts.texture, this.facing), true);
+      s.anims.play(walkAnimKey(texture, this.facing), true);
       return;
     }
     s.anims.stop();
-    s.setFrame(idleFrame(this.facing));
+    s.setFrame(idleFrame(texture, this.facing));
   }
 
   /**
@@ -143,7 +172,7 @@ export class CharacterSprite {
     return this.scene.add
       .sprite(x, y + this.opts.feetY + this.opts.scale, this.opts.texture, this.sprite.frame.name)
       .setOrigin(0.5, 1)
-      .setScale(this.opts.scale)
+      .setScale(this.pixel)
       .setDepth(depth);
   }
 

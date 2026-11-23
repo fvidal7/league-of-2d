@@ -1,0 +1,46 @@
+import type { HeroType } from "@moba/shared";
+
+/**
+ * Formato da folha de um personagem: quadros quadrados, uma coluna por direção (baixo, cima, esquerda, direita)
+ * e uma linha por quadro de animação. O padrão é o do Ninja Adventure (16 px, 4 quadros de andar, pose de
+ * ataque na linha 4). Folhas próprias podem ter quadro maior e mais quadros.
+ */
+export interface CharacterSheet {
+  /** Lado do quadro em px. */
+  frame: number;
+  /** Linhas do andar (a primeira também é o quadro parado). */
+  walk: { row: number; frames: number; fps: number };
+  /** Linhas do ataque; sem ela o ataque vira um bote (monstros). */
+  attack?: { row: number; frames: number };
+  /**
+   * Altura do quadro desenhado em relação ao quadro de 16 px do pacote (1 = igual), que no jogo sai com 32 px.
+   * Para não borrar, o ideal é 1 px de folha por px do mundo: `size = frame / 32`.
+   */
+  size: number;
+  /** Linhas vazias no topo do quadro (folga para animação): o nome e as barras ficam logo acima do desenho. */
+  headroom?: number;
+}
+
+export const NINJA_SHEET: CharacterSheet = {
+  frame: 16,
+  walk: { row: 0, frames: 4, fps: 8 },
+  attack: { row: 4, frames: 1 },
+  size: 1,
+};
+
+/** Arte própria (feita por nós ou gerada), em `public/assets/proprios` (origem em CREDITOS.md de lá). */
+export const OWN_ART_DIR = "assets/proprios";
+
+/**
+ * Heróis com arte própria no lugar da do pacote: folha em `proprios/heroes/<id>.png` e retrato 38×38 em
+ * `proprios/heroes/<id>_face.png`.
+ */
+export const OWN_HERO_SHEETS: Partial<Record<HeroType, CharacterSheet>> = {
+  // Naia (sereia, PixelLab): boneco de ~32 px em quadros de 56; andar com 7 quadros, ataque com 4.
+  // Piloto: para voltar ao sprite do pacote (ainda em ninja/heroes/guardia*.png), é só tirar esta linha.
+  guardia: { frame: 56, walk: { row: 0, frames: 7, fps: 12 }, attack: { row: 7, frames: 4 }, size: 56 / 32, headroom: 14 },
+};
+
+export function ownHeroSheet(heroType: string): CharacterSheet | undefined {
+  return OWN_HERO_SHEETS[heroType as HeroType];
+}

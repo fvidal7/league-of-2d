@@ -21,7 +21,7 @@ import { forgetRoom, sendCommand, type MatchRoom } from "../net/connection";
 import { music } from "../audio/music";
 import { sfx } from "../audio/sfx";
 import { $, copyText, escapeHtml, mountHtml } from "../ui/dom";
-import { heroFace, heroSheet, roleIcon } from "../ui/icons";
+import { heroFace, heroSheet, heroSpriteVars, roleIcon } from "../ui/icons";
 import { HERO_INFO, passiveHtml, skillHtml } from "../ui/heroInfo";
 import { LANE_PICK_LABEL } from "../hud/names";
 import { CATEGORY_NAME, HERO_CATEGORY } from "../hud/shopLayout";
@@ -70,7 +70,7 @@ function heroDetail(type: HeroType): string {
   const skills = SKILL_SLOTS.map((slot) => `<li>${skillHtml(hero, slot, { icon: true })}</li>`);
   const stat = (label: string, value: string | number) => `<span><small>${label}</small>${value}</span>`;
   return `<div class="hero-side">
-      <div class="hero-stage"><div class="hero-sprite" style="background-image:url('${heroSheet(type)}')"></div></div>
+      <div class="hero-stage"><div class="hero-sprite" style="background-image:url('${heroSheet(type)}');${heroSpriteVars(type)}"></div></div>
       <h2>${s.displayName}</h2>
       <span class="hero-class">${roleBadge(type)}${CATEGORY_NAME[HERO_CATEGORY[type]]}</span>
       <span class="role">${HERO_INFO[type].role}</span>
