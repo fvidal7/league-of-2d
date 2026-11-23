@@ -9,9 +9,11 @@ import {
   CALL_FOR_HELP_MS,
   MINION,
   MONSTER,
+  NEXUS,
   PROJECTILE_SPEED,
   distance,
   findPath,
+  isBaseExposed,
   isMinionEmpowered,
   isIncapacitated,
   minionStats,
@@ -97,6 +99,13 @@ function giveUpOnHero(world: World, minion: Minion, rt: MinionRuntime, target: U
   return true;
 }
 
+/** Nexus de base exposta (sem nenhuma torre do time de pé): os minions batem mais nele. */
+function exposedNexusFactor(world: World, target: Unit): number {
+  const tower = world.state.towers.get(target.id);
+  if (!tower || tower !== target || tower.tier !== "nexus") return 1;
+  return isBaseExposed(world.state.towers.values(), tower.team) ? NEXUS.exposedMinionDamageMultiplier : 1;
+}
+
 function setMode(rt: MinionRuntime, mode: MinionRuntime["mode"]): void {
   if (rt.mode === mode) return;
   rt.mode = mode;
@@ -124,7 +133,8 @@ export function updateMinions(world: World): void {
           rt.nextAttackAt = state.time + 1000 / stats.attacksPerSecond;
           // Perto de um herói aliado com a Bênção do Ciclope, bate mais forte.
           const empowered = isMinionEmpowered(minion, state.players.values(), state.time);
-          const damage = stats.damage * (rt.power ?? 1) * (empowered ? 1 + MONSTER.buffMinionDamage : 1);
+          const damage =
+            stats.damage * (rt.power ?? 1) * (empowered ? 1 + MONSTER.buffMinionDamage : 1) * exposedNexusFactor(world, target);
           performAttack(world, minion, target, damage, stats.range, PROJECTILE_SPEED.minion);
         }
         return;

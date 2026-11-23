@@ -22,6 +22,12 @@ export const NEXUS = {
   /** Um pouco maior que o da torre porque o corpo do nexus é maior. */
   range: 230,
   attacksPerSecond: 1.0,
+  /**
+   * Base exposta: o time sem nenhuma torre de pé (só o nexus) tem o nexus causando esta fração do
+   * dano, e os minions inimigos causam este múltiplo do dano deles no nexus. Destrava o fim de jogo.
+   */
+  exposedDamageMultiplier: 0.5,
+  exposedMinionDamageMultiplier: 2,
 } as const;
 
 /** Por quanto tempo (ms) um herói que atacou outro herói continua "marcado" para as torres. */
@@ -627,6 +633,24 @@ export const BOT = {
   supportBehind: 70,
   /** Monge cura (Palma) um aliado abaixo desta fração de HP e protege (Bênção) quem está abaixo de shieldBelowHp brigando. */
   healAllyBelowHp: 0.55,
+  /**
+   * Fechar a partida: com o nexus inimigo vulnerável, vantagem (mais aliados vivos que inimigos
+   * vivos ou renascendo em até `closeOutRespawnSeconds`), pelo menos `closeOutMinHp` de vida e
+   * nenhum herói inimigo conhecido a até `closeOutBaseRadius` do nexus, o bot vai no nexus em vez
+   * de farmar. Entra no alcance dele com `closeOutTankers` minion aliado apanhando (nenhum, se não
+   * há inimigo vivo ou se os aliados a até `closeOutGroupRadius` derrubam o nexus gastando no máximo
+   * `closeOutWinMargin` da vida que têm acima de `fleeHp`) e, antes, espera o aliado vivo mais
+   * perto chegar a `closeOutGroupRadius` dele (por até `closeOutWaitMs`), a `closeOutStageMargin` px
+   * além do alcance do nexus.
+   */
+  closeOutRespawnSeconds: 10,
+  closeOutMinHp: 0.4,
+  closeOutBaseRadius: 900,
+  closeOutTankers: 1,
+  closeOutWinMargin: 0.7,
+  closeOutGroupRadius: 450,
+  closeOutWaitMs: 8000,
+  closeOutStageMargin: 80,
 } as const;
 
 /**

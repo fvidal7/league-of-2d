@@ -4,6 +4,7 @@ import {
   GOLD,
   getObjectLayer,
   getProperty,
+  isBaseExposed,
   isTeam,
   isTowerTier,
   towerStats,
@@ -55,6 +56,10 @@ export function destroyTower(world: World, tower: Tower): void {
     type: "towerDown",
     payload: { towerId: tower.id, team: tower.team as Team, tier: tower.tier, lane: tower.lane },
   });
+  // Caiu a última torre do time: a base fica exposta (só acontece uma vez por time).
+  if (tower.tier !== "nexus" && isBaseExposed(state.towers.values(), tower.team)) {
+    world.events.push({ type: "baseExposed", payload: { team: tower.team as Team } });
+  }
   const winners = otherTeam(tower.team);
   state.players.forEach((hero) => {
     if (hero.team === winners) giveGold(world, hero, GOLD.towerPerTeamMember, tower);

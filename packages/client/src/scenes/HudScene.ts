@@ -217,6 +217,7 @@ export class HudScene extends Phaser.Scene {
       this.room.onMessage("monster", (e: ServerEvents["monster"]) => this.onMonster(e)),
       this.room.onMessage("rune", (e: ServerEvents["rune"]) => this.onRune(e)),
       this.room.onMessage("lateWaves", () => this.onLateWaves()),
+      this.room.onMessage("baseExposed", (e: ServerEvents["baseExposed"]) => this.onBaseExposed(e)),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
 
@@ -369,6 +370,19 @@ export class HudScene extends Phaser.Scene {
   private onLateWaves(): void {
     this.showNotice("Virada!\nAs ondas dos dois times agora trazem super minions", 3000);
     this.feed.push([["Virada: super minions para os dois times", ""]]);
+    sfx.play("towerDown");
+  }
+
+  /** Um time ficou sem torres: o nexus dele bate menos e apanha mais dos minions. */
+  private onBaseExposed(e: ServerEvents["baseExposed"]): void {
+    const mine = this.room.state.players.get(this.room.sessionId)?.team === e.team;
+    this.showNotice(
+      mine
+        ? "Base exposta!\nSem torres, o nosso nexus bate menos e apanha mais dos minions"
+        : "Base inimiga exposta!\nO nexus deles bate menos e apanha mais dos seus minions",
+      3000,
+    );
+    this.feed.push([[`Base ${e.team === "blue" ? "azul" : "vermelha"} exposta`, e.team]]);
     sfx.play("towerDown");
   }
 

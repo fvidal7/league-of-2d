@@ -170,6 +170,8 @@ describe("bot", () => {
     const { world, bot } = setup("arqueiro", true);
     // As duas torres azuis já caíram: só sobra o nexus.
     for (const id of ["outer_blue", "inner_blue"]) world.state.towers.get(id)!.dead = true;
+    // Um inimigo vivo longe: sem vantagem, o bot não tenta fechar a partida (ver endGame.test.ts).
+    world.state.players.set("p", createHero("p", "P", "blue", "cavaleiro", 2900, LANE_Y));
     const nexus = world.state.towers.get("nexus_blue")!;
     addMinion(world, "isca", "blue", nexus.x + 60, nexus.y);
     bot.x = nexus.x + NEXUS.range + 120;

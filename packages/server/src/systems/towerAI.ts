@@ -3,7 +3,7 @@
 //             2) minion inimigo mais próximo; 3) herói inimigo mais próximo.
 // Mantém o alvo atual enquanto ele continuar válido, a não ser que apareça alguém da prioridade 1.
 
-import { CALL_FOR_HELP_MS, PROJECTILE_SPEED, distance, towerStats } from "@moba/shared";
+import { CALL_FOR_HELP_MS, NEXUS, PROJECTILE_SPEED, distance, isBaseExposed, towerStats } from "@moba/shared";
 import type { Hero, Tower, Unit } from "@moba/shared/schema";
 import { findUnit, type World } from "../world";
 import { spawnProjectile } from "./projectiles";
@@ -72,6 +72,9 @@ export function updateTowers(world: World): void {
     }
     if (state.time < rt.nextAttackAt) return;
     rt.nextAttackAt = state.time + 1000 / stats.attacksPerSecond;
-    spawnProjectile(world, tower, target, stats.damage, PROJECTILE_SPEED.tower, "tower", { type: "fisico" });
+    // Base exposta (o time não tem mais torre de pé): o nexus bate menos.
+    const exposed = tower.tier === "nexus" && isBaseExposed(state.towers.values(), tower.team);
+    const damage = stats.damage * (exposed ? NEXUS.exposedDamageMultiplier : 1);
+    spawnProjectile(world, tower, target, damage, PROJECTILE_SPEED.tower, "tower", { type: "fisico" });
   });
 }

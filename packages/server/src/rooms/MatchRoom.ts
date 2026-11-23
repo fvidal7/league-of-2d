@@ -78,7 +78,7 @@ const DUMMY_ID = "boneco";
 const RULES: LobbyRules = { devSolo: DEV_SOLO, ignoreIds: new Set([DUMMY_ID]) };
 
 /** Eventos que entram no histórico dos relatos (os de dano e efeito são muitos e pouco úteis). */
-const RECENT_EVENT_TYPES = new Set(["kill", "towerDown", "levelUp", "monster", "rune", "lateWaves"]);
+const RECENT_EVENT_TYPES = new Set(["kill", "towerDown", "levelUp", "monster", "rune", "lateWaves", "baseExposed"]);
 const RECENT_EVENTS_MAX = 40;
 /** Um relato usa o estado de quando o painel abriu se ele tiver no máximo esta idade (ms). */
 const REPORT_MARK_MAX_AGE_MS = 10 * 60 * 1000;

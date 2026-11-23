@@ -139,6 +139,8 @@ export interface ServerEvents {
   monster: { kind: "spawn" | "slain"; monsterId: string; team: Team | ""; killerId: string };
   /** Virada (WAVE.superForAllMinutes): a partir de agora as ondas dos dois times trazem super minions. */
   lateWaves: Record<string, never>;
+  /** O time `team` ficou sem nenhuma torre de pé: o nexus dele está exposto (NEXUS.exposed*). */
+  baseExposed: { team: Team };
   /**
    * Sinal de um aliado (só para o time de quem sinalizou; ver `shared/src/pings.ts`). `kind` é um
    * PingKind; `targetId`, a unidade marcada ("" = só o ponto).

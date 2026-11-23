@@ -117,6 +117,8 @@ export interface BotRuntime {
   role?: Role;
   /** Na briga do Ciclope até este MatchState.time (vale também saindo do alcance para revezar). */
   epicUntil?: number;
+  /** Fechando a partida: espera o aliado para ir junto no nexus até este MatchState.time. */
+  closeOutWaitUntil?: number;
 }
 
 export interface TowerRuntime {

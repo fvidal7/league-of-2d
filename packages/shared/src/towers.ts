@@ -44,3 +44,17 @@ export function isTowerInvulnerable(towers: Iterable<TowerLike>, tower: TowerLik
   }
   return false;
 }
+
+/**
+ * Base exposta: o time não tem mais nenhuma torre de pé, só o nexus. O nexus dele bate menos e os
+ * minions inimigos batem mais nele (`NEXUS.exposed*`).
+ */
+export function isBaseExposed(towers: Iterable<TowerLike>, team: string): boolean {
+  let any = false;
+  for (const t of towers) {
+    if (t.team !== team || t.tier === "nexus") continue;
+    if (!t.dead) return false;
+    any = true;
+  }
+  return any;
+}

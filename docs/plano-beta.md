@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapa 1 feita). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapa 1 e passo 2.1 feitos). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -37,7 +37,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | [x] 1.3 | `pnpm sim`: partidas só de bots em lote | P |
 | [x] 1.4 | `pnpm stats`: resumo dos registros | P |
 | **2. Partidas que terminam** | | |
-| [ ] 2.1 | Fim de jogo que não trava (bots que fecham + base exposta) | M |
+| [x] 2.1 | Fim de jogo que não trava (bots que fecham + base exposta) | M |
 | [ ] 2.2 | Bot assume quem caiu ou ficou parado | M |
 | [ ] 2.3 | Render-se e menu Esc | M |
 | **3. Gameplay** | | |
@@ -170,6 +170,30 @@ etapas, precisa de teste com gente (~1 semana ou mais).
   - o bot ataca o nexus vulnerável quando tem vantagem e não ataca em desvantagem;
   - a base exposta muda o dano do nexus e o dos minions nele;
   - o aviso sai uma vez por time.
+
+**Feito (2026-11-23).** Duas mudanças em relação ao desenho acima, vistas nas partidas travadas:
+
+- Esperar 1 minion na frente travava: no fim de jogo as ondas se anulam no meio e quase nunca chegam
+  ao nexus. Agora o bot entra sem minion também quando o grupo ganha a **corrida do nexus**
+  (`canTakeNexus`, mesma ideia da conta do Ciclope: tempo para derrubá-lo × dano dele cabe na vida do
+  grupo, com folga `BOT.closeOutWinMargin`).
+- Um defensor sozinho, com pouca vida, perto do nexus bloqueava o fechamento num 2 contra 1. Agora,
+  com vantagem e ganhando a corrida, os bots vão no defensor mais fraco à vista antes do nexus; sem
+  ganhar a corrida, voltam para a onda, como planejado.
+
+Medido com `pnpm sim` (limite de 30 min; o "antes" é o commit `9bd01bf`):
+
+| | Antes | Depois |
+|---|---|---|
+| 2v2 (50 partidas): passaram de 30:00 | 18 | **0** |
+| 2v2: mediana / p90 das que terminaram | 17:32 / 26:44 | **14:54** / 21:54 |
+| 4v4 (20 partidas): passaram de 30:00 | 0 | 0 |
+| 4v4: mediana / p90 | 17:54 / 21:45 | 16:35 / 22:01 |
+| Tick 2v2: média / p99 / máximo | 0,20 / 1,75 / 26,6 ms | 0,18 / 1,47 / 24,8 ms |
+| Tick 4v4: média / p99 / máximo | (medição contaminada) | 0,80 / 6,41 / 62,9 ms |
+
+O pico de 63 ms no 4v4 é o mesmo problema já previsto no 7.3. O alvo de ~10 min no 2v2 com gente
+continua para acompanhar pelo `pnpm stats`.
 
 ### 2.2 Bot assume quem caiu ou ficou parado (M)
 

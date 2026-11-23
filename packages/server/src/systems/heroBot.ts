@@ -7,6 +7,8 @@
 //                inimiga sem minions aliados na frente, apanhando de minions inimigos, ou
 //                machucado e perto do herói inimigo;
 //   2. lutar   — herói inimigo por perto, se a vida permitir (e usa R, W e Q nele; o Monge cura a si mesmo);
+//   2b. fechar — nexus inimigo vulnerável, com vantagem e ninguém defendendo: vai nele em vez de
+//                farmar, com menos minions na frente e esperando o aliado mais perto (closeOutTarget);
 //   3. runa    — runa por perto, se nenhum herói inimigo estiver mais perto dela;
 //   4. Ciclope — ajuda o aliado que já está nele ou começa junto com um aliado (nunca sozinho);
 //   5. acampamento — termina o acampamento em que já está brigando;
@@ -33,6 +35,7 @@ import {
   HERO_RADIUS,
   ITEMS,
   MONSTER,
+  NEXUS,
   RUNE,
   SHOP,
   SKILLS,
@@ -55,6 +58,8 @@ import {
   canUseShop,
   inShopZone,
   isIncapacitated,
+  isBaseExposed,
+  isTowerInvulnerable,
   skillBlockedReason,
   skillPower,
   type HeroType,
@@ -130,12 +135,15 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   }
   rt.juke = undefined;
   rt.jukeDone = false;
-  if (isUnsafe(world, hero, hero)) {
+  const closing = closeOutTarget(world, hero, known);
+  if (!closing) rt.closeOutWaitUntil = undefined;
+  if (isUnsafe(world, hero, hero, closing)) {
     moveTo(world, hero, rt, backOff(world, hero, TOWER_BACKOFF));
     return;
   }
   const cautious = hp < BOT.cautiousHp;
-  if (minionsOnMe(world, hero) >= (cautious ? 1 : BOT.minionAggroLimit)) {
+  // Fechando a partida, os minions que nascem na base inimiga não o fazem desistir.
+  if (!closing && minionsOnMe(world, hero) >= (cautious ? 1 : BOT.minionAggroLimit)) {
     moveTo(world, hero, rt, backOff(world, hero, TOWER_BACKOFF));
     return;
   }
@@ -150,10 +158,16 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   supportAllies(world, hero);
 
   // 2. Lutar.
-  if (enemy && (hp >= BOT.fightMinHp || finishing) && !isUnsafe(world, hero, enemy)) {
+  if (enemy && (hp >= BOT.fightMinHp || finishing) && !isUnsafe(world, hero, enemy, closing)) {
     // Deslocamentos substituem a ordem atual; o ataque volta no próximo pensamento.
     if (trySkillsOnHero(world, hero, enemy) && world.dashes.has(hero.id)) return;
     attack(world, hero, rt, enemy);
+    return;
+  }
+
+  // 2b. Fechar a partida: o nexus inimigo antes de farmar.
+  if (closing) {
+    closeOut(world, hero, rt, closing);
     return;
   }
 
@@ -226,6 +240,104 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   // 9. Acompanhar a onda, escondido num arbusto se houver um ali do lado.
   const spot = waitingSpot(world, team, rt.lane ?? world.map.lanes[0]!.id);
   moveTo(world, hero, rt, bushNear(world, hero, spot, known) ?? spot);
+}
+
+/**
+ * Fechando a partida: o nexus inimigo, quantos minions aliados precisam estar apanhando dele e o
+ * herói inimigo à vista defendendo a base (o mais fraco), que cai antes do nexus.
+ */
+interface CloseOut {
+  nexus: Tower;
+  tankers: number;
+  defender?: Hero;
+}
+
+/**
+ * Hora de fechar a partida? O nexus inimigo está vulnerável, o bot tem vida (BOT.closeOutMinHp) e o
+ * time tem vantagem (mais aliados vivos que inimigos vivos ou renascendo em até
+ * BOT.closeOutRespawnSeconds). Sem minion aliado na frente só entra sem inimigo vivo nenhum ou se o
+ * grupo ganha a corrida (canTakeNexus): as ondas quase nunca chegam ao nexus no fim de jogo, e
+ * esperar por elas trava a partida. Com herói inimigo defendendo a base (a até
+ * BOT.closeOutBaseRadius do nexus), só vai se ganhar a corrida, e no defensor primeiro.
+ */
+function closeOutTarget(world: World, hero: Hero, known: readonly KnownEnemy[]): CloseOut | undefined {
+  const { state } = world;
+  if (hpRatio(hero) < BOT.closeOutMinHp) return undefined;
+  let nexus: Tower | undefined;
+  for (const t of state.towers.values()) {
+    if (t.tier === "nexus" && t.team !== hero.team && !t.dead && !isTowerInvulnerable(state.towers.values(), t)) nexus = t;
+  }
+  if (!nexus) return undefined;
+  let allies = 0;
+  let enemiesAlive = 0;
+  let enemiesSoon = 0;
+  for (const h of state.players.values()) {
+    if (h.team === hero.team) {
+      if (!h.dead) allies++;
+    } else if (!h.dead) {
+      enemiesAlive++;
+      enemiesSoon++;
+    } else if (h.respawnAt - state.time < BOT.closeOutRespawnSeconds * 1000) enemiesSoon++;
+  }
+  if (allies <= enemiesSoon) return undefined;
+  const group = [...state.players.values()].filter(
+    (h) => !h.dead && h.team === hero.team && (h === hero || distance(h, hero) <= BOT.closeOutGroupRadius),
+  );
+  const race = enemiesAlive === 0 || canTakeNexus(world, nexus, group);
+  const defenders = known.filter((e) => distance(e, nexus) <= BOT.closeOutBaseRadius);
+  if (defenders.length > 0 && !race) return undefined;
+  const defender = defenders
+    .filter((e) => e.visible && isValidTarget(state, hero, e.hero))
+    .map((e) => e.hero)
+    .sort((a, b) => hpRatio(a) - hpRatio(b))[0];
+  return { nexus, tankers: race ? 0 : BOT.closeOutTankers, defender };
+}
+
+/**
+ * A corrida do nexus: o tempo para derrubá-lo com o dano desses heróis (com a Bênção nas
+ * estruturas) vezes o dano dele (metade, com a base exposta) precisa caber na vida deles acima de
+ * BOT.fleeHp, com folga (BOT.closeOutWinMargin).
+ */
+export function canTakeNexus(world: World, nexus: Tower, heroes: readonly Hero[]): boolean {
+  const { state } = world;
+  let dps = 0;
+  let pool = 0;
+  for (const h of heroes) {
+    dps += heroDamage(h) * damageMultiplier(h, state.time, true) * averageCritFactor(h) * heroAttacksPerSecond(h);
+    pool += Math.max(0, h.hp - h.maxHp * BOT.fleeHp);
+  }
+  if (dps <= 0) return false;
+  const exposed = isBaseExposed(state.towers.values(), nexus.team);
+  const incoming = NEXUS.damage * NEXUS.attacksPerSecond * (exposed ? NEXUS.exposedDamageMultiplier : 1);
+  return incoming * (nexus.hp / dps) < pool * BOT.closeOutWinMargin;
+}
+
+/**
+ * Vai no nexus (ou no defensor dele): entra no alcance quando os minions aliados na frente bastam e
+ * o aliado vivo mais perto já está junto (ou cansou de esperar, BOT.closeOutWaitMs). Até lá, espera
+ * logo fora do alcance. Quem já está batendo não para para esperar.
+ */
+function closeOut(world: World, hero: Hero, rt: BotRuntime, c: CloseOut): void {
+  const { state } = world;
+  const { nexus } = c;
+  const target: Unit = c.defender ?? nexus;
+  const covered = alliesTanking(world, hero.team as Team, nexus) >= c.tankers;
+  if (covered && hero.targetId === target.id) return;
+  const ally = nearest(hero, state.players.values(), (h) => !h.dead && h.team === hero.team && h.id !== hero.id);
+  let together = !ally || distance(ally, hero) <= BOT.closeOutGroupRadius;
+  if (!together) {
+    rt.closeOutWaitUntil ??= state.time + BOT.closeOutWaitMs;
+    together = state.time >= rt.closeOutWaitUntil;
+  }
+  if (covered && together) {
+    attack(world, hero, rt, target);
+    return;
+  }
+  // Espera logo fora do alcance do nexus, no caminho até ele.
+  const field = walkField(world, nexus);
+  const stage = NEXUS.range + BOT.towerDangerMargin + BOT.closeOutStageMargin;
+  const extra = field.at(hero) - stage;
+  moveTo(world, hero, rt, extra > ARRIVED ? field.stepToward(hero, extra) : hero);
 }
 
 /**
@@ -688,13 +800,18 @@ function alliesTanking(world: World, team: Team, tower: Tower): number {
 
 /**
  * Ficar em `at` (ou ir atrás de `at`) coloca o bot debaixo de uma torre inimiga viva sem minions
- * aliados apanhando no lugar dele, ou a torre já está mirando nele?
+ * aliados apanhando no lugar dele, ou a torre já está mirando nele? Fechando a partida (`closing`),
+ * o nexus só precisa de `closing.tankers` minions na frente e pode mirar nele.
  */
-function isUnsafe(world: World, hero: Hero, at: Vec2): boolean {
+function isUnsafe(world: World, hero: Hero, at: Vec2, closing?: CloseOut): boolean {
   const team = hero.team as Team;
   for (const tower of world.state.towers.values()) {
     if (tower.dead || tower.team === team) continue;
     const danger = towerStats(tower.tier).range + BOT.towerDangerMargin;
+    if (tower === closing?.nexus) {
+      if (distance(at, tower) <= danger && alliesTanking(world, team, tower) < closing.tankers) return true;
+      continue;
+    }
     if (tower.targetId === hero.id && distance(hero, tower) <= danger) return true;
     if (distance(at, tower) <= danger && alliesTanking(world, team, tower) < BOT.minTankers) {
       return true;
