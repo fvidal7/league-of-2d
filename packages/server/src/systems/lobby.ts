@@ -78,21 +78,59 @@ export function hasRoom(state: MatchState, rules: LobbyRules): boolean {
   return players(state, rules).length < teamLimit(state, "blue", rules) + teamLimit(state, "red", rules);
 }
 
-/** Troca de time se houver vaga. Trocar desmarca o "pronto". */
+/**
+ * Troca de time se houver vaga. Trocar desmarca o "pronto". Se um aliado do time novo já tem o herói
+ * dele, ele fica com o primeiro herói livre do time novo.
+ */
 export function setTeam(state: MatchState, hero: Hero, team: Team, rules: LobbyRules): boolean {
   if (hero.team === team) return true;
   if (teamSize(state, team, rules) >= teamLimit(state, team, rules)) return false;
   hero.team = team;
   hero.ready = false;
+  if (alliedHeroes(state, team, hero).has(hero.heroType as HeroType)) {
+    changeHero(hero, freeHero(state, team, hero));
+  }
   return true;
 }
 
-/** Troca de herói. Trocar desmarca o "pronto". */
-export function setHeroType(hero: Hero, heroType: HeroType): void {
-  if (hero.heroType === heroType) return;
+/** Heróis que os outros jogadores do time já escolheram (cada herói só uma vez por time). */
+export function alliedHeroes(state: MatchState, team: Team, self?: Hero): Set<HeroType> {
+  const taken = new Set<HeroType>();
+  state.players.forEach((h) => {
+    if (h !== self && h.team === team) taken.add(h.heroType as HeroType);
+  });
+  return taken;
+}
+
+/** Herói que ninguém do time tem: `preferred`, se livre, ou o primeiro livre na ordem de HERO_TYPES. */
+export function freeHero(state: MatchState, team: Team, self?: Hero, preferred?: HeroType): HeroType {
+  const taken = alliedHeroes(state, team, self);
+  if (preferred && !taken.has(preferred)) return preferred;
+  return HERO_TYPES.find((t) => !taken.has(t)) ?? HERO_TYPES[0]!;
+}
+
+function changeHero(hero: Hero, heroType: HeroType): void {
   hero.heroType = heroType;
   hero.ready = false;
   applyHeroStats(hero, true);
+}
+
+/** Troca de herói, se nenhum aliado já o escolheu (o outro time pode repetir). Trocar desmarca o "pronto". */
+export function setHeroType(state: MatchState, hero: Hero, heroType: HeroType): boolean {
+  if (hero.heroType === heroType) return true;
+  if (alliedHeroes(state, hero.team as Team, hero).has(heroType)) return false;
+  changeHero(hero, heroType);
+  return true;
+}
+
+/** Botão "Aleatório": sorteia um herói entre os livres do time, sem repetir o atual (se houver outro). */
+export function randomHero(state: MatchState, hero: Hero, rng = Math.random): HeroType {
+  const taken = alliedHeroes(state, hero.team as Team, hero);
+  const free = HERO_TYPES.filter((t) => !taken.has(t) && t !== hero.heroType);
+  if (free.length === 0) return hero.heroType as HeroType;
+  const pick = free[Math.floor(rng() * free.length)]!;
+  changeHero(hero, pick);
+  return pick;
 }
 
 /**
@@ -157,7 +195,7 @@ export function fillWithBots(world: World, rules: LobbyRules, forcedHero?: HeroT
       players(state, rules).filter((h) => h.team === team),
     );
     for (let i = 0; i < missing; i++) {
-      const taken = new Set([...state.players.values()].filter((h) => h.team === team).map((h) => h.heroType as HeroType));
+      const taken = alliedHeroes(state, team);
       const role = roles[i];
       const heroType = forcedHero ?? heroForRole(role, taken, rng);
       let id: string;

@@ -43,7 +43,9 @@ import {
   balancedTeam,
   canStart,
   fillWithBots,
+  freeHero,
   hasRoom,
+  randomHero,
   reassignHost,
   setHeroType,
   setBotDifficulty,
@@ -139,7 +141,9 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     if (this.state.phase !== "lobby") throw new Error("A partida já começou");
     if (!hasRoom(this.state, this.rules)) throw new Error("A sala está cheia (full)");
     const name = sanitizeName(options?.name) || `Jogador ${this.clients.length}`;
-    const hero = createHero(client.sessionId, name, balancedTeam(this.state, this.rules), "cavaleiro", 0, 0);
+    const team = balancedTeam(this.state, this.rules);
+    // Cada herói só uma vez por time: quem entra fica com um livre no time dele.
+    const hero = createHero(client.sessionId, name, team, freeHero(this.state, team, undefined, "cavaleiro"), 0, 0);
     this.state.players.set(client.sessionId, hero);
     if (!this.state.hostId) this.state.hostId = client.sessionId;
     console.log(`[sala ${this.roomId}] ${name} entrou (${client.sessionId}, time ${hero.team})`);
@@ -220,7 +224,11 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     this.onMessage("lobby:hero", (client, msg: unknown) => {
       const cmd = parseLobbyHero(msg);
       const hero = this.lobbyHero(client);
-      if (cmd && hero) setHeroType(hero, cmd.heroType);
+      if (cmd && hero) setHeroType(this.state, hero, cmd.heroType);
+    });
+    this.onMessage("lobby:randomHero", (client) => {
+      const hero = this.lobbyHero(client);
+      if (hero) randomHero(this.state, hero);
     });
     this.onMessage("lobby:lane", (client, msg: unknown) => {
       const cmd = parseLobbyLane(msg);

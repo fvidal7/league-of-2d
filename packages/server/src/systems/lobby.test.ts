@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GOLD, HEROES, LOBBY, WAVE, getSpawnPoint, laneMap, roleFit, type HeroType } from "@moba/shared";
+import { GOLD, HEROES, HERO_TYPES, LOBBY, WAVE, getSpawnPoint, laneMap, roleFit, type HeroType } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import { createWorld } from "../world";
 import { SOLANE_BOT_NAME } from "./botNames";
@@ -9,7 +9,9 @@ import {
   balancedTeam,
   canStart,
   fillWithBots,
+  freeHero,
   hasRoom,
+  randomHero,
   reassignHost,
   setHeroType,
   setBotDifficulty,
@@ -26,7 +28,8 @@ function lobby(teamSize: number = LOBBY.defaultTeamSize) {
   const state = new MatchState(); // nasce em "lobby"
   state.teamSize = teamSize;
   const join = (id: string) => {
-    const hero = createHero(id, id, balancedTeam(state, RULES), "cavaleiro", 0, 0);
+    const team = balancedTeam(state, RULES);
+    const hero = createHero(id, id, team, freeHero(state, team, undefined, "cavaleiro"), 0, 0);
     state.players.set(id, hero);
     if (!state.hostId) state.hostId = id;
     return hero;
@@ -127,8 +130,8 @@ describe("lobby", () => {
     const { state, join } = lobby(2);
     const a = join("a"); // azul
     join("b"); // vermelho
-    join("c"); // azul
-    setHeroType(a, "maga");
+    join("c"); // azul (maga, o primeiro livre)
+    expect(setHeroType(state, a, "arqueiro")).toBe(true);
     const world = createWorld(state);
     const bots = fillWithBots(world, RULES);
     expect(bots).toHaveLength(1);
@@ -199,13 +202,63 @@ describe("lobby", () => {
   });
 
   it("trocar de herói atualiza HP e mana e desmarca o pronto", () => {
-    const { join } = lobby();
+    const { state, join } = lobby();
     const a = join("a");
     a.ready = true;
-    setHeroType(a, "maga");
+    expect(setHeroType(state, a, "maga")).toBe(true);
     expect(a.heroType).toBe("maga");
     expect([a.maxHp, a.hp, a.maxMana]).toEqual([HEROES.maga.hp, HEROES.maga.hp, HEROES.maga.mana]);
     expect(a.ready).toBe(false);
+  });
+
+  it("cada herói só uma vez por time: recusa o de um aliado, o outro time pode repetir", () => {
+    const { state, join } = lobby(3);
+    const a = join("a"); // azul
+    const b = join("b"); // vermelho
+    const c = join("c"); // azul
+    expect([a.heroType, b.heroType, c.heroType]).toEqual(["cavaleiro", "cavaleiro", "maga"]);
+    c.ready = true;
+    expect(setHeroType(state, c, "cavaleiro")).toBe(false); // a já tem
+    expect([c.heroType, c.ready]).toEqual(["maga", true]);
+    expect(setHeroType(state, b, "maga")).toBe(true); // c é do outro time
+    expect(setHeroType(state, a, "monge")).toBe(true);
+    expect(setHeroType(state, c, "cavaleiro")).toBe(true); // a largou
+  });
+
+  it("trocar de time com um herói que o time novo já tem fica com um livre", () => {
+    const { state, join } = lobby(3);
+    const a = join("a"); // azul, cavaleiro
+    const b = join("b"); // vermelho, cavaleiro
+    expect(setHeroType(state, a, "maga")).toBe(true);
+    join("c"); // azul, cavaleiro
+    expect(setTeam(state, b, "blue", RULES)).toBe(true);
+    expect(b.heroType).toBe("arqueiro"); // cavaleiro e maga já são do azul
+    expect(b.ready).toBe(false);
+    expect(b.maxHp).toBe(HEROES.arqueiro.hp);
+    // Sem repetição no time novo, fica com o que tinha.
+    expect(setTeam(state, a, "red", RULES)).toBe(true);
+    expect(a.heroType).toBe("maga");
+  });
+
+  it("aleatório sorteia só entre os livres do time, sem repetir o atual", () => {
+    const { state, join } = lobby(4);
+    const a = join("a");
+    join("b");
+    const c = join("c");
+    join("d");
+    const e = join("e");
+    const allies = new Set([a.heroType, c.heroType]);
+    for (let i = 0; i < 200; i++) {
+      const before = e.heroType;
+      const pick = randomHero(state, e);
+      expect(pick).toBe(e.heroType);
+      expect(pick).not.toBe(before);
+      expect(allies.has(pick)).toBe(false);
+    }
+    // O sorteio cobre todos os livres.
+    const seen = new Set<string>();
+    for (let i = 0; i < 500; i++) seen.add(randomHero(state, e));
+    expect(seen.size).toBe(HERO_TYPES.length - allies.size);
   });
 
   it("só começa com todos prontos, mínimo de jogadores e alguém em cada time", () => {
@@ -279,7 +332,7 @@ describe("sala contra bots", () => {
     state.teamSize = teamSize;
     state.mode = "bots";
     const join = (id: string) => {
-      const hero = createHero(id, id, balancedTeam(state, BOTS), "cavaleiro", 0, 0);
+      const hero = createHero(id, id, HUMAN_TEAM, freeHero(state, HUMAN_TEAM, undefined, "cavaleiro"), 0, 0);
       state.players.set(id, hero);
       if (!state.hostId) state.hostId = id;
       return hero;

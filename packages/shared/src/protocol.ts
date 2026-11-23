@@ -262,6 +262,8 @@ export interface Commands {
   /** Lobby: trocar de time, escolher herói e marcar pronto. */
   "lobby:team": { team: Team };
   "lobby:hero": { heroType: string };
+  /** Botão "Aleatório": o servidor sorteia um herói entre os que nenhum aliado escolheu. */
+  "lobby:randomHero": Record<string, never>;
   "lobby:ready": { ready: boolean };
   /** Onde o jogador pretende jogar: "" = tanto faz, "jungle" = selva ou o id de uma lane do mapa do formato. */
   "lobby:lane": { lane: string };

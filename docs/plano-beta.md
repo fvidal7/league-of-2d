@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 e 3.2 feitas). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3 feitas). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -43,7 +43,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | **3. Gameplay** | | |
 | [x] 3.1 | Assistências (K/D/A) e abate roubado pela torre | M |
 | [x] 3.2 | Partida contra bots e dificuldade dos bots | M |
-| [ ] 3.3 | Um herói de cada por time e botão Aleatório | P |
+| [x] 3.3 | Um herói de cada por time e botão Aleatório | P |
 | [ ] 3.4 | Elixires (ouro de fim de jogo) | M |
 | [ ] 3.5 | Passivas dos 8 heróis iniciais | G |
 | **4. HUD e controles** | | |
@@ -312,6 +312,11 @@ o ritmo e não a força contra gente): fácil 16:13 de mediana (21 de 25 termina
 - No lobby, o retrato escolhido por um aliado fica apagado.
 - Botão "Aleatório": sorteia entre os livres.
 - **Testes:** recusa, troca de time, aleatório só entre os livres.
+
+**Feito (2026-11-23).** Como planejado. Quem entra na sala também fica com um herói livre do time
+(antes todos nasciam Alphonse). O "Aleatório" é sorteado no servidor (`lobby:randomHero`), para dois
+aliados clicando juntos não caírem no mesmo, e não repete o herói atual. Os bots (`DEV_BOT_HERO`)
+continuam podendo repetir.
 
 ### 3.4 Elixires (M)
 

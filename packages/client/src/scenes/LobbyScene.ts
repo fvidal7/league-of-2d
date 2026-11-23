@@ -140,6 +140,14 @@ function heroPick(type: HeroType): string {
   </button>`;
 }
 
+/** Botão "Aleatório" no fim da grade: o servidor sorteia entre os heróis que nenhum aliado escolheu. */
+function randomPick(): string {
+  return `<button class="hero-pick random-pick" data-random title="Sorteia um herói que ninguém do seu time escolheu">
+    <span class="hero-face"><span class="face random-face">?</span></span>
+    <span>Aleatório</span>
+  </button>`;
+}
+
 /** Com que atributo de item as habilidades do herói crescem (ver SKILL_SCALING). */
 const SKILL_TYPE_TEXT: Record<SkillDamageType, string> = {
   fisico: "Habilidades <b>físicas</b>: crescem com o dano dos itens.",
@@ -225,7 +233,7 @@ export class LobbyScene extends Phaser.Scene {
         <div class="lobby-body">
           ${team("blue")}
           <div class="lobby-center">
-            <div class="hero-grid" data-grid>${HERO_TYPES.map(heroPick).join("")}</div>
+            <div class="hero-grid" data-grid>${HERO_TYPES.map(heroPick).join("")}${randomPick()}</div>
             <div class="hero-detail" data-detail></div>
           </div>
           ${team("red")}
@@ -272,6 +280,8 @@ export class LobbyScene extends Phaser.Scene {
     });
     root.querySelectorAll<HTMLButtonElement>("[data-hero]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        // Herói de um aliado: cada um só uma vez por time (o servidor recusa também).
+        if (btn.classList.contains("ally-taken")) return;
         sfx.play("click");
         sendCommand(room, "lobby:hero", { heroType: btn.dataset.hero! });
       });
@@ -281,6 +291,16 @@ export class LobbyScene extends Phaser.Scene {
         this.hoverHero = btn.dataset.hero as HeroType;
         this.renderDetail(root);
       });
+    });
+    const randomBtn = $(root, "[data-random]");
+    randomBtn.addEventListener("click", () => {
+      sfx.play("click");
+      sendCommand(room, "lobby:randomHero", {});
+    });
+    // Sobre o Aleatório, o detalhe volta para o herói escolhido (e mostra o sorteado).
+    randomBtn.addEventListener("pointerenter", () => {
+      this.hoverHero = undefined;
+      this.renderDetail(root);
     });
     $(root, "[data-grid]").addEventListener("pointerleave", () => {
       this.hoverHero = undefined;
@@ -406,6 +426,11 @@ export class LobbyScene extends Phaser.Scene {
       // Marquinha do time de quem já escolheu esse herói.
       btn.classList.toggle("taken-blue", picked.blue.has(type));
       btn.classList.toggle("taken-red", picked.red.has(type));
+      // Escolhido por um aliado: apagado e sem clique.
+      const allyTaken = !!me && type !== me.heroType && picked[me.team as Team]?.has(type);
+      btn.classList.toggle("ally-taken", allyTaken);
+      btn.setAttribute("aria-disabled", String(allyTaken));
+      btn.title = `${HEROES[type as HeroType].displayName} · ${CATEGORY_NAME[HERO_CATEGORY[type as HeroType]]}${allyTaken ? " · já é de um aliado" : ""}`;
     });
     this.renderDetail(root);
 

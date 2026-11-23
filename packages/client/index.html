@@ -457,6 +457,24 @@
         border-top-color: var(--red);
         border-right-color: var(--red);
       }
+      /* Herói que um aliado já escolheu: apagado (cada herói só uma vez por time). */
+      .panel button.hero-pick.ally-taken {
+        cursor: not-allowed;
+      }
+      .hero-pick.ally-taken .hero-face,
+      .hero-pick.ally-taken > span:last-child {
+        filter: grayscale(1) brightness(0.55);
+      }
+      /* Botão "Aleatório", no lugar do retrato. */
+      .hero-face .random-face {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px dashed var(--line);
+        box-sizing: border-box;
+        color: var(--gold);
+        font-size: 28px;
+      }
       .hero-detail {
         display: grid;
         grid-template-columns: 150px 1fr;
