@@ -23,6 +23,7 @@ import { attackDistance, monsterRuntime as runtime, type MonsterRuntime, type Wo
 import { killCampMonster, recordCampHit, registerMonsterHome, splitOffset, updateCampMonster } from "./camps";
 import { applyDamage, recoverMonsterHp } from "./damage";
 import { giveGold, grantXp } from "./rewards";
+import { recordLastHit } from "./matchStats";
 
 /**
  * Cria os monstros do mapa, ainda sem aparecer: o Ciclope nasce em MONSTER.firstSpawnSeconds e os
@@ -183,6 +184,8 @@ function slam(world: World, monster: Monster): void {
 
 /** Morreu: recompensa o time de quem deu o último golpe e agenda a volta. */
 export function killMonster(world: World, monster: Monster, sourceId: string): void {
+  const lastHitter = world.state.players.get(sourceId);
+  if (lastHitter) recordLastHit(world, lastHitter, "monster");
   if (isCampMonsterKind(monster.kind)) {
     killCampMonster(world, monster, sourceId);
     return;

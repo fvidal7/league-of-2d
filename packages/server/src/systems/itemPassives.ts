@@ -8,6 +8,7 @@ import { ITEM_PASSIVE, baseStats, distance, heroArmor, levelMultiplier, type Ite
 import type { Hero, Unit } from "@moba/shared/schema";
 import { heroRuntime, isHero, isTower, type HitInfo, type World } from "../world";
 import { applyDamage } from "./damage";
+import { recordShieldStat } from "./matchStats";
 
 const P = ITEM_PASSIVE;
 
@@ -144,6 +145,7 @@ function sacrifice(world: World, hero: Hero): void {
     if (hero.shieldHp < amount || now >= hero.shieldUntil) {
       hero.shieldHp = amount;
       hero.shieldUntil = now + P.sacrificioShieldSeconds * 1000;
+      recordShieldStat(world, hero, guardian.id, amount);
     }
     world.events.push({ type: "skill", payload: { kind: "escudo", heroId: guardian.id, x: hero.x, y: hero.y, radius: 0 } });
     return;
@@ -168,6 +170,7 @@ export function onOverheal(world: World, hero: Hero, overflow: number): void {
   const current = now < hero.shieldUntil ? hero.shieldHp : 0;
   if (current >= P.saciarShieldMax) return;
   hero.shieldHp = Math.round(Math.min(P.saciarShieldMax, current + overflow));
+  recordShieldStat(world, hero, hero.id, hero.shieldHp - current);
   hero.shieldUntil = Math.max(hero.shieldUntil, now + P.saciarShieldSeconds * 1000);
 }
 

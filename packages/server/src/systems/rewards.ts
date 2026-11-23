@@ -4,6 +4,7 @@ import { GOLD, XP, distance, xpToNextLevel, type Vec2 } from "@moba/shared";
 import type { Hero, Minion } from "@moba/shared/schema";
 import type { World } from "../world";
 import { refreshHeroStats } from "./heroStats";
+import { recordLastHit } from "./matchStats";
 
 export function giveGold(world: World, hero: Hero, amount: number, at: Vec2): void {
   hero.gold += amount;
@@ -38,7 +39,10 @@ export function rewardMinionKill(world: World, minion: Minion, sourceId: string)
   const isSuper = minion.kind === "super";
   const gold = isSuper ? GOLD.superMinionLastHit : GOLD.minionLastHit;
   const lastHitter = killer && killer.team !== minion.team ? killer : undefined;
-  if (lastHitter) giveGold(world, lastHitter, gold, minion);
+  if (lastHitter) {
+    giveGold(world, lastHitter, gold, minion);
+    recordLastHit(world, lastHitter, "minion");
+  }
 
   const xp = isSuper ? XP.minionSuper : minion.kind === "ranged" ? XP.minionRanged : XP.minionMelee;
   const receivers: Hero[] = [];

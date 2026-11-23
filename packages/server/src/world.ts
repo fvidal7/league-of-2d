@@ -25,6 +25,7 @@ import {
 import type { Decoy, Hero, MatchState, Minion, Monster, Tower, Unit } from "@moba/shared/schema";
 import { mapBushes, mapGrid } from "./grid";
 import type { Burn } from "./systems/itemPassives";
+import type { HeroStatsRuntime } from "./systems/matchStats";
 
 /** Dados de combate de cada herói que o cliente não precisa ver. */
 export interface HeroRuntime {
@@ -384,6 +385,8 @@ export interface World {
   castSlot?: SkillSlot;
   /** Dano recebido por cada herói nos últimos segundos (chave = id do herói). Ver systems/deathRecap.ts. */
   damageTaken: Map<string, DamageTaken[]>;
+  /** Estatísticas de cada herói na partida (chave = id do herói). Ver systems/matchStats.ts. */
+  stats: Map<string, HeroStatsRuntime>;
   /** Eventos gerados neste tick, enviados aos clientes no fim dele. */
   events: GameEvent[];
   nextRegenAt: number;
@@ -436,6 +439,7 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     sentences: new Map(),
     bubbles: new Map(),
     damageTaken: new Map(),
+    stats: new Map(),
     events: [],
     nextRegenAt: 0,
     nextWaveAt: WAVE.firstWaveSeconds * 1000,

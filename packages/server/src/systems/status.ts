@@ -17,6 +17,7 @@ import {
 import type { Hero, Minion } from "@moba/shared/schema";
 import { isHero, type World } from "../world";
 import { onSupport } from "./itemPassives";
+import { recordShieldStat } from "./matchStats";
 
 type Affectable = Hero | Minion;
 
@@ -46,6 +47,7 @@ export function shield(world: World, hero: Hero, amount: number, seconds: number
   hero.shieldHp = Math.round(amount);
   hero.shieldUntil = world.state.time + seconds * 1000;
   onSupport(world, sourceId, hero);
+  recordShieldStat(world, hero, sourceId, hero.shieldHp);
 }
 
 /** Escudo ativo absorve o dano primeiro. Devolve o dano que sobra para o HP. */

@@ -14,6 +14,7 @@ import {
   type Team,
 } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
+import { statsSnapshot } from "./systems/matchStats";
 import type { GameEvent, World } from "./world";
 
 /** Pasta dos registros. Padrão: `matches/` dentro do pacote do servidor (fora do git). */
@@ -42,6 +43,7 @@ function playerEntry(world: World, hero: Hero, left: boolean): MatchLogPlayer {
     items: [...hero.items].filter((id) => id !== ""),
     potions: hero.potions,
     left,
+    ...statsSnapshot(world, hero.id),
   };
 }
 

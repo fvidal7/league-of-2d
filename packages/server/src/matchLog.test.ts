@@ -80,6 +80,8 @@ describe("registro da partida", () => {
     const byId = new Map(log.players.map((p) => [p.id, p]));
     expect(byId.get("ana")).toMatchObject({ name: "Ana", bot: false, heroType: "maga", team: "blue", lanePick: "mid", kills: 1, left: false });
     expect(byId.get("bia")).toMatchObject({ bot: false, deaths: 1 });
+    // Estatísticas da partida (matchStats.ts): Bia morreu aos 4:00 e não renasceu até o fim.
+    expect(byId.get("bia")).toMatchObject({ deadMs: 605_000 - 240_000, damageToHeroes: 0, minionKills: 0 });
     const bots = log.players.filter((p) => p.bot);
     expect(bots).toHaveLength(2);
     expect(bots.map((b) => b.team).sort()).toEqual(["blue", "red"]);

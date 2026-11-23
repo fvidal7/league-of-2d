@@ -16,6 +16,7 @@ import { jailerDamageMultiplier, onCarcereiroHit } from "./carcereiro";
 import { onCorujaHit } from "./coruja";
 import { popDecoy } from "./decoys";
 import { recordDamageTaken } from "./deathRecap";
+import { recordDamageStat, recordHealStat } from "./matchStats";
 import { killHero } from "./heroLifecycle";
 import { killMinion } from "./minionLifecycle";
 import { killMonster, recordMonsterHit } from "./monsters";
@@ -74,6 +75,7 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
   // Levar dano (mesmo no escudo) interrompe o retorno à base.
   if (isHero(state, target) && landed > 0) cancelRecall(target);
   if (isHero(state, target)) recordDamageTaken(world, target, sourceId, hit, landed);
+  recordDamageStat(world, target, sourceId, landed);
   world.events.push({
     type: "hit",
     payload: { targetId: target.id, sourceId, amount: landed, ...(hit.crit ? { crit: true } : {}) },
@@ -129,6 +131,7 @@ export function healHero(world: World, hero: Hero, amount: number, sourceId: str
   const healed = Math.min(hero.maxHp - hero.hp, Math.round(woundedHeal(hero, amount, world.state.time)));
   if (healed <= 0) return 0;
   hero.hp += healed;
+  recordHealStat(world, hero, sourceId, healed);
   world.events.push({ type: "heal", payload: { targetId: hero.id, sourceId, amount: healed } });
   return healed;
 }

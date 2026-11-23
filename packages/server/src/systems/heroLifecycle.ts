@@ -22,6 +22,7 @@ import { giveGold, grantXp, heroKillXp } from "./rewards";
 import { onHeroKill } from "./itemPassives";
 import { onSentencedDeath } from "./carcereiro";
 import { deathRecap } from "./deathRecap";
+import { recordDeath, recordRespawn } from "./matchStats";
 
 export { applyHeroStats } from "./heroStats";
 
@@ -52,6 +53,7 @@ export function killHero(world: World, hero: Hero, killerId: string): void {
   hero.targetId = "";
   hero.deaths += 1;
   hero.respawnAt = state.time + respawnSeconds(hero.level, state.time) * 1000;
+  recordDeath(world, hero);
   hero.stunUntil = 0;
   hero.slowUntil = 0;
   hero.rootUntil = 0;
@@ -130,6 +132,7 @@ export function updateRespawn(world: World): void {
     hero.dead = false;
     hero.respawnAt = 0;
     hero.targetId = "";
+    recordRespawn(world, hero);
     applyHeroStats(hero, true);
     world.paths.delete(hero.id);
   });

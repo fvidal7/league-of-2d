@@ -9,7 +9,29 @@ export type MatchEndReason = "nexus" | "rendicao" | "abandonada";
 /** "amigos" = sala de hoje; "sim" = partidas só de bots do `pnpm sim`. */
 export type MatchMode = "amigos" | "sim";
 
-export interface MatchLogPlayer {
+/**
+ * Números de um herói na partida (server/src/systems/matchStats.ts). Dano é o que entrou (HP e
+ * escudo, já com as resistências); escudo é o que foi dado, gasto ou não.
+ */
+export interface HeroMatchStats {
+  damageToHeroes: number;
+  damageToStructures: number;
+  /** Em minions e monstros. */
+  damageToUnits: number;
+  damageTaken: number;
+  /** Cura em heróis aliados (sem ele) e nele mesmo (habilidades, roubo de vida, vampirismo). */
+  healAllies: number;
+  healSelf: number;
+  shieldAllies: number;
+  shieldSelf: number;
+  /** Últimos golpes em minions inimigos e em monstros neutros. */
+  minionKills: number;
+  monsterKills: number;
+  /** Tempo morto (ms de partida). */
+  deadMs: number;
+}
+
+export interface MatchLogPlayer extends HeroMatchStats {
   id: string;
   name: string;
   bot: boolean;
