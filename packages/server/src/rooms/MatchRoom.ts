@@ -52,6 +52,7 @@ import {
   hasRoom,
   randomHero,
   reassignHost,
+  resetToLobby,
   setHeroType,
   setBotDifficulty,
   setLanePick,
@@ -113,7 +114,8 @@ function generateRoomCode(): string {
 export class MatchRoom extends Room<{ state: MatchState }> {
   override maxClients = LOBBY.maxPerTeam * 2;
   override state = new MatchState();
-  private readonly world: World = createWorld(this.state);
+  /** Trocado por um novo a cada "Jogar de novo" (resetToLobby). */
+  private world: World = createWorld(this.state);
   private endHandled = false;
   /** Resumo para a tela de fim (evento `matchEnd`), guardado para quem pedir depois. */
   private summary: MatchSummary | null = null;
@@ -366,6 +368,12 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       if (hero && cmd.ping > 0 && hero.ping !== cmd.ping) hero.ping = cmd.ping;
     });
 
+    // Jogar de novo (só o dono, na tela de fim): a sala volta para o lobby com o mesmo código.
+    this.onMessage("match:again", (client) => {
+      if (this.state.phase !== "ended" || client.sessionId !== this.state.hostId) return;
+      this.playAgain();
+    });
+
     // Quem chegou à tela de fim sem o resumo (voltou depois do fim) pede de novo.
     this.onMessage("matchEnd:get", (client) => {
       if (this.summary) client.send("matchEnd", this.summary satisfies ServerEvents["matchEnd"]);
@@ -418,6 +426,26 @@ export class MatchRoom extends Room<{ state: MatchState }> {
         if (hero) grantXp(hero, xpToNextLevel(hero.level) - hero.xp, this.world);
       });
     }
+  }
+
+  /**
+   * Volta a sala para o lobby depois do fim: ficam os humanos que ainda estão nela (conectados ou
+   * esperando reconectar), sem os bots e sem quem saiu no meio. O registro da partida anterior já foi
+   * gravado no fim; aqui começa um registro novo, e o que a sala guardava da partida (relatos, resumos
+   * da morte, resumo do fim) é esquecido.
+   */
+  private playAgain(): void {
+    const keep = new Set(this.clients.map((c) => c.sessionId));
+    for (const [id, human] of this.world.humans) if (!human.left) keep.add(id);
+    this.world = resetToLobby(this.world, keep, this.rules);
+    this.recorder = new MatchRecorder(this.roomId, this.rules.mode);
+    this.endHandled = false;
+    this.summary = null;
+    this.recentEvents.length = 0;
+    this.reportMarks.clear();
+    this.lastDeathRecaps.clear();
+    void this.unlock();
+    console.log(`[sala ${this.roomId}] de volta ao lobby (jogar de novo) com ${this.state.players.size} jogador(es)`);
   }
 
   private tryStart(): void {

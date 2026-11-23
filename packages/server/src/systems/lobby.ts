@@ -22,7 +22,8 @@ import {
 } from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
 import { mapBushes, mapGrid } from "../grid";
-import type { World } from "../world";
+import { createWorld, type World } from "../world";
+import { createHero } from "./heroLifecycle";
 import { createMonstersFromMap } from "./monsters";
 import { createRunesFromMap } from "./runes";
 import { createTowersFromMap } from "./structures";
@@ -277,4 +278,40 @@ export function startMatch(world: World): void {
     hero.gold = GOLD.start;
     applyHeroStats(hero, true);
   });
+}
+
+/**
+ * Jogar de novo: volta a sala para o lobby com o mesmo código. Ficam só os jogadores de `keepIds`
+ * (os humanos ainda na sala: os bots e quem saiu no meio somem), cada um com um herói novo do zero
+ * (nível, XP, ouro, itens, poções, K/D/A e todos os efeitos) mas com o mesmo nome, time, herói e lane
+ * do lobby, e ninguém pronto. Limpa as unidades da partida e devolve um World novo (venenos, elos,
+ * estatísticas e o resto do que só o servidor guardava ficam no antigo). Formato, modo e dificuldade
+ * continuam.
+ */
+export function resetToLobby(world: World, keepIds: ReadonlySet<string>, rules: LobbyRules): World {
+  const { state } = world;
+  const kept = [...state.players.values()].filter((h) => keepIds.has(h.id));
+  state.players.clear();
+  for (const old of kept) {
+    const hero = createHero(old.id, old.name, old.team as Team, old.heroType as HeroType, 0, 0);
+    hero.lanePick = old.lanePick;
+    hero.connected = old.connected;
+    hero.ping = old.ping;
+    state.players.set(hero.id, hero);
+  }
+  state.minions.clear();
+  state.towers.clear();
+  state.projectiles.clear();
+  state.monsters.clear();
+  state.runes.clear();
+  state.decoys.clear();
+  state.phase = "lobby";
+  state.winner = "";
+  state.endReason = "";
+  state.time = 0;
+  state.killsBlue = 0;
+  state.killsRed = 0;
+  reassignHost(state, rules);
+  // O lobby fica no mapa padrão até a próxima começar (createWorld acerta o mapId).
+  return createWorld(state);
 }

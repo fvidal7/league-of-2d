@@ -349,9 +349,16 @@ export class MatchScene extends Phaser.Scene {
       this.scene.stop("Hud");
       this.scene.start("Menu");
     };
+    // Jogar de novo: a sala voltou para o lobby (mesmo código); a partida e o HUD dão lugar a ele.
+    const onPhase = (state: MatchState) => {
+      if (state.phase !== "lobby") return;
+      this.scene.stop("Hud");
+      this.scene.start("Lobby", { room });
+    };
     room.onDrop(onDrop);
     room.onReconnect(onReconnect);
     room.onLeave(onLeave);
+    room.onStateChange(onPhase);
     // Configurações mudadas com a partida rolando (painel do menu Esc, tecla Y). O esquema de
     // controle só vale na próxima partida (as teclas são ligadas ao criar a cena).
     offs.push(
@@ -367,6 +374,7 @@ export class MatchScene extends Phaser.Scene {
       () => room.onDrop.remove(onDrop),
       () => room.onReconnect.remove(onReconnect),
       () => room.onLeave.remove(onLeave),
+      () => room.onStateChange.remove(onPhase),
     );
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));

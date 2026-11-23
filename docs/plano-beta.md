@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3, 4.1 a 4.5, a etapa 5, o 6.1 e o 6.2 feitos; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3, 4.1 a 4.5, a etapa 5, o 6.1 a 6.3 feitos; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -62,7 +62,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | **6. Telas** | | |
 | [x] 6.1 | Menu inicial novo, Como jogar e Créditos | M |
 | [x] 6.2 | Tela de fim com estatísticas | M |
-| [ ] 6.3 | Jogar de novo na mesma sala | M |
+| [x] 6.3 | Jogar de novo na mesma sala | M |
 | [ ] 6.4 | Dicas da primeira partida | M |
 | [ ] 6.5 | Lobby: chat, tirar da sala e botões | P |
 | [ ] 6.6 | Pesquisa no fim da partida | P |
@@ -565,6 +565,9 @@ o botão fica sempre à vista, também no 4v4 e no celular. "Jogar de novo" entr
 - **Cliente:** `MatchScene` e `HudScene` vão para o `Lobby` quando a fase volta a `lobby`.
 - **Testes:** nada da partida anterior sobra (venenos, sentenças, elos, `damageTaken`, `stats`); o
   registro (1.1) da anterior já foi gravado; quem saiu não volta como fantasma.
+
+**Feito (2026-11-23).** Testes em `server/src/systems/playAgain.test.ts`. Quem caiu e ainda pode
+reconectar continua na sala (desconectado); enquanto isso o "Pronto" de todos não começa a partida.
 
 ### 6.4 Dicas da primeira partida (M)
 

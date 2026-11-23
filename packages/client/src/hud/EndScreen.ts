@@ -71,10 +71,13 @@ export class EndScreen {
   private readonly sub: HTMLElement;
   private readonly highlights: HTMLElement;
   private readonly table: HTMLElement;
+  private readonly again: HTMLButtonElement;
+  private readonly wait: HTMLElement;
   private summary: MatchSummary | null = null;
   private rendered = "";
 
-  constructor(scene: Phaser.Scene, onMenu: () => void) {
+  /** `onAgain`: o dono pediu para jogar de novo (o servidor volta a sala para o lobby). */
+  constructor(scene: Phaser.Scene, onMenu: () => void, onAgain: () => void) {
     const root = mountHtml(
       scene,
       `<div class="panel end-screen" hidden>
@@ -82,7 +85,11 @@ export class EndScreen {
         <p class="end-sub" data-sub></p>
         <div class="end-highlights" data-highlights></div>
         <div class="end-table" data-table></div>
-        <div class="end-actions"><button class="primary" data-menu>Voltar ao menu</button></div>
+        <div class="end-actions">
+          <button class="primary" data-again hidden title="A sala volta para o lobby com o mesmo código">Jogar de novo</button>
+          <span class="hint end-wait" data-wait hidden>Esperando o dono da sala jogar de novo</span>
+          <button data-menu>Voltar ao menu</button>
+        </div>
       </div>`,
     );
     this.panel = $(root, ".end-screen");
@@ -90,7 +97,14 @@ export class EndScreen {
     this.sub = $(root, "[data-sub]");
     this.highlights = $(root, "[data-highlights]");
     this.table = $(root, "[data-table]");
+    this.again = $<HTMLButtonElement>(root, "[data-again]");
+    this.wait = $(root, "[data-wait]");
     $(root, "[data-menu]").addEventListener("click", onMenu);
+    this.again.addEventListener("click", () => {
+      // Um clique só: a resposta é a sala voltando para o lobby.
+      this.again.disabled = true;
+      onAgain();
+    });
   }
 
   get visible(): boolean {
@@ -110,13 +124,18 @@ export class EndScreen {
     this.panel.hidden = !visible;
   }
 
-  /** `won`/`team`: o lado de quem vê (do estado, para o título sair antes do resumo chegar). */
-  update(won: boolean, myId: string): void {
+  /**
+   * `won`: o lado de quem vê (do estado, para o título sair antes do resumo chegar). `host`: é o dono
+   * da sala (só ele aperta "Jogar de novo"; os outros esperam ou saem).
+   */
+  update(won: boolean, myId: string, host: boolean): void {
     if (this.panel.hidden) return;
     const s = this.summary;
-    const key = `${won}|${myId}|${s ? "s" : ""}`;
+    const key = `${won}|${myId}|${host}|${s ? "s" : ""}`;
     if (key === this.rendered) return;
     this.rendered = key;
+    this.again.hidden = !host;
+    this.wait.hidden = host;
     this.title.textContent = won ? "Vitória!" : "Derrota";
     this.title.className = won ? "won" : "lost";
     if (!s) {

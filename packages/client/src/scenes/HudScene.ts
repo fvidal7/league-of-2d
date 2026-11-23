@@ -180,11 +180,19 @@ export class HudScene extends Phaser.Scene {
         this.touch.boardOpen = false;
       },
     );
-    this.endScreen = new EndScreen(this, () => {
-      sfx.play("click");
-      // Sair da sala faz a cena da partida voltar ao menu.
-      void this.room.leave();
-    });
+    this.endScreen = new EndScreen(
+      this,
+      () => {
+        sfx.play("click");
+        // Sair da sala faz a cena da partida voltar ao menu.
+        void this.room.leave();
+      },
+      () => {
+        sfx.play("click");
+        // A sala volta para o lobby e a cena da partida vai junto (MatchScene).
+        this.room.send("match:again");
+      },
+    );
 
     this.heroSheet = new HeroSheetPanel(this);
     this.touchStatus = new TouchStatus(this, () => this.heroSheet.toggle());
@@ -380,7 +388,7 @@ export class HudScene extends Phaser.Scene {
       this.shop.setOpen(false);
       this.scoreboard.setVisible(false);
       this.endScreen.setVisible(true);
-      this.endScreen.update(won, this.room.sessionId);
+      this.endScreen.update(won, this.room.sessionId, state.hostId === this.room.sessionId);
       // Voltou depois do fim (o `matchEnd` foi antes de ele chegar): pede o resumo uma vez.
       if (!this.endScreen.hasSummary && !this.summaryAsked) {
         this.summaryAsked = true;
