@@ -16,7 +16,9 @@ import {
   teamRoles,
   type HeroType,
   type Role,
+  type RoomMode,
   type Team,
+  isBotDifficulty,
 } from "@moba/shared";
 import type { Hero, MatchState } from "@moba/shared/schema";
 import { mapBushes, mapGrid } from "../grid";
@@ -37,11 +39,24 @@ const SPAWN_OFFSETS: readonly (readonly [number, number])[] = [
   [0, 80],
 ];
 
+/**
+ * Regras da sala. `mode` "bots" (contra bots): os humanos ficam todos no azul, o vermelho é só de
+ * bots e dá para começar com 1 jogador. `devSolo` (DEV_SOLO no .env): começa com 1 jogador também na
+ * sala de amigos, sem exigir os dois times.
+ */
 export interface LobbyRules {
-  /** Modo de desenvolvimento: começa com 1 jogador, sem exigir os dois times. */
-  devSolo: boolean;
+  mode?: RoomMode;
+  devSolo?: boolean;
   /** Ids que não contam como jogador (o boneco do DEV_SOLO). */
   ignoreIds?: ReadonlySet<string>;
+}
+
+/** Contra bots, o time dos humanos. */
+export const HUMAN_TEAM: Team = "blue";
+
+/** Quantos humanos cabem no time (contra bots, o vermelho não aceita ninguém). */
+function teamLimit(state: MatchState, team: Team, rules: LobbyRules): number {
+  return rules.mode === "bots" && team !== HUMAN_TEAM ? 0 : state.teamSize;
 }
 
 function players(state: MatchState, rules: LobbyRules): Hero[] {
@@ -52,20 +67,21 @@ export function teamSize(state: MatchState, team: Team, rules: LobbyRules): numb
   return players(state, rules).filter((h) => h.team === team).length;
 }
 
-/** Time com menos jogadores; empate vai para o azul. */
+/** Time com menos jogadores; empate vai para o azul. Contra bots, sempre o dos humanos. */
 export function balancedTeam(state: MatchState, rules: LobbyRules): Team {
+  if (rules.mode === "bots") return HUMAN_TEAM;
   return teamSize(state, "blue", rules) <= teamSize(state, "red", rules) ? "blue" : "red";
 }
 
-/** Ainda cabe mais um jogador na sala, pelo formato escolhido. */
+/** Ainda cabe mais um jogador na sala, pelo formato escolhido (contra bots, só no time azul). */
 export function hasRoom(state: MatchState, rules: LobbyRules): boolean {
-  return players(state, rules).length < state.teamSize * 2;
+  return players(state, rules).length < teamLimit(state, "blue", rules) + teamLimit(state, "red", rules);
 }
 
 /** Troca de time se houver vaga. Trocar desmarca o "pronto". */
 export function setTeam(state: MatchState, hero: Hero, team: Team, rules: LobbyRules): boolean {
   if (hero.team === team) return true;
-  if (teamSize(state, team, rules) >= state.teamSize) return false;
+  if (teamSize(state, team, rules) >= teamLimit(state, team, rules)) return false;
   hero.team = team;
   hero.ready = false;
   return true;
@@ -105,6 +121,13 @@ export function setTeamSizeFormat(state: MatchState, hero: Hero, size: number, r
     // A lane escolhida pode não existir no mapa do formato novo.
     if (!isLanePick(map, h.lanePick)) h.lanePick = "";
   });
+  return true;
+}
+
+/** Dificuldade dos bots: só o dono, no lobby. Vale para os bots dos dois times. Não desmarca o "pronto". */
+export function setBotDifficulty(state: MatchState, hero: Hero, difficulty: string): boolean {
+  if (state.phase !== "lobby" || hero.id !== state.hostId || !isBotDifficulty(difficulty)) return false;
+  state.botDifficulty = difficulty;
   return true;
 }
 
@@ -165,12 +188,12 @@ export function heroForRole(role: Role | undefined, taken: ReadonlySet<HeroType>
   return pick(free.length > 0 ? free : HERO_TYPES);
 }
 
-/** Todos prontos, gente suficiente e (fora do modo solo) pelo menos um em cada time. */
+/** Todos prontos, gente suficiente e (na sala de amigos, sem DEV_SOLO) pelo menos um em cada time. */
 export function canStart(state: MatchState, rules: LobbyRules): boolean {
   if (state.phase !== "lobby") return false;
   const list = players(state, rules);
   if (list.length === 0 || !list.every((h) => h.ready && h.connected)) return false;
-  if (rules.devSolo) return true;
+  if (rules.devSolo || rules.mode === "bots") return true;
   if (list.length < LOBBY.minPlayers) return false;
   return list.some((h) => h.team === "blue") && list.some((h) => h.team === "red");
 }

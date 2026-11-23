@@ -1,5 +1,5 @@
 // Validação do formato dos comandos vindos do cliente. Mensagem fora do formato é descartada.
-import { LOBBY, SHOP, isHeroType, isPingKind, isSkillSlot, isTeam, type Commands, type HeroType, type PingKind, type SkillSlot } from "@moba/shared";
+import { LOBBY, SHOP, isBotDifficulty, isHeroType, isPingKind, isSkillSlot, isTeam, type Commands, type HeroType, type PingKind, type SkillSlot } from "@moba/shared";
 
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
@@ -78,6 +78,11 @@ export function parseLobbyFormat(msg: unknown): Commands["lobby:format"] | null 
   if (!isObject(msg) || !Number.isInteger(msg.teamSize)) return null;
   const teamSize = msg.teamSize as number;
   return teamSize >= 1 && teamSize <= LOBBY.maxPerTeam ? { teamSize } : null;
+}
+
+export function parseLobbyBots(msg: unknown): Commands["lobby:bots"] | null {
+  if (!isObject(msg) || !isBotDifficulty(msg.difficulty)) return null;
+  return { difficulty: msg.difficulty };
 }
 
 /** Sinal rápido: tipo conhecido e ponto; `targetId` opcional (vazio = só o ponto). */

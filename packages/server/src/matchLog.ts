@@ -63,7 +63,6 @@ export class MatchRecorder {
   constructor(
     readonly roomId: string,
     readonly mode: MatchMode = "amigos",
-    readonly botDifficulty = "normal",
   ) {}
 
   /** A partida começou (horário real). */
@@ -124,7 +123,7 @@ export class MatchRecorder {
       version: GAME_VERSION,
       roomId: this.roomId,
       mode: this.mode,
-      botDifficulty: this.botDifficulty,
+      botDifficulty: state.botDifficulty,
       teamSize: state.teamSize,
       mapId: state.mapId,
       startedAt: startedAt.toISOString(),

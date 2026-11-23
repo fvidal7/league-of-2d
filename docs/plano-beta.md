@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 feita). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 e 3.2 feitas). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -42,7 +42,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | [x] 2.3 | Render-se e menu Esc | M |
 | **3. Gameplay** | | |
 | [x] 3.1 | Assistências (K/D/A) e abate roubado pela torre | M |
-| [ ] 3.2 | Partida contra bots e dificuldade dos bots | M |
+| [x] 3.2 | Partida contra bots e dificuldade dos bots | M |
 | [ ] 3.3 | Um herói de cada por time e botão Aleatório | P |
 | [ ] 3.4 | Elixires (ouro de fim de jogo) | M |
 | [ ] 3.5 | Passivas dos 8 heróis iniciais | G |
@@ -295,6 +295,14 @@ Hoje só dá para jogar sozinho com `DEV_SOLO=1` no `.env`.
 - O lobby mostra o modo e a dificuldade, e o registro (1.1) grava os dois.
 - **Testes:** começar sozinho no modo contra bots; os times certos; cada dificuldade muda o ritmo, a
   mira e a decisão de brigar.
+
+**Feito (2026-11-23).** Como na tabela. O "usa a habilidade 60%" virou: quando decide usar uma
+habilidade pronta, o fácil recusa 40% das vezes e só pensa nela de novo 1,5 s depois (sorteando a
+cada pensamento, o atraso seria pequeno demais para se notar). O `DEV_SOLO` continua valendo como
+atalho de desenvolvimento (começar sozinho também na sala de amigos, além dos `dev:*`), e o
+`pnpm sim` ganhou `--dificuldade`. Medido com `pnpm sim` (2v2, só bots dos dois lados, então mede
+o ritmo e não a força contra gente): fácil 16:13 de mediana (21 de 25 terminaram), normal 15:03
+(24 de 25), difícil 14:23 (27 de 30). Tick igual nos três (média ~0,2 ms, p99 ~1,6 ms).
 
 ### 3.3 Um herói de cada por time e botão Aleatório (P)
 

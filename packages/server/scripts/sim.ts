@@ -9,13 +9,14 @@
 // --minutos   limite de cada partida (minutos de jogo); quem passa termina com motivo "limite". Padrão 30.
 // --saida     pasta dos registros. Padrão MATCHES_DIR/sim.
 // --sem-gravar não grava os registros (só o resumo).
+// --dificuldade dos bots: facil, normal ou dificil (BOT_DIFFICULTY). Padrão normal.
 //
 // Sem semente: os bots sorteiam com Math.random, então a comparação é por amostra grande (30 ou mais).
 
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { Encoder } from "@colyseus/schema";
-import { LOBBY, TICK_MS, mapForTeamSize, type MatchLog } from "@moba/shared";
+import { BOT_DIFFICULTIES, LOBBY, TICK_MS, isBotDifficulty, mapForTeamSize, type BotDifficulty, type MatchLog } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import { MATCHES_DIR, MatchRecorder, appendMatchLog } from "../src/matchLog";
 import { formatClock } from "../src/reports";
@@ -43,9 +44,10 @@ function intArg(value: string | undefined, fallback: number, min: number, max: n
 }
 
 /** Uma partida só de bots, do começo até o nexus cair ou o limite. */
-function runMatch(index: number, teamSize: number, limitMinutes: number): SimResult {
+function runMatch(index: number, teamSize: number, limitMinutes: number, difficulty: BotDifficulty): SimResult {
   const state = new MatchState();
   state.teamSize = teamSize;
+  state.botDifficulty = difficulty;
   const world = createWorld(state);
   fillWithBots(world, { devSolo: true });
   startMatch(world);
@@ -79,6 +81,7 @@ async function main(): Promise<void> {
       minutos: { type: "string" },
       saida: { type: "string" },
       "sem-gravar": { type: "boolean", default: false },
+      dificuldade: { type: "string" },
     },
   });
   const teamSize = intArg(values.formato, 2, 1, LOBBY.maxPerTeam, "formato");
@@ -86,16 +89,21 @@ async function main(): Promise<void> {
   const limitMinutes = intArg(values.minutos, 30, 1, 240, "minutos");
   const dir = path.resolve(values.saida ?? path.join(MATCHES_DIR, "sim"));
   const save = !values["sem-gravar"];
+  const difficulty = values.dificuldade ?? "normal";
+  if (!isBotDifficulty(difficulty)) {
+    console.error(`--dificuldade precisa ser ${BOT_DIFFICULTIES.join(", ")}`);
+    process.exit(1);
+  }
 
   console.log(
-    `Simulando ${count} partida(s) ${teamSize}v${teamSize} (${mapForTeamSize(teamSize)}), limite de ${limitMinutes} min` +
+    `Simulando ${count} partida(s) ${teamSize}v${teamSize} (${mapForTeamSize(teamSize)}), bots ${difficulty}, limite de ${limitMinutes} min` +
       (save ? `, registros em ${dir}` : ""),
   );
 
   const started = performance.now();
   const results: SimResult[] = [];
   for (let i = 1; i <= count; i++) {
-    const result = runMatch(i, teamSize, limitMinutes);
+    const result = runMatch(i, teamSize, limitMinutes, difficulty);
     results.push(result);
     if (save) await appendMatchLog(dir, result.log);
     const { log } = result;

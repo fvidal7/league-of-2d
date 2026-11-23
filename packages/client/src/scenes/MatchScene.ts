@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import {
   ATTACK_MOVE,
+  leadTarget,
   CONSUMABLES,
   HEROES,
   RECALL,
@@ -116,7 +117,6 @@ import {
   pickAimedTarget,
   pickAttackTarget,
   pickLastHitTarget,
-  leadTarget,
   pickLockedTarget,
   pickSkillTarget,
   updateHeading,

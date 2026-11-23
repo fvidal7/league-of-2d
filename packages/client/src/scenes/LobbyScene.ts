@@ -2,6 +2,8 @@ import Phaser from "phaser";
 import {
   HEROES,
   HERO_TYPES,
+  BOT_DIFFICULTIES,
+  BOT_DIFFICULTY_LABEL,
   LOBBY,
   MAP_LABEL,
   SKILLS,
@@ -203,13 +205,17 @@ export class LobbyScene extends Phaser.Scene {
       `<div class="panel lobby">
         <div class="lobby-head">
           <div class="code-line">
-            <div>Sala <span class="code-value">${escapeHtml(room.roomId)}</span></div>
+            <div>Sala <span class="code-value">${escapeHtml(room.roomId)}</span> <span class="mode-tag" data-mode></span></div>
             <button data-copy>Copiar link</button>
           </div>
           <div class="format">
             <span>Formato</span>
             <div class="format-options">${FORMATS.map((n) => `<button data-format="${n}" title="Mapa de ${MAP_LABEL[mapForTeamSize(n)]}">${n}v${n}</button>`).join("")}</div>
             <span class="format-map" data-map-label></span>
+          </div>
+          <div class="format" title="Vale para os bots dos dois times">
+            <span>Bots</span>
+            <div class="format-options">${BOT_DIFFICULTIES.map((d) => `<button data-difficulty="${d}">${BOT_DIFFICULTY_LABEL[d]}</button>`).join("")}</div>
           </div>
           <div class="format lane-pick" title="Onde você pretende jogar: os bots do seu time se dividem contando com isso">
             <span>Você vai</span>
@@ -249,6 +255,12 @@ export class LobbyScene extends Phaser.Scene {
       btn.addEventListener("click", () => {
         sfx.play("click");
         sendCommand(room, "lobby:format", { teamSize: Number(btn.dataset.format) });
+      }),
+    );
+    root.querySelectorAll<HTMLButtonElement>("[data-difficulty]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        sfx.play("click");
+        sendCommand(room, "lobby:bots", { difficulty: btn.dataset.difficulty! });
       }),
     );
     // Os botões de lane mudam com o mapa do formato: um ouvinte só, no contêiner.
@@ -335,6 +347,8 @@ export class LobbyScene extends Phaser.Scene {
     const count: Record<Team, number> = { blue: 0, red: 0 };
     const size = state.teamSize;
     const isHost = state.hostId === myId;
+    // Contra bots: os humanos ficam no azul e o vermelho é só de bots.
+    const vsBots = state.mode === "bots";
     const picked: Record<Team, Set<string>> = { blue: new Set(), red: new Set() };
 
     for (const team of ["blue", "red"] as const) {
@@ -360,13 +374,19 @@ export class LobbyScene extends Phaser.Scene {
       });
       // Vagas que ninguém ocupou viram bots quando a partida começar.
       for (let i = count[team]; i < size; i++) {
-        items.push(`<li class="slot"><span class="face empty"></span><div>Vaga livre<small>vira bot</small></div></li>`);
+        const label = vsBots && team === "red" ? "Bot" : "Vaga livre";
+        items.push(`<li class="slot"><span class="face empty"></span><div>${label}<small>vira bot</small></div></li>`);
       }
       $(root, `[data-list="${team}"]`).innerHTML = items.join("");
       $(root, `[data-count="${team}"]`).textContent = `${count[team]}/${size}`;
     }
 
     $(root, "[data-map-label]").textContent = `Mapa de ${MAP_LABEL[mapForTeamSize(size)]}`;
+    $(root, "[data-mode]").textContent = vsBots ? "· contra bots" : "";
+    root.querySelectorAll<HTMLButtonElement>("[data-difficulty]").forEach((btn) => {
+      btn.classList.toggle("selected", btn.dataset.difficulty === state.botDifficulty);
+      btn.disabled = !isHost;
+    });
     this.renderLanes(root, mapForTeamSize(size), me?.lanePick ?? "");
     root.querySelectorAll<HTMLButtonElement>("[data-format]").forEach((btn) => {
       const n = Number(btn.dataset.format);
@@ -378,6 +398,7 @@ export class LobbyScene extends Phaser.Scene {
     root.querySelectorAll<HTMLButtonElement>("[data-team]").forEach((btn) => {
       const team = btn.dataset.team as Team;
       btn.disabled = !me || me.team === team || count[team] >= size;
+      btn.hidden = vsBots;
     });
     root.querySelectorAll<HTMLButtonElement>("[data-hero]").forEach((btn) => {
       const type = btn.dataset.hero!;
@@ -403,7 +424,11 @@ export class LobbyScene extends Phaser.Scene {
     if (total >= LOBBY.minPlayers && count.blue > 0 && count.red > 0 && waiting > 0) {
       hint = `Esperando ${waiting} jogador(es) ficar(em) pronto(s).`;
     }
-    if (!isHost) hint += " Só o dono da sala (★) muda o formato.";
+    if (vsBots) {
+      hint = waiting > 0 ? "Contra bots: a partida começa quando todos estiverem prontos." : "Começando…";
+      if (count.blue < size) hint += " Amigos podem entrar pelo código e jogar no seu time.";
+    }
+    if (!isHost) hint += " Só o dono da sala (★) muda o formato e a dificuldade dos bots.";
     $(root, "[data-hint]").textContent = hint;
   }
 }

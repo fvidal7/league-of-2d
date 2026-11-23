@@ -11,6 +11,7 @@ import {
   findPath,
   spawnPoint,
   isHeroType,
+  isRoomMode,
   xpToNextLevel,
   type JoinOptions,
   type MatchEndReason,
@@ -23,6 +24,7 @@ import {
   parseCast,
   parseConsumable,
   parseSell,
+  parseLobbyBots,
   parseLobbyFormat,
   parseLobbyHero,
   parseLobbyLane,
@@ -44,6 +46,7 @@ import {
   hasRoom,
   reassignHost,
   setHeroType,
+  setBotDifficulty,
   setLanePick,
   setTeam,
   setTeamSizeFormat,
@@ -69,8 +72,9 @@ const usedCodes = new Set<string>();
 
 /**
  * Vagas que sobram no formato da sala (ex.: 3 pessoas num 2v2) viram bots quando a partida começa.
- * Com DEV_SOLO=1, dá para começar sozinho (os bots completam os dois times); com DEV_BOT=0,
- * no lugar dos bots entra um boneco parado no meio do mapa.
+ * Contra bots (modo da sala, escolhido ao criar) os humanos ficam no azul e dá para começar sozinho.
+ * Com DEV_SOLO=1, dá para começar sozinho também na sala de amigos (os bots completam os dois
+ * times) e valem os atalhos dev:*; com DEV_BOT=0, no lugar dos bots entra um boneco parado no meio do mapa.
  * DEV_BOT_HERO fixa o herói dos bots (cavaleiro, maga, arqueiro, monge ou ninja); sem ele, é sorteado.
  */
 const DEV_SOLO = process.env.DEV_SOLO === "1";
@@ -79,7 +83,6 @@ const DEV_BOT_HERO = isHeroType(process.env.DEV_BOT_HERO) ? process.env.DEV_BOT_
 /** DEV_SOLO: o Ciclope nasce neste segundo da partida, em vez de MONSTER.firstSpawnSeconds. */
 const DEV_MONSTER_SECONDS = DEV_SOLO && process.env.DEV_MONSTER_SECONDS ? Number(process.env.DEV_MONSTER_SECONDS) : NaN;
 const DUMMY_ID = "boneco";
-const RULES: LobbyRules = { devSolo: DEV_SOLO, ignoreIds: new Set([DUMMY_ID]) };
 
 /** Eventos que entram no histórico dos relatos (os de dano e efeito são muitos e pouco úteis). */
 const RECENT_EVENT_TYPES = new Set(["kill", "towerDown", "levelUp", "monster", "rune", "lateWaves", "baseExposed"]);
@@ -114,23 +117,29 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   /** Último resumo da morte de cada jogador (vai junto no relato de problema dele). */
   private readonly lastDeathRecaps = new Map<string, unknown>();
 
-  override onCreate(): void {
+  /** Regras do lobby desta sala (modo escolhido ao criar; DEV_SOLO do .env). */
+  private rules: LobbyRules = { mode: "amigos", devSolo: DEV_SOLO, ignoreIds: new Set([DUMMY_ID]) };
+
+  override onCreate(options?: Partial<JoinOptions>): void {
     // O id da room é o próprio código que os jogadores digitam para entrar.
     this.roomId = generateRoomCode();
-    this.recorder = new MatchRecorder(this.roomId);
+    const mode = isRoomMode(options?.mode) ? options.mode : "amigos";
+    this.rules = { ...this.rules, mode };
+    this.state.mode = mode;
+    this.recorder = new MatchRecorder(this.roomId, mode);
     this.state.phase = "lobby";
     this.setPatchRate(TICK_MS);
     this.setSimulationInterval((dtMs) => this.update(dtMs), TICK_MS);
     this.registerLobbyMessages();
     this.registerMatchMessages();
-    console.log(`[sala ${this.roomId}] criada${DEV_SOLO ? " (DEV_SOLO)" : ""}`);
+    console.log(`[sala ${this.roomId}] criada (${mode === "bots" ? "contra bots" : "amigos"})${DEV_SOLO ? " (DEV_SOLO)" : ""}`);
   }
 
   override onJoin(client: Client, options?: Partial<JoinOptions>): void {
     if (this.state.phase !== "lobby") throw new Error("A partida já começou");
-    if (!hasRoom(this.state, RULES)) throw new Error("A sala está cheia (full)");
+    if (!hasRoom(this.state, this.rules)) throw new Error("A sala está cheia (full)");
     const name = sanitizeName(options?.name) || `Jogador ${this.clients.length}`;
-    const hero = createHero(client.sessionId, name, balancedTeam(this.state, RULES), "cavaleiro", 0, 0);
+    const hero = createHero(client.sessionId, name, balancedTeam(this.state, this.rules), "cavaleiro", 0, 0);
     this.state.players.set(client.sessionId, hero);
     if (!this.state.hostId) this.state.hostId = client.sessionId;
     console.log(`[sala ${this.roomId}] ${name} entrou (${client.sessionId}, time ${hero.team})`);
@@ -187,7 +196,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     this.world.dashes.delete(client.sessionId);
     this.world.castBuffer.delete(client.sessionId);
     console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} saiu`);
-    reassignHost(this.state, RULES);
+    reassignHost(this.state, this.rules);
     // Quem saiu podia ser o único que faltava ficar pronto.
     this.tryStart();
   }
@@ -206,7 +215,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     this.onMessage("lobby:team", (client, msg: unknown) => {
       const cmd = parseLobbyTeam(msg);
       const hero = this.lobbyHero(client);
-      if (cmd && hero) setTeam(this.state, hero, cmd.team, RULES);
+      if (cmd && hero) setTeam(this.state, hero, cmd.team, this.rules);
     });
     this.onMessage("lobby:hero", (client, msg: unknown) => {
       const cmd = parseLobbyHero(msg);
@@ -221,7 +230,12 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     this.onMessage("lobby:format", (client, msg: unknown) => {
       const cmd = parseLobbyFormat(msg);
       const hero = this.lobbyHero(client);
-      if (cmd && hero) setTeamSizeFormat(this.state, hero, cmd.teamSize, RULES);
+      if (cmd && hero) setTeamSizeFormat(this.state, hero, cmd.teamSize, this.rules);
+    });
+    this.onMessage("lobby:bots", (client, msg: unknown) => {
+      const cmd = parseLobbyBots(msg);
+      const hero = this.lobbyHero(client);
+      if (cmd && hero) setBotDifficulty(this.state, hero, cmd.difficulty);
     });
     this.onMessage("lobby:ready", (client, msg: unknown) => {
       const cmd = parseLobbyReady(msg);
@@ -376,7 +390,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   }
 
   private tryStart(): void {
-    if (!canStart(this.state, RULES)) return;
+    if (!canStart(this.state, this.rules)) return;
     const dummy = DEV_SOLO && !DEV_BOT;
     if (!dummy) this.addBots();
     startMatch(this.world);
@@ -506,7 +520,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
 
   /** DEV_SOLO com DEV_BOT=0: um boneco parado na ponte, no meio do mapa, fora do alcance das torres. */
   private addDummy(): void {
-    const team: Team = balancedTeam(this.state, RULES);
+    const team: Team = balancedTeam(this.state, this.rules);
     const spawn = spawnPoint(this.world.map, team);
     const dummy = createHero(DUMMY_ID, "Boneco", team, "cavaleiro", this.world.map.widthPx / 2, spawn.y);
     this.state.players.set(DUMMY_ID, dummy);
@@ -514,7 +528,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
 
   /** Vagas vazias do formato da sala viram bots. */
   private addBots(): void {
-    const bots = fillWithBots(this.world, RULES, DEV_BOT_HERO);
+    const bots = fillWithBots(this.world, this.rules, DEV_BOT_HERO);
     if (bots.length > 0) {
       const list = bots
         .map((b) => {

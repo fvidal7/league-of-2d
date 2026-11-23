@@ -8,6 +8,7 @@ export * from "./pathfinding";
 export * from "./towers";
 export * from "./units";
 export * from "./skills";
+export * from "./aim";
 export * from "./heroStats";
 export * from "./shop";
 export * from "./builds";

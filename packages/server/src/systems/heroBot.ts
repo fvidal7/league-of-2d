@@ -1,7 +1,7 @@
 // Bot: herói controlado pelo servidor. Ocupa as vagas vazias do formato da sala (ex.: o 4º lugar
 // de um 2v2) e serve para testar sozinho (DEV_SOLO).
-// Ele usa as mesmas ações de um jogador (andar, atacar, Q/W/R, loja) e decide a cada BOT.thinkMs,
-// nesta ordem de prioridade:
+// Ele usa as mesmas ações de um jogador (andar, atacar, Q/W/R, loja) e decide a cada `thinkMs` da
+// dificuldade da sala (BOT_DIFFICULTY, `botLevel`), nesta ordem de prioridade:
 //   1. recuar  — vida muito baixa (vai para a base até recuperar um pouco, pela rota que desvia
 //                dos inimigos e, se alguém o persegue, despistando num arbusto), debaixo da torre
 //                inimiga sem minions aliados na frente, apanhando de minions inimigos, ou
@@ -22,6 +22,9 @@
 // dele; o da selva, depois do passo 5, faz gank, limpa acampamentos e espera o próximo voltar
 // (só sem nada disso ajuda na lane com menos gente).
 // Machucado (abaixo de BOT.cautiousHp) ele não briga nem empurra: só farma de longe.
+// A dificuldade muda o ritmo (`thinkMs`), a vontade de brigar (`fightMinHp`), o uso das habilidades
+// (`skillChance`), a mira (`leadAim`: antecipa quem anda) e a torre (`towerDive`: persegue debaixo
+// dela quem morre antes de levar BOT_TOWER_DIVE_SHOTS tiros).
 // O mapa ele lê por botMap.ts: distâncias são a pé (contornando rio e paredes), recuar é andar pela
 // rota até a base, os caminhos evitam torre inimiga desprotegida e ele lembra por um tempo do
 // inimigo que sumiu num arbusto (conta com ele ali e não espera naquele arbusto).
@@ -32,6 +35,11 @@
 
 import {
   BOT,
+  BOT_DIFFICULTY,
+  BOT_TOWER_DIVE_SHOTS,
+  isBotDifficulty,
+  leadTarget,
+  skillHitTiming,
   CAMP_MONSTERS,
   CONSUMABLES,
   HERO_RADIUS,
@@ -157,6 +165,12 @@ function humanRole(world: World, hero: Hero): Role | undefined {
   return [...pool].sort((a, b) => roleFit(hero.heroType as HeroType, a) - roleFit(hero.heroType as HeroType, b))[0];
 }
 
+/** Números da dificuldade dos bots desta partida. */
+export function botLevel(world: World): (typeof BOT_DIFFICULTY)[keyof typeof BOT_DIFFICULTY] {
+  const d = world.state.botDifficulty;
+  return BOT_DIFFICULTY[isBotDifficulty(d) ? d : "normal"];
+}
+
 export function updateBots(world: World): void {
   const { state } = world;
   if (state.time >= world.botLanesAt) {
@@ -166,7 +180,7 @@ export function updateBots(world: World): void {
   for (const [id, rt] of world.bots) {
     const hero = state.players.get(id);
     if (!hero || state.time < rt.nextThinkAt) continue;
-    rt.nextThinkAt = state.time + BOT.thinkMs;
+    rt.nextThinkAt = state.time + botLevel(world).thinkMs;
     shop(world, hero);
     if (hero.dead || world.dashes.has(id) || isIncapacitated(hero, state.time)) continue;
     think(world, hero, rt);
@@ -178,6 +192,8 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   const team = hero.team as Team;
   const hp = hpRatio(hero);
   const known = updateEnemyMemory(world, hero, (rt.seen ??= new Map()));
+  const level = botLevel(world);
+  if (level.leadAim) trackEnemyMotion(world, hero, rt);
 
   if (hp < BOT.potionHp && !canUseShop(world.map, hero)) useConsumable(world, hero, "pocao");
 
@@ -194,7 +210,9 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   rt.jukeDone = false;
   const closing = closeOutTarget(world, hero, known);
   if (!closing) rt.closeOutWaitUntil = undefined;
-  if (isUnsafe(world, hero, hero, closing)) {
+  // Difícil: quem morre antes de a torre dar BOT_TOWER_DIVE_SHOTS tiros é perseguido debaixo dela.
+  const dive = level.towerDive ? diveTarget(world, hero) : undefined;
+  if (isUnsafe(world, hero, hero, closing) && !dive) {
     moveTo(world, hero, rt, backOff(world, hero, TOWER_BACKOFF));
     return;
   }
@@ -204,7 +222,8 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
     moveTo(world, hero, rt, backOff(world, hero, TOWER_BACKOFF));
     return;
   }
-  const enemy = nearest(hero, state.players.values(), (h) => isValidTarget(state, hero, h) && distance(hero, h) <= BOT.fightRadius);
+  const enemy =
+    dive ?? nearest(hero, state.players.values(), (h) => isValidTarget(state, hero, h) && distance(hero, h) <= BOT.fightRadius);
   const finishing = !!enemy && hpRatio(enemy) < Math.min(hp, BOT.finishHp);
   if (cautious && enemy && !finishing && distance(hero, enemy) < threatRange(enemy)) {
     moveTo(world, hero, rt, backOff(world, hero, TOWER_BACKOFF), known);
@@ -215,7 +234,8 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   supportAllies(world, hero);
 
   // 2. Lutar.
-  if (enemy && (hp >= BOT.fightMinHp || finishing) && !isUnsafe(world, hero, enemy, closing)) {
+  const diving = !!dive && enemy === dive;
+  if (enemy && (hp >= level.fightMinHp || finishing || diving) && (diving || !isUnsafe(world, hero, enemy, closing))) {
     // Deslocamentos substituem a ordem atual; o ataque volta no próximo pensamento.
     if (trySkillsOnHero(world, hero, enemy) && world.dashes.has(hero.id)) return;
     attack(world, hero, rt, enemy);
@@ -1048,15 +1068,89 @@ function flightReach(hero: Hero): number {
   return heroStats(hero).speed * (1 + SKILLS.vooSpeedBonus) * SKILLS.vooSeconds;
 }
 
+/**
+ * A habilidade está pronta e o bot decide usá-la. No fácil (skillChance < 1) ele às vezes deixa
+ * passar e só volta a pensar nela depois de `skillHoldMs`.
+ */
 function ready(world: World, hero: Hero, slot: SkillSlot): boolean {
-  return !skillBlockedReason(hero, slot, world.state.time);
+  const now = world.state.time;
+  if (skillBlockedReason(hero, slot, now)) return false;
+  const { skillChance, skillHoldMs } = botLevel(world);
+  if (skillChance >= 1) return true;
+  const rt = world.bots.get(hero.id);
+  if (!rt) return true;
+  rt.skillHold ??= {};
+  if (now < (rt.skillHold[slot] ?? 0)) return false;
+  if (world.random() < skillChance) return true;
+  rt.skillHold[slot] = now + skillHoldMs;
+  return false;
+}
+
+/** Anota onde cada herói inimigo visível está, para saber a velocidade dele (mira antecipada). */
+function trackEnemyMotion(world: World, hero: Hero, rt: BotRuntime): void {
+  const now = world.state.time;
+  rt.motion ??= new Map();
+  for (const enemy of world.state.players.values()) {
+    if (enemy.team === hero.team || enemy.dead || enemy.hidden) {
+      rt.motion.delete(enemy.id);
+      continue;
+    }
+    const last = rt.motion.get(enemy.id);
+    const dt = last ? (now - last.at) / 1000 : 0;
+    // Amostras muito separadas (sumiu e voltou) não dizem a velocidade de agora.
+    const velocity = last && dt > 0 && dt <= 0.6 ? { x: (enemy.x - last.x) / dt, y: (enemy.y - last.y) / dt } : { x: 0, y: 0 };
+    rt.motion.set(enemy.id, { x: enemy.x, y: enemy.y, at: now, velocity });
+  }
+}
+
+/** Onde mirar a habilidade no inimigo: nele ou, no difícil, onde ele vai estar quando ela chegar. */
+function aimAt(world: World, hero: Hero, enemy: Hero, slot: SkillSlot): Vec2 {
+  const at = { x: enemy.x, y: enemy.y };
+  if (!botLevel(world).leadAim) return at;
+  const timing = skillHitTiming(hero.heroType, slot);
+  const velocity = world.bots.get(hero.id)?.motion?.get(enemy.id)?.velocity;
+  return timing && velocity ? leadTarget(hero, at, velocity, timing) : at;
+}
+
+/**
+ * Difícil: herói inimigo à vista, por perto, debaixo da torre dele, que o bot mata (no auto-ataque)
+ * antes de levar BOT_TOWER_DIVE_SHOTS tiros dela, e com vida para aguentar esses tiros com folga.
+ */
+export function diveTarget(world: World, hero: Hero): Hero | undefined {
+  const { state } = world;
+  const dps = heroDamage(hero) * damageMultiplier(hero, state.time) * averageCritFactor(hero) * heroAttacksPerSecond(hero);
+  if (dps <= 0) return undefined;
+  let best: Hero | undefined;
+  for (const enemy of state.players.values()) {
+    if (!isValidTarget(state, hero, enemy) || distance(hero, enemy) > BOT.fightRadius) continue;
+    const tower = coveringTower(world, hero, enemy);
+    if (!tower) continue;
+    const stats = towerStats(tower.tier);
+    const reach = heroStats(hero).range + HERO_RADIUS;
+    const travel = Math.max(0, attackDistance(state, hero, enemy) - reach) / Math.max(1, heroStats(hero).speed);
+    const seconds = travel + (enemy.hp + enemy.shieldHp) / dps;
+    // O primeiro tiro sai assim que ele entra; os outros, a cada 1/attacksPerSecond.
+    const shots = 1 + Math.floor(seconds * stats.attacksPerSecond);
+    if (shots > BOT_TOWER_DIVE_SHOTS) continue;
+    if (hero.hp - shots * stats.damage < hero.maxHp * BOT.resumeHp) continue;
+    if (!best || enemy.hp < best.hp) best = enemy;
+  }
+  return best;
+}
+
+/** Torre inimiga viva cujo alcance (com a folga) pega o ponto. */
+function coveringTower(world: World, hero: Hero, at: Vec2): Tower | undefined {
+  for (const tower of world.state.towers.values()) {
+    if (tower.dead || tower.team === hero.team) continue;
+    if (distance(at, tower) <= towerStats(tower.tier).range + BOT.towerDangerMargin) return tower;
+  }
+  return undefined;
 }
 
 /** Na briga: R se o inimigo estiver ao alcance, depois W, depois Q. Devolve true se usou alguma. */
 function trySkillsOnHero(world: World, hero: Hero, enemy: Hero): boolean {
   const d = attackDistance(world.state, hero, enemy);
-  const at = { x: enemy.x, y: enemy.y };
-  const cast = (slot: SkillSlot, aim: Vec2 = at) => ready(world, hero, slot) && castSkill(world, hero, slot, aim);
+  const cast = (slot: SkillSlot, aim?: Vec2) => ready(world, hero, slot) && castSkill(world, hero, slot, aim ?? aimAt(world, hero, enemy, slot));
 
   switch (hero.heroType) {
     case "cavaleiro":

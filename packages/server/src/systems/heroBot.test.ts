@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT, GOLD, MAPS, MINION, RECALL, RUNE, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, nextBuildItem, type HeroType } from "@moba/shared";
+import { BOT, BOT_DIFFICULTY, GOLD, MAPS, MINION, RECALL, RUNE, netWorth, NEXUS, TOWER, distance, getSpawnPoint, laneMap, nextBuildItem, type HeroType } from "@moba/shared";
 import { Minion, type Monster } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
@@ -221,7 +221,7 @@ describe("bot", () => {
       const { world, rune } = mapSetup();
       rune.kind = "cura";
       world.state.players.set("p", createHero("p", "P", "red", "maga", rune.x, rune.y));
-      run(world, BOT.thinkMs * 2 + 100);
+      run(world, BOT_DIFFICULTY.normal.thinkMs * 2 + 100);
       const target = world.bots.get("bot")!.moveTo;
       expect(!target || distance(target, rune) > 100).toBe(true);
     });

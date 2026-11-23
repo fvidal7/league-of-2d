@@ -10,9 +10,20 @@ export type Team = "blue" | "red";
 export const NEUTRAL_TEAM = "neutral";
 export type Phase = "lobby" | "playing" | "ended";
 
-/** Opções enviadas pelo cliente ao criar ou entrar numa sala. */
+/**
+ * Modo da sala, escolhido ao criar: "amigos" (times livres) ou "bots" (contra bots: os humanos
+ * ficam todos no azul, o vermelho é só de bots e dá para começar sozinho).
+ */
+export type RoomMode = "amigos" | "bots";
+
+export function isRoomMode(v: unknown): v is RoomMode {
+  return v === "amigos" || v === "bots";
+}
+
+/** Opções enviadas pelo cliente ao criar ou entrar numa sala (`mode` só vale ao criar). */
 export interface JoinOptions {
   name: string;
+  mode?: RoomMode;
 }
 
 export function isTeam(v: unknown): v is Team {
@@ -25,7 +36,7 @@ export const LOBBY = {
   maxPerTeam: 4,
   /** Formato com que a sala nasce (2 = 2v2). Quem criou a sala pode mudar no lobby. */
   defaultTeamSize: 2,
-  /** Mínimo para começar (o modo DEV_SOLO permite 1). Também precisa de 1 por time. */
+  /** Mínimo para começar na sala de amigos (contra bots, ou com DEV_SOLO, basta 1). Também precisa de 1 por time. */
   minPlayers: 2,
   /** No lobby: quanto tempo (s) a sala espera o jogador voltar depois de cair (na partida, LEAVER). */
   reconnectSeconds: 20,
@@ -256,6 +267,8 @@ export interface Commands {
   "lobby:lane": { lane: string };
   /** Só o dono da sala: muda o formato (1 = 1v1 ... 4 = 4v4). */
   "lobby:format": { teamSize: number };
+  /** Dificuldade dos bots (só o dono, no lobby). */
+  "lobby:bots": { difficulty: string };
   /** O jogador abriu o painel de relato: o servidor guarda como a partida está agora. */
   "report:mark": Record<string, never>;
   /** Sinal rápido para o time (vale morto também). `targetId` opcional: a unidade marcada. */

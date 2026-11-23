@@ -60,7 +60,10 @@ export class MenuScene extends Phaser.Scene {
             <button data-camera-lock title="A câmera acompanha o herói (arrastar solta; Espaço prende de novo; Y liga/desliga na partida)">Câmera presa no herói</button>
           </div>
         </div>
-        <div class="row"><button class="primary" data-create>Criar sala</button></div>
+        <div class="row">
+          <button class="primary" data-create title="Sala para jogar com os amigos (as vagas que sobrarem viram bots)">Criar sala</button>
+          <button data-create-bots title="Você (e quem entrar pelo código) no time azul contra um time só de bots">Contra bots</button>
+        </div>
         <div class="divider">ou entre na sala de um amigo</div>
         <div class="row">
           <input class="code" data-code maxlength="${ROOM_CODE_LENGTH}" placeholder="CÓDIGO" autocomplete="off" />
@@ -72,6 +75,7 @@ export class MenuScene extends Phaser.Scene {
     const nameInput = $<HTMLInputElement>(root, "[data-name]");
     const codeInput = $<HTMLInputElement>(root, "[data-code]");
     const createBtn = $<HTMLButtonElement>(root, "[data-create]");
+    const createBotsBtn = $<HTMLButtonElement>(root, "[data-create-bots]");
     const joinBtn = $<HTMLButtonElement>(root, "[data-join]");
     const error = $(root, "[data-error]");
 
@@ -152,7 +156,8 @@ export class MenuScene extends Phaser.Scene {
       }
     };
 
-    createBtn.addEventListener("click", () => void go((name) => createRoom({ name })));
+    createBtn.addEventListener("click", () => void go((name) => createRoom({ name, mode: "amigos" })));
+    createBotsBtn.addEventListener("click", () => void go((name) => createRoom({ name, mode: "bots" })));
     const join = () => {
       const code = normalizeRoomCode(codeInput.value);
       if (code.length !== ROOM_CODE_LENGTH) {

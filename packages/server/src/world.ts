@@ -123,6 +123,10 @@ export interface BotRuntime {
   closeOutWaitUntil?: number;
   /** O herói é de um jogador e o bot só o assumiu (caiu, saiu ou ficou parado); ver leaver.ts. */
   takeover?: BotTakeoverReason;
+  /** Fácil: não pensa nesta habilidade até este MatchState.time (deixou passar; BOT_DIFFICULTY). */
+  skillHold?: Partial<Record<SkillSlot, number>>;
+  /** Difícil: última posição e velocidade de cada herói inimigo à vista (mira antecipada). */
+  motion?: Map<string, { x: number; y: number; at: number; velocity: Vec2 }>;
 }
 
 /** Votação aberta para o time se render (surrender.ts). */

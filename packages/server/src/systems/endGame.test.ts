@@ -2,7 +2,7 @@
 // fecham a partida quando o nexus inimigo está vulnerável e o time tem vantagem.
 
 import { describe, expect, it } from "vitest";
-import { BOT, MINION, NEXUS, TICK_MS, isBaseExposed } from "@moba/shared";
+import { BOT, BOT_DIFFICULTY, MINION, NEXUS, TICK_MS, isBaseExposed } from "@moba/shared";
 import { Minion } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import type { World } from "../world";
@@ -166,7 +166,7 @@ describe("bots fecham a partida", () => {
     tick(world);
     expect(bot.targetId).not.toBe("nexus_red");
     addMinion(world, "m", "blue", NEXUS_RED.x - 120, NEXUS_RED.y);
-    run(world, BOT.thinkMs + TICK_MS);
+    run(world, BOT_DIFFICULTY.normal.thinkMs + TICK_MS);
     expect(bot.targetId).toBe("nexus_red");
   });
 

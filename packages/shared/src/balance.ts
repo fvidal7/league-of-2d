@@ -500,10 +500,31 @@ export const ATTACK_MOVE = {
   acquireRadius: 250,
 } as const;
 
-/** Bot de desenvolvimento (DEV_SOLO): limites das decisões dele. */
+/**
+ * Dificuldade dos bots (`MatchState.botDifficulty`, escolhida pelo dono no lobby; vale para os
+ * bots dos dois times). `thinkMs`: repensa a cada X ms. `leadAim`: mira os skillshots e as quedas
+ * com atraso onde o alvo vai estar (`leadTarget`). `skillChance`: chance de usar uma habilidade
+ * pronta quando decide usá-la; recusando, espera `skillHoldMs` para pensar de novo nela.
+ * `fightMinHp`: topa briga a partir desta fração de HP. `towerDive`: persegue sob a torre inimiga
+ * quando mata o alvo antes de levar `towerDiveShots` tiros dela.
+ */
+export const BOT_DIFFICULTY = {
+  facil: { thinkMs: 500, leadAim: false, skillChance: 0.6, skillHoldMs: 1500, fightMinHp: 0.65, towerDive: false },
+  normal: { thinkMs: 250, leadAim: false, skillChance: 1, skillHoldMs: 0, fightMinHp: 0.5, towerDive: false },
+  dificil: { thinkMs: 200, leadAim: true, skillChance: 1, skillHoldMs: 0, fightMinHp: 0.4, towerDive: true },
+} as const;
+export type BotDifficulty = keyof typeof BOT_DIFFICULTY;
+export const BOT_DIFFICULTIES = Object.keys(BOT_DIFFICULTY) as BotDifficulty[];
+export const BOT_DIFFICULTY_LABEL: Record<BotDifficulty, string> = { facil: "Fácil", normal: "Normal", dificil: "Difícil" };
+/** Tiros da torre que o bot difícil aceita levar para matar alguém debaixo dela. */
+export const BOT_TOWER_DIVE_SHOTS = 2;
+
+export function isBotDifficulty(v: unknown): v is BotDifficulty {
+  return typeof v === "string" && v in BOT_DIFFICULTY;
+}
+
+/** Bots: limites das decisões deles (os que mudam com a dificuldade ficam em BOT_DIFFICULTY). */
 export const BOT = {
-  /** Repensa o que fazer a cada X ms (não precisa ser a cada tick). */
-  thinkMs: 250,
   /** Abaixo desta fração de HP vai para a base; só volta para a lane acima de `resumeHp`. */
   fleeHp: 0.15,
   resumeHp: 0.35,
@@ -527,8 +548,6 @@ export const BOT = {
   farmRadius: 450,
   /** Raio em que topa briga com o herói inimigo. */
   fightRadius: 320,
-  /** Com HP abaixo disto só briga se o inimigo estiver pior. */
-  fightMinHp: 0.5,
   /** HP do inimigo abaixo do qual o bot vai para cima mesmo machucado. */
   finishHp: 0.3,
   /** Fica esta distância atrás do minion aliado mais à frente. */

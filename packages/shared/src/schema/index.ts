@@ -175,6 +175,8 @@ export const MatchState = schema(
     decoys: t.map(Decoy),
     mapId: t.string().default("lane1"), // MapId: mapa da partida (escolhido pelo formato ao começar)
     endReason: t.string().default(""), // MatchEndReason: por que a partida acabou ("nexus", "rendicao"...)
+    mode: t.string().default("amigos"), // RoomMode: sala de amigos ou contra bots (escolhido ao criar)
+    botDifficulty: t.string().default("normal"), // BotDifficulty: vale para os bots dos dois times
   },
   "MatchState",
 );

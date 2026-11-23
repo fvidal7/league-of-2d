@@ -5,12 +5,14 @@ import { createWorld } from "../world";
 import { SOLANE_BOT_NAME } from "./botNames";
 import { createHero } from "./heroLifecycle";
 import {
+  HUMAN_TEAM,
   balancedTeam,
   canStart,
   fillWithBots,
   hasRoom,
   reassignHost,
   setHeroType,
+  setBotDifficulty,
   setLanePick,
   setTeam,
   setTeamSizeFormat,
@@ -266,5 +268,68 @@ describe("lobby", () => {
       const spawn = world.map.spawns[a.team as "blue" | "red"];
       expect(Math.hypot(a.x - spawn.x, a.y - spawn.y)).toBeLessThanOrEqual(90);
     }
+  });
+});
+
+describe("sala contra bots", () => {
+  const BOTS: LobbyRules = { mode: "bots" };
+
+  function botsLobby(teamSize = 2) {
+    const state = new MatchState();
+    state.teamSize = teamSize;
+    state.mode = "bots";
+    const join = (id: string) => {
+      const hero = createHero(id, id, balancedTeam(state, BOTS), "cavaleiro", 0, 0);
+      state.players.set(id, hero);
+      if (!state.hostId) state.hostId = id;
+      return hero;
+    };
+    return { state, join };
+  }
+
+  it("os humanos ficam todos no azul e não dá para trocar para o vermelho", () => {
+    const { state, join } = botsLobby();
+    const a = join("a");
+    const b = join("b");
+    expect([a.team, b.team]).toEqual([HUMAN_TEAM, HUMAN_TEAM]);
+    expect(setTeam(state, a, "red", BOTS)).toBe(false);
+    expect(a.team).toBe("blue");
+  });
+
+  it("só cabem humanos até o tamanho do time azul", () => {
+    const { state, join } = botsLobby(2);
+    join("a");
+    expect(hasRoom(state, BOTS)).toBe(true);
+    join("b");
+    expect(hasRoom(state, BOTS)).toBe(false);
+  });
+
+  it("começa com 1 jogador pronto; os bots completam o azul e o vermelho", () => {
+    const { state, join } = botsLobby(3);
+    const a = join("a");
+    expect(canStart(state, BOTS)).toBe(false);
+    a.ready = true;
+    expect(canStart(state, BOTS)).toBe(true);
+    const world = createWorld(state);
+    const bots = fillWithBots(world, BOTS);
+    expect(bots.filter((h) => h.team === "blue")).toHaveLength(2);
+    expect(bots.filter((h) => h.team === "red")).toHaveLength(3);
+  });
+
+  it("na sala de amigos, 1 jogador sozinho não começa (sem DEV_SOLO)", () => {
+    const { state, join } = lobby();
+    join("a").ready = true;
+    expect(canStart(state, { mode: "amigos" })).toBe(false);
+  });
+
+  it("só o dono muda a dificuldade dos bots, e só para uma que existe", () => {
+    const { state, join } = botsLobby();
+    const a = join("a");
+    const b = join("b");
+    expect(state.botDifficulty).toBe("normal");
+    expect(setBotDifficulty(state, b, "dificil")).toBe(false);
+    expect(setBotDifficulty(state, a, "impossivel")).toBe(false);
+    expect(setBotDifficulty(state, a, "dificil")).toBe(true);
+    expect(state.botDifficulty).toBe("dificil");
   });
 });

@@ -1,7 +1,7 @@
 // Registro de uma partida: uma linha JSON por partida em MATCHES_DIR (server/src/matchLog.ts).
 // Fica no shared para o `pnpm stats` e os testes lerem o mesmo formato que o servidor grava.
 
-import type { Team } from "./protocol";
+import type { RoomMode, Team } from "./protocol";
 
 /**
  * Por que a partida acabou: nexus destruído, um time se rendeu, todos os humanos saíram ou (só no
@@ -9,8 +9,8 @@ import type { Team } from "./protocol";
  */
 export type MatchEndReason = "nexus" | "rendicao" | "abandonada" | "limite";
 
-/** "amigos" = sala de hoje; "sim" = partidas só de bots do `pnpm sim`. */
-export type MatchMode = "amigos" | "sim";
+/** Modo da sala (RoomMode: "amigos" ou "bots") ou "sim" = partidas só de bots do `pnpm sim`. */
+export type MatchMode = RoomMode | "sim";
 
 /**
  * Números de um herói na partida (server/src/systems/matchStats.ts). Dano é o que entrou (HP e
