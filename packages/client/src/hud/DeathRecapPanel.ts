@@ -84,15 +84,20 @@ export class DeathRecapPanel {
     return !this.panel.hidden;
   }
 
-  /** `visible`: morto e sem outro painel (loja, placar) na frente. */
-  update(visible: boolean, killedBy: string, respawnSeconds: number): void {
+  /**
+   * `visible`: morto e sem outro painel (loja, placar) na frente. `watchHint`: como levar a câmera
+   * aos aliados vivos ("" quando não há nenhum).
+   */
+  update(visible: boolean, killedBy: string, respawnSeconds: number, watchHint = ""): void {
     const show = visible && !!this.recap && !this.dismissed;
     if (this.panel.hidden === show) this.panel.hidden = !show;
     if (!show || !this.recap) return;
     const by = killedBy ? `Abatido por <b class="recap-killer">${escapeHtml(killedBy)}</b> · ` : "";
     const html = `<h3>Você morreu</h3>
       <p class="recap-summary">${by}Renasce em <b>${respawnSeconds} s</b></p>
-      <p class="recap-summary">${this.recap.total} de dano nos últimos ${DEATH_RECAP.windowSeconds} s</p>`;
+      <p class="recap-summary">${this.recap.total} de dano nos últimos ${DEATH_RECAP.windowSeconds} s</p>${
+        watchHint ? `<p class="recap-summary recap-watch">${escapeHtml(watchHint)}</p>` : ""
+      }`;
     if (html === this.lastHeader) return;
     this.lastHeader = html;
     this.header.innerHTML = html;

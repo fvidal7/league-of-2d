@@ -44,6 +44,7 @@ import type { Hero, MatchState } from "@moba/shared/schema";
 import { sfx, type SoundName } from "../audio/sfx";
 import { CameraController } from "../camera/CameraController";
 import { touchZoom } from "../camera/touchZoom";
+import { nextSpectateTarget, SPECTATE_EVENT } from "../camera/spectate";
 import { showClickMarker } from "../entities/clickMarker";
 import { showFloatingText } from "../entities/floatingText";
 import { decoyLook, HeroView } from "../entities/HeroView";
@@ -250,6 +251,8 @@ export class MatchScene extends Phaser.Scene {
   private moveKeys?: Record<"up" | "down" | "left" | "right", Phaser.Input.Keyboard.Key[]>;
   /** Última direção mandada ao servidor; só manda de novo quando muda. */
   private sentDir = { x: 0, y: 0 };
+  /** Morto: aliado que a câmera está acompanhando (Espaço passa para o próximo); "" = nenhum. */
+  private spectating = "";
 
   constructor() {
     super("Match");
@@ -262,6 +265,7 @@ export class MatchScene extends Phaser.Scene {
     this.attackMoveArmed = false;
     this.moveKeys = undefined;
     this.sentDir = { x: 0, y: 0 };
+    this.spectating = "";
     this.touchAim = null;
     this.keyAim = null;
     this.touchAttackAim = null;
@@ -355,6 +359,7 @@ export class MatchScene extends Phaser.Scene {
   override update(): void {
     const now = performance.now();
     const me = this.room.state.players?.get(this.room.sessionId);
+    this.updateSpectate(me);
 
     for (const [id, entry] of this.heroes) {
       const delay = id === this.room.sessionId ? LOCAL_DELAY_MS : REMOTE_DELAY_MS;
@@ -654,9 +659,11 @@ export class MatchScene extends Phaser.Scene {
       // Câmera presa (opção do menu): segue o herói; arrastar solta e Espaço prende de novo.
       // Desligada, Espaço só centraliza. Y liga/desliga na hora (e fica salvo).
       if (loadCameraLock()) this.followLocalHero();
-      this.input.keyboard?.on("keydown-SPACE", () =>
-        loadCameraLock() ? this.followLocalHero() : this.centerOnLocalHero(),
-      );
+      this.input.keyboard?.on("keydown-SPACE", () => {
+        if (this.spectateNext()) return;
+        if (loadCameraLock()) this.followLocalHero();
+        else this.centerOnLocalHero();
+      });
       this.input.keyboard?.on("keydown-Y", () => {
         const on = !loadCameraLock();
         saveCameraLock(on);
@@ -678,7 +685,9 @@ export class MatchScene extends Phaser.Scene {
     this.camera.leftButtonPans = false;
     this.followLocalHero();
     // Arrastar com o botão do meio solta a câmera; Espaço prende de novo no herói.
-    this.input.keyboard?.on("keydown-SPACE", () => this.followLocalHero());
+    this.input.keyboard?.on("keydown-SPACE", () => {
+      if (!this.spectateNext()) this.followLocalHero();
+    });
   }
 
   /** WASD: manda a direção das teclas quando ela muda. */
@@ -735,6 +744,8 @@ export class MatchScene extends Phaser.Scene {
     events.on(TOUCH_EVENTS.cast, onCast);
     events.on(TOUCH_EVENTS.center, onCenter);
     events.on(TOUCH_EVENTS.ping, onPing);
+    const onSpectate = (id: string) => this.spectateNext(id);
+    events.on(SPECTATE_EVENT, onSpectate);
 
     const applyTouchMode = () => {
       this.camera.touchDrag = "peek";
@@ -755,6 +766,7 @@ export class MatchScene extends Phaser.Scene {
       events.off(TOUCH_EVENTS.cast, onCast);
       events.off(TOUCH_EVENTS.center, onCenter);
       events.off(TOUCH_EVENTS.ping, onPing);
+      events.off(SPECTATE_EVENT, onSpectate);
       events.off(TOUCH_EVENTS.recall, onRecall);
       events.off(TOUCH_EVENTS.consumable, onConsumable);
       offTouchMode();
@@ -1840,6 +1852,40 @@ export class MatchScene extends Phaser.Scene {
     if (x < view.x - margin || x > view.right + margin || y < view.y - margin || y > view.bottom + margin) return;
     const d = Math.hypot(x - view.centerX, y - view.centerY);
     sfx.play(name, volume * Phaser.Math.Clamp(1.2 - d / 900, 0.3, 1));
+  }
+
+  /**
+   * Morto: leva a câmera ao próximo aliado vivo (`id`, se dado e válido). Devolve se levou; vivo, ou
+   * sem aliado vivo, não faz nada (a tecla volta a valer para o próprio herói).
+   */
+  private spectateNext(id?: string): boolean {
+    const state = this.room.state;
+    const me = state.players?.get(this.room.sessionId);
+    if (!me?.dead || state.phase !== "playing") return false;
+    const target = id ?? nextSpectateTarget(state.players.values(), me.id, me.team, this.spectating);
+    const ally = target ? state.players.get(target) : undefined;
+    if (!ally || ally.dead || ally.team !== me.team || ally.id === me.id) return false;
+    this.spectating = ally.id;
+    this.camera.follow(() => {
+      const entry = this.heroes.get(ally.id);
+      return entry && { x: entry.view.x, y: entry.view.y };
+    });
+    return true;
+  }
+
+  /** A cada quadro: renasceu, o aliado acompanhado morreu ou saiu — passa ao próximo ou volta ao próprio herói. */
+  private updateSpectate(me: Hero | undefined): void {
+    if (!this.spectating) return;
+    const ally = this.room.state.players?.get(this.spectating);
+    if (me?.dead && ally && !ally.dead) return;
+    if (me?.dead && this.spectateNext()) return;
+    this.spectating = "";
+    // Volta ao jeito de sempre: presa no herói (WASD, toque, câmera presa) ou centralizada nele.
+    if (this.controls === "wasd" || isTouchMode() || loadCameraLock()) this.followLocalHero();
+    else {
+      this.camera.follow(undefined);
+      this.centerOnLocalHero();
+    }
   }
 
   private centerOnLocalHero(): void {

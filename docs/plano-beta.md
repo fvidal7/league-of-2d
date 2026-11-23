@@ -1,6 +1,6 @@
 # Plano: melhorias até o beta online
 
-**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3 feitas). Saiu da análise geral do projeto: código, relatos de problema,
+**Situação:** em andamento (etapas 1 e 2 feitas; 3.1 a 3.3 e 4.1 feitas; 3.4 e 3.5 ficaram para depois). Saiu da análise geral do projeto: código, relatos de problema,
 uma partida jogada no navegador e partidas simuladas só com bots. Cada passo é um commit (ou poucos),
 seguindo a ordem das etapas. Ao terminar um passo, marcar `[x]` no resumo e atualizar o `CLAUDE.md` na
 seção que ele muda. Números novos vão para `shared/src/balance.ts` (ou `protocol.ts`), como sempre.
@@ -47,7 +47,7 @@ etapas, precisa de teste com gente (~1 semana ou mais).
 | [ ] 3.4 | Elixires (ouro de fim de jogo) | M |
 | [ ] 3.5 | Passivas dos 8 heróis iniciais | G |
 | **4. HUD e controles** | | |
-| [ ] 4.1 | Limpeza do HUD, F1 e câmera de quem está morto | P |
+| [x] 4.1 | Limpeza do HUD, F1 e câmera de quem está morto | P |
 | [ ] 4.2 | Dicas de habilidade e ficha do herói | M |
 | [ ] 4.3 | Placar completo e ping | P |
 | [ ] 4.4 | Barras de vida legíveis | P |
@@ -367,6 +367,12 @@ Só os 6 heróis mais novos têm passiva. Os 8 primeiros (Alphonse a Solane) par
   - F1 (e o menu Esc) abre o painel com os controles do esquema em uso (mouse ou WASD).
 - Antes da primeira aparição, o covil mostra "Ciclope desperta em X" (hoje mostra "volta em").
 - Morto: Espaço (ou um toque no retrato de um aliado, no placar) leva a câmera aos aliados vivos.
+
+**Feito (2026-11-23).** Como planejado. O painel de controles tem uma versão para o toque também
+(aberta pelo menu da partida). Espaço morto passa de um aliado vivo ao próximo; se o acompanhado
+morre, a câmera vai ao seguinte, e ao renascer volta ao próprio herói. A dica ("Espaço: ver os
+aliados") aparece no resumo da morte. No placar, só o do toque recebe o toque, então o do Tab não
+leva a câmera.
 
 ### 4.2 Dicas de habilidade e ficha do herói (M)
 

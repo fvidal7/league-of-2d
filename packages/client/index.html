@@ -672,6 +672,13 @@
       .board-row.dead .board-face img {
         filter: grayscale(1) brightness(0.6);
       }
+      /* Morto, com o placar do toque: aliado vivo que dá para acompanhar com a câmera. */
+      .scoreboard.closable .board-row.watchable {
+        cursor: pointer;
+      }
+      .scoreboard.closable .board-row.watchable .board-face {
+        outline: 2px solid var(--gold);
+      }
       .board-face {
         position: relative;
         width: 38px;
@@ -755,6 +762,10 @@
       }
       .recap-summary + .recap-summary {
         margin-bottom: 6px;
+      }
+      /* Morto, com aliado vivo: como levar a câmera até eles. */
+      .recap-summary.recap-watch {
+        color: var(--gold);
       }
       .recap-summary b {
         font-weight: normal;
@@ -1216,6 +1227,29 @@
       }
       .report-status.error {
         color: var(--red);
+      }
+      /* Controles do esquema em uso (F1 ou "Controles" no menu da partida). */
+      .panel.controls-help[hidden] {
+        display: none;
+      }
+      .panel.controls-help {
+        width: min(520px, calc(100vw - 24px));
+        max-height: calc(100vh - 24px);
+        overflow-y: auto;
+      }
+      .controls-list {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 4px 12px;
+        margin: 10px 0 0;
+        font-size: 14px;
+      }
+      .controls-list dt {
+        color: var(--gold);
+      }
+      .controls-list dd {
+        margin: 0;
+        color: var(--text);
       }
       /* Menu da partida (Esc ou "···" no toque). */
       .panel.game-menu[hidden],

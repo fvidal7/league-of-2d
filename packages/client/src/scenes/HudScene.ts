@@ -39,7 +39,9 @@ import { PING_EVENT } from "../input/pingInput";
 import type { MatchRoom } from "../net/connection";
 import type { MatchScene } from "./MatchScene";
 import { UI_FONT } from "../theme";
-import { CAMERA_LOCK_EVENT, loadControlScheme, loadQuickAttack } from "../input/controls";
+import { CAMERA_LOCK_EVENT } from "../input/controls";
+import { livingAllies, SPECTATE_EVENT } from "../camera/spectate";
+import { ControlsPanel, countMatchPlayed, loadMatchesPlayed } from "../hud/ControlsPanel";
 
 /** Evento do jogo para mostrar um aviso curto no HUD (ex.: "Sem mana"). Args: texto, ms visível (0 = fixo). */
 export const HUD_NOTICE = "hud:notice";
@@ -58,10 +60,6 @@ const RUNE_EFFECT: Record<RuneKind, string> = {
   escudo: `${Math.round(RUNE.damageReduction * 100)}% menos dano recebido`,
 };
 
-const HELP = "Botão direito: mover/atacar · A + clique: atacar andando · Q/W/R: habilidades · B: voltar à base · 1: poção · I: loja · S: parar · Espaço: centralizar · Y: câmera presa · Tab: placar · M: som";
-const HELP_QUICK = HELP.replace("A + clique: atacar andando", "A: atacar andando até o cursor");
-const HELP_WASD =
-  "WASD: andar · Clique no inimigo: atacar · Q/E/R: habilidades · B: voltar à base · 1: poção · I: loja · Botão do meio: câmera · Espaço: seguir herói · Tab: placar · M: som";
 /** Barra do placar no topo: no toque, menor (só o placar e o relógio). */
 const TOP_BAR = { width: 360, height: 64 };
 const TOP_BAR_TOUCH = { width: 160, height: 50 };
@@ -78,8 +76,9 @@ export class HudScene extends Phaser.Scene {
   private topBar!: Phaser.GameObjects.NineSlice;
   private score!: Phaser.GameObjects.Text;
   private clockText!: Phaser.GameObjects.Text;
-  private info!: Phaser.GameObjects.Text;
-  private help!: Phaser.GameObjects.Text;
+  /** "F1: controles" no canto de cima, até o jogador terminar a primeira partida. */
+  private controlsHint!: Phaser.GameObjects.Text;
+  private controlsPanel!: ControlsPanel;
   private panel!: PlayerPanel;
   private feed!: KillFeed;
   private minimap!: Minimap;
@@ -137,8 +136,7 @@ export class HudScene extends Phaser.Scene {
     this.topBar = woodPanel(this, TOP_BAR.width, TOP_BAR.height, 2);
     this.score = text(22).setOrigin(0.5, 0);
     this.clockText = text(14, "#c9d4e8").setOrigin(0.5, 0);
-    this.info = text(12, "#9aa7bd").setOrigin(0, 0);
-    this.help = text(12, "#9aa7bd").setOrigin(0, 0).setText(HELP).setWordWrapWidth(300).setAlign("left");
+    this.controlsHint = text(12, "#9aa7bd").setOrigin(0, 0).setText("F1: controles");
 
     this.panel = new PlayerPanel(this);
     this.feed = new KillFeed(this);
@@ -152,10 +150,18 @@ export class HudScene extends Phaser.Scene {
     this.recap = new DeathRecapPanel(this);
     this.endTitle = text(60).setOrigin(0.5).setVisible(false).setStroke("#000000", 8);
     this.endReason = text(22, "#f7ecd9").setOrigin(0.5, 0).setVisible(false);
-    this.scoreboard = new Scoreboard(this, () => {
-      this.touch.boardOpen = false;
-      sfx.play("click");
-    });
+    this.scoreboard = new Scoreboard(
+      this,
+      () => {
+        this.touch.boardOpen = false;
+        sfx.play("click");
+      },
+      // Morto, tocar num aliado vivo leva a câmera até ele (e fecha o placar do toque).
+      (id) => {
+        this.game.events.emit(SPECTATE_EVENT, id);
+        this.touch.boardOpen = false;
+      },
+    );
     this.endButton = new TextButton(this, "Voltar ao menu", 22, () => {
       sfx.play("click");
       // Sair da sala faz a cena da partida voltar ao menu.
@@ -169,7 +175,8 @@ export class HudScene extends Phaser.Scene {
     this.shop = new ShopPanel(this, this.room, (msg) => this.showNotice(msg));
     this.report = new ReportPanel(this, this.room, () => this.clientInfo(), (msg) => this.showNotice(msg, 1200));
     this.surrender = new SurrenderPanel(this, this.room);
-    this.gameMenu = new GameMenu(this, this.room, this.surrender);
+    this.controlsPanel = new ControlsPanel(this);
+    this.gameMenu = new GameMenu(this, this.room, this.surrender, () => this.controlsPanel.setOpen(true));
     // Embaixo do placar: discreto, mas sempre à mão (também no fim da partida).
     this.reportButton = new TextButton(this, "Relatar problema · F8", 12, () => this.report.toggle());
     // Interativo para engolir os toques: com o aviso na tela, nada chega no mapa nem nos botões.
@@ -181,8 +188,7 @@ export class HudScene extends Phaser.Scene {
       this.touchStatus.setVisible(touch);
       // No toque: sem painel grande, sem textos de ajuda; o relato fica no menu "···".
       this.panel.container.setVisible(!touch);
-      this.info.setVisible(!touch);
-      this.help.setVisible(!touch).setText(loadControlScheme() === "wasd" ? HELP_WASD : loadQuickAttack() ? HELP_QUICK : HELP);
+      this.controlsHint.setVisible(!touch && loadMatchesPlayed() === 0);
       this.reportButton.setVisible(!touch).setText("Relatar problema · F8");
       this.layout();
     };
@@ -194,14 +200,18 @@ export class HudScene extends Phaser.Scene {
     // Esc: desiste da mira; senão fecha o que estiver aberto (loja, relato); senão abre o menu da partida.
     this.input.keyboard?.on("keydown-ESC", () => {
       if ((this.scene.get("Match") as MatchScene).cancelAim()) return;
-      if (this.shop.open || this.report.open) {
+      if (this.shop.open || this.report.open || this.controlsPanel.open) {
         this.shop.setOpen(false);
         this.report.setOpen(false);
+        this.controlsPanel.setOpen(false);
         return;
       }
       if (this.room.state.phase === "playing" || this.gameMenu.open) this.gameMenu.toggle();
     });
     this.input.keyboard?.on("keydown-F8", () => this.report.toggle());
+    // F1: os controles do esquema em uso (sem abrir a ajuda do navegador).
+    this.input.keyboard?.addCapture(Phaser.Input.Keyboard.KeyCodes.F1);
+    this.input.keyboard?.on("keydown-F1", () => this.controlsPanel.toggle());
     const onCameraLock = (on: boolean) => this.showNotice(on ? "Câmera presa no herói" : "Câmera solta", 1200);
     this.game.events.on(CAMERA_LOCK_EVENT, onCameraLock);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(CAMERA_LOCK_EVENT, onCameraLock));
@@ -267,9 +277,6 @@ export class HudScene extends Phaser.Scene {
       this.touch.visible ? `${state.killsBlue} × ${state.killsRed}` : `Azul ${state.killsBlue}  ×  ${state.killsRed} Vermelho`,
     );
     this.clockText.setText(clock(state.time));
-    this.info.setText(`Sala ${this.room.roomId} · zoom ${this.camera.zoom.toFixed(1)}× · som ${sfx.muted ? "desligado" : "ligado"}`);
-    // Em tela estreita a linha de informações quebra; a ajuda vem logo abaixo dela.
-    this.help.setY(this.info.y + this.info.height + 2);
     this.feed.update(time);
     this.minimap.update(time);
     if (this.queuedNotice && this.time.now >= this.importantNoticeUntil) {
@@ -295,6 +302,10 @@ export class HudScene extends Phaser.Scene {
       this.gameMenu.setOpen(false);
       if (!this.endPlayed) {
         this.endPlayed = true;
+        // Terminou uma partida: o "F1: controles" do canto não aparece mais nas próximas.
+        countMatchPlayed();
+        this.controlsHint.setVisible(false);
+        this.controlsPanel.setOpen(false);
         sfx.play(won ? "victory" : "defeat");
         this.noticeTween?.stop();
         this.notice.setAlpha(0);
@@ -323,10 +334,13 @@ export class HudScene extends Phaser.Scene {
 
     if (me.dead) {
       const left = Math.max(0, Math.ceil((me.respawnAt - state.time) / 1000));
+      // Com aliado vivo: como levar a câmera até eles.
+      const allies = livingAllies(state.players.values(), me.id, me.team).length > 0;
+      const watch = allies ? (this.touch.visible ? "Placar: toque num aliado para vê-lo" : "Espaço: ver os aliados") : "";
       // Resumo da morte por cima (some com a loja ou o placar abertos, que ficam no mesmo lugar).
-      this.recap.update(!this.shop.open && !showBoard, this.killedBy, left);
+      this.recap.update(!this.shop.open && !showBoard, this.killedBy, left, watch);
       const by = this.killedBy ? `Abatido por ${this.killedBy}\n` : "";
-      this.death.setText(`Você morreu\n${by}Renasce em ${left} s`).setVisible(!this.recap.shown);
+      this.death.setText(`Você morreu\n${by}Renasce em ${left} s${watch ? `\n${watch}` : ""}`).setVisible(!this.recap.shown);
       this.shade.setVisible(true);
     } else {
       // Só ao renascer: o resumo chega antes do patch que marca a morte.
@@ -578,7 +592,7 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
     this.score.setPosition(width / 2, barTop + (touch ? 8 : 10)).setFontSize(touch ? 18 : 22);
     this.clockText.setPosition(width / 2, barTop + (touch ? 28 : 36)).setFontSize(touch ? 12 : 14);
     this.reportButton.setPosition(width / 2, barTop + bar.height + 16);
-    this.info.setPosition(12, 10);
+    this.controlsHint.setPosition(12, 10);
     const map = this.map;
     const world = { width: map.widthPx, height: map.heightPx };
 
@@ -620,11 +634,6 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
       // Compra rápida em cima do painel, alinhada com os itens dele.
       this.quickBuy.setAnchor(this.panel.itemsX, this.panel.container.y - 6);
     }
-    // Ajuda no canto superior esquerdo, embaixo da linha de informações, para não brigar com o painel.
-    const leftWidth = Math.max(120, width / 2 - 190);
-    this.info.setWordWrapWidth(leftWidth);
-    this.help.setWordWrapWidth(leftWidth);
-    this.help.setPosition(12, 28);
     this.shade.setSize(width, height);
     this.death.setPosition(width / 2, height / 2 - 40);
     this.endTitle.setPosition(width / 2, height * 0.18);

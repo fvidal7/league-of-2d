@@ -75,7 +75,10 @@ export class MonsterView implements Targetable {
     for (const obj of this.alive) (obj as unknown as Phaser.GameObjects.Components.Visible).setVisible(!monster.dead);
     this.timer.setVisible(monster.dead);
     if (monster.dead) {
-      this.timer.setText(`${MONSTER.name}\nvolta em ${clock(left + 999)}`);
+      // Antes da primeira aparição o respawnAt é o horário dela (MONSTER.firstSpawnSeconds); depois
+      // de morto é a hora da morte + MONSTER.respawnSeconds, sempre maior.
+      const first = monster.respawnAt <= MONSTER.firstSpawnSeconds * 1000;
+      this.timer.setText(`${MONSTER.name}\n${first ? "desperta" : "volta"} em ${clock(left + 999)}`);
       return;
     }
     const x = -BAR_W / 2;

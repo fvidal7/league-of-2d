@@ -30,10 +30,12 @@ function bountyBadge(streak: number): string {
   return `<small class="board-bounty" title="Sequência de ${streak} abates: vale +${bounty} de ouro">+${bounty}</small>`;
 }
 
-function row(h: Hero, myId: string): string {
+/** `watchable`: estou morto e ele é um aliado vivo (tocar leva a câmera até ele). */
+function row(h: Hero, myId: string, watchable: boolean): string {
   const heroName = HEROES[h.heroType as HeroType]?.displayName ?? h.heroType;
+  const watch = watchable ? ` watchable" data-watch="${escapeHtml(h.id)}" title="Ver ${escapeHtml(h.name)}` : "";
   // Ouro total = patrimônio (ouro na mão + preço dos itens), para comparar quem está mais forte.
-  return `<div class="board-row${h.id === myId ? " me" : ""}${h.dead ? " dead" : ""}">
+  return `<div class="board-row${h.id === myId ? " me" : ""}${h.dead ? " dead" : ""}${watch}">
     <span class="board-face"><img src="${heroFace(h.heroType)}" alt="" /><b>${h.level}</b></span>
     <span class="board-name">${escapeHtml(h.name)}${h.botControlled ? " (bot)" : ""}<small>${heroName}</small></span>
     <span class="board-kd">${h.kills}/${h.deaths}/${h.assists}${bountyBadge(h.streak)}</span>
@@ -50,8 +52,11 @@ export class Scoreboard {
   /** Quando passou a fechar com toque (o "click" do próprio toque que abriu não pode fechar). */
   private closableSince = 0;
 
-  /** `onClose`: o placar aberto pelo botão do toque fecha pelo ✕ no canto de cima. */
-  constructor(scene: Phaser.Scene, onClose: () => void) {
+  /**
+   * `onClose`: o placar aberto pelo botão do toque fecha pelo ✕ no canto de cima. `onWatch`: morto,
+   * tocar num aliado vivo (só com o placar do toque, que recebe o toque) leva a câmera até ele.
+   */
+  constructor(scene: Phaser.Scene, onClose: () => void, onWatch: (heroId: string) => void) {
     const root = mountHtml(
       scene,
       `<div class="panel scoreboard" hidden><button class="close board-close" data-close title="Fechar">✕</button><div data-board></div></div>`,
@@ -60,6 +65,11 @@ export class Scoreboard {
     this.body = $(root, "[data-board]");
     $(root, "[data-close]").addEventListener("click", () => {
       if (this.panel.classList.contains("closable") && performance.now() - this.closableSince > OPEN_GRACE_MS) onClose();
+    });
+    this.body.addEventListener("click", (e) => {
+      const rowEl = (e.target as HTMLElement).closest<HTMLElement>("[data-watch]");
+      if (!rowEl || performance.now() - this.closableSince <= OPEN_GRACE_MS) return;
+      onWatch(rowEl.dataset.watch!);
     });
   }
 
@@ -88,13 +98,15 @@ export class Scoreboard {
     if (this.panel.hidden) return;
     const teams: Record<string, Hero[]> = { blue: [], red: [] };
     state.players.forEach((h) => teams[h.team]?.push(h));
+    const me = state.players.get(myId);
+    const watching = !!me?.dead && state.phase === "playing";
     const kills: Record<string, number> = { blue: state.killsBlue, red: state.killsRed };
     const html = (["blue", "red"] as const)
       .map(
         (team) => `<section class="board-team ${team}">
           <h3>${TEAM_TITLE[team]} <span>${kills[team]} abates</span></h3>
           <div class="board-row head"><span></span><span>Jogador</span><span>K / D / A</span><span>Ouro total</span><span>Itens</span></div>
-          ${teams[team]!.map((h) => row(h, myId)).join("")}
+          ${teams[team]!.map((h) => row(h, myId, watching && h.team === me!.team && h.id !== myId && !h.dead)).join("")}
         </section>`,
       )
       .join("");

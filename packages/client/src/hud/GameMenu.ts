@@ -5,7 +5,7 @@ import { $, mountHtml } from "../ui/dom";
 import type { SurrenderPanel } from "./SurrenderPanel";
 
 /**
- * Menu da partida (Esc no PC; "···" → "Menu da partida" no toque): Continuar, Render-se (com o
+ * Menu da partida (Esc no PC; "···" → "Menu da partida" no toque): Continuar, Controles, Render-se (com o
  * que falta para liberar) e Sair da partida, que pede confirmação porque o herói fica com um bot até
  * o fim. O jogo continua rodando por trás.
  */
@@ -20,6 +20,8 @@ export class GameMenu {
     scene: Phaser.Scene,
     private readonly room: MatchRoom,
     private readonly surrender: SurrenderPanel,
+    /** "Controles": abre a lista do esquema em uso (a mesma do F1). */
+    onControls: () => void,
   ) {
     const root = mountHtml(
       scene,
@@ -30,6 +32,7 @@ export class GameMenu {
         </div>
         <div class="game-menu-list" data-main>
           <button class="primary" data-close>Continuar</button>
+          <button data-controls>Controles · F1</button>
           <button data-surrender>Render-se</button>
           <p class="hint" data-surrender-hint></p>
           <button data-leave>Sair da partida</button>
@@ -50,6 +53,10 @@ export class GameMenu {
       const b = (e.target as HTMLElement).closest("button");
       if (!b) return;
       if (b.dataset.close !== undefined) this.setOpen(false);
+      else if (b.dataset.controls !== undefined) {
+        this.setOpen(false);
+        onControls();
+      }
       else if (b.dataset.surrender !== undefined) {
         this.surrender.request();
         this.setOpen(false);
