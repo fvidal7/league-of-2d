@@ -1,6 +1,7 @@
 import { Room, type Client } from "colyseus";
 import {
   CollisionGrid,
+  LEAVER,
   LOBBY,
   ROLE_LABEL,
   ROOM_CODE_ALPHABET,
@@ -57,6 +58,7 @@ import { orderAttack, orderMoveDir } from "../systems/combat";
 import { clearCastBuffer, requestCast } from "../systems/castBuffer";
 import { acceptPing } from "../systems/pings";
 import { paceSummary } from "../systems/pace";
+import { noteCommand, noteDrop, noteLeave, noteReconnect, registerHuman } from "../systems/leaver";
 import { createWorld, findUnit, type World } from "../world";
 import { formatClock, type ReportContext } from "../reports";
 import { MATCHES_DIR, MatchRecorder, appendMatchLog } from "../matchLog";
@@ -132,19 +134,26 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     console.log(`[sala ${this.roomId}] ${name} entrou (${client.sessionId}, time ${hero.team})`);
   }
 
-  /** Caiu a conexão sem o jogador sair: o herói espera um pouco, parado. */
+  /**
+   * Caiu a conexão sem o jogador sair: o herói para e, na partida, um bot assume daqui a
+   * LEAVER.botAfterSeconds (leaver.ts) enquanto a sala espera a reconexão.
+   */
   override async onDrop(client: Client): Promise<void> {
     const hero = this.state.players.get(client.sessionId);
+    const playing = this.state.phase === "playing";
     if (hero) {
       hero.connected = false;
-      hero.targetId = "";
-      this.world.paths.delete(hero.id);
-      this.world.steer.delete(hero.id);
-      this.world.attackMoves.delete(hero.id);
+      if (!hero.botControlled) {
+        hero.targetId = "";
+        this.world.paths.delete(hero.id);
+        this.world.steer.delete(hero.id);
+        this.world.attackMoves.delete(hero.id);
+      }
+      if (playing) noteDrop(this.world, hero.id);
     }
     console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} caiu, aguardando reconexão`);
     try {
-      await this.allowReconnection(client, LOBBY.reconnectSeconds);
+      await this.allowReconnection(client, playing ? LEAVER.reconnectSeconds : LOBBY.reconnectSeconds);
     } catch {
       // Não voltou a tempo: o Colyseus chama onLeave em seguida.
     }
@@ -152,13 +161,23 @@ export class MatchRoom extends Room<{ state: MatchState }> {
 
   override onReconnect(client: Client): void {
     const hero = this.state.players.get(client.sessionId);
-    if (hero) hero.connected = true;
+    if (hero) {
+      hero.connected = true;
+      noteReconnect(this.world, hero.id);
+    }
     console.log(`[sala ${this.roomId}] ${hero?.name ?? client.sessionId} reconectou`);
   }
 
   override onLeave(client: Client): void {
     const hero = this.state.players.get(client.sessionId);
-    if (hero && this.state.phase === "playing") this.recorder.playerLeft(this.world, hero);
+    // Na partida o herói fica com o bot até o fim; no lobby (e depois do fim) ele sai junto.
+    if (hero && this.state.phase === "playing") {
+      this.recorder.playerLeft(this.world, hero);
+      hero.connected = false;
+      noteLeave(this.world, hero.id);
+      console.log(`[sala ${this.roomId}] ${hero.name} saiu, o bot fica com o herói`);
+      return;
+    }
     this.state.players.delete(client.sessionId);
     this.world.paths.delete(client.sessionId);
     this.world.steer.delete(client.sessionId);
@@ -211,8 +230,19 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     });
   }
 
+  /**
+   * Mensagem da partida: qualquer uma conta como comando do jogador (zera o tempo parado e, se um bot
+   * estava com o herói, devolve o controle antes de tratar o comando).
+   */
+  private onCommand(type: string, handler: (client: Client, msg: unknown) => void): void {
+    this.onMessage(type, (client, msg: unknown) => {
+      if (this.state.phase === "playing") noteCommand(this.world, client.sessionId);
+      handler(client, msg);
+    });
+  }
+
   private registerMatchMessages(): void {
-    this.onMessage("move", (client, msg: unknown) => {
+    this.onCommand("move", (client, msg: unknown) => {
       const cmd = parseMove(msg);
       const hero = this.activeHero(client);
       if (!cmd || !hero) return;
@@ -231,7 +261,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     // Joystick ou WASD: a direção apertada substitui caminho e alvo; (0, 0) só para de andar.
     // Vale também morto ou no meio de um deslocamento: soltar a tecla nessa hora não pode se perder,
     // e quem segura a tecla volta a andar assim que puder (o movimento espera).
-    this.onMessage("moveDir", (client, msg: unknown) => {
+    this.onCommand("moveDir", (client, msg: unknown) => {
       const cmd = parseMoveDir(msg);
       const hero = this.state.players.get(client.sessionId);
       if (!cmd || !hero || this.state.phase !== "playing") return;
@@ -239,13 +269,13 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     });
 
     // Andando pelo joystick/WASD a direção continua; parado, o sistema de combate persegue e bate.
-    this.onMessage("attack", (client, msg: unknown) => {
+    this.onCommand("attack", (client, msg: unknown) => {
       const cmd = parseAttack(msg);
       const hero = this.activeHero(client);
       if (cmd && hero) orderAttack(this.world, hero, cmd.targetId);
     });
 
-    this.onMessage("attackMove", (client, msg: unknown) => {
+    this.onCommand("attackMove", (client, msg: unknown) => {
       const cmd = parseMove(msg);
       const hero = this.activeHero(client);
       if (!cmd || !hero) return;
@@ -255,7 +285,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       });
     });
 
-    this.onMessage("cast", (client, msg: unknown) => {
+    this.onCommand("cast", (client, msg: unknown) => {
       const cmd = parseCast(msg);
       // No meio de um avanço o pedido ainda vale: fica guardado até ele acabar (castBuffer).
       const hero = this.playingHero(client);
@@ -264,7 +294,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     });
 
     // Sinal rápido: vale morto também; só os clientes do time de quem sinalizou recebem.
-    this.onMessage("ping", (client, msg: unknown) => {
+    this.onCommand("ping", (client, msg: unknown) => {
       const cmd = parsePing(msg);
       const hero = this.state.players.get(client.sessionId);
       if (!cmd || !hero) return;
@@ -276,12 +306,12 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     });
 
     // Loja: vale também morto (a regra de onde dá para comprar fica no sistema da loja).
-    this.onMessage("buy", (client, msg: unknown) => {
+    this.onCommand("buy", (client, msg: unknown) => {
       const cmd = parseBuy(msg);
       const hero = this.shopper(client);
       if (cmd && hero) buyItem(this.world, hero, cmd.itemId);
     });
-    this.onMessage("sell", (client, msg: unknown) => {
+    this.onCommand("sell", (client, msg: unknown) => {
       const cmd = parseSell(msg);
       const hero = this.shopper(client);
       if (cmd && hero) sellItem(this.world, hero, cmd.slot);
@@ -294,23 +324,23 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     });
 
     // Voltar para a base: o sistema valida (vivo, sem controle, fora da base) e qualquer ordem depois cancela.
-    this.onMessage("recall", (client) => {
+    this.onCommand("recall", (client) => {
       const hero = this.activeHero(client);
       if (hero) startRecall(this.world, hero);
     });
-    this.onMessage("buyConsumable", (client, msg: unknown) => {
+    this.onCommand("buyConsumable", (client, msg: unknown) => {
       const cmd = parseConsumable(msg);
       const hero = this.shopper(client);
       if (cmd && hero) buyConsumable(this.world, hero, cmd.id);
     });
     // Beber não interrompe nada (nem o retorno) e vale até no meio de um avanço; morto o sistema recusa.
-    this.onMessage("useConsumable", (client, msg: unknown) => {
+    this.onCommand("useConsumable", (client, msg: unknown) => {
       const cmd = parseConsumable(msg);
       const hero = this.shopper(client);
       if (cmd && hero) useConsumable(this.world, hero, cmd.id);
     });
 
-    this.onMessage("stop", (client) => {
+    this.onCommand("stop", (client) => {
       const hero = this.activeHero(client);
       if (!hero) return;
       cancelRecall(hero);
@@ -348,6 +378,8 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       });
     }
     if (dummy) this.addDummy();
+    // Os jogadores de agora: quem cair ou ficar parado vira bot (leaver.ts).
+    for (const client of this.clients) registerHuman(this.world, client.sessionId);
     // Partida em andamento: ninguém novo entra (quem caiu ainda pode reconectar).
     void this.lock();
     console.log(`[sala ${this.roomId}] partida começou com ${this.state.players.size} herói(s) no mapa ${this.state.mapId}`);
@@ -358,6 +390,10 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     simulate(world, dtMs);
 
     for (const event of world.events) {
+      if (event.type === "afkWarning") {
+        this.clients.getById(event.payload.heroId)?.send("afkWarning", event.payload);
+        continue;
+      }
       if (event.type === "deathRecap") {
         // Só para quem morreu (bot não tem cliente).
         const { victimId } = event.payload;

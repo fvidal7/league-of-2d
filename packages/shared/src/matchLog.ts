@@ -51,8 +51,14 @@ export interface MatchLogPlayer extends HeroMatchStats {
   netWorth: number;
   items: string[];
   potions: number;
-  /** Saiu da sala antes do fim (o herói sumiu da partida). */
+  /** Saiu da sala antes do fim (o herói ficou com o bot até o fim). */
   left: boolean;
+  /** Quantas vezes a conexão caiu na partida. */
+  disconnects: number;
+  /** Um bot assumiu o herói em algum momento (caiu, saiu ou ficou parado). */
+  botTakeover: boolean;
+  /** Segundos de partida com o bot no controle. */
+  botSeconds: number;
 }
 
 export interface MatchLogTimeline {

@@ -27,7 +27,7 @@ export const LOBBY = {
   defaultTeamSize: 2,
   /** Mínimo para começar (o modo DEV_SOLO permite 1). Também precisa de 1 por time. */
   minPlayers: 2,
-  /** Quanto tempo (s) o herói espera o jogador voltar depois de cair a conexão. */
+  /** No lobby: quanto tempo (s) a sala espera o jogador voltar depois de cair (na partida, LEAVER). */
   reconnectSeconds: 20,
   maxNameLength: 16,
 } as const;
@@ -141,6 +141,13 @@ export interface ServerEvents {
   lateWaves: Record<string, never>;
   /** O time `team` ficou sem nenhuma torre de pé: o nexus dele está exposto (NEXUS.exposed*). */
   baseExposed: { team: Team };
+  /** Só para o jogador parado: o bot assume o herói dele em `seconds` se ele não mandar nenhum comando. */
+  afkWarning: { heroId: string; seconds: number };
+  /**
+   * Um bot assumiu o herói (`active`) porque o jogador caiu, saiu da sala ou ficou parado, ou o
+   * jogador voltou e retomou o controle (`active` = false).
+   */
+  botTakeover: { heroId: string; reason: BotTakeoverReason; active: boolean };
   /**
    * Sinal de um aliado (só para o time de quem sinalizou; ver `shared/src/pings.ts`). `kind` é um
    * PingKind; `targetId`, a unidade marcada ("" = só o ponto).
@@ -149,6 +156,9 @@ export interface ServerEvents {
   /** Resumo da morte: vai só para quem morreu (ver `DeathRecap`). */
   deathRecap: DeathRecap;
 }
+
+/** Por que um bot assumiu o herói de um jogador (ver LEAVER no balance.ts). */
+export type BotTakeoverReason = "caiu" | "saiu" | "parado";
 
 /** Resumo da morte: quanto dano o herói levou antes de morrer e de onde veio. */
 export const DEATH_RECAP = {

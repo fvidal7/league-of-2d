@@ -218,6 +218,10 @@ export class HudScene extends Phaser.Scene {
       this.room.onMessage("rune", (e: ServerEvents["rune"]) => this.onRune(e)),
       this.room.onMessage("lateWaves", () => this.onLateWaves()),
       this.room.onMessage("baseExposed", (e: ServerEvents["baseExposed"]) => this.onBaseExposed(e)),
+      this.room.onMessage("afkWarning", (e: ServerEvents["afkWarning"]) =>
+        this.showNotice(`Você vai virar bot em ${e.seconds} s\nMande qualquer comando para continuar jogando`, 4000, true),
+      ),
+      this.room.onMessage("botTakeover", (e: ServerEvents["botTakeover"]) => this.onBotTakeover(e)),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
 
@@ -384,6 +388,19 @@ export class HudScene extends Phaser.Scene {
     );
     this.feed.push([[`Base ${e.team === "blue" ? "azul" : "vermelha"} exposta`, e.team]]);
     sfx.play("towerDown");
+  }
+
+  /** Um bot assumiu o herói de quem caiu, saiu ou ficou parado, ou o jogador voltou. */
+  private onBotTakeover(e: ServerEvents["botTakeover"]): void {
+    const hero = this.room.state.players.get(e.heroId);
+    if (!hero) return;
+    if (e.heroId === this.room.sessionId) {
+      if (e.active) this.showNotice("Você ficou parado e um bot assumiu o seu herói\nMande qualquer comando para voltar", 4000, true);
+      else this.showNotice("Você voltou a controlar o seu herói", 1500);
+      return;
+    }
+    const what = !e.active ? " voltou" : e.reason === "saiu" ? " saiu: um bot fica no lugar" : e.reason === "caiu" ? " caiu: um bot assumiu" : " ficou parado: um bot assumiu";
+    this.feed.push([[hero.name, hero.team], [what, ""]]);
   }
 
   /** Runa apareceu no rio de baixo, um time começou a capturar ou capturou. */

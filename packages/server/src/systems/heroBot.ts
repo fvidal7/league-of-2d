@@ -27,6 +27,8 @@
 // inimigo que sumiu num arbusto (conta com ele ali e não espera naquele arbusto).
 // Recuando sem perigo por perto, volta pelo retorno (B) em vez de andar; machucado, bebe poção.
 // Na base ou morto, compra o próximo item da lista do herói que der para pagar (e poções com o que sobrar).
+// O bot também assume o herói de quem caiu, saiu ou ficou parado (takeOverHero, chamado por leaver.ts),
+// até o jogador voltar (releaseHero).
 
 import {
   BOT,
@@ -54,6 +56,7 @@ import {
   JUNGLE_PICK,
   roleFit,
   roleLane,
+  rolesLeftForBots,
   teamRoles,
   canUseShop,
   inShopZone,
@@ -63,6 +66,7 @@ import {
   skillBlockedReason,
   skillPower,
   type HeroType,
+  type BotTakeoverReason,
   type ItemId,
   type Role,
   type SkillSlot,
@@ -82,6 +86,7 @@ import { castSkill } from "./skills";
 import { distanceToRoute, laneRoute, pointAtProgress, routeProgress } from "./lanes";
 import { buyConsumable, useConsumable } from "./consumables";
 import { isRecalling, startRecall } from "./recall";
+import { clearCastBuffer } from "./castBuffer";
 
 /** Não pede movimento novo se o destino mudou menos que isso. */
 const SAME_DESTINATION = 24;
@@ -98,6 +103,58 @@ export function addBot(world: World, id: string, name: string, team: Team, heroT
   world.state.players.set(id, hero);
   world.bots.set(id, { nextThinkAt: 0, retreating: false, role, lane: role ? roleLane(role) : undefined });
   return hero;
+}
+
+/**
+ * Um bot passa a controlar o herói de um jogador (caiu, saiu ou ficou parado). Larga o que o jogador
+ * estava mandando (caminho, direção, ataque-movimento, habilidade guardada) e joga no papel da
+ * escolha de lane dele no lobby (mapa de 2 lanes).
+ */
+export function takeOverHero(world: World, hero: Hero, reason: BotTakeoverReason): void {
+  if (world.bots.has(hero.id)) return;
+  const role = humanRole(world, hero);
+  hero.targetId = "";
+  world.paths.delete(hero.id);
+  world.steer.delete(hero.id);
+  world.attackMoves.delete(hero.id);
+  clearCastBuffer(world, hero.id);
+  world.bots.set(hero.id, { nextThinkAt: 0, retreating: false, role, lane: role ? roleLane(role) : undefined, takeover: reason });
+  hero.botControlled = true;
+}
+
+/** O jogador voltou: o bot larga o herói onde ele estiver (o que o bot mandava fazer para). */
+export function releaseHero(world: World, hero: Hero): void {
+  if (!world.bots.get(hero.id)?.takeover) return;
+  world.bots.delete(hero.id);
+  hero.botControlled = false;
+  hero.targetId = "";
+  world.paths.delete(hero.id);
+}
+
+/**
+ * Papel do bot que assume o herói de um jogador (só no mapa de 2 lanes): o que a escolha do lobby
+ * dele pega entre os papéis que os outros do time deixaram livres (como em rolesLeftForBots). Se a
+ * escolha dele já está ocupada, o papel livre (ou, sem nenhum, o do formato) que mais combina com o herói.
+ */
+function humanRole(world: World, hero: Hero): Role | undefined {
+  const { state } = world;
+  const roles = teamRoles(state.teamSize);
+  if (roles.length === 0) return undefined;
+  const mates = [...state.players.values()].filter((h) => h.team === hero.team && h.id !== hero.id);
+  const free = rolesLeftForBots(
+    roles,
+    mates.filter((h) => !world.bots.has(h.id)),
+  );
+  for (const h of mates) {
+    const taken = world.bots.get(h.id)?.role;
+    const i = taken ? free.indexOf(taken) : -1;
+    if (i >= 0) free.splice(i, 1);
+  }
+  const left = rolesLeftForBots(free, [hero]);
+  const mine = free.find((r) => !left.includes(r));
+  if (mine) return mine;
+  const pool = free.length > 0 ? free : roles;
+  return [...pool].sort((a, b) => roleFit(hero.heroType as HeroType, a) - roleFit(hero.heroType as HeroType, b))[0];
 }
 
 export function updateBots(world: World): void {

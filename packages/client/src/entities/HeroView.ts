@@ -39,6 +39,7 @@ export type HeroLook = Pick<
   | "team"
   | "name"
   | "connected"
+  | "botControlled"
   | "dead"
   | "hidden"
   | "level"
@@ -74,6 +75,7 @@ export function decoyLook(owner: Hero, at: { x: number; y: number }): HeroLook {
     team: owner.team,
     name: owner.name,
     connected: true,
+    botControlled: owner.botControlled,
     dead: false,
     hidden: false,
     level: owner.level,
@@ -258,8 +260,9 @@ export class HeroView implements Targetable {
     const ready = stacks >= this.knives.length;
     this.knives.forEach((k, i) => k.setVisible(i < stacks).setTint(ready ? 0xffa040 : 0xffffff));
     // Conexão caída: herói apagado até ele voltar. Escondido no arbusto: os aliados o veem translúcido.
-    this.container.setAlpha(!hero.connected ? 0.45 : hero.hidden ? 0.55 : 1);
-    const label = hero.connected ? hero.name : `${hero.name} (caiu)`;
+    // Caiu e o bot ainda não assumiu: apagado e parado. Com o bot, joga normal e avisa no nome.
+    this.container.setAlpha(!hero.connected && !hero.botControlled ? 0.45 : hero.hidden ? 0.55 : 1);
+    const label = hero.botControlled ? `${hero.name} (bot)` : hero.connected ? hero.name : `${hero.name} (caiu)`;
     if (this.label.text !== label) this.label.setText(label);
     const level = String(hero.level);
     if (this.levelText.text !== level) this.levelText.setText(level);

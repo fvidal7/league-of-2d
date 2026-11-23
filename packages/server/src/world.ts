@@ -9,6 +9,7 @@ import {
   minionRadius,
   monsterRadius,
   towerRadius,
+  type BotTakeoverReason,
   type BushMap,
   type CollisionGrid,
   type DamageTag,
@@ -119,6 +120,28 @@ export interface BotRuntime {
   epicUntil?: number;
   /** Fechando a partida: espera o aliado para ir junto no nexus até este MatchState.time. */
   closeOutWaitUntil?: number;
+  /** O herói é de um jogador e o bot só o assumiu (caiu, saiu ou ficou parado); ver leaver.ts. */
+  takeover?: BotTakeoverReason;
+}
+
+/** Jogador humano na partida: conexão e comandos, para o bot assumir quem caiu ou ficou parado (leaver.ts). */
+export interface HumanRuntime {
+  /** Tempo (ms) sem mandar comando, contando só com o herói vivo e conectado. */
+  idleMs: number;
+  /** Já recebeu o aviso de que vai virar bot (desde o último comando). */
+  warned: boolean;
+  /** MatchState.time em que a conexão caiu (undefined = conectado). */
+  droppedAt?: number;
+  /** Quantas vezes a conexão caiu. */
+  disconnects: number;
+  /** Saiu da sala de vez: o herói fica com o bot até o fim. */
+  left: boolean;
+  /** MatchState.time em que o bot assumiu (undefined = o jogador está no controle). */
+  botSince?: number;
+  /** Tempo (ms) com o bot no controle nas vezes anteriores. */
+  botMs: number;
+  /** O bot já assumiu alguma vez. */
+  everBot: boolean;
 }
 
 export interface TowerRuntime {
@@ -352,6 +375,8 @@ export interface World {
   monsters: Map<string, MonsterRuntime>;
   /** Heróis controlados pelo servidor (bots que completam os times). Chave = id do herói. */
   bots: Map<string, BotRuntime>;
+  /** Jogadores humanos da partida (registrados quando ela começa). Chave = id do herói. */
+  humans: Map<string, HumanRuntime>;
   /** Chave = id do herói agressor. */
   aggression: Map<string, HeroAggression>;
   /** Até quando (MatchState.time) o herói fica visível mesmo num arbusto, por ter atacado ou usado habilidade. */
@@ -422,6 +447,7 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     towers: new Map(),
     monsters: new Map(),
     bots: new Map(),
+    humans: new Map(),
     aggression: new Map(),
     revealedUntil: new Map(),
     projectiles: new Map(),

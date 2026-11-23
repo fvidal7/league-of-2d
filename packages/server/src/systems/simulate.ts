@@ -10,6 +10,7 @@ import { updateDisplacements } from "./displacement";
 import { updateFear } from "./fear";
 import { updateBubbles } from "./guardia";
 import { updateBots } from "./heroBot";
+import { updateLeavers } from "./leaver";
 import { isAttackLocked, updateHeroCombat } from "./combat";
 import { updateRegen, updateRespawn } from "./heroLifecycle";
 import { updateMinions } from "./minionAI";
@@ -34,6 +35,8 @@ export function simulate(world: World, dtMs: number): void {
   // Quem está escondido é decidido antes de todo mundo escolher alvo.
   updateVision(world);
   updateWaves(world);
+  // Quem caiu ou ficou parado vira bot antes de os bots pensarem.
+  updateLeavers(world, dtMs);
   updateBots(world);
   updateAttackMove(world);
   // Depois de quem dá ordens (bots, ataque-movimento) e antes de andar e atacar.

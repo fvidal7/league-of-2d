@@ -35,7 +35,7 @@ function row(h: Hero, myId: string): string {
   // Ouro total = patrimônio (ouro na mão + preço dos itens), para comparar quem está mais forte.
   return `<div class="board-row${h.id === myId ? " me" : ""}${h.dead ? " dead" : ""}">
     <span class="board-face"><img src="${heroFace(h.heroType)}" alt="" /><b>${h.level}</b></span>
-    <span class="board-name">${escapeHtml(h.name)}<small>${heroName}</small></span>
+    <span class="board-name">${escapeHtml(h.name)}${h.botControlled ? " (bot)" : ""}<small>${heroName}</small></span>
     <span class="board-kd">${h.kills} / ${h.deaths}${bountyBadge(h.streak)}</span>
     <span class="board-gold"><img class="coin" src="${COIN_ICON}" alt="" />${netWorth(h)}</span>
     <span class="board-items">${itemCells(h.items)}</span>

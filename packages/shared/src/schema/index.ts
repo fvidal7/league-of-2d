@@ -61,6 +61,7 @@ export const Hero = Unit.extend(
     passiveStacks: t.uint8().default(0), // cargas da passiva (Ricochete do Malabarista: golpes desde o último que pulou)
     knockUntil: t.number().default(0), // sendo empurrado ou puxado (deslocamento) até este MatchState.time
     cs: t.uint16().default(0), // últimos golpes em minions inimigos e monstros neutros (placar)
+    botControlled: t.boolean().default(false), // um bot assumiu o herói (o jogador caiu, saiu ou ficou parado)
   },
   "Hero",
 );

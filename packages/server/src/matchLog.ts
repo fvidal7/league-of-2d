@@ -14,6 +14,7 @@ import {
   type Team,
 } from "@moba/shared";
 import type { Hero } from "@moba/shared/schema";
+import { leaverSnapshot } from "./systems/leaver";
 import { statsSnapshot } from "./systems/matchStats";
 import type { GameEvent, World } from "./world";
 
@@ -28,14 +29,16 @@ function seconds(ms: number): number {
 }
 
 function playerEntry(world: World, hero: Hero, left: boolean): MatchLogPlayer {
+  const rt = world.bots.get(hero.id);
   return {
     id: hero.id,
     name: hero.name,
-    bot: world.bots.has(hero.id),
+    // O herói de um jogador que o bot assumiu continua sendo de gente.
+    bot: !!rt && !rt.takeover,
     heroType: hero.heroType,
     team: hero.team as Team,
     lanePick: hero.lanePick,
-    role: world.bots.get(hero.id)?.role ?? "",
+    role: rt && !rt.takeover ? (rt.role ?? "") : "",
     level: hero.level,
     kills: hero.kills,
     deaths: hero.deaths,
@@ -43,6 +46,7 @@ function playerEntry(world: World, hero: Hero, left: boolean): MatchLogPlayer {
     items: [...hero.items].filter((id) => id !== ""),
     potions: hero.potions,
     left,
+    ...leaverSnapshot(world, hero.id),
     ...statsSnapshot(world, hero.id),
   };
 }
@@ -97,7 +101,7 @@ export class MatchRecorder {
     }
   }
 
-  /** Um jogador saiu da sala com a partida rolando (antes de o herói ser apagado). */
+  /** Um jogador saiu da sala com a partida rolando (o herói fica com o bot; guardamos como estava, por garantia). */
   playerLeft(world: World, hero: Hero): void {
     this.leftPlayers.set(hero.id, playerEntry(world, hero, true));
   }
@@ -107,7 +111,7 @@ export class MatchRecorder {
     this.saved = true;
     const { state } = world;
     const startedAt = this.startedAt ?? endedAt;
-    const players = [...state.players.values()].map((h) => playerEntry(world, h, false));
+    const players = [...state.players.values()].map((h) => playerEntry(world, h, this.leftPlayers.has(h.id)));
     for (const p of this.leftPlayers.values()) if (!state.players.has(p.id)) players.push(p);
     return {
       id: `${this.roomId}-${startedAt.toISOString()}`,

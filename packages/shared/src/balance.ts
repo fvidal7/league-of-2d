@@ -654,6 +654,20 @@ export const BOT = {
 } as const;
 
 /**
+ * Quem cai ou fica parado na partida: um bot assume o herói até ele voltar.
+ * - Caiu: o bot assume `botAfterSeconds` depois; a sala espera a reconexão por `reconnectSeconds`
+ *   (passou disso, o herói fica com o bot até o fim).
+ * - Parado: sem mandar comando por `afkWarnSeconds` (contando só com o herói vivo), aparece o aviso;
+ *   em `afkBotSeconds` o bot assume. Qualquer comando devolve o controle.
+ */
+export const LEAVER = {
+  botAfterSeconds: 5,
+  reconnectSeconds: 180,
+  afkWarnSeconds: 90,
+  afkBotSeconds: 120,
+} as const;
+
+/**
  * Respawn: `baseSeconds + perLevelSeconds × nível` e, a partir do minuto `lateStartMinutes` da
  * partida, mais `perLateMinuteSeconds` por minuto, até `maxSeconds` no total. Morrer no fim do jogo
  * custa caro e abre espaço para derrubar torre.
