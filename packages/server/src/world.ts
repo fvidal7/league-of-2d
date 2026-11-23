@@ -15,6 +15,7 @@ import {
   type DamageType,
   type DeathRecapEntry,
   type GameMap,
+  type MatchEndReason,
   type Role,
   type ServerEvents,
   type SkillEffect,
@@ -393,6 +394,8 @@ export interface World {
   /** Quando os bots são divididos entre as lanes de novo (MatchState.time). */
   botLanesAt: number;
   lateWavesAnnounced: boolean;
+  /** Por que a partida acabou (vai para o registro da partida); "" enquanto não acabou. */
+  endReason: MatchEndReason | "";
   idCounter: number;
 }
 
@@ -439,6 +442,7 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     passiveGoldCarry: 0,
     lateWavesAnnounced: false,
     botLanesAt: 0,
+    endReason: "",
     idCounter: 0,
   };
 }

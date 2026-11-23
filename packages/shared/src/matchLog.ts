@@ -1,0 +1,66 @@
+// Registro de uma partida: uma linha JSON por partida em MATCHES_DIR (server/src/matchLog.ts).
+// Fica no shared para o `pnpm stats` e os testes lerem o mesmo formato que o servidor grava.
+
+import type { Team } from "./protocol";
+
+/** Por que a partida acabou: nexus destruído, um time se rendeu ou todos os humanos saíram. */
+export type MatchEndReason = "nexus" | "rendicao" | "abandonada";
+
+/** "amigos" = sala de hoje; "sim" = partidas só de bots do `pnpm sim`. */
+export type MatchMode = "amigos" | "sim";
+
+export interface MatchLogPlayer {
+  id: string;
+  name: string;
+  bot: boolean;
+  heroType: string;
+  team: Team;
+  /** Escolha do lobby ("" = tanto faz). */
+  lanePick: string;
+  /** Papel do bot no mapa de 2 lanes ("" para humanos e no mapa de 1 lane). */
+  role: string;
+  level: number;
+  kills: number;
+  deaths: number;
+  /** Ouro na mão + preço dos itens (`netWorth`). */
+  netWorth: number;
+  items: string[];
+  potions: number;
+  /** Saiu da sala antes do fim (o herói sumiu da partida). */
+  left: boolean;
+}
+
+export interface MatchLogTimeline {
+  /** Estruturas que caíram, em ordem (segundos de partida). */
+  towers: { t: number; id: string; team: Team; tier: string; lane: string }[];
+  /** Abates de herói. `killerId` pode ser torre, minion ou monstro. */
+  kills: { t: number; killerId: string; victimId: string }[];
+  /** Ciclope abatido e por qual time. */
+  epic: { t: number; team: Team | "" }[];
+  /** Runas capturadas. */
+  runes: { t: number; kind: string; team: Team | "" }[];
+  /** Segundo da virada (super minions para os dois times), ou null se não chegou. */
+  lateWaves: number | null;
+}
+
+export interface MatchLog {
+  /** Sala + horário de início, único entre as partidas gravadas. */
+  id: string;
+  version: string;
+  roomId: string;
+  mode: MatchMode;
+  botDifficulty: string;
+  teamSize: number;
+  mapId: string;
+  /** Horários reais (ISO). */
+  startedAt: string;
+  endedAt: string;
+  /** Duração em ms de partida (`MatchState.time`). */
+  durationMs: number;
+  winner: Team | "";
+  endReason: MatchEndReason;
+  killsBlue: number;
+  killsRed: number;
+  timeline: MatchLogTimeline;
+  players: MatchLogPlayer[];
+}

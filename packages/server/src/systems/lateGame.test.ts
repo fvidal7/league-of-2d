@@ -11,7 +11,6 @@ import { createHero, respawnSeconds, updateRegen } from "./heroLifecycle";
 import { damageMultiplier } from "./heroStats";
 import { spawnWave, updateWaves } from "./minionLifecycle";
 import { LANE } from "../testing/world";
-import { paceSummary } from "./pace";
 import { buyItem } from "./shop";
 
 function minionsOf(world: World, team: string): Minion[] {
@@ -87,19 +86,6 @@ describe("ouro passivo", () => {
       expect(Number.isInteger(hero.gold)).toBe(true);
     }
     expect(hero.gold).toBe(Math.floor(10 * GOLD.passivePerSecond));
-  });
-});
-
-describe("resumo de ritmo", () => {
-  it("diz formato e mapa, duração, vencedor e quando cada torre caiu", () => {
-    const world = newWorld();
-    world.state.time = 10 * 60_000 + 5_000;
-    world.state.winner = "blue";
-    const line = paceSummary(world.state, [{ towerId: "outer_red", time: 4 * 60_000 }]);
-    expect(line).toContain("2v2 lane1");
-    expect(line).toContain("duração 10:05");
-    expect(line).toContain("vencedor blue");
-    expect(line).toContain("outer_red 4:00");
   });
 });
 

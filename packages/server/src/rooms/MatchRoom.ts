@@ -12,6 +12,7 @@ import {
   isHeroType,
   xpToNextLevel,
   type JoinOptions,
+  type MatchEndReason,
   type Team,
 } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
@@ -55,9 +56,10 @@ import { startAttackMove } from "../systems/attackMove";
 import { orderAttack, orderMoveDir } from "../systems/combat";
 import { clearCastBuffer, requestCast } from "../systems/castBuffer";
 import { acceptPing } from "../systems/pings";
-import { paceSummary, type TowerFall } from "../systems/pace";
+import { paceSummary } from "../systems/pace";
 import { createWorld, findUnit, type World } from "../world";
 import { formatClock, type ReportContext } from "../reports";
+import { MATCHES_DIR, MatchRecorder, appendMatchLog } from "../matchLog";
 
 const usedCodes = new Set<string>();
 
@@ -99,8 +101,8 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   override state = new MatchState();
   private readonly world: World = createWorld(this.state);
   private endHandled = false;
-  /** Quando cada estrutura caiu, para o resumo de ritmo no fim da partida. */
-  private towerFalls: TowerFall[] = [];
+  /** Registro da partida (matchLog.ts): linha do tempo e jogadores, gravado no fim. */
+  private recorder!: MatchRecorder;
   /** Últimos acontecimentos da partida, para os relatos. */
   private readonly recentEvents: unknown[] = [];
   /** Partida congelada no momento em que cada jogador abriu o painel de relato. */
@@ -111,6 +113,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
   override onCreate(): void {
     // O id da room é o próprio código que os jogadores digitam para entrar.
     this.roomId = generateRoomCode();
+    this.recorder = new MatchRecorder(this.roomId);
     this.state.phase = "lobby";
     this.setPatchRate(TICK_MS);
     this.setSimulationInterval((dtMs) => this.update(dtMs), TICK_MS);
@@ -155,6 +158,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
 
   override onLeave(client: Client): void {
     const hero = this.state.players.get(client.sessionId);
+    if (hero && this.state.phase === "playing") this.recorder.playerLeft(this.world, hero);
     this.state.players.delete(client.sessionId);
     this.world.paths.delete(client.sessionId);
     this.world.steer.delete(client.sessionId);
@@ -167,8 +171,13 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     this.tryStart();
   }
 
-  override onDispose(): void {
+  override async onDispose(): Promise<void> {
     usedCodes.delete(this.roomId);
+    // Todos os humanos saíram com a partida rolando: grava assim mesmo.
+    if (this.state.phase === "playing") {
+      this.world.endReason = "abandonada";
+      await this.saveMatchLog("abandonada");
+    }
     console.log(`[sala ${this.roomId}] encerrada`);
   }
 
@@ -332,6 +341,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     const dummy = DEV_SOLO && !DEV_BOT;
     if (!dummy) this.addBots();
     startMatch(this.world);
+    this.recorder.start(new Date());
     if (Number.isFinite(DEV_MONSTER_SECONDS)) {
       this.state.monsters.forEach((m) => {
         if (m.kind === "ciclope") m.respawnAt = DEV_MONSTER_SECONDS * 1000;
@@ -356,7 +366,7 @@ export class MatchRoom extends Room<{ state: MatchState }> {
         continue;
       }
       this.broadcast(event.type, event.payload);
-      if (event.type === "towerDown") this.towerFalls.push({ towerId: event.payload.towerId, time: this.state.time });
+      this.recorder.observe(event, this.state.time);
       if (RECENT_EVENT_TYPES.has(event.type)) {
         this.recentEvents.push({ relogio: formatClock(this.state.time), tipo: event.type, ...event.payload });
         if (this.recentEvents.length > RECENT_EVENTS_MAX) this.recentEvents.shift();
@@ -368,7 +378,20 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     if (this.state.phase === "ended" && !this.endHandled) {
       this.endHandled = true;
       console.log(`[sala ${this.roomId}] fim de partida, vitória do time ${this.state.winner}`);
-      console.log(`[sala ${this.roomId}] ritmo: ${paceSummary(this.state, this.towerFalls)}`);
+      void this.saveMatchLog(world.endReason || "nexus");
+    }
+  }
+
+  /** Monta o registro da partida, escreve o ritmo no log e grava em MATCHES_DIR (uma vez por partida). */
+  private async saveMatchLog(reason: MatchEndReason): Promise<void> {
+    if (!this.recorder.pending) return;
+    const log = this.recorder.finish(this.world, new Date(), reason);
+    console.log(`[sala ${this.roomId}] ritmo: ${paceSummary(log)}`);
+    try {
+      const file = await appendMatchLog(MATCHES_DIR, log);
+      console.log(`[sala ${this.roomId}] registro da partida em ${file}`);
+    } catch (err) {
+      console.error(`[sala ${this.roomId}] não deu para gravar o registro da partida:`, err);
     }
   }
 

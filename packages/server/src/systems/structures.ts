@@ -1,6 +1,16 @@
 // Torres e nexus: criação a partir do mapa, destruição e fim de partida.
 
-import { GOLD, getObjectLayer, getProperty, isTeam, isTowerTier, towerStats, type GameMap, type Team } from "@moba/shared";
+import {
+  GOLD,
+  getObjectLayer,
+  getProperty,
+  isTeam,
+  isTowerTier,
+  towerStats,
+  type GameMap,
+  type MatchEndReason,
+  type Team,
+} from "@moba/shared";
 import { Tower, type MatchState } from "@moba/shared/schema";
 import { mapGrid } from "../grid";
 import type { World } from "../world";
@@ -49,14 +59,16 @@ export function destroyTower(world: World, tower: Tower): void {
   state.players.forEach((hero) => {
     if (hero.team === winners) giveGold(world, hero, GOLD.towerPerTeamMember, tower);
   });
-  if (tower.tier === "nexus") endMatch(world, winners);
+  if (tower.tier === "nexus") endMatch(world, winners, "nexus");
 }
 
-export function endMatch(world: World, winner: Team): void {
+/** Encerra a partida; `reason` vai para o registro da partida (matchLog.ts). */
+export function endMatch(world: World, winner: Team, reason: MatchEndReason): void {
   const { state } = world;
   if (state.phase === "ended") return;
   state.phase = "ended";
   state.winner = winner;
+  world.endReason = reason;
   world.paths.clear();
   state.players.forEach((hero) => (hero.targetId = ""));
   state.towers.forEach((tower) => (tower.targetId = ""));

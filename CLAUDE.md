@@ -87,7 +87,8 @@ O cliente importa os schemas de `shared` só como tipo (`import type`); o estado
 - **Uma room só: `MatchRoom`**, que começa em `phase: "lobby"` e passa para `"playing"` e `"ended"`.
 - O `roomId` é o próprio código curto da sala (ex.: `K7QF`); entrar é `joinById(codigo)`.
 - **Mapa por formato:** a sala nasce no mapa de 1 lane (`lane1`) e, ao começar a partida, passa para o do formato (`mapForTeamSize` em `shared/src/map/gameMap.ts`: 1v1 e 2v2 → `lane1`; 3v3 e 4v4 → `lane2`, de 2 lanes) e cria as torres, os monstros e as runas dele (`useMatchMap` em `server/src/systems/lobby.ts`). Tudo o que depende do mapa (grid, arbustos, lanes, nascimento, loja) vem do mapa da partida: `World.map`, `World.grid` e `World.bushes` no servidor; `gameMap(state.mapId)` no cliente.
-- No fim da partida o servidor escreve no log uma linha de **ritmo** (`paceSummary` em `server/src/systems/pace.ts`): formato e mapa, duração, vencedor, abates, quando cada torre caiu, nível e ouro total médios. Serve para calibrar a duração (alvo: ~10 min). Os testes de duração do dono são em 2v2.
+- **Registro de partidas** (`server/src/matchLog.ts`, formato `MatchLog` em `shared/src/matchLog.ts`): toda partida vira uma linha JSON em `MATCHES_DIR` (padrão `packages/server/matches/`, fora do git), num arquivo por dia (`AAAA-MM-DD.jsonl`). A room junta a linha do tempo pelos eventos do tick (`MatchRecorder.observe`: torres, abates, Ciclope, runas capturadas, virada) e grava no fim da partida ou, se todos os humanos saíram com ela rolando, no `onDispose` (motivo `abandonada`). Traz sala, formato, mapa, modo, horários, duração, vencedor, motivo (`World.endReason`, passado a `endMatch`: `nexus`, `rendicao` ou `abandonada`) e, por jogador, herói, time, bot ou não, lane escolhida, papel, nível, K/D, ouro total, itens, poções e se saiu no meio.
+- Do mesmo registro sai a linha de **ritmo** no log do servidor (`paceSummary` em `server/src/systems/pace.ts`): formato e mapa, duração, vencedor, abates, quando cada torre caiu, nível e ouro total médios. Serve para calibrar a duração (alvo: ~10 min). Os testes de duração do dono são em 2v2.
 
 ## Estado sincronizado (`@colyseus/schema`)
 
@@ -412,7 +413,7 @@ pnpm --filter server start
 2. O Vite mostra o endereço "Network" (ex.: `http://192.168.15.7:5173`). Os amigos na mesma Wi-Fi abrem esse endereço; o cliente acha o servidor do jogo no mesmo IP, porta 2567.
 3. O Windows precisa deixar o `node.exe` receber conexões no perfil da rede em uso (Pública ou Privada). Se os amigos não conseguirem entrar, é a primeira coisa a conferir.
 
-Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor), `REPORTS_DIR` (servidor, pasta dos relatos de problema; no deploy, deixar num volume do Docker).
+Variáveis de ambiente: `SERVER_PORT` (servidor, padrão 2567; não usar `PORT`, que ferramentas de dev exportam para o Vite), `VITE_SERVER_URL` (cliente, padrão `http://<host atual>:2567`), `DEV_SOLO` (servidor), `REPORTS_DIR` (servidor, pasta dos relatos de problema; no deploy, deixar num volume do Docker), `MATCHES_DIR` (servidor, pasta dos registros de partida; também num volume), `GAME_VERSION` (servidor, versão gravada no registro; padrão `dev`).
 
 ## Fora do escopo do MVP (não implementar ainda)
 Mais de 2 lanes, habilidade E, fog of war e sentinela de visão (já planejados em `docs/plano-nevoa-e-sentinela.md`, para fazer depois), matchmaking automático, contas e login, persistência em banco, app mobile nativo, anti-cheat além da validação básica, predição de movimento no cliente.
