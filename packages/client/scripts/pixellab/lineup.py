@@ -8,9 +8,10 @@ from PIL import Image
 out, Z = sys.argv[1], int(sys.argv[2])
 cells = []
 for item in sys.argv[3:]:
-    parts = item.rsplit(":", 4)
+    # Divide pela direita (o caminho pode ter "C:"); ":p" no fim marca folha do pacote (16 px, ampliada 2×).
+    pack = item.endswith(":p")
+    parts = (item[:-2] if pack else item).rsplit(":", 3)
     path, size, col, row = parts[0], int(parts[1]), int(parts[2]), int(parts[3])
-    pack = len(parts) > 4
     im = Image.open(path).convert("RGBA").crop((col * size, row * size, col * size + size, row * size + size))
     if pack:
         im = im.resize((size * 2, size * 2), Image.NEAREST)

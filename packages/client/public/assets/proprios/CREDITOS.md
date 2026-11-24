@@ -25,18 +25,20 @@ Arte feita para o jogo (não vem do Ninja Adventure). O formato de cada folha fi
 
 ## Naia (`heroes/guardia.png`, `heroes/guardia_face.png`)
 
-- Gerada no [PixelLab](https://www.pixellab.ai) (API v2) em 23/11/2026, conta do dono do projeto. Antes de uso
-  comercial, conferir os termos de uso do PixelLab.
-- Personagem `f69fe11f-d592-4df9-8dc2-cd2739a31534` (4 direções, boneco de 32 px, visão "low top-down",
-  proporções custom: cabeça 1,7, pernas 0,6, braços 0,8). Descrição: "super deformed chibi mermaid sea priestess
-  with a very big head and a short body, big expressive eyes, long wavy lavender hair, small golden seashell
-  tiara, seashell top, turquoise fish tail instead of legs with a pale aqua tail fin, holding a driftwood staff
-  with a large floating water bubble orb at the top, resting on a small puddle of blue water".
-- Andar (animação `3b87a887-b66a-4915-b964-d7dc13ac9e2c`, modo v3, 6 quadros + o parado): "gliding forward on
-  her small puddle of water, fish tail swaying side to side, hair gently flowing, staff held still, no legs".
-- Ataque (animação `a4d92c0e-fbe8-4f3f-93e4-6f41aa691f71`, modo v3, 4 quadros): "quick magic attack: she swings
-  her staff forward and the water bubble orb on top flashes bright and shoots a small splash of water forward,
-  then returns to standing". O ataque para a esquerda é o da direita espelhado.
-- Folha: quadros de 56 px; colunas baixo, cima, esquerda, direita; linhas 0–6 andar, 7–10 ataque; o desenho
-  desce até 1 px da borda de baixo.
-- Retrato: recorte 19×19 da cabeça na pose de frente, ampliado 2× (38×38).
+Criatura do mar sentada na cauda (24/11/2026, segunda conta do PixelLab). A primeira versão própria, uma sereia
+humana de cabelo lavanda, está no commit `bfac910`.
+
+- **Frente**: imagem do pixflux (`create-image-pixflux`, 32×32, depois refeita em 44×44 com a de 32 como
+  imagem inicial, força 300). Descrição: "game character sprite, front view: cute sea creature mermaid, not
+  human, no hair: rounded fish-like head with big glossy black eyes and a small mouth, blue-green scaly skin,
+  translucent pink fin ears and a small dorsal fin crest on top of the head, webbed hands holding a coral staff
+  topped by a big floating water bubble orb, lower body is one fish tail curled under her with a pale aqua tail
+  fin, no legs, sitting upright on the tail in a small puddle of blue water, bold black outline".
+- **Outras direções**: `generate-8-rotations-v3` a partir da frente (desenha as outras 7 combinando com ela).
+- **Andar** (`animate-with-text-v3` a partir de cada pose, 6 quadros + o parado; sul, leste e norte): "sea
+  creature moving forward by bouncing on her curled fish tail, body bobbing up and down, tail fin swaying,
+  puddle of water rippling under her, staff with the bubble orb held still". Oeste = leste espelhado.
+- **Ataque** (igual, 4 quadros): "quick magic attack: she swings her coral staff forward and the water bubble
+  orb on top flashes bright and shoots a small splash of water forward, then returns to her pose". Oeste = leste
+  espelhado.
+- Folha: quadros de 44 px. Retrato: recorte da cabeça na frente (`portrait.py`, deslocamento -4, 4).

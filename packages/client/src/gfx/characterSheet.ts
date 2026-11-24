@@ -36,9 +36,9 @@ export const OWN_ART_DIR = "assets/proprios";
  * `proprios/heroes/<id>_face.png`.
  */
 export const OWN_HERO_SHEETS: Partial<Record<HeroType, CharacterSheet>> = {
-  // Naia (sereia, PixelLab): boneco de ~32 px em quadros de 56; andar com 7 quadros, ataque com 4.
-  // Piloto: para voltar ao sprite do pacote (ainda em ninja/heroes/guardia*.png), é só tirar esta linha.
-  guardia: { frame: 56, walk: { row: 0, frames: 7, fps: 12 }, attack: { row: 7, frames: 4 }, size: 56 / 32, headroom: 14 },
+  // Naia (criatura do mar sentada na cauda, PixelLab): boneco de ~34 px em quadros de 44; anda quicando na cauda,
+  // ataca girando o cajado. Para voltar ao sprite do pacote (ainda em ninja/heroes/guardia*.png), é só tirar esta linha.
+  guardia: { frame: 44, walk: { row: 0, frames: 7, fps: 12 }, attack: { row: 7, frames: 4 }, size: 44 / 32, headroom: 6 },
   // Nyx (coruja, PixelLab): boneco de ~32 px em quadros de 48; anda aos pulinhos, ataca abrindo as asas.
   // Para voltar ao sprite do pacote (ainda em ninja/heroes/coruja*.png, que ataca com um bote), é só tirar esta linha.
   coruja: { frame: 48, walk: { row: 0, frames: 7, fps: 12 }, attack: { row: 7, frames: 4 }, size: 48 / 32, headroom: 11 },

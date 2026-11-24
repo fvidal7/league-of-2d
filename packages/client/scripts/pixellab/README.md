@@ -4,7 +4,26 @@ Scripts para gerar a arte própria dos heróis pela API v2 do [PixelLab](https:/
 folha no formato do jogo (`client/src/gfx/characterSheet.ts`). Precisam de Python com Pillow e de um token:
 `PIXELLAB_TOKEN` ou o MCP `pixellab` configurado no Claude Code para este projeto.
 
-## Passo a passo (uns 7–8 créditos por herói)
+Há dois caminhos. O **A** é o mais simples, mas o gerador de personagem parte de um boneco humano: para quem não
+tem corpo de gente (sereia, bicho sentado, monstro) ele "humaniza" (a Naia saiu humana 3 vezes). O **B** acerta
+a frente numa imagem e gira, e o personagem sai do jeito que a frente está.
+
+## Caminho B: frente primeiro e rotação (Naia criatura, uns 8 créditos)
+
+1. **Frente** (1 por tentativa): `python image.py frente.json trabalho/naia/frente.png` com o corpo do pixflux
+   (`description` começando por "game character sprite, front view:", `image_size` 44×44 para o boneco sair da
+   altura dos outros, `view: "low top-down"`, `direction: "south"`, `outline`/`shading`/`detail` da receita e
+   `no_background: true`). Repita até gostar; para mudar o tamanho sem perder o desenho, use a anterior como
+   `init_image` (ampliada) com `init_image_strength` 300.
+2. **Rotação** (1): `python rotate.py trabalho/naia/frente.png trabalho/naia/pose <descrição curta>` →
+   `images_south|east|north|west.png` combinando com a frente. Gerar cada vista à parte (pixflux ou bitforge com
+   estilo) sai **outra criatura**: não vale a pena.
+3. **Andar e ataque** (1 por direção): `python textanim.py trabalho/naia/pose/images_south.png 6 trabalho/naia/walk/south <ação>`
+   (depois `east` e `north`; ataque com 4 quadros em `trabalho/naia/attack/<dir>`). Não use o `animate-character`
+   aqui: o personagem criado com as 4 poses prontas fica "pendente" na conta e não anima.
+4. **Folha e retrato**: passos 4 e 5 do caminho A (o retrato pode precisar de `dx dy`: `portrait.py frente.png saida.png -4 4`).
+
+## Caminho A: personagem direto (Nyx, uns 7–8 créditos por herói)
 
 1. **Personagem** (1 crédito): escreva o corpo (ver *Receita*) e rode
    `python character.py naia.json trabalho/naia/pose` (a pasta `trabalho/` fica fora do git) → `images_south|east|north|west.png` (boneco 32 px,
@@ -22,6 +41,8 @@ folha no formato do jogo (`client/src/gfx/characterSheet.ts`). Precisam de Pytho
 6. Anote em `public/assets/proprios/CREDITOS.md` as descrições e os ids.
 
 O plano grátis só aceita **uma direção por chamada** (o `anim.py` já manda uma por vez). `pl.py balance` mostra o saldo.
+Na primeira conta de teste, `create-character` passou a responder HTTP 402 depois de 6 personagens criados, com
+18 gerações sobrando (apagar personagens não liberou); os outros endpoints não foram testados nessa hora.
 
 ## Receita (o que mudou da Nyx v1, humana, para a v4, aprovada)
 
