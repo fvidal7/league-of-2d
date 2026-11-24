@@ -1,0 +1,13 @@
+{
+  "description": "game character sprite, front view: venomous cobra snake creature, real snake, not human, no arms, no legs: thick body coiled on the ground with the front raised upright, wide spread hood around the head, toxic lime green scales with a purple diamond pattern on the hood and back, pale yellow belly, glowing yellow slit eyes, two fangs dripping bright green venom, short and chunky, bold black outline",
+  "image_size": {
+    "width": 44,
+    "height": 44
+  },
+  "view": "low top-down",
+  "direction": "south",
+  "outline": "single color black outline",
+  "shading": "basic shading",
+  "detail": "low detail",
+  "no_background": true
+}

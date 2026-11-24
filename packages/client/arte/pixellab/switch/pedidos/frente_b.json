@@ -1,0 +1,13 @@
+{
+  "description": "game character sprite, front view: cute but dangerous chubby viper snake creature, real snake, not human, no arms, no legs: round fat body coiled in a spiral on the ground with the head raised, big round head with two small curved horns, glowing purple venom sacs on the cheeks, sly narrowed yellow slit eyes, forked tongue out, dark toxic green scales with purple stripes, cream belly, bold black outline",
+  "image_size": {
+    "width": 44,
+    "height": 44
+  },
+  "view": "low top-down",
+  "direction": "south",
+  "outline": "single color black outline",
+  "shading": "basic shading",
+  "detail": "low detail",
+  "no_background": true
+}

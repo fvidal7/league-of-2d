@@ -1,0 +1,19 @@
+{
+  "description": "super deformed chibi mermaid sea priestess with a very big head and a short body, big expressive eyes, long wavy lavender hair, small golden seashell tiara, seashell top, turquoise fish tail instead of legs with a pale aqua tail fin, holding a driftwood staff with a large floating water bubble orb at the top, resting on a small puddle of blue water",
+  "image_size": {
+    "width": 32,
+    "height": 32
+  },
+  "view": "low top-down",
+  "outline": "single color black outline",
+  "shading": "basic shading",
+  "detail": "low detail",
+  "proportions": {
+    "type": "custom",
+    "head_size": 1.7,
+    "arms_length": 0.8,
+    "legs_length": 0.6,
+    "shoulder_width": 1.0,
+    "hip_width": 1.0
+  }
+}

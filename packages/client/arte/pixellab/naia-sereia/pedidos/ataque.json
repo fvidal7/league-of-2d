@@ -1,0 +1,8 @@
+{
+  "character_id": "f69fe11f-d592-4df9-8dc2-cd2739a31534",
+  "animation_name": "ataque",
+  "mode": "v3",
+  "action_description": "quick magic attack: she swings her staff forward and the water bubble orb on top flashes bright and shoots a small splash of water forward, then returns to standing",
+  "frame_count": 4,
+  "keep_first_frame": false
+}

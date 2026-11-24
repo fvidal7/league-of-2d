@@ -4,6 +4,11 @@ Scripts para gerar a arte própria dos heróis pela API v2 do [PixelLab](https:/
 folha no formato do jogo (`client/src/gfx/characterSheet.ts`). Precisam de Python com Pillow e de um token:
 `PIXELLAB_TOKEN` ou o MCP `pixellab` configurado no Claude Code para este projeto.
 
+**Estilo (provisório, 24/11/2026):** os heróis gerados ficam mais detalhados que o pacote (pixel 1× contra 2×,
+mais cores), de propósito, e ganham o **contorno do pacote** na montagem (`assemble.py`; `--sem-contorno` tira).
+Guarde sempre os quadros como vieram em `client/arte/pixellab/<herói>/` (fora do jogo), para poder mudar o
+estilo depois sem gerar de novo.
+
 Há dois caminhos. O **A** é o mais simples, mas o gerador de personagem parte de um boneco humano: para quem não
 tem corpo de gente (sereia, bicho sentado, monstro) ele "humaniza" (a Naia saiu humana 3 vezes). O **B** acerta
 a frente numa imagem e gira, e o personagem sai do jeito que a frente está.
@@ -38,7 +43,8 @@ a frente numa imagem e gira, e o personagem sai do jeito que a frente está.
    (`frame`, `walk`, `attack`, `headroom`); `size` é `frame / 32`.
 5. **Retrato**: `python portrait.py trabalho/naia/pose/images_south.png ../../public/assets/proprios/heroes/<id>_face.png`.
    Gerar retrato saiu pior (o gerador troca detalhes).
-6. Anote em `public/assets/proprios/CREDITOS.md` as descrições e os ids.
+6. Copie os quadros como vieram (pose, `walk/`, `attack/`) e os pedidos para `client/arte/pixellab/<herói>/`
+   e anote em `public/assets/proprios/CREDITOS.md` as descrições e os ids.
 
 O plano grátis só aceita **uma direção por chamada** (o `anim.py` já manda uma por vez). `pl.py balance` mostra o saldo.
 Na primeira conta de teste, `create-character` passou a responder HTTP 402 depois de 6 personagens criados, com

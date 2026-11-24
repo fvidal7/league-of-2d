@@ -1,0 +1,19 @@
+{
+  "description": "menacing round owl assassin creature, chubby egg-shaped feathered body in a low crouched predatory stance, big round owl head, angry narrowed glowing amber eyes under sharp V-shaped feather brows, short hooked beak, two pointed feather ear tufts, dark midnight blue plumage with a cream speckled belly, both wings spread wide open to the sides like blades with long sharp steel-grey feather tips, big curved sharp talons, real bird, not human, no human face, no clothes, bold black outline",
+  "image_size": {
+    "width": 32,
+    "height": 32
+  },
+  "view": "low top-down",
+  "outline": "single color black outline",
+  "shading": "basic shading",
+  "detail": "low detail",
+  "proportions": {
+    "type": "custom",
+    "head_size": 1.4,
+    "arms_length": 1.0,
+    "legs_length": 0.5,
+    "shoulder_width": 1.4,
+    "hip_width": 1.5
+  }
+}

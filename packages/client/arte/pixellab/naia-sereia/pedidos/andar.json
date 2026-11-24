@@ -1,0 +1,10 @@
+{
+  "character_id": "f69fe11f-d592-4df9-8dc2-cd2739a31534",
+  "animation_name": "deslizar",
+  "mode": "v3",
+  "action_description": "gliding forward on her small puddle of water, fish tail swaying side to side, hair gently flowing, staff held still, no legs",
+  "frame_count": 6,
+  "directions": [
+    "south"
+  ]
+}

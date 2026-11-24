@@ -2,7 +2,8 @@
 
 Arte feita para o jogo (não vem do Ninja Adventure). O formato de cada folha fica em
 `client/src/gfx/characterSheet.ts` (`OWN_HERO_SHEETS`); os scripts e a receita para gerar, em
-`client/scripts/pixellab/`.
+`client/scripts/pixellab/`. As folhas daqui têm o contorno do pacote aplicado na montagem (estilo provisório);
+os quadros como vieram do PixelLab ficam em `client/arte/pixellab/`.
 
 ## Nyx (`heroes/coruja.png`, `heroes/coruja_face.png`)
 
