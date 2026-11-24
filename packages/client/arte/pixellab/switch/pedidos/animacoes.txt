@@ -1,0 +1,3 @@
+﻿Rotação (rotate.py): cute chubby chibi camouflaged snake creature coiled on its tail, big round head, olive green with purple venom spots, sly eyes, forked tongue, no legs
+Andar (textanim.py, 6 quadros): chubby snake slithering forward, body and tail wiggling side to side in an S motion, head bobbing slightly, tongue flicking, grass patch under it
+Ataque (textanim.py, 4 quadros): quick attack: the snake rears its head back then lunges forward with mouth wide open and spits a small glob of purple venom forward, then returns to its pose

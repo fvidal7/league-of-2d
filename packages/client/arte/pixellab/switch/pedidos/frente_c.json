@@ -1,0 +1,13 @@
+{
+  "description": "game character sprite, front view, cute chibi cartoon, not realistic: small chubby snake creature, a big round head bigger than its body, short fat body coiled in a low round pile under the head, sly half-closed eyes and a mischievous sneaky grin showing one small fang dripping purple venom, camouflage skin of mottled leaf green and moss brown patches with a few real leaves stuck on its back like a disguise, pale yellow belly, no arms, no legs, bold black outline",
+  "image_size": {
+    "width": 40,
+    "height": 40
+  },
+  "view": "low top-down",
+  "direction": "south",
+  "outline": "single color black outline",
+  "shading": "basic shading",
+  "detail": "low detail",
+  "no_background": true
+}

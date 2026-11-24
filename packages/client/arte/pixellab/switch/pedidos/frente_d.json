@@ -1,0 +1,13 @@
+{
+  "description": "game character sprite, front view, cute chibi cartoon, not realistic: small chubby chameleon-like snake creature, big round head bigger than its body, short fat body curled in a low spiral, shifty sideways-looking eyes with a sneaky smirk and a forked tongue out, skin that blends with grass: dull olive green with darker green blotches and a faint purple venom pattern on the head, a small purple venom gland glowing on the tail tip, cream belly, no arms, no legs, bold black outline",
+  "image_size": {
+    "width": 40,
+    "height": 40
+  },
+  "view": "low top-down",
+  "direction": "south",
+  "outline": "single color black outline",
+  "shading": "basic shading",
+  "detail": "low detail",
+  "no_background": true
+}

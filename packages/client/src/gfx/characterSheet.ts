@@ -42,6 +42,9 @@ export const OWN_HERO_SHEETS: Partial<Record<HeroType, CharacterSheet>> = {
   // Nyx (coruja, PixelLab): boneco de ~32 px em quadros de 48; anda aos pulinhos, ataca abrindo as asas.
   // Para voltar ao sprite do pacote (ainda em ninja/heroes/coruja*.png, que ataca com um bote), é só tirar esta linha.
   coruja: { frame: 48, walk: { row: 0, frames: 7, fps: 12 }, attack: { row: 7, frames: 4 }, size: 48 / 32, headroom: 12 },
+  // Switch (cobrinha camuflada, PixelLab): boneco de ~34 px em quadros de 40; desliza balançando a cauda, ataca
+  // cuspindo veneno. Para voltar ao sprite do pacote (ainda em ninja/heroes/envenenador*.png), é só tirar esta linha.
+  envenenador: { frame: 40, walk: { row: 0, frames: 7, fps: 12 }, attack: { row: 7, frames: 4 }, size: 40 / 32, headroom: 4 },
 };
 
 export function ownHeroSheet(heroType: string): CharacterSheet | undefined {

@@ -26,7 +26,12 @@ a frente numa imagem e gira, e o personagem sai do jeito que a frente está.
 3. **Andar e ataque** (1 por direção): `python textanim.py trabalho/naia/pose/images_south.png 6 trabalho/naia/walk/south <ação>`
    (depois `east` e `north`; ataque com 4 quadros em `trabalho/naia/attack/<dir>`). Não use o `animate-character`
    aqui: o personagem criado com as 4 poses prontas fica "pendente" na conta e não anima.
-4. **Folha e retrato**: passos 4 e 5 do caminho A (o retrato pode precisar de `dx dy`: `portrait.py frente.png saida.png -4 4`).
+4. **Folha e retrato**: passos 4 e 5 do caminho A (o retrato pode precisar de `dx dy`: `portrait.py frente.png saida.png -4 4`;
+   cabeça grande que não cabe em 19 px: `--1x`, recorte 38×38 sem ampliar).
+
+Para ficar do jeito do jogo, a frente precisa pedir **"cute chibi cartoon, not realistic"**, "big round head bigger
+than its body" e "short fat body": sem isso a cobra do Switch saiu alta e realista três vezes. Canvas de 40–44 px
+deixa o boneco com 32–36 px, a altura dos outros.
 
 ## Caminho A: personagem direto (Nyx, uns 7–8 créditos por herói)
 

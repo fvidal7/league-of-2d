@@ -5,6 +5,20 @@ Arte feita para o jogo (não vem do Ninja Adventure). O formato de cada folha fi
 `client/scripts/pixellab/`. As folhas daqui têm o contorno do pacote aplicado na montagem (estilo provisório);
 os quadros como vieram do PixelLab ficam em `client/arte/pixellab/`.
 
+## Switch (`heroes/envenenador.png`, `heroes/envenenador_face.png`)
+
+Cobrinha camuflada e sonsa (24/11/2026, caminho B). Antes dela foram descartadas 3 frentes (A naja e B víbora,
+grandes e realistas demais; C ainda alta), guardadas em `client/arte/pixellab/switch`.
+
+- **Frente** (pixflux 40×40): "game character sprite, front view, cute chibi cartoon, not realistic: small
+  chubby chameleon-like snake creature, big round head bigger than its body, short fat body curled in a low
+  spiral, shifty sideways-looking eyes with a sneaky smirk and a forked tongue out, skin that blends with grass:
+  dull olive green with darker green blotches and a faint purple venom pattern on the head, a small purple venom
+  gland glowing on the tail tip, cream belly, no arms, no legs, bold black outline".
+- **Outras direções**: `rotate.py`. **Andar** (6 quadros) e **ataque** (4, cuspe de veneno): `textanim.py`; as
+  descrições estão em `client/arte/pixellab/switch/pedidos/animacoes.txt`. Oeste = leste espelhado.
+- Folha: quadros de 40 px. Retrato: o boneco inteiro de frente, 38×38 sem ampliar (`portrait.py ... 2 0 --1x`).
+
 ## Nyx (`heroes/coruja.png`, `heroes/coruja_face.png`)
 
 - Gerada no PixelLab (API v2) em 23/11/2026, na 4ª tentativa (v1 garota de capuz, v2 coruja esguia, v3 coruja
