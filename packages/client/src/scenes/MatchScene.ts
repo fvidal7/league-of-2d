@@ -1187,6 +1187,7 @@ export class MatchScene extends Phaser.Scene {
     else if (blocked === "knocked") notice("Sendo arrastado!");
     else if (blocked === "flying") notice("Voando!");
     else if (blocked === "cooldown") notice(`${key} em recarga`);
+    else if (blocked === "charge") notice(`Ultimate carregando: ${Math.floor((me.ultCharge ?? 1) * 100)}%`);
     else if (blocked === "mana") notice("Sem mana");
     if (blocked && blocked !== "dead") sfx.play("error");
     return !blocked;

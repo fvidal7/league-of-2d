@@ -1,6 +1,7 @@
 // Um tick da partida: todos os sistemas, sempre nesta ordem. Usado pela room e pelos testes.
 
 import type { World } from "../world";
+import { updateArena } from "./arena";
 import { updateAttackMove } from "./attackMove";
 import { updateCarcereiro } from "./carcereiro";
 import { updateFlights } from "./coruja";
@@ -76,4 +77,6 @@ export function simulate(world: World, dtMs: number): void {
   updateItemPassives(world);
   updateDecoys(world);
   updateRegen(world);
+  // Por último: os abates deste tick já contam para o fim da arena.
+  updateArena(world);
 }

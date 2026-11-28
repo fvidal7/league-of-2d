@@ -3,12 +3,13 @@
 
 import laneJson from "../../maps/lane.json" with { type: "json" };
 import twoLanesJson from "../../maps/twolanes.json" with { type: "json" };
+import arenaJson from "../../maps/arena.json" with { type: "json" };
 import type { Vec2 } from "../math";
-import type { Team } from "../protocol";
+import type { GameMode, Team } from "../protocol";
 import { getObjectLayer, getProperty, type TiledMap } from "./tiled";
 
-/** "lane1": 1 lane (1v1 e 2v2). "lane2": 2 lanes (3v3 e 4v4). */
-export const MAP_IDS = ["lane1", "lane2"] as const;
+/** "lane1": 1 lane (1v1 e 2v2). "lane2": 2 lanes (3v3 e 4v4). "arena": modo arena (qualquer formato). */
+export const MAP_IDS = ["lane1", "lane2", "arena"] as const;
 export type MapId = (typeof MAP_IDS)[number];
 
 /** Mapa usado quando a sala ainda não escolheu (lobby) e nos testes. */
@@ -30,6 +31,8 @@ export interface MapLane {
 
 export interface GameMap {
   id: MapId;
+  /** Mapa do modo arena: sem lanes (nem minions), sem loja e sem retorno à base. */
+  arena: boolean;
   tiled: TiledMap;
   widthPx: number;
   heightPx: number;
@@ -58,7 +61,6 @@ function lanesOf(map: TiledMap): MapLane[] {
       id: String(getProperty(o, "lane") ?? o.name.replace(/^lane_/, "")),
       points: o.polyline!.map((p) => ({ x: o.x + p.x, y: o.y + p.y })),
     }));
-  if (lanes.length === 0) throw new Error("Mapa sem a polyline de nenhuma lane");
   return lanes;
 }
 
@@ -71,12 +73,16 @@ function buildMap(id: MapId, tiled: TiledMap): GameMap {
     const shop = teamObject(tiled, "shop", team);
     shops[team] = { x: shop.x, y: shop.y, width: shop.width, height: shop.height };
   }
+  const arena = id === "arena";
+  const lanes = lanesOf(tiled);
+  if (!arena && lanes.length === 0) throw new Error(`Mapa ${id} sem a polyline de nenhuma lane`);
   return {
     id,
+    arena,
     tiled,
     widthPx: tiled.width * tiled.tilewidth,
     heightPx: tiled.height * tiled.tileheight,
-    lanes: lanesOf(tiled),
+    lanes,
     spawns,
     shops,
   };
@@ -85,6 +91,7 @@ function buildMap(id: MapId, tiled: TiledMap): GameMap {
 export const MAPS: Record<MapId, GameMap> = {
   lane1: buildMap("lane1", laneJson as unknown as TiledMap),
   lane2: buildMap("lane2", twoLanesJson as unknown as TiledMap),
+  arena: buildMap("arena", arenaJson as unknown as TiledMap),
 };
 
 /** Mapa de cada formato: 1v1 e 2v2 na lane única; 3v3 e 4v4 nas 2 lanes. */
@@ -92,14 +99,20 @@ export function mapForTeamSize(teamSize: number): MapId {
   return teamSize >= 3 ? "lane2" : "lane1";
 }
 
+/** Mapa da partida: a arena no modo arena; no MOBA, o do formato. */
+export function mapForMatch(mode: GameMode | string, teamSize: number): MapId {
+  return mode === "arena" ? "arena" : mapForTeamSize(teamSize);
+}
+
 /** Nome curto do mapa para o lobby. */
-export const MAP_LABEL: Record<MapId, string> = { lane1: "1 lane", lane2: "2 lanes" };
+export const MAP_LABEL: Record<MapId, string> = { lane1: "1 lane", lane2: "2 lanes", arena: "arena" };
 
 /** Escolha de lane no lobby para jogar na selva (os bots não contam com ele nas lanes). */
 export const JUNGLE_PICK = "jungle";
 
 /** Escolhas de lane do lobby nesse mapa: cada lane, a selva e "" (tanto faz). */
 export function lanePicks(map: GameMap): string[] {
+  if (map.arena) return [""];
   return [...map.lanes.map((l) => l.id), JUNGLE_PICK, ""];
 }
 

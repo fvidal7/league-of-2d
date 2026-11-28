@@ -447,12 +447,14 @@ export interface World {
   nextWaveAt: number;
   /** Fração de ouro passivo que ainda não virou moeda inteira. */
   passiveGoldCarry: number;
-  /** O aviso da virada (super minions para os dois times) já saiu. */
   /** Quando os bots são divididos entre as lanes de novo (MatchState.time). */
   botLanesAt: number;
+  /** O aviso da virada (super minions para os dois times) já saiu. */
   lateWavesAnnounced: boolean;
   /** Por que a partida acabou (vai para o registro da partida); "" enquanto não acabou. */
   endReason: MatchEndReason | "";
+  /** Arena: o aviso de morte súbita (tempo acabou empatado) já saiu. */
+  suddenDeathAnnounced: boolean;
   idCounter: number;
 }
 
@@ -503,6 +505,7 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     nextWaveAt: WAVE.firstWaveSeconds * 1000,
     passiveGoldCarry: 0,
     lateWavesAnnounced: false,
+    suddenDeathAnnounced: false,
     botLanesAt: 0,
     endReason: "",
     idCounter: 0,

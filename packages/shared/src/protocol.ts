@@ -21,6 +21,17 @@ export function isRoomMode(v: unknown): v is RoomMode {
   return v === "amigos" || v === "bots";
 }
 
+/** Modo da partida: "moba" (lanes, torres e nexus) ou "arena" (mata-mata curto; ver ARENA no balance). */
+export const GAME_MODES = ["moba", "arena"] as const;
+export type GameMode = (typeof GAME_MODES)[number];
+
+export function isGameMode(v: unknown): v is GameMode {
+  return typeof v === "string" && (GAME_MODES as readonly string[]).includes(v);
+}
+
+/** Nome do modo no lobby. */
+export const GAME_MODE_LABEL: Record<GameMode, string> = { moba: "MOBA", arena: "Arena" };
+
 /** Opções enviadas pelo cliente ao criar ou entrar numa sala (`mode` só vale ao criar). */
 export interface JoinOptions {
   name: string;
@@ -205,6 +216,8 @@ export interface ServerEvents {
     endsAt: number;
     cooldownUntil: number;
   };
+  /** Arena: o tempo acabou empatado e o próximo abate decide a partida. */
+  suddenDeath: Record<string, never>;
   /**
    * Sinal de um aliado (só para o time de quem sinalizou; ver `shared/src/pings.ts`). `kind` é um
    * PingKind; `targetId`, a unidade marcada ("" = só o ponto).
@@ -320,6 +333,8 @@ export interface Commands {
   "lobby:chatHistory": Record<string, never>;
   /** Só o dono, no lobby: tira o jogador `id` da sala. */
   "lobby:kick": { id: string };
+  /** Só o dono da sala: muda o modo de jogo ("moba" ou "arena"). */
+  "lobby:gameMode": { gameMode: string };
   /** O jogador abriu o painel de relato: o servidor guarda como a partida está agora. */
   "report:mark": Record<string, never>;
   /** Sinal rápido para o time (vale morto também). `targetId` opcional: a unidade marcada. */

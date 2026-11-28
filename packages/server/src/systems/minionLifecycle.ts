@@ -68,7 +68,8 @@ function spawnLaneWave(world: World, team: Team, laneId: string): void {
 
 /** Solta uma onda por time a cada WAVE.intervalSeconds (a primeira em WAVE.firstWaveSeconds). */
 export function updateWaves(world: World): void {
-  if (world.state.time < world.nextWaveAt) return;
+  // A arena não tem lanes nem minions.
+  if (world.map.arena || world.state.time < world.nextWaveAt) return;
   world.nextWaveAt += WAVE.intervalSeconds * 1000;
   if (!world.lateWavesAnnounced && isLateWaves(world.state.time)) {
     world.lateWavesAnnounced = true;

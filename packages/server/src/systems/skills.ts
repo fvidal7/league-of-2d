@@ -83,6 +83,8 @@ export function castSkill(world: World, hero: Hero, slot: SkillSlot, aim: Vec2):
   const readyAt = state.time + skillCooldownMs(hero, slot);
   if (slot === "Q") hero.qReadyAt = readyAt;
   else if (slot === "W") hero.wReadyAt = readyAt;
+  // Na arena a ultimate não tem recarga: gasta a carga, que enche de novo brigando.
+  else if (world.map.arena) hero.ultCharge = 0;
   else hero.rReadyAt = readyAt;
   return true;
 }

@@ -24,6 +24,7 @@ import { auraResist, onDamageLanded, onOverheal, onSupport } from "./itemPassive
 import { cancelRecall } from "./recall";
 import { absorbWithShield } from "./status";
 import { destroyTower } from "./structures";
+import { chargeUlt } from "./ultCharge";
 
 /** Unidade que não pode levar dano agora (torre protegida pela anterior). */
 export function isInvulnerable(state: MatchState, unit: Unit): boolean {
@@ -94,8 +95,11 @@ export function applyDamage(world: World, target: Unit, amount: number, sourceId
 
   onDamageLanded(world, target, landed, sourceId, hit);
 
-  // Herói batendo em herói: as torres do time da vítima ficam sabendo.
-  if (source && isHero(state, target)) world.aggression.set(source.id, { victimId: target.id, at: state.time });
+  // Herói batendo em herói: as torres do time da vítima ficam sabendo (e, na arena, a ultimate carrega).
+  if (source && isHero(state, target)) {
+    world.aggression.set(source.id, { victimId: target.id, at: state.time });
+    if (source.team !== target.team) chargeUlt(world, source, landed);
+  }
 
   if (isMonster(state, target)) recordMonsterHit(world, target, sourceId);
 
@@ -133,5 +137,7 @@ export function healHero(world: World, hero: Hero, amount: number, sourceId: str
   hero.hp += healed;
   recordHealStat(world, hero, sourceId, healed);
   world.events.push({ type: "heal", payload: { targetId: hero.id, sourceId, amount: healed } });
+  // Curar aliado carrega a ultimate na arena (curar a si mesmo não).
+  if (sourceId !== hero.id) chargeUlt(world, world.state.players.get(sourceId), healed);
   return healed;
 }

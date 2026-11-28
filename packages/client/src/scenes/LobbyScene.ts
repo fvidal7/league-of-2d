@@ -1,5 +1,8 @@
 import Phaser from "phaser";
 import {
+  ARENA,
+  GAME_MODES,
+  GAME_MODE_LABEL,
   HEROES,
   HERO_TYPES,
   BOT_DIFFICULTIES,
@@ -10,6 +13,7 @@ import {
   gameMap,
   isHeroType,
   lanePicks,
+  mapForMatch,
   mapForTeamSize,
   type ChatLine,
   type HeroType,
@@ -39,6 +43,11 @@ function chatLineHtml(line: ChatLine, myId: string): string {
 const TEAM_LABEL: Record<Team, string> = { blue: "Time azul", red: "Time vermelho" };
 /** Formatos que dá para escolher: 1v1 até 4v4 (3v3 e 4v4 no mapa de 2 lanes). */
 const FORMATS = Array.from({ length: LOBBY.maxPerTeam }, (_, i) => i + 1);
+/** Explicação curta de cada modo, no botão e embaixo da escolha. */
+const MODE_HINT: Record<string, string> = {
+  moba: "Lanes, torres e nexus",
+  arena: `Mata-mata: ${ARENA.killsToWin} abates ou ${ARENA.durationSeconds / 60} min, nível ${ARENA.startLevel}, ultimate carrega brigando, sem loja`,
+};
 
 /** Selo da função (a classe da loja) com o nome dela no texto alternativo. */
 function roleBadge(type: HeroType): string {
@@ -127,6 +136,11 @@ export class LobbyScene extends Phaser.Scene {
             <button data-copy>Copiar link</button>
           </div>
           <div class="format">
+            <span>Modo</span>
+            <div class="format-options">${GAME_MODES.map((m) => `<button data-game-mode="${m}" title="${MODE_HINT[m]}">${GAME_MODE_LABEL[m]}</button>`).join("")}</div>
+            <span class="format-map" data-game-mode-label></span>
+          </div>
+          <div class="format">
             <span>Formato</span>
             <div class="format-options">${FORMATS.map((n) => `<button data-format="${n}" title="Mapa de ${MAP_LABEL[mapForTeamSize(n)]}">${n}v${n}</button>`).join("")}</div>
             <span class="format-map" data-map-label></span>
@@ -176,6 +190,12 @@ export class LobbyScene extends Phaser.Scene {
       btn.addEventListener("click", () => {
         sfx.play("click");
         sendCommand(room, "lobby:team", { team: btn.dataset.team as Team });
+      }),
+    );
+    root.querySelectorAll<HTMLButtonElement>("[data-game-mode]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        sfx.play("click");
+        sendCommand(room, "lobby:gameMode", { gameMode: btn.dataset.gameMode ?? "moba" });
       }),
     );
     root.querySelectorAll<HTMLButtonElement>("[data-format]").forEach((btn) =>
@@ -386,13 +406,22 @@ export class LobbyScene extends Phaser.Scene {
       $(root, `[data-count="${team}"]`).textContent = `${count[team]}/${size}`;
     }
 
-    $(root, "[data-map-label]").textContent = `Mapa de ${MAP_LABEL[mapForTeamSize(size)]}`;
+    const gameMode = state.gameMode ?? "moba";
+    const mapId = mapForMatch(gameMode, size);
+    $(root, "[data-game-mode-label]").textContent = MODE_HINT[gameMode] ?? "";
+    root.querySelectorAll<HTMLButtonElement>("[data-game-mode]").forEach((btn) => {
+      btn.classList.toggle("selected", btn.dataset.gameMode === gameMode);
+      btn.disabled = !isHost;
+    });
+    $(root, "[data-map-label]").textContent = `Mapa de ${MAP_LABEL[mapId]}`;
     $(root, "[data-mode]").textContent = vsBots ? "· contra bots" : "";
     root.querySelectorAll<HTMLButtonElement>("[data-difficulty]").forEach((btn) => {
       btn.classList.toggle("selected", btn.dataset.difficulty === state.botDifficulty);
       btn.disabled = !isHost;
     });
-    this.renderLanes(root, mapForTeamSize(size), me?.lanePick ?? "");
+    // Na arena não tem lane nem selva para escolher.
+    $(root, ".lane-pick").hidden = gameMap(mapId).arena;
+    this.renderLanes(root, mapId, me?.lanePick ?? "");
     root.querySelectorAll<HTMLButtonElement>("[data-format]").forEach((btn) => {
       const n = Number(btn.dataset.format);
       btn.classList.toggle("selected", n === size);

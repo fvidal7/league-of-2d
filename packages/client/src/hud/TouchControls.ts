@@ -8,6 +8,7 @@ import {
   inShopZone,
   isCastBufferable,
   isIncapacitated,
+  isUltUncharged,
   skillBlockedReason,
   skillCooldownMs,
   skillReadyAt,
@@ -638,7 +639,9 @@ export class TouchControls {
     const sk = HEROES[me.heroType as HeroType]?.skills[s.slot];
     const left = Math.max(0, skillReadyAt(me, s.slot) - time);
     const blocked = skillBlockedReason(me, s.slot, time);
-    const key = [Math.ceil(left / 100), blocked, aiming, me.heroType].join("|");
+    // Arena: a ultimate carregando (de 0 a 1); a fatia escura é o que falta.
+    const charge = isUltUncharged(me, s.slot) ? me.ultCharge : undefined;
+    const key = [Math.ceil(left / 100), blocked, aiming, me.heroType, charge === undefined ? "" : Math.floor(charge * 100)].join("|");
     if (key === s.lastKey) return;
     s.lastKey = key;
 
@@ -648,14 +651,16 @@ export class TouchControls {
     const inner = SKILL_ICON / 2;
     const total = skillCooldownMs(me, s.slot);
     const cooling = !locked && left > 0 && total > 0;
+    const charging = !locked && charge !== undefined;
     s.icon
       .setTexture(roundIconTexture(this.scene, skillTexture(me.heroType, s.slot), SKILL_ICON))
-      .setTint(locked ? 0x3a3a3a : blocked === "mana" ? 0x7f8cff : blocked && !cooling ? 0x9a9a9a : 0xffffff);
+      .setTint(locked ? 0x3a3a3a : blocked === "mana" ? 0x7f8cff : blocked && !cooling && !charging ? 0x9a9a9a : 0xffffff);
     g.clear();
-    // Recarga: uma fatia escura que diminui no sentido horário.
-    if (cooling) {
+    // Recarga (ou carga da ultimate que falta): uma fatia escura que diminui no sentido horário.
+    const dark = charging ? 1 - charge : cooling ? Math.min(1, left / total) : 0;
+    if (dark > 0) {
       const start = -Math.PI / 2;
-      g.fillStyle(0x000000, 0.6).slice(0, 0, inner, start, start + Math.min(1, left / total) * Math.PI * 2, false).fillPath();
+      g.fillStyle(0x000000, 0.6).slice(0, 0, inner, start, start + dark * Math.PI * 2, false).fillPath();
     }
     // Anel de madeira: tinta escura por fora, laranja no meio, filete claro por dentro; dourado mirando.
     g.lineStyle(3, RING_INK).strokeCircle(0, 0, r);
@@ -663,7 +668,15 @@ export class TouchControls {
     g.lineStyle(1, aiming ? 0xfff0a0 : RING_LIGHT).strokeCircle(0, 0, inner + 1);
     s.letter.setAlpha(blocked ? 0.5 : 1);
     s.timer.setText(
-      locked ? `nv ${SKILL_UNLOCK_LEVEL[s.slot]}` : left > 0 ? (left / 1000).toFixed(1) : sk ? `${sk.manaCost}` : "",
+      locked
+        ? `nv ${SKILL_UNLOCK_LEVEL[s.slot]}`
+        : charging
+          ? `${Math.floor(charge * 100)}%`
+          : left > 0
+            ? (left / 1000).toFixed(1)
+            : sk
+              ? `${sk.manaCost}`
+              : "",
     );
   }
 
@@ -671,7 +684,7 @@ export class TouchControls {
   private drawActions(me: Hero, time: number): void {
     const potionLeft = Math.max(0, me.potionUntil - time);
     const recallLeft = me.recallUntil > 0 ? Math.max(0, me.recallUntil - time) : 0;
-    const canRecall = !me.dead && !inShopZone(this.map, me.team, me.x, me.y) && !isIncapacitated(me, time);
+    const canRecall = !this.map.arena && !me.dead && !inShopZone(this.map, me.team, me.x, me.y) && !isIncapacitated(me, time);
     const draw = (b: ActionButton, key: string, enabled: boolean, fill: number, color: number, info: string) => {
       if (b.lastKey === key) return;
       b.lastKey = key;

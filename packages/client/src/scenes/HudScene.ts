@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import {
+  ARENA,
   MONSTER,
   RUNE,
   SKILL_SLOTS,
@@ -9,6 +10,7 @@ import {
   isPingKind,
   isRuneKind,
   canUseShop,
+  arenaTimeLeftMs,
   gameMap,
   skillName,
   type RuneKind,
@@ -298,6 +300,7 @@ export class HudScene extends Phaser.Scene {
         const msg = this.surrender.onEvent(e, myTeam, (id) => this.room.state.players.get(id)?.name ?? "Alguém");
         if (msg) this.showNotice(msg, 2500);
       }),
+      this.room.onMessage("suddenDeath", () => this.onSuddenDeath()),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
 
@@ -309,6 +312,7 @@ export class HudScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, offSettings);
 
     this.applyHudScale();
+    if (this.map.arena) this.showNotice(`Arena: ${ARENA.killsToWin} abates vencem`, 2500);
     // O ScaleManager é do jogo inteiro: sem desligar, a próxima partida redimensionaria os objetos
     // desta cena já destruídos.
     const onResize = () => this.layout();
@@ -320,10 +324,15 @@ export class HudScene extends Phaser.Scene {
     const state = this.room.state;
     if (!state.players) return;
 
+    const arena = this.map.arena;
+    // Na arena o placar mostra até quanto vai e o relógio conta para baixo (zerado = morte súbita).
+    const goal = arena && !this.touch.visible ? `  ·  até ${ARENA.killsToWin}` : "";
     this.score.setText(
-      this.touch.visible ? `${state.killsBlue} × ${state.killsRed}` : `Azul ${state.killsBlue}  ×  ${state.killsRed} Vermelho`,
+      (this.touch.visible ? `${state.killsBlue} × ${state.killsRed}` : `Azul ${state.killsBlue}  ×  ${state.killsRed} Vermelho`) + goal,
     );
-    this.clockText.setText(clock(state.time));
+    const left = arenaTimeLeftMs(state.time);
+    const suddenDeath = state.phase === "playing" && state.killsBlue === state.killsRed;
+    this.clockText.setText(!arena ? clock(state.time) : left > 0 || !suddenDeath ? clock(left) : "Morte súbita");
     const rtt = Math.round(this.rtt.ms);
     this.pingText.setText(rtt > 0 && getSettings().showPing ? `${rtt} ms` : "").setColor(pingColor(rtt));
     this.feed.update(time);
@@ -527,6 +536,13 @@ export class HudScene extends Phaser.Scene {
     this.feed.push([[hero.name, hero.team], [what, ""]]);
   }
 
+  /** Arena: o tempo acabou empatado e o próximo abate decide. */
+  private onSuddenDeath(): void {
+    this.showNotice("Morte súbita!\nO próximo abate decide", 3000, true);
+    this.feed.push([["Morte súbita: o próximo abate decide", ""]]);
+    sfx.play("towerDown");
+  }
+
   /** Runa apareceu no rio de baixo, um time começou a capturar ou capturou. */
   private onRune(e: ServerEvents["rune"]): void {
     if (!isRuneKind(e.kind)) return;
@@ -629,6 +645,10 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
 
   private toggleShop(): void {
     if (this.room.state.phase !== "playing") return;
+    if (this.map.arena) {
+      this.showNotice("A arena não tem loja", 1200);
+      return;
+    }
     this.shop.toggle();
   }
 

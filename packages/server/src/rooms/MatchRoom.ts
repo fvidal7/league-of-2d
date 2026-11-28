@@ -33,6 +33,7 @@ import {
   parseLobbyFormat,
   parseLobbyHero,
   parseLobbyLane,
+  parseLobbyGameMode,
   parseLobbyReady,
   parseLobbyTeam,
   parseMove,
@@ -57,6 +58,7 @@ import {
   resetToLobby,
   setHeroType,
   setBotDifficulty,
+  setGameMode,
   setLanePick,
   setTeam,
   setTeamSizeFormat,
@@ -96,7 +98,7 @@ const DEV_MONSTER_SECONDS = DEV_SOLO && process.env.DEV_MONSTER_SECONDS ? Number
 const DUMMY_ID = "boneco";
 
 /** Eventos que entram no histórico dos relatos (os de dano e efeito são muitos e pouco úteis). */
-const RECENT_EVENT_TYPES = new Set(["kill", "towerDown", "levelUp", "monster", "rune", "lateWaves", "baseExposed"]);
+const RECENT_EVENT_TYPES = new Set(["kill", "towerDown", "levelUp", "monster", "rune", "lateWaves", "baseExposed", "suddenDeath"]);
 const RECENT_EVENTS_MAX = 40;
 /** Um relato usa o estado de quando o painel abriu se ele tiver no máximo esta idade (ms). */
 const REPORT_MARK_MAX_AGE_MS = 10 * 60 * 1000;
@@ -287,6 +289,11 @@ export class MatchRoom extends Room<{ state: MatchState }> {
       const cmd = parseLobbyBots(msg);
       const hero = this.lobbyHero(client);
       if (cmd && hero) setBotDifficulty(this.state, hero, cmd.difficulty);
+    });
+    this.onMessage("lobby:gameMode", (client, msg: unknown) => {
+      const cmd = parseLobbyGameMode(msg);
+      const hero = this.lobbyHero(client);
+      if (cmd && hero) setGameMode(this.state, hero, cmd.gameMode, this.rules);
     });
     this.onMessage("lobby:ready", (client, msg: unknown) => {
       const cmd = parseLobbyReady(msg);
@@ -497,7 +504,9 @@ export class MatchRoom extends Room<{ state: MatchState }> {
     for (const client of this.clients) registerHuman(this.world, client.sessionId);
     // Partida em andamento: ninguém novo entra (quem caiu ainda pode reconectar).
     void this.lock();
-    console.log(`[sala ${this.roomId}] partida começou com ${this.state.players.size} herói(s) no mapa ${this.state.mapId}`);
+    console.log(
+      `[sala ${this.roomId}] partida (${this.state.gameMode}) começou com ${this.state.players.size} herói(s) no mapa ${this.state.mapId}`,
+    );
   }
 
   private update(dtMs: number): void {

@@ -24,6 +24,8 @@ interface ShopperLike {
 
 /** Morto ou dentro da própria base. */
 export function canUseShop(map: GameMap, hero: ShopperLike): boolean {
+  // A arena não tem loja: todos jogam com o mesmo nível e sem itens.
+  if (map.arena) return false;
   return hero.dead || inShopZone(map, hero.team, hero.x, hero.y);
 }
 

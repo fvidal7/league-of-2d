@@ -1,7 +1,8 @@
-// Lobby: formato da sala (1v1 a 4v4), times, escolha de herói, pronto e início da partida.
-// Ao começar, a sala passa a usar o mapa do formato (mapForTeamSize) e cria as estruturas dele.
+// Lobby: modo (MOBA ou arena), formato da sala (1v1 a 4v4), times, escolha de herói, pronto e início
+// da partida. Ao começar, a sala passa a usar o mapa da partida (mapForMatch) e cria as estruturas dele.
 
 import {
+  ARENA,
   BOT,
   GOLD,
   HERO_TYPES,
@@ -10,10 +11,11 @@ import {
   WAVE,
   gameMap,
   isLanePick,
-  mapForTeamSize,
+  mapForMatch,
   rolesLeftForBots,
   spawnPoint,
   teamRoles,
+  type GameMode,
   type HeroType,
   type Role,
   type RoomMode,
@@ -139,7 +141,7 @@ export function randomHero(state: MatchState, hero: Hero, rng = Math.random): He
  * usam para se dividir. Não desmarca o "pronto".
  */
 export function setLanePick(state: MatchState, hero: Hero, pick: string): boolean {
-  if (state.phase !== "lobby" || !isLanePick(gameMap(mapForTeamSize(state.teamSize)), pick)) return false;
+  if (state.phase !== "lobby" || !isLanePick(gameMap(mapForMatch(state.gameMode, state.teamSize)), pick)) return false;
   hero.lanePick = pick;
   return true;
 }
@@ -154,13 +156,26 @@ export function setTeamSizeFormat(state: MatchState, hero: Hero, size: number, r
   if (size === state.teamSize) return true;
   if (teamSize(state, "blue", rules) > size || teamSize(state, "red", rules) > size) return false;
   state.teamSize = size;
-  const map = gameMap(mapForTeamSize(size));
+  resetLobbyChoices(state, rules);
+  return true;
+}
+
+/** Muda o modo da sala (MOBA ou arena). Só o dono, no lobby. Mudar desmarca o "pronto" de todos. */
+export function setGameMode(state: MatchState, hero: Hero, mode: GameMode, rules: LobbyRules): boolean {
+  if (state.phase !== "lobby" || hero.id !== state.hostId) return false;
+  if (mode === state.gameMode) return true;
+  state.gameMode = mode;
+  resetLobbyChoices(state, rules);
+  return true;
+}
+
+/** Depois de mudar o modo ou o formato: todos desmarcam o "pronto" e perdem a lane que sumiu do mapa. */
+function resetLobbyChoices(state: MatchState, rules: LobbyRules): void {
+  const map = gameMap(mapForMatch(state.gameMode, state.teamSize));
   players(state, rules).forEach((h) => {
     h.ready = false;
-    // A lane escolhida pode não existir no mapa do formato novo.
     if (!isLanePick(map, h.lanePick)) h.lanePick = "";
   });
-  return true;
 }
 
 /** Dificuldade dos bots: só o dono, no lobby. Vale para os bots dos dois times. Não desmarca o "pronto". */
@@ -201,7 +216,7 @@ export function fillWithBots(world: World, rules: LobbyRules, forcedHero?: HeroT
   for (const [ti, team] of (["blue", "red"] as const).entries()) {
     const missing = missingByTeam[ti]!;
     const roles = rolesLeftForBots(
-      teamRoles(state.teamSize),
+      teamRoles(state.teamSize, state.gameMode),
       players(state, rules).filter((h) => h.team === team),
     );
     for (let i = 0; i < missing; i++) {
@@ -246,10 +261,10 @@ export function canStart(state: MatchState, rules: LobbyRules): boolean {
   return list.some((h) => h.team === "blue") && list.some((h) => h.team === "red");
 }
 
-/** Passa a usar o mapa do formato da sala e cria as torres, os monstros e as runas dele. */
+/** Passa a usar o mapa da partida (modo e formato) e cria as torres, os monstros e as runas dele. */
 export function useMatchMap(world: World): void {
   const { state } = world;
-  const map = gameMap(mapForTeamSize(state.teamSize));
+  const map = gameMap(mapForMatch(state.gameMode, state.teamSize));
   world.map = map;
   world.grid = mapGrid(map);
   world.bushes = mapBushes(map);
@@ -265,8 +280,8 @@ export function useMatchMap(world: World): void {
 }
 
 /**
- * Começa a partida: usa o mapa do formato, posiciona todo mundo na base, enche HP/mana, dá o ouro
- * inicial e zera o relógio.
+ * Começa a partida: usa o mapa da partida, posiciona todo mundo na base, enche HP/mana, dá o ouro
+ * inicial e zera o relógio. Na arena, todos começam no nível ARENA.startLevel e sem ouro.
  */
 export function startMatch(world: World): void {
   const { state } = world;
@@ -284,7 +299,13 @@ export function startMatch(world: World): void {
     hero.y = spawn.y + offset[1];
     hero.dead = false;
     hero.targetId = "";
-    hero.gold = GOLD.start;
+    hero.gold = world.map.arena ? 0 : GOLD.start;
+    if (world.map.arena) {
+      hero.level = ARENA.startLevel;
+      hero.xp = 0;
+    }
+    // Na arena a ultimate começa vazia e carrega brigando; no MOBA fica sempre cheia (vale a recarga).
+    hero.ultCharge = world.map.arena ? 0 : 1;
     applyHeroStats(hero, true);
   });
 }

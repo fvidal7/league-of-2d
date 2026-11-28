@@ -13,6 +13,7 @@ import {
   isItemId,
   isSlowed,
   isStunned,
+  isUltUncharged,
   skillBlockedReason,
   skillCooldownMs,
   skillReadyAt,
@@ -212,7 +213,7 @@ export class PlayerPanel {
     const shop = canUseShop(map, me);
     const recallLeft = me.recallUntil > time ? me.recallUntil - time : 0;
     const potionLeft = me.potionUntil > time ? me.potionUntil - time : 0;
-    const canRecall = !me.dead && !inShopZone(map, me.team, me.x, me.y) && !isIncapacitated(me, time);
+    const canRecall = !map.arena && !me.dead && !inShopZone(map, me.team, me.x, me.y) && !isIncapacitated(me, time);
     // Redesenha só quando algo visível mudou (o tempo das habilidades muda em passos de 0,1 s).
     const key = [
       me.heroType, me.team, me.hp, me.maxHp, shield, Math.floor(me.mana), me.maxMana, me.xp, me.level, me.gold, me.kills,
@@ -280,10 +281,23 @@ export class PlayerPanel {
       const size = SKILL_CELL - 8;
       const locked = s.blocked === "locked";
       const total = skillCooldownMs(me, s.slot);
+      // Arena: a ultimate carregando escurece a parte que falta e mostra a porcentagem.
+      const charging = !locked && isUltUncharged(me, s.slot);
       const cooling = !locked && s.left > 0 && total > 0;
-      view.icon.setTint(locked ? 0x3a3a3a : s.blocked === "mana" ? 0x7f8cff : s.blocked && !cooling ? 0x9a9a9a : 0xffffff);
-      if (cooling) o.fillStyle(0x000000, 0.6).fillRect(x, y, size, size * Math.min(1, s.left / total));
-      view.timer.setText(cooling ? (s.left >= 10_000 ? String(Math.ceil(s.left / 1000)) : (s.left / 1000).toFixed(1)) : "");
+      view.icon.setTint(
+        locked ? 0x3a3a3a : s.blocked === "mana" ? 0x7f8cff : s.blocked && !cooling && !charging ? 0x9a9a9a : 0xffffff,
+      );
+      if (charging) o.fillStyle(0x000000, 0.6).fillRect(x, y, size, size * (1 - me.ultCharge));
+      else if (cooling) o.fillStyle(0x000000, 0.6).fillRect(x, y, size, size * Math.min(1, s.left / total));
+      view.timer.setText(
+        charging
+          ? `${Math.floor(me.ultCharge * 100)}%`
+          : cooling
+            ? s.left >= 10_000
+              ? String(Math.ceil(s.left / 1000))
+              : (s.left / 1000).toFixed(1)
+            : "",
+      );
       view.key.setAlpha(locked ? 0.5 : 1);
       const cost = stats?.skills[s.slot].manaCost ?? 0;
       view.info

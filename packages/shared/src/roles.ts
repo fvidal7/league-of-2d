@@ -3,7 +3,7 @@
 // que os humanos deixaram e escolhem o herói pelo papel. No mapa de 1 lane não há papéis.
 
 import type { HeroType } from "./balance";
-import { mapForTeamSize } from "./map";
+import { mapForMatch } from "./map";
 
 export type Role = "top" | "jungle" | "carry" | "support";
 
@@ -32,8 +32,8 @@ export const ROLE_HEROES: Record<Role, { main: readonly HeroType[]; situational:
  * mesmo, sobra o fim da lista). 4v4: top, dupla no bot e selva; 3v3: top, dano no bot e selva.
  * Mapa de 1 lane: nenhum (todos na mesma lane).
  */
-export function teamRoles(teamSize: number): Role[] {
-  if (mapForTeamSize(teamSize) !== "lane2") return [];
+export function teamRoles(teamSize: number, mode = "moba"): Role[] {
+  if (mapForMatch(mode, teamSize) !== "lane2") return [];
   const all: Role[] = ["top", "carry", "jungle", "support"];
   return all.slice(0, Math.min(teamSize, all.length));
 }

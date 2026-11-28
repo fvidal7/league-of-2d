@@ -173,7 +173,7 @@ export function botLevel(world: World): (typeof BOT_DIFFICULTY)[keyof typeof BOT
 
 export function updateBots(world: World): void {
   const { state } = world;
-  if (state.time >= world.botLanesAt) {
+  if (!world.map.arena && state.time >= world.botLanesAt) {
     world.botLanesAt = state.time + BOT.laneAssignMs;
     assignBotLanes(world);
   }
@@ -314,7 +314,13 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
     return;
   }
 
-  // 9. Acompanhar a onda, escondido num arbusto se houver um ali do lado.
+  // 9. Arena: sem lane para acompanhar, caça o inimigo.
+  if (world.map.arena) {
+    arenaRoam(world, hero, rt, known);
+    return;
+  }
+
+  // 10. Acompanhar a onda, escondido num arbusto se houver um ali do lado.
   const spot = waitingSpot(world, team, rt.lane ?? world.map.lanes[0]!.id);
   moveTo(world, hero, rt, bushNear(world, hero, spot, known) ?? spot);
 }
@@ -415,6 +421,25 @@ function closeOut(world: World, hero: Hero, rt: BotRuntime, c: CloseOut): void {
   const stage = NEXUS.range + BOT.towerDangerMargin + BOT.closeOutStageMargin;
   const extra = field.at(hero) - stage;
   moveTo(world, hero, rt, extra > ARRIVED ? field.stepToward(hero, extra) : hero);
+}
+
+/**
+ * Arena, sem briga agora: machucado (abaixo do `fightMinHp` da dificuldade), volta para a base, que regenera
+ * rápido; senão vai atrás do inimigo conhecido mais perto ou, sem nenhum, espera no meio do mapa,
+ * num arbusto se houver um ali.
+ */
+function arenaRoam(world: World, hero: Hero, rt: BotRuntime, known: readonly KnownEnemy[]): void {
+  if (hpRatio(hero) < botLevel(world).fightMinHp) {
+    moveTo(world, hero, rt, spawnPoint(world.map, hero.team as Team), known);
+    return;
+  }
+  const prey = [...known].sort((a, b) => distance(hero, a) - distance(hero, b))[0];
+  if (prey) {
+    moveTo(world, hero, rt, prey);
+    return;
+  }
+  const center = { x: world.map.widthPx / 2, y: world.map.heightPx / 2 };
+  moveTo(world, hero, rt, bushNear(world, hero, center, known) ?? center);
 }
 
 /**

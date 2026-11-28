@@ -44,14 +44,14 @@ function respawnBadge(h: Hero, time: number): string {
 }
 
 /** `watchable`: estou morto e ele é um aliado vivo (tocar leva a câmera até ele). */
-function row(h: Hero, myId: string, watchable: boolean, time: number): string {
+function row(h: Hero, myId: string, watchable: boolean, time: number, arena: boolean): string {
   const heroName = HEROES[h.heroType as HeroType]?.displayName ?? h.heroType;
   const watch = watchable ? ` watchable" data-watch="${escapeHtml(h.id)}" title="Ver ${escapeHtml(h.name)}` : "";
   // Ouro total = patrimônio (ouro na mão + preço dos itens), para comparar quem está mais forte.
   return `<div class="board-row${h.id === myId ? " me" : ""}${h.dead ? " dead" : ""}${watch}">
     <span class="board-face"><img src="${heroFace(h.heroType)}" alt="" /><b>${h.level}</b>${respawnBadge(h, time)}</span>
     <span class="board-name">${escapeHtml(h.name)}${h.botControlled ? " (bot)" : ""}<small>${heroName}</small></span>
-    <span class="board-kd">${h.kills}/${h.deaths}/${h.assists}${bountyBadge(h.streak)}</span>
+    <span class="board-kd">${h.kills}/${h.deaths}/${h.assists}${arena ? "" : bountyBadge(h.streak)}</span>
     <span class="board-cs">${h.cs}</span>
     <span class="board-gold"><img class="coin" src="${COIN_ICON}" alt="" />${netWorth(h)}</span>
     ${pingCell(h)}
@@ -111,13 +111,15 @@ export class Scoreboard {
     const me = state.players.get(myId);
     const watching = !!me?.dead && state.phase === "playing";
     const kills: Record<string, number> = { blue: state.killsBlue, red: state.killsRed };
+    // Na arena abate não vale ouro: sem o "+N" da sequência.
+    const arena = state.gameMode === "arena";
     const towers = [...state.towers.values()];
     const html = (["blue", "red"] as const)
       .map(
         (team) => `<section class="board-team ${team}">
           <h3>${TEAM_TITLE[team]} <span>${kills[team]} abates · ${plural(towersTaken(towers, team), "torre derrubada", "torres derrubadas")}</span></h3>
           <div class="board-row head"><span></span><span>Jogador</span><span>K / D / A</span><span class="board-cs" title="Últimos golpes em minions e monstros">Minions</span><span>Ouro total</span><span class="board-ping" title="Atraso até o servidor (ms)">Ping</span><span>Itens</span></div>
-          ${teams[team]!.map((h) => row(h, myId, watching && h.team === me!.team && h.id !== myId && !h.dead, state.time)).join("")}
+          ${teams[team]!.map((h) => row(h, myId, watching && h.team === me!.team && h.id !== myId && !h.dead, state.time, arena)).join("")}
         </section>`,
       )
       .join("");

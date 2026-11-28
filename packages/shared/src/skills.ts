@@ -10,6 +10,8 @@ export interface CasterLike {
   qReadyAt: number;
   wReadyAt: number;
   rReadyAt: number;
+  /** Carga da ultimate (arena), de 0 a 1. Fora da arena fica cheia (1); sem o campo, conta como cheia. */
+  ultCharge?: number;
   stunUntil: number;
   rootUntil: number;
   fearUntil: number;
@@ -17,10 +19,15 @@ export interface CasterLike {
   knockUntil: number;
 }
 
-export type CastBlock = "dead" | "locked" | "stunned" | "feared" | "knocked" | "rooted" | "flying" | "cooldown" | "mana";
+export type CastBlock = "dead" | "locked" | "stunned" | "feared" | "knocked" | "rooted" | "flying" | "cooldown" | "charge" | "mana";
 
 export function isSkillSlot(v: unknown): v is SkillSlot {
   return v === "Q" || v === "W" || v === "R";
+}
+
+/** A ultimate ainda não carregou (só acontece na arena; no MOBA a carga fica sempre cheia). */
+export function isUltUncharged(hero: CasterLike, slot: SkillSlot): boolean {
+  return slot === "R" && (hero.ultCharge ?? 1) < 1;
 }
 
 /** MatchState.time em que a habilidade volta. */
@@ -101,6 +108,7 @@ export function skillBlockedReason(hero: CasterLike, slot: SkillSlot, time: numb
   if (isRooted(hero, time) && isMobilitySkill(hero.heroType, slot)) return "rooted";
   if (isFlying(hero, time)) return "flying";
   if (time < skillReadyAt(hero, slot)) return "cooldown";
+  if (isUltUncharged(hero, slot)) return "charge";
   if (hero.mana < baseStats(hero.heroType).skills[slot].manaCost) return "mana";
   return null;
 }
@@ -111,7 +119,7 @@ export function skillBlockedReason(hero: CasterLike, slot: SkillSlot, time: numb
  * null = bloqueada por algo que não passa logo (morto, nível, sem mana).
  */
 export function skillBlockedUntil(hero: CasterLike, slot: SkillSlot, time: number): number | null {
-  if (hero.dead || hero.level < SKILL_UNLOCK_LEVEL[slot]) return null;
+  if (hero.dead || hero.level < SKILL_UNLOCK_LEVEL[slot] || isUltUncharged(hero, slot)) return null;
   if (hero.mana < baseStats(hero.heroType).skills[slot].manaCost) return null;
   let until = skillReadyAt(hero, slot);
   if (isStunned(hero, time)) until = Math.max(until, hero.stunUntil);

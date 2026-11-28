@@ -36,6 +36,7 @@ export const Hero = Unit.extend(
     targetId: t.string().default(""),
     wReadyAt: t.number().default(0),
     rReadyAt: t.number().default(0),
+    ultCharge: t.number().default(1), // carga da ultimate na arena (0 a 1); fora dela fica cheia
     items: t.array("string"), // ItemId de cada espaço ocupado (até SHOP.slots)
     stunUntil: t.number().default(0), // atordoado até este MatchState.time
     slowUntil: t.number().default(0), // lento até este MatchState.time
@@ -178,6 +179,7 @@ export const MatchState = schema(
     endReason: t.string().default(""), // MatchEndReason: por que a partida acabou ("nexus", "rendicao"...)
     mode: t.string().default("amigos"), // RoomMode: sala de amigos ou contra bots (escolhido ao criar)
     botDifficulty: t.string().default("normal"), // BotDifficulty: vale para os bots dos dois times
+    gameMode: t.string().default("moba"), // GameMode: "moba" ou "arena" (o dono escolhe no lobby)
   },
   "MatchState",
 );

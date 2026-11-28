@@ -18,6 +18,7 @@ import type { Hero, Minion } from "@moba/shared/schema";
 import { isHero, type World } from "../world";
 import { onSupport } from "./itemPassives";
 import { recordShieldStat } from "./matchStats";
+import { chargeUlt } from "./ultCharge";
 
 type Affectable = Hero | Minion;
 
@@ -48,6 +49,8 @@ export function shield(world: World, hero: Hero, amount: number, seconds: number
   hero.shieldUntil = world.state.time + seconds * 1000;
   onSupport(world, sourceId, hero);
   recordShieldStat(world, hero, sourceId, hero.shieldHp);
+  // Escudo em aliado carrega a ultimate na arena (em si mesmo não).
+  if (sourceId && sourceId !== hero.id) chargeUlt(world, world.state.players.get(sourceId), hero.shieldHp);
 }
 
 /** Escudo ativo absorve o dano primeiro. Devolve o dano que sobra para o HP. */

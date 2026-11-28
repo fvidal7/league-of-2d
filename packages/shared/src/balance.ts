@@ -730,6 +730,24 @@ export const RESPAWN = {
 } as const;
 
 /**
+ * Modo arena (mata-mata, no mapa `arena`): partida curta, sem lane, torre, minion, loja nem retorno.
+ * Todos começam no nível `startLevel` e não ganham XP nem ouro. A ultimate (R) não tem recarga: ela
+ * carrega (`Hero.ultCharge`, de 0 a 1) com o dano causado em heróis inimigos e a cura e o escudo dados
+ * a aliados (`ultChargeAmount` disso enche a carga), mais `ultChargePerSecond` sozinha; começa vazia,
+ * usar zera e morrer não tira. Renascer leva
+ * `respawnSeconds`. Ganha o time que chegar a `killsToWin` abates ou, ao fim de `durationSeconds`, o
+ * que tiver mais; empatado, a partida segue e o próximo abate decide (morte súbita).
+ */
+export const ARENA = {
+  startLevel: 5,
+  respawnSeconds: 3,
+  killsToWin: 10,
+  durationSeconds: 180,
+  ultChargeAmount: 2400,
+  ultChargePerSecond: 0.005,
+} as const;
+
+/**
  * Arbustos: herói dentro de um fica invisível para o time inimigo (não pode ser alvo de clique,
  * torre, minion nem bot; skillshot e área ainda acertam). Ele aparece quando:
  * - ataca ou usa habilidade (por `revealMs`);

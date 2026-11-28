@@ -1,6 +1,7 @@
 // Criação, morte, respawn e regeneração dos heróis.
 
 import {
+  ARENA,
   GOLD,
   KILL_STREAK,
   killBounty,
@@ -24,6 +25,7 @@ import { onSentencedDeath } from "./carcereiro";
 import { deathRecap } from "./deathRecap";
 import { recordDeath, recordRespawn } from "./matchStats";
 import { assistIds, assistShare, resolveKiller, rewardAssists } from "./assists";
+import { addUltCharge } from "./ultCharge";
 
 export { applyHeroStats } from "./heroStats";
 
@@ -58,7 +60,8 @@ export function killHero(world: World, hero: Hero, sourceId: string): void {
   hero.hp = 0;
   hero.targetId = "";
   hero.deaths += 1;
-  hero.respawnAt = state.time + respawnSeconds(hero.level, state.time) * 1000;
+  const respawn = world.map.arena ? ARENA.respawnSeconds : respawnSeconds(hero.level, state.time);
+  hero.respawnAt = state.time + respawn * 1000;
   recordDeath(world, hero);
   hero.stunUntil = 0;
   hero.slowUntil = 0;
@@ -127,7 +130,8 @@ export function killHero(world: World, hero: Hero, sourceId: string): void {
   const krt = heroRuntime(world, killer.id);
   krt.multiKill = state.time - krt.lastKillAt <= KILL_STREAK.multiKillWindowMs ? krt.multiKill + 1 : 1;
   krt.lastKillAt = state.time;
-  const bounty = killBounty(victimStreak);
+  // Na arena o abate só vale ponto: sem ouro (não há loja) nem XP (o nível é fixo).
+  const bounty = world.map.arena ? 0 : killBounty(victimStreak);
   world.events.push({
     type: "kill",
     payload: {
@@ -141,6 +145,7 @@ export function killHero(world: World, hero: Hero, sourceId: string): void {
       assistGold: assistShare(assisters.length),
     },
   });
+  if (world.map.arena) return;
   giveGold(world, killer, GOLD.heroKill + bounty, hero);
   grantXp(killer, heroKillXp(hero.level), world);
   rewardAssists(world, hero, assisters);
@@ -172,11 +177,13 @@ export function updateRegen(world: World): void {
   if (state.time < world.nextRegenAt) return;
   world.nextRegenAt = state.time + 1000;
   // Ouro passivo fracionado (1,5/s): a sobra acumula e o herói só recebe moedas inteiras.
-  world.passiveGoldCarry += GOLD.passivePerSecond;
+  world.passiveGoldCarry += world.map.arena ? 0 : GOLD.passivePerSecond;
   const passiveGold = Math.floor(world.passiveGoldCarry);
   world.passiveGoldCarry -= passiveGold;
   state.players.forEach((hero) => {
     hero.gold += passiveGold;
+    // Arena: a ultimate carrega um pouco sozinha, também morto.
+    addUltCharge(world, hero, ARENA.ultChargePerSecond);
     if (hero.dead) return;
     const regen = heroRegen(hero);
     // Na própria base HP e mana voltam bem mais rápido, aos poucos (um pulso por segundo).

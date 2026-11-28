@@ -10,7 +10,8 @@ import type { World } from "../world";
 /** Começa a voltar para a base. Devolve false se não pode (morto, controlado, avançando ou já na base). */
 export function startRecall(world: World, hero: Hero): boolean {
   const { state } = world;
-  if (state.phase !== "playing" || hero.dead || world.dashes.has(hero.id)) return false;
+  // A arena não tem retorno: a base fica perto.
+  if (state.phase !== "playing" || hero.dead || world.dashes.has(hero.id) || world.map.arena) return false;
   if (isIncapacitated(hero, state.time) || isFlying(hero, state.time) || inShopZone(world.map, hero.team, hero.x, hero.y)) return false;
   if (isRecalling(hero)) return true;
   // Para tudo o que estava fazendo; uma ordem nova depois disso cancela o retorno.
