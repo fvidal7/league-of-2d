@@ -179,7 +179,12 @@ export const MatchState = schema(
     endReason: t.string().default(""), // MatchEndReason: por que a partida acabou ("nexus", "rendicao"...)
     mode: t.string().default("amigos"), // RoomMode: sala de amigos ou contra bots (escolhido ao criar)
     botDifficulty: t.string().default("normal"), // BotDifficulty: vale para os bots dos dois times
-    gameMode: t.string().default("moba"), // GameMode: "moba" ou "arena" (o dono escolhe no lobby)
+    gameMode: t.string().default("moba"), // GameMode: "moba", "arena" ou "zona" (o dono escolhe no lobby)
+    // Modo zona: pontos de cada time em zoneAt e quem soma desde então (ZoneControl; zoneScore calcula o atual).
+    zoneBlue: t.number().default(0),
+    zoneRed: t.number().default(0),
+    zoneAt: t.number().default(0),
+    zoneTeam: t.string().default(""),
   },
   "MatchState",
 );

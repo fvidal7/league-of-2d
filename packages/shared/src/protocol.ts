@@ -21,8 +21,11 @@ export function isRoomMode(v: unknown): v is RoomMode {
   return v === "amigos" || v === "bots";
 }
 
-/** Modo da partida: "moba" (lanes, torres e nexus) ou "arena" (mata-mata curto; ver ARENA no balance). */
-export const GAME_MODES = ["moba", "arena"] as const;
+/**
+ * Modo de jogo: "moba" (lanes, torres e nexus), "arena" (mata-mata curto; ver ARENA no balance) ou
+ * "zona" (dominação no mapa da arena; ver ZONE).
+ */
+export const GAME_MODES = ["moba", "arena", "zona"] as const;
 export type GameMode = (typeof GAME_MODES)[number];
 
 export function isGameMode(v: unknown): v is GameMode {
@@ -30,7 +33,7 @@ export function isGameMode(v: unknown): v is GameMode {
 }
 
 /** Nome do modo no lobby. */
-export const GAME_MODE_LABEL: Record<GameMode, string> = { moba: "MOBA", arena: "Arena" };
+export const GAME_MODE_LABEL: Record<GameMode, string> = { moba: "MOBA", arena: "Arena", zona: "Zona" };
 
 /** Opções enviadas pelo cliente ao criar ou entrar numa sala (`mode` só vale ao criar). */
 export interface JoinOptions {

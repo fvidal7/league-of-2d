@@ -10,7 +10,7 @@
  "tilewidth": 32,
  "tileheight": 32,
  "nextlayerid": 4,
- "nextobjectid": 5,
+ "nextobjectid": 6,
  "layers": [
   {
    "type": "tilelayer",
@@ -169,6 +169,19 @@
        "value": "red"
       }
      ]
+    },
+    {
+     "id": 5,
+     "name": "zona",
+     "type": "zone",
+     "x": 640,
+     "y": 384,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": []
     }
    ]
   }

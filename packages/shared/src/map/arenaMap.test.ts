@@ -40,10 +40,12 @@ describe("mapa da arena", () => {
     expect(saved).toBe(formatTiledJson(map));
   });
 
-  it("tem o tamanho do layout e só bases e nascimentos (sem lane, torre, monstro nem runa)", () => {
+  it("tem o tamanho do layout e só bases, nascimentos e a zona (sem lane, torre, monstro nem runa)", () => {
     expect([map.width, map.height]).toEqual([ARENA_LAYOUT.width, ARENA_LAYOUT.height]);
     const types = new Set(getObjectLayer(map, "objects").objects.map((o) => o.type));
-    expect([...types].sort()).toEqual(["shop", "spawn"]);
+    expect([...types].sort()).toEqual(["shop", "spawn", "zone"]);
+    // A zona fica no centro, igual para os dois times.
+    expect(MAPS.arena.zones).toEqual([{ x: (map.width * TILE_SIZE) / 2, y: (map.height * TILE_SIZE) / 2 }]);
     expect(MAPS.arena.arena).toBe(true);
     expect(MAPS.arena.lanes).toEqual([]);
     expect(lanePicks(MAPS.arena)).toEqual([""]);
@@ -65,9 +67,10 @@ describe("mapa da arena", () => {
     expect(BushMap.fromMap(map).count).toBeGreaterThanOrEqual(8);
   });
 
-  it("o modo arena usa a arena em qualquer formato", () => {
+  it("os modos arena e zona usam a arena em qualquer formato", () => {
     for (const size of [1, 2, 3, 4]) {
       expect(mapForMatch("arena", size)).toBe("arena");
+      expect(mapForMatch("zona", size)).toBe("arena");
       expect(mapForMatch("moba", size)).toBe(size >= 3 ? "lane2" : "lane1");
     }
   });

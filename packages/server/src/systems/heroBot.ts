@@ -36,6 +36,7 @@
 import {
   BOT,
   BOT_DIFFICULTY,
+  ZONE,
   BOT_TOWER_DIVE_SHOTS,
   isBotDifficulty,
   leadTarget,
@@ -223,7 +224,12 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
     return;
   }
   const enemy =
-    dive ?? nearest(hero, state.players.values(), (h) => isValidTarget(state, hero, h) && distance(hero, h) <= BOT.fightRadius);
+    dive ??
+    nearest(
+      hero,
+      state.players.values(),
+      (h) => isValidTarget(state, hero, h) && distance(hero, h) <= BOT.fightRadius && nearZone(world, h),
+    );
   const finishing = !!enemy && hpRatio(enemy) < Math.min(hp, BOT.finishHp);
   if (cautious && enemy && !finishing && distance(hero, enemy) < threatRange(enemy)) {
     moveTo(world, hero, rt, backOff(world, hero, TOWER_BACKOFF), known);
@@ -423,14 +429,36 @@ function closeOut(world: World, hero: Hero, rt: BotRuntime, c: CloseOut): void {
   moveTo(world, hero, rt, extra > ARRIVED ? field.stepToward(hero, extra) : hero);
 }
 
+/** Fora do modo zona, sempre; na zona, se `p` está a até ZONE.radius + BOT.zoneChaseMargin do centro. */
+function nearZone(world: World, p: Vec2): boolean {
+  const zone = world.state.gameMode === "zona" ? world.map.zones[0] : undefined;
+  return !zone || distance(p, zone) <= ZONE.radius + BOT.zoneChaseMargin;
+}
+
+/** Número estável a partir do id (espalha os bots pela zona sem sorteio). */
+function hashId(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return h;
+}
+
 /**
- * Arena, sem briga agora: machucado (abaixo do `fightMinHp` da dificuldade), volta para a base, que regenera
+ * Arena e zona, sem briga agora. Na zona, fica dentro do círculo (sai só no recuo normal). No
+ * mata-mata, machucado (abaixo do `fightMinHp` da dificuldade) volta para a base, que regenera
  * rápido; senão vai atrás do inimigo conhecido mais perto ou, sem nenhum, espera no meio do mapa,
  * num arbusto se houver um ali.
  */
 function arenaRoam(world: World, hero: Hero, rt: BotRuntime, known: readonly KnownEnemy[]): void {
-  if (hpRatio(hero) < botLevel(world).fightMinHp) {
+  // Zona: fica dentro do círculo, cada bot num ponto dele (perto do centro, para não sair empurrado).
+  // Só sai machucado de verdade (o recuo normal, BOT.fleeHp): estar lá já disputa a zona.
+  const zone = world.state.gameMode === "zona" ? world.map.zones[0] : undefined;
+  if (!zone && hpRatio(hero) < botLevel(world).fightMinHp) {
     moveTo(world, hero, rt, spawnPoint(world.map, hero.team as Team), known);
+    return;
+  }
+  if (zone) {
+    const angle = (hashId(hero.id) % 360) * (Math.PI / 180);
+    moveTo(world, hero, rt, { x: zone.x + Math.cos(angle) * ZONE.radius * 0.4, y: zone.y + Math.sin(angle) * ZONE.radius * 0.4 });
     return;
   }
   const prey = [...known].sort((a, b) => distance(hero, a) - distance(hero, b))[0];

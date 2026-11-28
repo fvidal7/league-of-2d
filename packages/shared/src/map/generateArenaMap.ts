@@ -1,6 +1,6 @@
-// Gera o mapa da arena (modo mata-mata) no formato JSON do Tiled: salvo em maps/arena.json
+// Gera o mapa da arena (modos arena e zona) no formato JSON do Tiled: salvo em maps/arena.json
 // (pnpm gen:map). Pequeno, sem lane, torre, monstro nem runa: só a base de cada time, paredes para
-// se cobrir, água (bloqueia o passo, não os tiros) e arbustos. Espelhado na horizontal (o lado
+// se cobrir, água (bloqueia o passo, não os tiros), arbustos e a zona de dominação no meio. Espelhado na horizontal (o lado
 // vermelho é cópia do azul) e na vertical (a metade de baixo é cópia da de cima).
 
 import { TILE_SIZE } from "../balance";
@@ -91,5 +91,7 @@ export function generateArenaMap(seed = 11): TiledMap {
       [stringProp("team", team)],
     );
   }
+  // Zona de dominação (modo zona): no centro, em volta do forte do meio.
+  out.point("zona", "zone", HALF * TILE_SIZE, midY, []);
   return assembleTiledMap(left, out);
 }

@@ -17,8 +17,10 @@ export function endReasonText(summary: Pick<MatchSummary, "endReason">, won: boo
       return won ? "O nexus inimigo caiu" : "Seu nexus caiu";
     case "abates":
       return won ? "Seu time chegou aos abates primeiro" : "O time inimigo chegou aos abates primeiro";
+    case "zona":
+      return won ? "Seu time dominou a zona" : "O time inimigo dominou a zona";
     case "tempo":
-      return won ? "Mais abates quando o tempo acabou" : "Menos abates quando o tempo acabou";
+      return won ? "Na frente quando o tempo acabou" : "Atrás quando o tempo acabou";
     default:
       return "";
   }

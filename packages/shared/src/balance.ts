@@ -553,6 +553,8 @@ export const BOT = {
   farmRadius: 450,
   /** Raio em que topa briga com o herói inimigo. */
   fightRadius: 320,
+  /** Modo zona: só briga com herói inimigo a até ZONE.radius + isto do centro da zona (não sai correndo atrás). */
+  zoneChaseMargin: 120,
   /** HP do inimigo abaixo do qual o bot vai para cima mesmo machucado. */
   finishHp: 0.3,
   /** Fica esta distância atrás do minion aliado mais à frente. */
@@ -745,6 +747,19 @@ export const ARENA = {
   durationSeconds: 180,
   ultChargeAmount: 2400,
   ultChargePerSecond: 0.005,
+} as const;
+
+/**
+ * Modo zona (dominação, no mapa `arena`, com as mesmas regras da arena menos a vitória por abates):
+ * um círculo de `radius` px no meio do mapa. O time que tiver herói vivo dentro e nenhum inimigo vivo
+ * dentro soma `pointsPerSecond` (mais aliados não aceleram; com os dois times dentro, ninguém soma).
+ * Ganha quem chegar a `pointsToWin` ou, depois de ARENA.durationSeconds, quem tiver mais; empatado,
+ * morte súbita: o primeiro a dominar a zona vence.
+ */
+export const ZONE = {
+  radius: 120,
+  pointsToWin: 100,
+  pointsPerSecond: 1,
 } as const;
 
 /**

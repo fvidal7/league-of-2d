@@ -308,6 +308,11 @@ export function startMatch(world: World): void {
     hero.ultCharge = world.map.arena ? 0 : 1;
     applyHeroStats(hero, true);
   });
+  // Placar da zona zerado (vale também no "jogar de novo").
+  state.zoneBlue = 0;
+  state.zoneRed = 0;
+  state.zoneAt = 0;
+  state.zoneTeam = "";
 }
 
 /**

@@ -6,9 +6,9 @@ import type { RoomMode, Team } from "./protocol";
 /**
  * Por que a partida acabou: nexus destruído, um time se rendeu, todos os humanos saíram, (só no
  * `pnpm sim`) chegou ao limite de minutos sem acabar ou, na arena, um time chegou aos abates
- * (`abates`) ou o tempo acabou (`tempo`).
+ * (`abates`) ou aos pontos da zona (`zona`) ou o tempo acabou (`tempo`).
  */
-export type MatchEndReason = "nexus" | "rendicao" | "abandonada" | "limite" | "abates" | "tempo";
+export type MatchEndReason = "nexus" | "rendicao" | "abandonada" | "limite" | "abates" | "zona" | "tempo";
 
 /** Modo da sala (RoomMode: "amigos" ou "bots") ou "sim" = partidas só de bots do `pnpm sim`. */
 export type MatchMode = RoomMode | "sim";

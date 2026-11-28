@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARENA, skillBlockedReason, type HeroType } from "@moba/shared";
+import { ARENA, ZONE, skillBlockedReason, zoneScore, type GameMode, type HeroType } from "@moba/shared";
 import { MatchState } from "@moba/shared/schema";
 import { newWorld, run, tick } from "../testing/world";
 import { createWorld, type World } from "../world";
@@ -14,14 +14,14 @@ import { shield } from "./status";
 const RULES: LobbyRules = { devSolo: true };
 
 /** Sala no modo arena, com estes heróis humanos, já começada. */
-function arenaMatch(humans: { id: string; heroType?: HeroType }[] = [{ id: "a" }, { id: "b" }]): World {
+function arenaMatch(humans: { id: string; heroType?: HeroType }[] = [{ id: "a" }, { id: "b" }], mode: GameMode = "arena"): World {
   const state = new MatchState();
   const world = createWorld(state);
   for (const h of humans) {
     state.players.set(h.id, createHero(h.id, h.id, balancedTeam(state, RULES), h.heroType ?? "cavaleiro", 0, 0));
     if (!state.hostId) state.hostId = h.id;
   }
-  expect(setGameMode(state, state.players.get(state.hostId)!, "arena", RULES)).toBe(true);
+  expect(setGameMode(state, state.players.get(state.hostId)!, mode, RULES)).toBe(true);
   startMatch(world);
   return world;
 }
@@ -200,5 +200,111 @@ describe("modo arena", () => {
       expect(h.x).toBeGreaterThan(0);
       expect(h.x).toBeLessThan(world.map.widthPx);
     });
+  });
+});
+
+describe("modo zona", () => {
+  /** Zona com "a" (azul) e "b" (vermelho); `at` põe um herói no centro da zona ou longe dela. */
+  function zoneMatch() {
+    const world = arenaMatch([{ id: "a" }, { id: "b" }], "zona");
+    const center = world.map.zones[0]!;
+    const a = world.state.players.get("a")!;
+    const b = world.state.players.get("b")!;
+    const place = (h: typeof a, inside: boolean) => {
+      h.x = inside ? center.x : center.x - ZONE.radius - 200;
+      h.y = center.y;
+      world.paths.delete(h.id);
+    };
+    return { world, state: world.state, a, b, place };
+  }
+
+  it("usa o mapa da arena e começa zerada", () => {
+    const { world, state } = zoneMatch();
+    expect(state.mapId).toBe("arena");
+    expect(world.map.zones.length).toBe(1);
+    expect([state.zoneBlue, state.zoneRed, state.zoneTeam]).toEqual([0, 0, ""]);
+  });
+
+  it("soma para quem está sozinho, para quando os dois estão dentro e guarda os pontos na troca", () => {
+    const { world, state, a, b, place } = zoneMatch();
+    place(a, true);
+    place(b, false);
+    run(world, 10_000);
+    expect(state.zoneTeam).toBe("blue");
+    expect(zoneScore(state, "blue", state.time)).toBeCloseTo(10 * ZONE.pointsPerSecond, 0);
+    place(b, true);
+    tick(world);
+    expect(state.zoneTeam).toBe("contested");
+    const banked = zoneScore(state, "blue", state.time);
+    run(world, 5000);
+    place(a, true);
+    place(b, true);
+    expect(zoneScore(state, "blue", state.time)).toBe(banked);
+    expect(zoneScore(state, "red", state.time)).toBe(0);
+  });
+
+  it("termina quando um time chega a ZONE.pointsToWin (abates não decidem)", () => {
+    const { world, state, a, b, place } = zoneMatch();
+    for (let i = 0; i < ARENA.killsToWin + 2; i++) {
+      b.dead = false;
+      killHero(world, b, "a");
+    }
+    tick(world);
+    expect(state.phase).toBe("playing");
+    b.dead = false;
+    place(a, false);
+    place(b, true);
+    for (let t = 0; t < (ZONE.pointsToWin / ZONE.pointsPerSecond + 5) * 1000 && state.phase === "playing"; t += 50) {
+      place(a, false);
+      place(b, true);
+      tick(world);
+    }
+    expect(state.phase).toBe("ended");
+    expect(state.winner).toBe("red");
+    expect(state.endReason).toBe("zona");
+  });
+
+  it("no fim do tempo ganha quem tem mais pontos; 0 a 0, morte súbita até alguém dominar", () => {
+    const { world, state, a, b, place } = zoneMatch();
+    const keepOut = () => {
+      place(a, false);
+      place(b, false);
+    };
+    keepOut();
+    for (let t = 0; t < ARENA.durationSeconds * 1000 + 100; t += 50) {
+      keepOut();
+      tick(world);
+      if (world.events.some((e) => e.type === "suddenDeath")) break;
+    }
+    expect(state.phase).toBe("playing");
+    expect(world.events.some((e) => e.type === "suddenDeath")).toBe(true);
+    place(a, true);
+    place(b, false);
+    run(world, 200);
+    expect(state.phase).toBe("ended");
+    expect(state.winner).toBe("blue");
+    expect(state.endReason).toBe("tempo");
+  });
+
+  it.each([1, 2, 3])("2v2 só de bots (sorteio %i): ocupam a zona e a partida acaba", (seed) => {
+    let s = seed * 9973;
+    const rng = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const state = new MatchState();
+    const world = createWorld(state);
+    state.players.set("a", createHero("a", "a", "blue", "cavaleiro", 0, 0));
+    state.hostId = "a";
+    setGameMode(state, state.players.get("a")!, "zona", RULES);
+    state.players.delete("a");
+    fillWithBots(world, RULES, undefined, rng);
+    startMatch(world);
+    let empty = 0;
+    for (let t = 0; t < (ARENA.durationSeconds + 120) * 1000 && state.phase === "playing"; t += 50) {
+      tick(world);
+      if (!state.zoneTeam) empty += 50;
+    }
+    expect(state.phase).toBe("ended");
+    expect(Math.max(zoneScore(state, "blue", state.time), zoneScore(state, "red", state.time))).toBeGreaterThan(30);
+    // Os bots ficam na zona: vazia só no começo e de vez em quando.
+    expect(empty).toBeLessThan(40_000);
   });
 });

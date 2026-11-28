@@ -10,7 +10,9 @@ import {
   isPingKind,
   isRuneKind,
   canUseShop,
+  ZONE,
   arenaTimeLeftMs,
+  zoneScore,
   gameMap,
   skillName,
   type RuneKind,
@@ -125,6 +127,8 @@ export class HudScene extends Phaser.Scene {
   private rotateText!: Phaser.GameObjects.Text;
   private killedBy = "";
   private endPlayed = false;
+  /** Zona: quem dominava no último quadro (para avisar só na troca). */
+  private lastZoneControl = "";
   /** O nexus caiu: a tela de fim espera as explosões até aqui (`performance.now()`). */
   private endHoldUntil = 0;
   /** Menu da partida (Esc) e votação para se render. */
@@ -312,7 +316,8 @@ export class HudScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, offSettings);
 
     this.applyHudScale();
-    if (this.map.arena) this.showNotice(`Arena: ${ARENA.killsToWin} abates vencem`, 2500);
+    if (this.room.state.gameMode === "zona") this.showNotice(`Zona: fique sozinho no círculo do meio\n${ZONE.pointsToWin} pontos vencem`, 3000);
+    else if (this.map.arena) this.showNotice(`Arena: ${ARENA.killsToWin} abates vencem`, 2500);
     // O ScaleManager é do jogo inteiro: sem desligar, a próxima partida redimensionaria os objetos
     // desta cena já destruídos.
     const onResize = () => this.layout();
@@ -326,12 +331,15 @@ export class HudScene extends Phaser.Scene {
 
     const arena = this.map.arena;
     // Na arena o placar mostra até quanto vai e o relógio conta para baixo (zerado = morte súbita).
-    const goal = arena && !this.touch.visible ? `  ·  até ${ARENA.killsToWin}` : "";
-    this.score.setText(
-      (this.touch.visible ? `${state.killsBlue} × ${state.killsRed}` : `Azul ${state.killsBlue}  ×  ${state.killsRed} Vermelho`) + goal,
-    );
+    // Na zona, o placar é dos pontos da zona.
+    const zone = state.gameMode === "zona";
+    const blue = zone ? Math.floor(zoneScore(state, "blue", state.time)) : state.killsBlue;
+    const red = zone ? Math.floor(zoneScore(state, "red", state.time)) : state.killsRed;
+    const goal = arena && !this.touch.visible ? `  ·  até ${zone ? ZONE.pointsToWin : ARENA.killsToWin}` : "";
+    this.score.setText((this.touch.visible ? `${blue} × ${red}` : `Azul ${blue}  ×  ${red} Vermelho`) + goal);
+    if (zone) this.watchZone(state.zoneTeam);
     const left = arenaTimeLeftMs(state.time);
-    const suddenDeath = state.phase === "playing" && state.killsBlue === state.killsRed;
+    const suddenDeath = state.phase === "playing" && blue === red;
     this.clockText.setText(!arena ? clock(state.time) : left > 0 || !suddenDeath ? clock(left) : "Morte súbita");
     const rtt = Math.round(this.rtt.ms);
     this.pingText.setText(rtt > 0 && getSettings().showPing ? `${rtt} ms` : "").setColor(pingColor(rtt));
@@ -538,9 +546,19 @@ export class HudScene extends Phaser.Scene {
 
   /** Arena: o tempo acabou empatado e o próximo abate decide. */
   private onSuddenDeath(): void {
-    this.showNotice("Morte súbita!\nO próximo abate decide", 3000, true);
-    this.feed.push([["Morte súbita: o próximo abate decide", ""]]);
+    const zone = this.room.state.gameMode === "zona";
+    this.showNotice(zone ? "Morte súbita!\nO primeiro a dominar a zona vence" : "Morte súbita!\nO próximo abate decide", 3000, true);
+    this.feed.push([[zone ? "Morte súbita: o primeiro a dominar a zona vence" : "Morte súbita: o próximo abate decide", ""]]);
     sfx.play("towerDown");
+  }
+
+  /** Zona: avisa quando um time passa a dominar sozinho (o outro saiu ou morreu). */
+  private watchZone(control: string): void {
+    if (control === this.lastZoneControl) return;
+    this.lastZoneControl = control;
+    if (control !== "blue" && control !== "red") return;
+    const mine = this.room.state.players.get(this.room.sessionId)?.team === control;
+    this.showNotice(mine ? "Seu time está dominando a zona" : "O time inimigo está dominando a zona", 1500);
   }
 
   /** Runa apareceu no rio de baixo, um time começou a capturar ou capturou. */

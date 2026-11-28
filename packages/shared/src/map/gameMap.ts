@@ -40,6 +40,8 @@ export interface GameMap {
   spawns: Record<Team, Vec2>;
   /** Retângulo da base de cada time (onde fica a loja). */
   shops: Record<Team, MapRect>;
+  /** Centro das zonas de dominação (modo zona; só o mapa da arena tem). */
+  zones: Vec2[];
 }
 
 export function isMapId(v: unknown): v is MapId {
@@ -85,6 +87,9 @@ function buildMap(id: MapId, tiled: TiledMap): GameMap {
     lanes,
     spawns,
     shops,
+    zones: getObjectLayer(tiled, "objects")
+      .objects.filter((o) => o.type === "zone")
+      .map((o) => ({ x: o.x, y: o.y })),
   };
 }
 
@@ -99,9 +104,9 @@ export function mapForTeamSize(teamSize: number): MapId {
   return teamSize >= 3 ? "lane2" : "lane1";
 }
 
-/** Mapa da partida: a arena no modo arena; no MOBA, o do formato. */
+/** Mapa da partida: a arena nos modos arena e zona; no MOBA, o do formato. */
 export function mapForMatch(mode: GameMode | string, teamSize: number): MapId {
-  return mode === "arena" ? "arena" : mapForTeamSize(teamSize);
+  return mode === "arena" || mode === "zona" ? "arena" : mapForTeamSize(teamSize);
 }
 
 /** Nome curto do mapa para o lobby. */

@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { PING, captureProgress, gameMap, getTileLayer, isCampMonsterKind, isRuneKind, type GameMap, type PingKind } from "@moba/shared";
+import { PING, ZONE, captureProgress, gameMap, getTileLayer, isCampMonsterKind, isRuneKind, type GameMap, type PingKind } from "@moba/shared";
 import type { MatchState } from "@moba/shared/schema";
 import type { CameraController } from "../camera/CameraController";
 import { sendCommand, type MatchRoom } from "../net/connection";
@@ -47,6 +47,8 @@ export class Minimap {
   private readonly monsterTimer: Phaser.GameObjects.Text;
   private readonly zone: Phaser.GameObjects.Zone;
   private readonly world: { width: number; height: number };
+  /** Centro da zona de dominação do mapa (só o da arena tem). */
+  private readonly zoneCenter: { x: number; y: number } | undefined;
   private rect: Rect = { x: 0, y: 0, width: 1, height: 1 };
   /** Ponteiro arrastando a câmera pelo minimapa (os outros dedos, no joystick, não contam). */
   private dragPointer: number | null = null;
@@ -62,6 +64,7 @@ export class Minimap {
     const map = gameMap(room.state.mapId ?? "");
     const terrainKey = buildTerrain(scene, map);
     this.world = { width: map.widthPx, height: map.heightPx };
+    this.zoneCenter = map.zones[0];
     this.frame = woodPanel(scene, 30, 30, 2);
     this.terrain = scene.add.image(0, 0, terrainKey).setOrigin(0);
     this.units = scene.add.graphics();
@@ -193,6 +196,17 @@ export class Minimap {
       g.fillStyle(RUNE_COLOR[r.kind]).fillRect(p.x - 3, p.y - 3, 6, 6);
       g.lineStyle(1, 0x000000, 0.8).strokeRect(p.x - 3, p.y - 3, 6, 6);
     });
+
+    // Zona de dominação (modo zona): círculo na cor de quem domina (piscando quando disputada).
+    const zoneCenter = state.gameMode === "zona" ? this.zoneCenter : undefined;
+    if (zoneCenter) {
+      const p = at(zoneCenter);
+      const r = Math.max(4, at({ x: zoneCenter.x + ZONE.radius, y: zoneCenter.y }).x - p.x);
+      const control = state.zoneTeam;
+      const blink = control === "contested" && Math.floor(state.time / 250) % 2 === 0;
+      if (control === "blue" || control === "red") g.fillStyle(color(control), 0.45).fillCircle(p.x, p.y, r);
+      g.lineStyle(1, blink ? 0xff6b6b : 0xfff4d0, 0.95).strokeCircle(p.x, p.y, r);
+    }
 
     // Casca da Troca de pele: para o time inimigo, é o herói ali parado.
     state.decoys?.forEach((d) => {

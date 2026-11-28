@@ -60,6 +60,7 @@ import { isPingModifier, pingFromDrag, PING_EVENT, PING_WHEEL, PING_WHEEL_DEAD_Z
 import { CampMonsterView } from "../entities/CampMonsterView";
 import { MonsterView } from "../entities/MonsterView";
 import { RuneView } from "../entities/RuneView";
+import { ZoneView } from "../entities/ZoneView";
 import { ProjectileView } from "../entities/ProjectileView";
 import {
   showBladeFan,
@@ -216,6 +217,8 @@ export class MatchScene extends Phaser.Scene {
   /** Monstros dos acampamentos (andam: interpolados como os minions). */
   private readonly camps = new Map<string, Tracked<CampMonsterView>>();
   private readonly runes = new Map<string, RuneView>();
+  /** Zona de dominação (só no modo zona). */
+  private zone: ZoneView | undefined;
   private readonly projectiles = new Map<string, Tracked<ProjectileView>>();
   /** Cascas da Troca de pele: para o inimigo, o Envenenador parado (não andam: sem interpolação). */
   private readonly decoys = new Map<string, HeroView>();
@@ -283,6 +286,7 @@ export class MatchScene extends Phaser.Scene {
     this.monsters.clear();
     this.camps.clear();
     this.runes.clear();
+    this.zone = undefined;
     this.projectiles.clear();
     this.decoys.clear();
   }
@@ -1799,6 +1803,9 @@ export class MatchScene extends Phaser.Scene {
         this.decoys.delete(id);
       }
     }
+
+    const zoneCenter = state.gameMode === "zona" ? this.map.zones[0] : undefined;
+    if (zoneCenter) (this.zone ??= new ZoneView(this, zoneCenter)).sync(state, this.time.now);
 
     state.runes?.forEach((rune, id) => {
       let view = this.runes.get(id);
