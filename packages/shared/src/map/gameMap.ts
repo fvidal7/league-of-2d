@@ -4,12 +4,16 @@
 import laneJson from "../../maps/lane.json" with { type: "json" };
 import twoLanesJson from "../../maps/twolanes.json" with { type: "json" };
 import arenaJson from "../../maps/arena.json" with { type: "json" };
+import gemsJson from "../../maps/gems.json" with { type: "json" };
 import type { Vec2 } from "../math";
 import type { GameMode, Team } from "../protocol";
 import { getObjectLayer, getProperty, type TiledMap } from "./tiled";
 
-/** "lane1": 1 lane (1v1 e 2v2). "lane2": 2 lanes (3v3 e 4v4). "arena": modo arena (qualquer formato). */
-export const MAP_IDS = ["lane1", "lane2", "arena"] as const;
+/**
+ * "lane1": 1 lane (1v1 e 2v2). "lane2": 2 lanes (3v3 e 4v4). "arena": modos arena e zona (qualquer
+ * formato). "gemas": modo gemas (a arena sem o arbusto do meio, com a mina).
+ */
+export const MAP_IDS = ["lane1", "lane2", "arena", "gemas"] as const;
 export type MapId = (typeof MAP_IDS)[number];
 
 /** Mapa usado quando a sala ainda não escolheu (lobby) e nos testes. */
@@ -42,6 +46,8 @@ export interface GameMap {
   shops: Record<Team, MapRect>;
   /** Centro das zonas de dominação (modo zona; só o mapa da arena tem). */
   zones: Vec2[];
+  /** Mina de gemas (modo gemas; só o mapa de gemas tem). */
+  gemMine?: Vec2;
 }
 
 export function isMapId(v: unknown): v is MapId {
@@ -75,7 +81,9 @@ function buildMap(id: MapId, tiled: TiledMap): GameMap {
     const shop = teamObject(tiled, "shop", team);
     shops[team] = { x: shop.x, y: shop.y, width: shop.width, height: shop.height };
   }
-  const arena = id === "arena";
+  const arena = id === "arena" || id === "gemas";
+  const objects = getObjectLayer(tiled, "objects").objects;
+  const mine = objects.find((o) => o.type === "gemMine");
   const lanes = lanesOf(tiled);
   if (!arena && lanes.length === 0) throw new Error(`Mapa ${id} sem a polyline de nenhuma lane`);
   return {
@@ -87,9 +95,8 @@ function buildMap(id: MapId, tiled: TiledMap): GameMap {
     lanes,
     spawns,
     shops,
-    zones: getObjectLayer(tiled, "objects")
-      .objects.filter((o) => o.type === "zone")
-      .map((o) => ({ x: o.x, y: o.y })),
+    zones: objects.filter((o) => o.type === "zone").map((o) => ({ x: o.x, y: o.y })),
+    gemMine: mine ? { x: mine.x, y: mine.y } : undefined,
   };
 }
 
@@ -97,6 +104,7 @@ export const MAPS: Record<MapId, GameMap> = {
   lane1: buildMap("lane1", laneJson as unknown as TiledMap),
   lane2: buildMap("lane2", twoLanesJson as unknown as TiledMap),
   arena: buildMap("arena", arenaJson as unknown as TiledMap),
+  gemas: buildMap("gemas", gemsJson as unknown as TiledMap),
 };
 
 /** Mapa de cada formato: 1v1 e 2v2 na lane única; 3v3 e 4v4 nas 2 lanes. */
@@ -104,13 +112,14 @@ export function mapForTeamSize(teamSize: number): MapId {
   return teamSize >= 3 ? "lane2" : "lane1";
 }
 
-/** Mapa da partida: a arena nos modos arena e zona; no MOBA, o do formato. */
+/** Mapa da partida: a arena nos modos arena e zona, o de gemas no modo gemas; no MOBA, o do formato. */
 export function mapForMatch(mode: GameMode | string, teamSize: number): MapId {
+  if (mode === "gemas") return "gemas";
   return mode === "arena" || mode === "zona" ? "arena" : mapForTeamSize(teamSize);
 }
 
 /** Nome curto do mapa para o lobby. */
-export const MAP_LABEL: Record<MapId, string> = { lane1: "1 lane", lane2: "2 lanes", arena: "arena" };
+export const MAP_LABEL: Record<MapId, string> = { lane1: "1 lane", lane2: "2 lanes", arena: "arena", gemas: "arena" };
 
 /** Escolha de lane no lobby para jogar na selva (os bots não contam com ele nas lanes). */
 export const JUNGLE_PICK = "jungle";

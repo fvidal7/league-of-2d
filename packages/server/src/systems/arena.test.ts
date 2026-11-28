@@ -10,6 +10,7 @@ import { startRecall } from "./recall";
 import { applyDamage, healHero } from "./damage";
 import { castSkill } from "./skills";
 import { shield } from "./status";
+import { revealHero } from "./vision";
 
 const RULES: LobbyRules = { devSolo: true };
 
@@ -161,6 +162,41 @@ describe("modo arena", () => {
     const world = arenaMatch();
     run(world, 10_000);
     world.state.players.forEach((h) => expect(h.ultCharge).toBeCloseTo(10 * ARENA.ultChargePerSecond, 5));
+  });
+
+  it("cura fora de combate em vez da base: espera ARENA.regenDelaySeconds sem dano nem ataque", () => {
+    const world = arenaMatch();
+    const { state } = world;
+    const a = state.players.get("a")!;
+    // Na própria base, mas acabou de levar dano: só a regeneração normal.
+    applyDamage(world, a, a.maxHp / 2, "b", { type: "verdadeiro" });
+    const hurt = a.hp;
+    run(world, 2000);
+    expect(a.hp - hurt).toBeLessThan(a.maxHp * 0.02);
+    run(world, 2500);
+    expect(a.hp - hurt).toBeGreaterThan(a.maxHp * ARENA.regenHpFractionPerSecond);
+    // Atacar (ou usar habilidade) também adia, mesmo sem acertar ninguém.
+    a.hp = a.maxHp / 2;
+    revealHero(world, "a");
+    run(world, 2000);
+    expect(a.hp - a.maxHp / 2).toBeLessThan(a.maxHp * 0.02);
+  });
+
+  it("no MOBA a base continua curando e não há cura fora de combate", () => {
+    const state = new MatchState();
+    const world = createWorld(state);
+    state.players.set("a", createHero("a", "a", "blue", "cavaleiro", 0, 0));
+    state.players.set("b", createHero("b", "b", "red", "cavaleiro", 0, 0));
+    startMatch(world);
+    const a = state.players.get("a")!;
+    a.hp = a.maxHp / 2;
+    run(world, 5000);
+    expect(a.hp - a.maxHp / 2).toBeGreaterThan(a.maxHp * 0.3); // 12%/s da base
+    a.x = world.map.widthPx / 2;
+    a.y = world.map.heightPx / 2;
+    a.hp = a.maxHp / 2;
+    run(world, 5000);
+    expect(a.hp - a.maxHp / 2).toBeLessThan(a.maxHp * 0.05);
   });
 
   it("o MOBA continua igual: lane, ouro inicial e nível 1", () => {

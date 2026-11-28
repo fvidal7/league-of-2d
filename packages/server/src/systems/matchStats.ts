@@ -8,6 +8,7 @@ import { isHero, isTower, type World } from "../world";
 import { recordSupport } from "./assists";
 
 export interface HeroStatsRuntime extends HeroMatchStats {
+  gemsCollected: number;
   /** Morto desde este MatchState.time (null = vivo). */
   deadSince: number | null;
 }
@@ -25,6 +26,7 @@ function emptyStats(): HeroStatsRuntime {
     minionKills: 0,
     monsterKills: 0,
     deadMs: 0,
+    gemsCollected: 0,
     deadSince: null,
   };
 }

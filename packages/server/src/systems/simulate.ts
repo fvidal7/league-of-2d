@@ -5,6 +5,7 @@ import { updateArena } from "./arena";
 import { updateAttackMove } from "./attackMove";
 import { updateCarcereiro } from "./carcereiro";
 import { updateFlights } from "./coruja";
+import { updateGems } from "./gems";
 import { updateCastBuffer } from "./castBuffer";
 import { updateDecoys } from "./decoys";
 import { updateDisplacements } from "./displacement";
@@ -77,6 +78,8 @@ export function simulate(world: World, dtMs: number): void {
   updateItemPassives(world);
   updateDecoys(world);
   updateRegen(world);
+  // Mina, coleta e contagem das gemas: depois de todo o movimento e das mortes do tick.
+  updateGems(world);
   // Por último: os abates deste tick já contam para o fim da arena.
   updateArena(world);
 }

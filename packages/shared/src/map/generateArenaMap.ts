@@ -39,8 +39,9 @@ export const ARENA_LAYOUT = {
     { left: 2, top: 2, right: 5, bottom: 4 }, // canto, ao lado da base
     { left: 14, top: 3, right: 16, bottom: 4 }, // atrás do muro comprido
     { left: 10, top: 10, right: 12, bottom: 11 }, // no caminho da base para o meio
-    { left: 18, top: 10, right: 19, bottom: 11 }, // miolo do forte do meio
   ],
+  /** Arbusto no miolo do forte do meio (o mapa do modo gemas não tem: a mina fica ali). */
+  fortBush: { left: 18, top: 10, right: 19, bottom: 11 },
 } as const;
 
 const W = ARENA_LAYOUT.width;
@@ -53,7 +54,7 @@ function fillMirrored(grid: HalfGrid, r: TileRect, tile: TileId): void {
   grid.fill({ left: r.left, right: r.right, top: H - 1 - r.bottom, bottom: H - 1 - r.top }, tile);
 }
 
-function buildLeftHalf(seed: number): HalfGrid {
+function buildLeftHalf(seed: number, gems: boolean): HalfGrid {
   const grid = new HalfGrid(HALF, H, rng(seed));
   const L = ARENA_LAYOUT;
   grid.fill(L.base, Tile.BASE_BLUE);
@@ -62,6 +63,7 @@ function buildLeftHalf(seed: number): HalfGrid {
   for (const r of L.water) fillMirrored(grid, r, Tile.WATER);
   for (const r of L.trees) fillMirrored(grid, r, Tile.TREE);
   for (const r of L.bushes) fillMirrored(grid, r, Tile.BUSH);
+  if (!gems) fillMirrored(grid, L.fortBush, Tile.BUSH);
   // Borda de pedra (a direita vem do espelhamento).
   for (let x = 0; x < HALF; x++) {
     grid.set(x, 0, Tile.ROCK);
@@ -71,8 +73,12 @@ function buildLeftHalf(seed: number): HalfGrid {
   return grid;
 }
 
-export function generateArenaMap(seed = 11): TiledMap {
-  const left = buildLeftHalf(seed);
+/**
+ * `gems`: o mapa do modo gemas, sem o arbusto do miolo do forte (quem fica na mina não some) e com a
+ * mina no centro no lugar da zona.
+ */
+export function generateArenaMap(seed = 11, gems = false): TiledMap {
+  const left = buildLeftHalf(seed, gems);
   const out = new ObjectWriter();
   const { base } = ARENA_LAYOUT;
   const midY = (H / 2) * TILE_SIZE;
@@ -91,7 +97,8 @@ export function generateArenaMap(seed = 11): TiledMap {
       [stringProp("team", team)],
     );
   }
-  // Zona de dominação (modo zona): no centro, em volta do forte do meio.
-  out.point("zona", "zone", HALF * TILE_SIZE, midY, []);
+  // Zona de dominação (modo zona) ou mina de gemas: no centro, em volta do forte do meio.
+  if (gems) out.point("mina", "gemMine", HALF * TILE_SIZE, midY, []);
+  else out.point("zona", "zone", HALF * TILE_SIZE, midY, []);
   return assembleTiledMap(left, out);
 }

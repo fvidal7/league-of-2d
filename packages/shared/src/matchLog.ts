@@ -8,7 +8,7 @@ import type { RoomMode, Team } from "./protocol";
  * `pnpm sim`) chegou ao limite de minutos sem acabar ou, na arena, um time chegou aos abates
  * (`abates`) ou aos pontos da zona (`zona`) ou o tempo acabou (`tempo`).
  */
-export type MatchEndReason = "nexus" | "rendicao" | "abandonada" | "limite" | "abates" | "zona" | "tempo";
+export type MatchEndReason = "nexus" | "rendicao" | "abandonada" | "limite" | "abates" | "zona" | "gemas" | "tempo";
 
 /** Modo da sala (RoomMode: "amigos" ou "bots") ou "sim" = partidas só de bots do `pnpm sim`. */
 export type MatchMode = RoomMode | "sim";
@@ -33,6 +33,8 @@ export interface HeroMatchStats {
   monsterKills: number;
   /** Tempo morto (ms de partida). */
   deadMs: number;
+  /** Modo gemas: gemas que pegou do chão (os registros antigos não têm). */
+  gemsCollected?: number;
 }
 
 export interface MatchLogPlayer extends HeroMatchStats {

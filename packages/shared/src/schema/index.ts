@@ -37,6 +37,7 @@ export const Hero = Unit.extend(
     wReadyAt: t.number().default(0),
     rReadyAt: t.number().default(0),
     ultCharge: t.number().default(1), // carga da ultimate na arena (0 a 1); fora dela fica cheia
+    gems: t.uint8().default(0), // modo gemas: quantas ele carrega
     items: t.array("string"), // ItemId de cada espaço ocupado (até SHOP.slots)
     stunUntil: t.number().default(0), // atordoado até este MatchState.time
     slowUntil: t.number().default(0), // lento até este MatchState.time
@@ -146,6 +147,17 @@ export const Rune = schema(
 );
 export type Rune = SchemaType<typeof Rune>;
 
+/** Gema no chão (modo gemas): saiu da mina ou caiu de quem morreu. */
+export const Gem = schema(
+  {
+    id: t.string().default(""),
+    x: t.number().default(0),
+    y: t.number().default(0),
+  },
+  "Gem",
+);
+export type Gem = SchemaType<typeof Gem>;
+
 /**
  * Casca da Troca de pele: para o time inimigo, parece o Envenenador parado (o cliente desenha com o
  * nome, nível e HP do dono). Um ataque básico estoura ela; some sozinha em `until`.
@@ -179,12 +191,17 @@ export const MatchState = schema(
     endReason: t.string().default(""), // MatchEndReason: por que a partida acabou ("nexus", "rendicao"...)
     mode: t.string().default("amigos"), // RoomMode: sala de amigos ou contra bots (escolhido ao criar)
     botDifficulty: t.string().default("normal"), // BotDifficulty: vale para os bots dos dois times
-    gameMode: t.string().default("moba"), // GameMode: "moba", "arena" ou "zona" (o dono escolhe no lobby)
+    gameMode: t.string().default("moba"), // GameMode: "moba", "arena", "zona" ou "gemas" (o dono escolhe no lobby)
     // Modo zona: pontos de cada time em zoneAt e quem soma desde então (ZoneControl; zoneScore calcula o atual).
     zoneBlue: t.number().default(0),
     zoneRed: t.number().default(0),
     zoneAt: t.number().default(0),
     zoneTeam: t.string().default(""),
+    // Modo gemas: as do chão, quando a mina solta a próxima e a contagem (time e quando termina; "" = nenhuma).
+    gems: t.map(Gem),
+    gemNextAt: t.number().default(0),
+    gemCountdownTeam: t.string().default(""),
+    gemCountdownEndsAt: t.number().default(0),
   },
   "MatchState",
 );

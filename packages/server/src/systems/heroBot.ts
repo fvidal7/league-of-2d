@@ -74,6 +74,7 @@ import {
   isTowerInvulnerable,
   skillBlockedReason,
   skillPower,
+  GEMS,
   type HeroType,
   type BotTakeoverReason,
   type ItemId,
@@ -198,9 +199,13 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
 
   if (hp < BOT.potionHp && !canUseShop(world.map, hero)) useConsumable(world, hero, "pocao");
 
-  // 1. Recuar.
-  if (hp < BOT.fleeHp) rt.retreating = true;
-  else if (hp >= BOT.resumeHp) rt.retreating = false;
+  // 1. Recuar. No mata-mata da arena sai da briga já abaixo do `fightMinHp` e, nos modos da arena,
+  // só volta quase curado: a cura de lá vem de ficar fora de combate, em qualquer lugar.
+  // Gemas: o portador recua bem antes (morrer derruba as gemas dele).
+  const carrying = isGemCarrier(world, hero);
+  const fleeAt = state.gameMode === "arena" ? level.fightMinHp : carrying ? BOT.gemCarrierFleeHp : BOT.fleeHp;
+  if (hp < fleeAt) rt.retreating = true;
+  else if (hp >= (world.map.arena ? BOT.arenaResumeHp : BOT.resumeHp)) rt.retreating = false;
   if (rt.retreating) {
     if (recallWhenSafe(world, hero, rt, known)) return;
     moveTo(world, hero, rt, juke(world, hero, rt, known) ?? spawnPoint(world.map, team), known);
@@ -225,12 +230,19 @@ function think(world: World, hero: Hero, rt: BotRuntime): void {
   }
   const enemy =
     dive ??
+    gemTarget(world, hero) ??
     nearest(
       hero,
       state.players.values(),
       (h) => isValidTarget(state, hero, h) && distance(hero, h) <= BOT.fightRadius && nearZone(world, h),
     );
   const finishing = !!enemy && hpRatio(enemy) < Math.min(hp, BOT.finishHp);
+  // Gemas: o portador não puxa briga; só revida quem chegou no alcance dele (ou acaba com quem está quase morto).
+  if (carrying && enemy && !finishing && attackDistance(state, hero, enemy) > heroStats(hero).range) {
+    moveTo(world, hero, rt, gemSafeSpot(world, hero, known), known);
+    if (distance(hero, enemy) < threatRange(enemy)) escape(world, hero);
+    return;
+  }
   if (cautious && enemy && !finishing && distance(hero, enemy) < threatRange(enemy)) {
     moveTo(world, hero, rt, backOff(world, hero, TOWER_BACKOFF), known);
     return;
@@ -442,20 +454,90 @@ function hashId(id: string): number {
   return h;
 }
 
+/** Modo gemas: o bot está levando gemas que valem ser protegidas (ver BOT.gemCarrierMin)? */
+function isGemCarrier(world: World, hero: Hero): boolean {
+  const { state } = world;
+  if (state.gameMode !== "gemas" || hero.gems <= 0) return false;
+  return hero.gems >= BOT.gemCarrierMin || state.gemCountdownTeam === hero.team;
+}
+
 /**
- * Arena e zona, sem briga agora. Na zona, fica dentro do círculo (sai só no recuo normal). No
- * mata-mata, machucado (abaixo do `fightMinHp` da dificuldade) volta para a base, que regenera
- * rápido; senão vai atrás do inimigo conhecido mais perto ou, sem nenhum, espera no meio do mapa,
- * num arbusto se houver um ali.
+ * Modo gemas: o herói inimigo que vale caçar, a até BOT.gemHuntRadius: o que leva mais gemas, se
+ * levar pelo menos BOT.gemCarrierMin (ou alguma, com a contagem do time dele correndo). Empate: o
+ * mais perto.
+ */
+function gemTarget(world: World, hero: Hero): Hero | undefined {
+  const { state } = world;
+  if (state.gameMode !== "gemas") return undefined;
+  const enemyCounting = !!state.gemCountdownTeam && state.gemCountdownTeam !== hero.team;
+  let best: Hero | undefined;
+  for (const h of state.players.values()) {
+    if (!isValidTarget(state, hero, h) || distance(hero, h) > BOT.gemHuntRadius) continue;
+    if (h.gems < (enemyCounting ? 1 : BOT.gemCarrierMin)) continue;
+    if (!best || h.gems > best.gems || (h.gems === best.gems && distance(hero, h) < distance(hero, best))) best = h;
+  }
+  return best;
+}
+
+/** Modo gemas: onde o portador espera, a BOT.gemSafeFraction do caminho da mina até a base (num arbusto, se houver). */
+function gemSafeSpot(world: World, hero: Hero, known: readonly KnownEnemy[]): Vec2 {
+  const mine = world.map.gemMine ?? { x: world.map.widthPx / 2, y: world.map.heightPx / 2 };
+  const home = spawnPoint(world.map, hero.team as Team);
+  const f = BOT.gemSafeFraction;
+  const spot = { x: mine.x + (home.x - mine.x) * f, y: mine.y + (home.y - mine.y) * f };
+  return bushNear(world, hero, spot, known) ?? spot;
+}
+
+/**
+ * Modo gemas, sem briga agora. O portador espera atrás do time (pega só as gemas bem perto). Os
+ * outros, nesta ordem: caçam o portador inimigo conhecido (com a contagem dele correndo, ou com
+ * BOT.gemCarrierMin gemas), pegam a gema do chão de que nenhum aliado está mais perto e, sem nada
+ * disso, esperam em volta da mina.
+ */
+function gemRoam(world: World, hero: Hero, rt: BotRuntime, known: readonly KnownEnemy[]): void {
+  const { state } = world;
+  const gems = [...state.gems.values()];
+  if (isGemCarrier(world, hero)) {
+    const close = gems
+      .filter((g) => distance(hero, g) <= BOT.gemCarrierPickRadius && !known.some((e) => distance(e, g) < distance(hero, g)))
+      .sort((a, b) => distance(hero, a) - distance(hero, b))[0];
+    moveTo(world, hero, rt, close ?? gemSafeSpot(world, hero, known), known);
+    return;
+  }
+  const enemyCounting = !!state.gemCountdownTeam && state.gemCountdownTeam !== hero.team;
+  const prey = known
+    .filter((e) => e.hero.gems >= (enemyCounting ? 1 : BOT.gemCarrierMin))
+    .sort((a, b) => b.hero.gems - a.hero.gems || distance(hero, a) - distance(hero, b))[0];
+  if (prey) {
+    moveTo(world, hero, rt, prey);
+    return;
+  }
+  const allies = [...state.players.values()].filter((h) => h.team === hero.team && h.id !== hero.id && !h.dead && !isGemCarrier(world, h));
+  const gem = gems
+    .filter((g) => !allies.some((a) => distance(a, g) < distance(hero, g)))
+    .sort((a, b) => distance(hero, a) - distance(hero, b))[0];
+  if (gem) {
+    moveTo(world, hero, rt, gem, known);
+    return;
+  }
+  const mine = world.map.gemMine ?? { x: world.map.widthPx / 2, y: world.map.heightPx / 2 };
+  const angle = (hashId(hero.id) % 360) * (Math.PI / 180);
+  moveTo(world, hero, rt, { x: mine.x + Math.cos(angle) * GEMS.spawnScatter, y: mine.y + Math.sin(angle) * GEMS.spawnScatter });
+}
+
+/**
+ * Arena e zona, sem briga agora (o recuo para se curar fora de combate fica no passo 1). Na zona,
+ * fica dentro do círculo. No mata-mata vai atrás do inimigo conhecido mais perto ou, sem nenhum,
+ * espera no meio do mapa, num arbusto se houver um ali.
  */
 function arenaRoam(world: World, hero: Hero, rt: BotRuntime, known: readonly KnownEnemy[]): void {
   // Zona: fica dentro do círculo, cada bot num ponto dele (perto do centro, para não sair empurrado).
   // Só sai machucado de verdade (o recuo normal, BOT.fleeHp): estar lá já disputa a zona.
-  const zone = world.state.gameMode === "zona" ? world.map.zones[0] : undefined;
-  if (!zone && hpRatio(hero) < botLevel(world).fightMinHp) {
-    moveTo(world, hero, rt, spawnPoint(world.map, hero.team as Team), known);
+  if (world.state.gameMode === "gemas") {
+    gemRoam(world, hero, rt, known);
     return;
   }
+  const zone = world.state.gameMode === "zona" ? world.map.zones[0] : undefined;
   if (zone) {
     const angle = (hashId(hero.id) % 360) * (Math.PI / 180);
     moveTo(world, hero, rt, { x: zone.x + Math.cos(angle) * ZONE.radius * 0.4, y: zone.y + Math.sin(angle) * ZONE.radius * 0.4 });

@@ -32,6 +32,7 @@ import { createTowersFromMap } from "./structures";
 import { SOLANE_BOT_NAME, pickBotNames } from "./botNames";
 import { addBot } from "./heroBot";
 import { applyHeroStats } from "./heroStats";
+import { resetGems } from "./gems";
 
 /** Deslocamento de cada herói do time em relação ao ponto de spawn (até 5 por time). */
 const SPAWN_OFFSETS: readonly (readonly [number, number])[] = [
@@ -313,6 +314,7 @@ export function startMatch(world: World): void {
   state.zoneRed = 0;
   state.zoneAt = 0;
   state.zoneTeam = "";
+  resetGems(world);
 }
 
 /**
@@ -340,6 +342,8 @@ export function resetToLobby(world: World, keepIds: ReadonlySet<string>, rules: 
   state.monsters.clear();
   state.runes.clear();
   state.decoys.clear();
+  state.gems.clear();
+  state.gemCountdownTeam = "";
   state.phase = "lobby";
   state.winner = "";
   state.endReason = "";

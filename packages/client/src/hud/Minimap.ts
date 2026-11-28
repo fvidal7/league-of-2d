@@ -10,6 +10,7 @@ import { NEUTRAL_COLOR, RUNE_COLOR, TEAM_COLOR, UI_FONT } from "../theme";
 import { MINIMAP_FRAME_OUT, MINIMAP_TILE_COLOR, minimapToWorld, worldToMinimap, type Rect } from "./minimapLayout";
 import { clock } from "./names";
 import { hudPoint, resizePanel, woodPanel } from "./uiKit";
+import { GEM_COLOR } from "../entities/GemView";
 
 /** As unidades são redesenhadas neste intervalo (ms), não a cada quadro. */
 const REDRAW_MS = 100;
@@ -49,6 +50,7 @@ export class Minimap {
   private readonly world: { width: number; height: number };
   /** Centro da zona de dominação do mapa (só o da arena tem). */
   private readonly zoneCenter: { x: number; y: number } | undefined;
+  private readonly gemMine: { x: number; y: number } | undefined;
   private rect: Rect = { x: 0, y: 0, width: 1, height: 1 };
   /** Ponteiro arrastando a câmera pelo minimapa (os outros dedos, no joystick, não contam). */
   private dragPointer: number | null = null;
@@ -65,6 +67,7 @@ export class Minimap {
     const terrainKey = buildTerrain(scene, map);
     this.world = { width: map.widthPx, height: map.heightPx };
     this.zoneCenter = map.zones[0];
+    this.gemMine = map.gemMine;
     this.frame = woodPanel(scene, 30, 30, 2);
     this.terrain = scene.add.image(0, 0, terrainKey).setOrigin(0);
     this.units = scene.add.graphics();
@@ -206,6 +209,23 @@ export class Minimap {
       const blink = control === "contested" && Math.floor(state.time / 250) % 2 === 0;
       if (control === "blue" || control === "red") g.fillStyle(color(control), 0.45).fillCircle(p.x, p.y, r);
       g.lineStyle(1, blink ? 0xff6b6b : 0xfff4d0, 0.95).strokeCircle(p.x, p.y, r);
+    }
+
+    // Modo gemas: a mina, as gemas no chão e um anel roxo em quem leva gemas (inimigo escondido, não).
+    const mine = state.gameMode === "gemas" ? this.gemMine : undefined;
+    if (mine) {
+      const p = at(mine);
+      g.fillStyle(0x15100e, 1).fillCircle(p.x, p.y, 4);
+      g.lineStyle(1, GEM_COLOR, 1).strokeCircle(p.x, p.y, 4);
+      state.gems?.forEach((gem) => {
+        const q = at(gem);
+        g.fillStyle(GEM_COLOR, 1).fillRect(q.x - 1, q.y - 1, 2, 2);
+      });
+      state.players.forEach((h) => {
+        if (h.dead || h.gems <= 0 || (h.hidden && h.team !== myTeam)) return;
+        const q = at(h);
+        g.lineStyle(2, GEM_COLOR, 1).strokeCircle(q.x, q.y, 6);
+      });
     }
 
     // Casca da Troca de pele: para o time inimigo, é o herói ali parado.

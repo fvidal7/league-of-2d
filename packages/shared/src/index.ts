@@ -20,3 +20,4 @@ export * from "./matchLog";
 export * from "./matchSummary";
 export * from "./arena";
 export * from "./zone";
+export * from "./gems";

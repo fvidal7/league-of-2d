@@ -61,6 +61,7 @@ import { CampMonsterView } from "../entities/CampMonsterView";
 import { MonsterView } from "../entities/MonsterView";
 import { RuneView } from "../entities/RuneView";
 import { ZoneView } from "../entities/ZoneView";
+import { GemField } from "../entities/GemView";
 import { ProjectileView } from "../entities/ProjectileView";
 import {
   showBladeFan,
@@ -219,6 +220,10 @@ export class MatchScene extends Phaser.Scene {
   private readonly runes = new Map<string, RuneView>();
   /** Zona de dominação (só no modo zona). */
   private zone: ZoneView | undefined;
+  /** Modo gemas: a mina e as gemas no chão. */
+  private gemField: GemField | undefined;
+  /** Gemas que o próprio herói levava no último quadro (pegar uma toca som). */
+  private myGems = 0;
   private readonly projectiles = new Map<string, Tracked<ProjectileView>>();
   /** Cascas da Troca de pele: para o inimigo, o Envenenador parado (não andam: sem interpolação). */
   private readonly decoys = new Map<string, HeroView>();
@@ -1806,6 +1811,13 @@ export class MatchScene extends Phaser.Scene {
 
     const zoneCenter = state.gameMode === "zona" ? this.map.zones[0] : undefined;
     if (zoneCenter) (this.zone ??= new ZoneView(this, zoneCenter)).sync(state, this.time.now);
+    const mine = state.gameMode === "gemas" ? this.map.gemMine : undefined;
+    if (mine) {
+      (this.gemField ??= new GemField(this, mine)).sync(state, this.time.now);
+      const myGems = state.players.get(this.room.sessionId)?.gems ?? 0;
+      if (myGems > this.myGems) sfx.play("gold");
+      this.myGems = myGems;
+    }
 
     state.runes?.forEach((rune, id) => {
       let view = this.runes.get(id);
@@ -1837,10 +1849,17 @@ export class MatchScene extends Phaser.Scene {
     }
   }
 
-  /** Cura de habilidade: "+N" verde em cima do herói. */
+  /**
+   * Cura de habilidade: "+N" verde em cima do herói. A cura fora de combate da arena (um pulso por
+   * segundo, sourceId "regen") sai menor, mais clara e sem som.
+   */
   private showHeal(heal: ServerEvents["heal"]): void {
     const view = this.heroes.get(heal.targetId)?.view;
     if (!view || !this.isDrawn(heal.targetId)) return;
+    if (heal.sourceId === "regen") {
+      showFloatingText(this, view.x, view.y, `+${heal.amount}`, "#b6ffc4", 12);
+      return;
+    }
     if (heal.targetId === this.room.sessionId) sfx.play("heal");
     showFloatingText(this, view.x, view.y, `+${heal.amount}`, "#6dff8a", 16);
   }

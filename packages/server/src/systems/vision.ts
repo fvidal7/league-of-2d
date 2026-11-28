@@ -10,11 +10,13 @@ import { isTethered } from "./carcereiro";
 
 /**
  * Atacou ou usou habilidade: aparece por BUSH.revealMs, mesmo no arbusto. Também desfaz a
- * camuflagem da Troca de pele (a não ser no próprio tick em que ela começou).
+ * camuflagem da Troca de pele (a não ser no próprio tick em que ela começou) e adia a cura fora de
+ * combate da arena (`lastActionAt`).
  */
 export function revealHero(world: World, heroId: string): void {
   world.revealedUntil.set(heroId, world.state.time + BUSH.revealMs);
   const rt = world.heroes.get(heroId);
+  if (rt) rt.lastActionAt = world.state.time;
   if (rt && rt.camoUntil > world.state.time && world.state.time > rt.camoFrom) rt.camoUntil = 0;
 }
 

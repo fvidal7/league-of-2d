@@ -1,31 +1,44 @@
-// Modos arena (mata-mata) e zona (dominação): fim da partida por abates, pontos da zona ou tempo, com
-// morte súbita no empate. As outras diferenças desses modos ficam onde cada regra mora: renascer,
+// Modos arena (mata-mata), zona (dominação) e gemas: fim da partida por abates, pontos da zona, contagem
+// das gemas ou tempo, com morte súbita no empate (a mina e as gemas ficam em gems.ts). As outras diferenças desses modos ficam onde cada regra mora: renascer,
 // ouro e XP em heroLifecycle, sem ondas em minionLifecycle, sem retorno em recall, sem loja em
 // canUseShop (shared/src/shop.ts) e a ultimate carregada em ultCharge.ts.
 
-import { ARENA, ZONE, arenaTimeLeftMs, zoneControl, zoneScore, type Team } from "@moba/shared";
+import { ARENA, ZONE, arenaTimeLeftMs, teamGems, zoneControl, zoneScore, type Team } from "@moba/shared";
 import type { World } from "../world";
+import { gemCountdownDone } from "./gems";
 import { endMatch } from "./structures";
 
 /**
  * Mata-mata: ganha quem chegar a ARENA.killsToWin abates. Zona: quem chegar a ZONE.pointsToWin pontos.
- * Acabando o tempo, quem tiver mais (abates ou pontos). Empatado no fim do tempo, avisa a morte súbita
- * e o próximo abate (ou o primeiro time a dominar a zona) decide.
+ * Gemas: o time da contagem, quando ela termina. Acabando o tempo, quem tiver mais (abates, pontos ou
+ * gemas carregadas). Empatado no fim do tempo, avisa a morte súbita e o próximo abate (ou o primeiro
+ * time a dominar a zona, ou a ficar com mais gemas) decide.
  */
 export function updateArena(world: World): void {
   const { state } = world;
   if (!world.map.arena || state.phase !== "playing") return;
-  const zone = state.gameMode === "zona";
-  if (zone) updateZone(world);
-  const blue = zone ? zoneScore(state, "blue", state.time) : state.killsBlue;
-  const red = zone ? zoneScore(state, "red", state.time) : state.killsRed;
-  const leader: Team | undefined = blue > red ? "blue" : red > blue ? "red" : undefined;
-  const goal = zone ? ZONE.pointsToWin : ARENA.killsToWin;
-  if (leader && Math.max(blue, red) >= goal) {
-    endMatch(world, leader, zone ? "zona" : "abates");
+  const mode = state.gameMode;
+  if (mode === "zona") updateZone(world);
+  if (mode === "gemas" && gemCountdownDone(world)) {
+    endMatch(world, state.gemCountdownTeam as Team, "gemas");
     return;
   }
-  if (arenaTimeLeftMs(state.time) > 0) return;
+  const [blue, red] =
+    mode === "zona"
+      ? [zoneScore(state, "blue", state.time), zoneScore(state, "red", state.time)]
+      : mode === "gemas"
+        ? [teamGems(state.players.values(), "blue"), teamGems(state.players.values(), "red")]
+        : [state.killsBlue, state.killsRed];
+  const leader: Team | undefined = blue > red ? "blue" : red > blue ? "red" : undefined;
+  // Gemas: só a contagem vence antes do tempo.
+  const goal = mode === "zona" ? ZONE.pointsToWin : mode === "gemas" ? Infinity : ARENA.killsToWin;
+  if (leader && Math.max(blue, red) >= goal) {
+    endMatch(world, leader, mode === "zona" ? "zona" : "abates");
+    return;
+  }
+  if (arenaTimeLeftMs(state.time, mode) > 0) return;
+  // Gemas: com a contagem correndo no fim do tempo, ela decide.
+  if (mode === "gemas" && state.gemCountdownTeam) return;
   if (leader) {
     endMatch(world, leader, "tempo");
     return;

@@ -26,6 +26,7 @@ import { deathRecap } from "./deathRecap";
 import { recordDeath, recordRespawn } from "./matchStats";
 import { assistIds, assistShare, resolveKiller, rewardAssists } from "./assists";
 import { addUltCharge } from "./ultCharge";
+import { dropGems } from "./gems";
 
 export { applyHeroStats } from "./heroStats";
 
@@ -60,6 +61,8 @@ export function killHero(world: World, hero: Hero, sourceId: string): void {
   hero.hp = 0;
   hero.targetId = "";
   hero.deaths += 1;
+  // Modo gemas: as que ele carregava caem em volta.
+  dropGems(world, hero);
   const respawn = world.map.arena ? ARENA.respawnSeconds : respawnSeconds(hero.level, state.time);
   hero.respawnAt = state.time + respawn * 1000;
   recordDeath(world, hero);
@@ -186,16 +189,40 @@ export function updateRegen(world: World): void {
     addUltCharge(world, hero, ARENA.ultChargePerSecond);
     if (hero.dead) return;
     const regen = heroRegen(hero);
-    // Na própria base HP e mana voltam bem mais rápido, aos poucos (um pulso por segundo).
-    const inBase = inShopZone(world.map, hero.team, hero.x, hero.y);
+    // Na própria base HP e mana voltam bem mais rápido, aos poucos (um pulso por segundo). Na arena
+    // não: lá a cura rápida vem de ficar fora de combate, em qualquer lugar.
+    const inBase = !world.map.arena && inShopZone(world.map, hero.team, hero.x, hero.y);
     const baseHp = inBase ? hero.maxHp * REGEN.baseHpFractionPerSecond : 0;
     const baseMana = inBase ? hero.maxMana * REGEN.baseManaFractionPerSecond : 0;
+    const resting = world.map.arena && isOutOfCombat(world, hero.id);
+    const restHp = resting ? hero.maxHp * ARENA.regenHpFractionPerSecond : 0;
+    const restMana = resting ? hero.maxMana * ARENA.regenManaFractionPerSecond : 0;
     const potion = potionHealPerSecond(hero, state.time);
     // Runa de cura do time: uma fração do HP e da mana máximos por segundo.
     const rune = state.time < hero.runeRegenUntil ? RUNE.regenFraction : 0;
     // Envenenado regenera menos, como qualquer cura (a poção e a runa também).
     const hp = regen.hp + baseHp + potion + hero.maxHp * rune;
-    if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + woundedHeal(hero, hp, state.time));
-    if (hero.mana < hero.maxMana) hero.mana = Math.min(hero.maxMana, hero.mana + regen.mana + baseMana + hero.maxMana * rune);
+    if (hero.hp < hero.maxHp) {
+      const before = hero.hp;
+      hero.hp = Math.min(hero.maxHp, hero.hp + woundedHeal(hero, hp + restHp, state.time));
+      // A cura fora de combate aparece como "+N" (o cliente mostra sem som; sourceId "regen").
+      const healed = Math.round(hero.hp - before);
+      if (resting && healed > 0) world.events.push({ type: "heal", payload: { targetId: hero.id, sourceId: REST_HEAL_SOURCE, amount: healed } });
+    }
+    if (hero.mana < hero.maxMana) hero.mana = Math.min(hero.maxMana, hero.mana + regen.mana + baseMana + restMana + hero.maxMana * rune);
   });
+}
+
+/** Origem do evento `heal` da cura fora de combate da arena. */
+export const REST_HEAL_SOURCE = "regen";
+
+/**
+ * Arena: ARENA.regenDelaySeconds sem causar nem levar dano (`lastCombatAt`) e sem atacar nem usar
+ * habilidade (`lastActionAt`).
+ */
+export function isOutOfCombat(world: World, heroId: string): boolean {
+  const rt = world.heroes.get(heroId);
+  if (!rt) return true;
+  const last = Math.max(rt.lastCombatAt, rt.lastActionAt);
+  return world.state.time - last >= ARENA.regenDelaySeconds * 1000;
 }

@@ -10,6 +10,7 @@ import { StatusFx } from "./StatusFx";
 import { hpTicks } from "./hpTrail";
 import { showDeathFade, showLevelUp, showRespawnGlow } from "./lifeFx";
 import { HpTrailBar } from "./unitBar";
+import { GEM_TEXTURE, ensureGemTexture } from "./GemView";
 
 const BAR_W = 44;
 /** Barra do próprio herói: verde (os outros ficam na cor do time). */
@@ -69,6 +70,7 @@ export type HeroLook = Pick<
   | "airborneUntil"
   | "flyingUntil"
   | "passiveStacks"
+  | "gems"
 >;
 
 /** A casca vista pelos inimigos: o dono parado, vivo, sem efeito (só as runas do time; HP do dono agora). */
@@ -107,6 +109,8 @@ export function decoyLook(owner: Hero, at: { x: number; y: number }): HeroLook {
     flyingUntil: 0,
     // As facas do Ricochete também: sem elas, a casca se entregaria.
     passiveStacks: owner.passiveStacks,
+    // E as gemas que ele leva (modo gemas).
+    gems: owner.gems,
   };
 }
 
@@ -123,6 +127,9 @@ export class HeroView implements Targetable {
   /** Cor da parte cheia da barra de HP. */
   private readonly barColor: number;
   private readonly levelText: Phaser.GameObjects.Text;
+  /** Modo gemas: gema e quantas ele leva, à direita da barra de HP (some sem nenhuma). */
+  private readonly gemIcon: Phaser.GameObjects.Image;
+  private readonly gemText: Phaser.GameObjects.Text;
   private readonly status: StatusFx;
   /** Brilho no chão: roxo com a Bênção do Ciclope, amarelo com a runa de velocidade. */
   private readonly buffAura: Phaser.GameObjects.Ellipse;
@@ -176,6 +183,16 @@ export class HeroView implements Targetable {
       })
       .setOrigin(0.5, 0.5)
       .setStroke("#000000", 2);
+    ensureGemTexture(scene);
+    this.gemIcon = scene.add
+      .image(BAR_W / 2 + 8, this.barY + barsH / 2, GEM_TEXTURE)
+      .setScale(1.5)
+      .setVisible(false);
+    this.gemText = scene.add
+      .text(BAR_W / 2 + 14, this.barY + barsH / 2, "", { fontFamily: UI_FONT, fontSize: "11px", color: "#ffd2ff" })
+      .setOrigin(0, 0.5)
+      .setStroke("#000000", 3)
+      .setVisible(false);
     this.status = new StatusFx(scene, this.barY - 22, FEET_Y, HERO_RADIUS);
     this.buffAura = scene.add
       .ellipse(0, FEET_Y - 2, HERO_RADIUS * 2 + 22, HERO_RADIUS + 12, NEUTRAL_COLOR, 0.35)
@@ -190,7 +207,7 @@ export class HeroView implements Targetable {
     if (hero.heroType === "malabarista") {
       for (let i = 0; i < SKILLS.ricocheteEvery - 1; i++) this.knives.push(scene.add.image(0, 0, FX.kunai).setScale(2).setVisible(false));
     }
-    this.container = scene.add.container(hero.x, hero.y, [this.flyShadow, this.rageAura, this.buffAura, ...this.status.ground, ...this.character.objects, ...this.knives, ...this.status.overlay, this.hpBar, this.trail.gfx, this.ticks, this.levelText, this.label]);
+    this.container = scene.add.container(hero.x, hero.y, [this.flyShadow, this.rageAura, this.buffAura, ...this.status.ground, ...this.character.objects, ...this.knives, ...this.status.overlay, this.hpBar, this.trail.gfx, this.ticks, this.levelText, this.gemIcon, this.gemText, this.label]);
     this.container.setDepth(10);
     this.syncStats(hero, 0, hero.team);
   }
@@ -302,6 +319,11 @@ export class HeroView implements Targetable {
     if (this.label.text !== label) this.label.setText(label);
     const level = String(hero.level);
     if (this.levelText.text !== level) this.levelText.setText(level);
+    const gems = hero.gems > 0 ? String(hero.gems) : "";
+    if (this.gemText.text !== gems) {
+      this.gemText.setText(gems).setVisible(!!gems);
+      this.gemIcon.setVisible(!!gems);
+    }
     const epic = time < hero.epicBuffUntil;
     const fast = time < hero.speedUntil;
     const thirst = time < hero.lifestealUntil;

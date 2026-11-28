@@ -533,6 +533,8 @@ export const BOT = {
   /** Abaixo desta fração de HP vai para a base; só volta para a lane acima de `resumeHp`. */
   fleeHp: 0.15,
   resumeHp: 0.35,
+  /** Modos da arena (cura fora de combate): recuando, só volta acima desta fração de HP. */
+  arenaResumeHp: 0.85,
   /** Recuando, usa o retorno (RECALL) em vez de andar se a base estiver a mais que isto a pé (px)... */
   recallMinWalkPx: 900,
   /** ...e nenhum herói inimigo conhecido estiver a até isto (px), sem minion batendo nele nem veneno. */
@@ -555,6 +557,18 @@ export const BOT = {
   fightRadius: 320,
   /** Modo zona: só briga com herói inimigo a até ZONE.radius + isto do centro da zona (não sai correndo atrás). */
   zoneChaseMargin: 120,
+  /**
+   * Modo gemas: com `gemCarrierMin` gemas (ou alguma, com a contagem do time correndo) o bot vira
+   * portador: não puxa briga (só revida quem chega no alcance dele ou acaba com quem está quase
+   * morto), recua já abaixo de `gemCarrierFleeHp` e espera atrás do time, a `gemSafeFraction` do
+   * caminho da mina até a base, pegando só as gemas a até `gemCarrierPickRadius` dele.
+   */
+  gemCarrierMin: 4,
+  gemCarrierFleeHp: 0.5,
+  gemSafeFraction: 0.55,
+  gemCarrierPickRadius: 160,
+  /** Modo gemas: vai atrás do portador inimigo (ou de quem está na contagem) a até isto (px). */
+  gemHuntRadius: 600,
   /** HP do inimigo abaixo do qual o bot vai para cima mesmo machucado. */
   finishHp: 0.3,
   /** Fica esta distância atrás do minion aliado mais à frente. */
@@ -747,6 +761,13 @@ export const ARENA = {
   durationSeconds: 180,
   ultChargeAmount: 2400,
   ultChargePerSecond: 0.005,
+  /**
+   * Cura fora de combate (no lugar da cura da base): `regenDelaySeconds` sem causar nem levar dano,
+   * sem atacar e sem usar habilidade, recupera estas frações do HP e da mana máximos por segundo.
+   */
+  regenDelaySeconds: 3,
+  regenHpFractionPerSecond: 0.13,
+  regenManaFractionPerSecond: 0.1,
 } as const;
 
 /**
@@ -760,6 +781,26 @@ export const ZONE = {
   radius: 120,
   pointsToWin: 100,
   pointsPerSecond: 1,
+} as const;
+
+/**
+ * Modo gemas (no mapa `gemas`, a arena sem o arbusto do meio, com as mesmas regras da arena menos a
+ * vitória por abates): a mina do centro solta uma gema a cada `spawnSeconds` (a primeira em
+ * `firstSpawnSeconds`), a até `spawnScatter` px dela. Herói vivo a até `pickupRadius` pega a gema
+ * (a Nyx no ar ou voando, não); morrer espalha as que ele carregava a até `dropScatter` px. O time
+ * com `toWin` ou mais e mais que o outro começa uma contagem de `countdownSeconds`; se a vantagem
+ * acabar, ela para. Terminando, vence. Depois de `durationSeconds`, ganha quem tiver mais gemas;
+ * empatado, morte súbita: o primeiro a ficar na frente vence.
+ */
+export const GEMS = {
+  firstSpawnSeconds: 5,
+  spawnSeconds: 7,
+  spawnScatter: 60,
+  pickupRadius: 28,
+  dropScatter: 60,
+  toWin: 10,
+  countdownSeconds: 15,
+  durationSeconds: 240,
 } as const;
 
 /**

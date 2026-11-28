@@ -22,10 +22,10 @@ export function isRoomMode(v: unknown): v is RoomMode {
 }
 
 /**
- * Modo de jogo: "moba" (lanes, torres e nexus), "arena" (mata-mata curto; ver ARENA no balance) ou
- * "zona" (dominação no mapa da arena; ver ZONE).
+ * Modo de jogo: "moba" (lanes, torres e nexus), "arena" (mata-mata curto; ver ARENA no balance),
+ * "zona" (dominação no mapa da arena; ver ZONE) ou "gemas" (juntar as gemas da mina; ver GEMS).
  */
-export const GAME_MODES = ["moba", "arena", "zona"] as const;
+export const GAME_MODES = ["moba", "arena", "zona", "gemas"] as const;
 export type GameMode = (typeof GAME_MODES)[number];
 
 export function isGameMode(v: unknown): v is GameMode {
@@ -33,7 +33,7 @@ export function isGameMode(v: unknown): v is GameMode {
 }
 
 /** Nome do modo no lobby. */
-export const GAME_MODE_LABEL: Record<GameMode, string> = { moba: "MOBA", arena: "Arena", zona: "Zona" };
+export const GAME_MODE_LABEL: Record<GameMode, string> = { moba: "MOBA", arena: "Arena", zona: "Zona", gemas: "Gemas" };
 
 /** Opções enviadas pelo cliente ao criar ou entrar numa sala (`mode` só vale ao criar). */
 export interface JoinOptions {
@@ -336,7 +336,7 @@ export interface Commands {
   "lobby:chatHistory": Record<string, never>;
   /** Só o dono, no lobby: tira o jogador `id` da sala. */
   "lobby:kick": { id: string };
-  /** Só o dono da sala: muda o modo de jogo ("moba" ou "arena"). */
+  /** Só o dono da sala: muda o modo de jogo (GameMode). */
   "lobby:gameMode": { gameMode: string };
   /** O jogador abriu o painel de relato: o servidor guarda como a partida está agora. */
   "report:mark": Record<string, never>;

@@ -54,6 +54,7 @@ function summaryPlayer(id: string, over: Partial<MatchSummaryPlayer> = {}): Matc
     healShield: 0,
     cs: 0,
     netWorth: 0,
+    gems: 0,
     items: [],
     ...over,
   };

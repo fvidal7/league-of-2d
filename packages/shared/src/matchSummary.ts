@@ -27,6 +27,8 @@ export interface MatchSummaryPlayer {
   cs: number;
   /** Ouro total (na mão + preço dos itens). */
   netWorth: number;
+  /** Modo gemas: gemas que pegou do chão. */
+  gems: number;
   items: string[];
 }
 
@@ -62,13 +64,14 @@ export function matchSummary(log: MatchLog): MatchSummary {
       healShield: p.healAllies + p.shieldAllies,
       cs: p.minionKills + p.monsterKills,
       netWorth: p.netWorth,
+      gems: p.gemsCollected ?? 0,
       items: [...p.items],
     })),
   };
 }
 
 /** O que a tela de fim destaca (só o melhor de cada). */
-export type HighlightKind = "kills" | "damageToHeroes" | "healShield" | "netWorth" | "cs";
+export type HighlightKind = "kills" | "damageToHeroes" | "healShield" | "netWorth" | "cs" | "gems";
 
 export const HIGHLIGHTS: readonly { kind: HighlightKind; label: string }[] = [
   { kind: "kills", label: "Mais abates" },
@@ -76,6 +79,7 @@ export const HIGHLIGHTS: readonly { kind: HighlightKind; label: string }[] = [
   { kind: "healShield", label: "Mais cura e escudo" },
   { kind: "netWorth", label: "Mais ouro" },
   { kind: "cs", label: "Mais minions" },
+  { kind: "gems", label: "Mais gemas" },
 ];
 
 export interface MatchHighlight {

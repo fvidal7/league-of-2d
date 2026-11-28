@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import {
   ARENA,
   ZONE,
+  GEMS,
   GAME_MODES,
   GAME_MODE_LABEL,
   HEROES,
@@ -49,6 +50,7 @@ const MODE_HINT: Record<string, string> = {
   moba: "Lanes, torres e nexus",
   arena: `Mata-mata: ${ARENA.killsToWin} abates ou ${ARENA.durationSeconds / 60} min, nível ${ARENA.startLevel}, ultimate carrega brigando, sem loja`,
   zona: `Dominação: fique sozinho no círculo do meio para somar pontos; ${ZONE.pointsToWin} vencem (ou o maior em ${ARENA.durationSeconds / 60} min). Regras da arena`,
+  gemas: `Junte as gemas da mina do meio: com ${GEMS.toWin} e mais que o inimigo, segure por ${GEMS.countdownSeconds} s. Quem morre derruba as dele. Regras da arena`,
 };
 
 /** Selo da função (a classe da loja) com o nome dela no texto alternativo. */

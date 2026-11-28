@@ -11,7 +11,10 @@ import {
   isRuneKind,
   canUseShop,
   ZONE,
+  GEMS,
   arenaTimeLeftMs,
+  gemCountdownSeconds,
+  teamGems,
   zoneScore,
   gameMap,
   skillName,
@@ -88,6 +91,9 @@ export class HudScene extends Phaser.Scene {
   private topBar!: Phaser.GameObjects.NineSlice;
   private score!: Phaser.GameObjects.Text;
   private clockText!: Phaser.GameObjects.Text;
+  /** Modo gemas: "Seu time vence em 12", embaixo do placar, enquanto a contagem corre. */
+  private gemCountdown!: Phaser.GameObjects.Text;
+  private lastGemCountdownTeam = "";
   /** Atraso medido (ms), no canto de baixo à direita da barra do placar. */
   private pingText!: Phaser.GameObjects.Text;
   private rtt!: RttMeter;
@@ -160,6 +166,7 @@ export class HudScene extends Phaser.Scene {
     this.topBar = woodPanel(this, TOP_BAR.width, TOP_BAR.height, 2);
     this.score = text(22).setOrigin(0.5, 0);
     this.clockText = text(14, "#c9d4e8").setOrigin(0.5, 0);
+    this.gemCountdown = text(20).setOrigin(0.5, 0).setVisible(false);
     this.pingText = text(11).setOrigin(1, 1).setStroke("#000000", 3);
     this.controlsHint = text(12, "#9aa7bd").setOrigin(0, 0).setText("F1: controles");
 
@@ -317,6 +324,8 @@ export class HudScene extends Phaser.Scene {
 
     this.applyHudScale();
     if (this.room.state.gameMode === "zona") this.showNotice(`Zona: fique sozinho no círculo do meio\n${ZONE.pointsToWin} pontos vencem`, 3000);
+    else if (this.room.state.gameMode === "gemas")
+      this.showNotice(`Gemas: junte ${GEMS.toWin} gemas da mina do meio\ne segure por ${GEMS.countdownSeconds} s`, 3000);
     else if (this.map.arena) this.showNotice(`Arena: ${ARENA.killsToWin} abates vencem`, 2500);
     // O ScaleManager é do jogo inteiro: sem desligar, a próxima partida redimensionaria os objetos
     // desta cena já destruídos.
@@ -332,13 +341,17 @@ export class HudScene extends Phaser.Scene {
     const arena = this.map.arena;
     // Na arena o placar mostra até quanto vai e o relógio conta para baixo (zerado = morte súbita).
     // Na zona, o placar é dos pontos da zona.
+    // No modo gemas, o placar é das gemas que cada time leva agora.
     const zone = state.gameMode === "zona";
-    const blue = zone ? Math.floor(zoneScore(state, "blue", state.time)) : state.killsBlue;
-    const red = zone ? Math.floor(zoneScore(state, "red", state.time)) : state.killsRed;
-    const goal = arena && !this.touch.visible ? `  ·  até ${zone ? ZONE.pointsToWin : ARENA.killsToWin}` : "";
+    const gems = state.gameMode === "gemas";
+    const blue = zone ? Math.floor(zoneScore(state, "blue", state.time)) : gems ? teamGems(state.players.values(), "blue") : state.killsBlue;
+    const red = zone ? Math.floor(zoneScore(state, "red", state.time)) : gems ? teamGems(state.players.values(), "red") : state.killsRed;
+    const goalValue = zone ? ZONE.pointsToWin : gems ? GEMS.toWin : ARENA.killsToWin;
+    const goal = arena && !this.touch.visible ? `  ·  ${gems ? "gemas, " : ""}até ${goalValue}` : "";
     this.score.setText((this.touch.visible ? `${blue} × ${red}` : `Azul ${blue}  ×  ${red} Vermelho`) + goal);
     if (zone) this.watchZone(state.zoneTeam);
-    const left = arenaTimeLeftMs(state.time);
+    if (gems) this.watchGemCountdown();
+    const left = arenaTimeLeftMs(state.time, state.gameMode);
     const suddenDeath = state.phase === "playing" && blue === red;
     this.clockText.setText(!arena ? clock(state.time) : left > 0 || !suddenDeath ? clock(left) : "Morte súbita");
     const rtt = Math.round(this.rtt.ms);
@@ -546,10 +559,44 @@ export class HudScene extends Phaser.Scene {
 
   /** Arena: o tempo acabou empatado e o próximo abate decide. */
   private onSuddenDeath(): void {
-    const zone = this.room.state.gameMode === "zona";
-    this.showNotice(zone ? "Morte súbita!\nO primeiro a dominar a zona vence" : "Morte súbita!\nO próximo abate decide", 3000, true);
-    this.feed.push([[zone ? "Morte súbita: o primeiro a dominar a zona vence" : "Morte súbita: o próximo abate decide", ""]]);
+    const mode = this.room.state.gameMode;
+    const rule =
+      mode === "zona" ? "o primeiro a dominar a zona vence" : mode === "gemas" ? "o primeiro a ficar com mais gemas vence" : "o próximo abate decide";
+    this.showNotice(`Morte súbita!\n${rule[0]!.toUpperCase()}${rule.slice(1)}`, 3000, true);
+    this.feed.push([[`Morte súbita: ${rule}`, ""]]);
     sfx.play("towerDown");
+  }
+
+  /**
+   * Gemas: o número da contagem embaixo do placar, na cor do time, e avisos quando ela começa
+   * (com a dica do que fazer) e quando para.
+   */
+  private watchGemCountdown(): void {
+    const state = this.room.state;
+    const team = state.phase === "playing" ? state.gemCountdownTeam : "";
+    const mine = state.players.get(this.room.sessionId)?.team === team;
+    if (team !== this.lastGemCountdownTeam) {
+      const was = this.lastGemCountdownTeam;
+      this.lastGemCountdownTeam = team;
+      if (team) {
+        this.showNotice(
+          mine ? `Seu time tem ${GEMS.toWin} gemas!\nSegure por ${GEMS.countdownSeconds} s` : `O inimigo tem ${GEMS.toWin} gemas!\nPegue quem está com elas`,
+          2200,
+          true,
+        );
+        sfx.play(mine ? "levelUp" : "pingAlert");
+      } else if (was && state.phase === "playing") {
+        this.showNotice("Contagem parada!", 1500);
+      }
+    }
+    if (!team) {
+      this.gemCountdown.setVisible(false);
+      return;
+    }
+    const seconds = gemCountdownSeconds(state, state.time);
+    const label = `${mine ? "Seu time vence" : "O inimigo vence"} em ${seconds}`;
+    if (this.gemCountdown.text !== label) this.gemCountdown.setText(label);
+    this.gemCountdown.setColor(team === "blue" ? "#7fb4ff" : "#ff7f7f").setVisible(true);
   }
 
   /** Zona: avisa quando um time passa a dominar sozinho (o outro saiu ou morreu). */
@@ -723,6 +770,7 @@ e minions por perto mais fortes por ${MONSTER.buffSeconds} s`
     this.clockText.setPosition(width / 2, barTop + (touch ? 28 : 36)).setFontSize(touch ? 12 : 14);
     this.pingText.setPosition(width / 2 + bar.width / 2 - 8, barTop + bar.height - 6).setFontSize(touch ? 10 : 11);
     this.reportButton.setPosition(width / 2, barTop + bar.height + 16);
+    this.gemCountdown.setPosition(width / 2, barTop + bar.height + (touch ? 8 : 34)).setFontSize(touch ? 16 : 20);
     this.controlsHint.setPosition(12, 10);
     const map = this.map;
     const world = { width: map.widthPx, height: map.heightPx };

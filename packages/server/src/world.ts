@@ -65,6 +65,8 @@ export interface HeroRuntime {
   relicReadyAt: number;
   /** Último dano causado ou levado (Andarilho das Botas aladas). */
   lastCombatAt: number;
+  /** Último ataque ou habilidade (com ou sem acertar; a cura fora de combate da arena espera). */
+  lastActionAt: number;
   // Heróis (systems/malabarista.ts e systems/coruja.ts); horários em MatchState.time.
   /** Malabarista: auto-ataques que podiam ricochetear (a passiva sai a cada SKILLS.ricocheteEvery). */
   ricocheteCount: number;
@@ -381,6 +383,8 @@ export interface World {
   bushes: BushMap;
   /** Sorteio da partida (acerto crítico), número em [0, 1). Os testes trocam por um fixo. */
   random: () => number;
+  /** Modo gemas: contador para o id das gemas (`gema_N`). */
+  gemSeq: number;
   /** Caminho atual de cada herói ou minion (chave = id da unidade). */
   paths: Map<string, Vec2[]>;
   /** Heróis andando pelo teclado: direção unitária (chave = id do herói). Substitui o caminho. */
@@ -466,6 +470,7 @@ export function createWorld(state: MatchState, options: { map?: GameMap; grid?: 
     state,
     map,
     random: Math.random,
+    gemSeq: 0,
     grid: options.grid ?? mapGrid(map),
     bushes: mapBushes(map),
     paths: new Map(),
@@ -549,6 +554,7 @@ export function heroRuntime(world: World, id: string): HeroRuntime {
       inspiredUntil: 0,
       relicReadyAt: 0,
       lastCombatAt: -Infinity,
+      lastActionAt: -Infinity,
       ricocheteCount: 0,
       piruetaUntil: 0,
       lequeUntil: 0,

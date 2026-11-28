@@ -112,7 +112,7 @@ export class Scoreboard {
     const watching = !!me?.dead && state.phase === "playing";
     const kills: Record<string, number> = { blue: state.killsBlue, red: state.killsRed };
     // Na arena abate não vale ouro: sem o "+N" da sequência.
-    const arena = state.gameMode === "arena";
+    const arena = state.gameMode !== "moba";
     const towers = [...state.towers.values()];
     const html = (["blue", "red"] as const)
       .map(
