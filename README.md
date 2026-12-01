@@ -1,6 +1,6 @@
 # League of 2D
 
-MOBA 2D top-down em pixel art, jogado no navegador, para partidas casuais entre amigos (1v1 até 4v4): lanes, torres, minions, monstros da selva, heróis com Q/W/R, loja de itens e lobby por código de sala.
+MOBA 2D top-down em pixel art, jogado no navegador do computador ou do celular, para partidas casuais entre amigos (1v1 até 4v4): lanes, torres, minions, monstros da selva, heróis com Q/W/R, loja de itens e lobby por código de sala.
 
 **Stack:** TypeScript (monorepo pnpm) · Phaser 4 + Vite · Node 22 + Colyseus 0.18 · Vitest  
 **Status:** em desenvolvimento, jogável em rede
